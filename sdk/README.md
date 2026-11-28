@@ -27,6 +27,13 @@ store 45° and 3 explicitly. `component_lighting` resolves the same defaults for
 older documents without adding fields or changing their canonical hashes.
 Lighting participates in document validation, save/load, variants and undo/redo.
 
+`FractoComponentPublication.js` validates a component's publication log: its publish
+decisions for play, newest first, each with release, source revision and scene hash,
+the release it replaced, time, a one-line commit-like message (1–200 characters) and
+the variants carried forward, rebased onto that revision. Entries chain through
+`previous_release`; the first is the game's current release. The message is kept out
+of the content-addressed manifest, so equal scenes give equal releases.
+
 `FractoComponentVariant.js` derives isolated render previews from a base scene and
 role-targeted deltas. It currently supports multiply/replace for insect patrol
   speed and walk-clip rate, plus replacement of `motion.algorithm` with one of

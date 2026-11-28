@@ -28,6 +28,11 @@ server {
         proxy_pass http://127.0.0.1:3002/;
         include snippets/fracto-proxy-headers.conf;
     }
+    # Publishing components for play is a lab step; public servers only read
+    # the published releases and their publication logs.
+    location ^~ /api/asset/component-publications {
+        return 404;
+    }
     location ^~ /api/asset/ {
         proxy_pass http://127.0.0.1:3003/;
         include snippets/fracto-proxy-headers.conf;

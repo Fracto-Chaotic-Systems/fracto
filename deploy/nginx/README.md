@@ -25,7 +25,10 @@ The direct `/api/ai/inference` namespace remains blocked.
 Stage planning uses exact `/api/component-construction/plan`, forwarded to the AI
 service's authorized `/construction/plan` browser route with a 1 MiB body limit
 and 180-second read timeout. Component save/load uses the explicit
-`/api/component-documents` UI proxy mount. Install and validate these examples
+`/api/component-documents` UI proxy mount. The lab example adds
+`/api/component-publications` (publish for play; 4 KiB body, 300-second read timeout);
+the public example blocks `/api/asset/component-publications`, because publishing is a
+lab step and public servers only read releases. Install and validate these examples
 before reloading a deployed proxy; editing examples does not change live nginx.
 
 Instrument export uses a narrower `/api/admin/instrument-transfer/` location

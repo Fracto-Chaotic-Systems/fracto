@@ -70,6 +70,13 @@ server {
         proxy_pass http://127.0.0.1:3006;
     }
 
+    # Lab only: publish a saved component for play (packaging takes ~1 minute).
+    location ^~ /api/component-publications {
+        client_max_body_size 4k;
+        proxy_read_timeout 300s;
+        proxy_pass http://127.0.0.1:3006;
+    }
+
     location ^~ /api/ {
         return 404;
     }

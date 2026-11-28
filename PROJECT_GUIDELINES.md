@@ -68,6 +68,11 @@ in the README for that feature or service.
   the consuming game's release binding are separate, deliberate steps. Keep path
   descriptions and their reusable operation separate from model data and pages.
 
+- Publishing a component for play is a lab step: it needs no confirmation, and
+  every lab server should run the same published releases. Deploying to public
+  servers is the profound commitment where user-facing consequences are assessed
+  (see the deployment checklist).
+
 - Construct game components collaboratively with the coding assistant and keep
   a construction description current with each accepted change. Data-owned
   `servers/fracto-data-server/components/blueprints/` contains the descriptions,
