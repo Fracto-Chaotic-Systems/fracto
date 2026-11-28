@@ -27,7 +27,26 @@ when an asset record's item is missing here or ticked while still open.
 - [ ] `fire-torch` · attribution — creator, source and license of the imported pack are unresolved.
 - [ ] `fire-torch` · scale-metadata — confirm the recorded scale (centimetres, 0.01 m/unit) against the original product.
 
+### Media (Game Play TV screens)
+
+- [ ] `screen-fractal-0495` · provenance — Confirm who made the fractal render 0495.png (likely a Fracto render) and that it may be shown publicly; record the creator and licence.
+- [ ] `screen-flyer-58` · provenance — Confirm the right to show the scanned Kenny Holladay concert flyer (58.jpg) publicly; its artwork and photo belong to their makers.
+- [ ] `screen-house-1` · provenance — Confirm who made the house photo House1.jpg and that it may be shown publicly; record the creator and licence.
+- [ ] `screen-are-we-not-mad` · provenance — Confirm who made the sketch Image3.jpg ('ARE WE NOT MAD') and that it may be shown publicly; record the creator and licence.
+- [ ] `screen-piano-interior` · provenance — Confirm who made the piano interior photo 'In Process 2.jpg' and that it may be shown publicly; record the creator and licence.
+- [ ] `screen-masks-logo` · provenance — Confirm who made the masks drawing Logo.jpg and that it may be shown publicly; record the creator and licence.
+- [ ] `screen-pink-flower` · provenance — Confirm who made the flower photo 'Pink Flower.jpg' and that it may be shown publicly; record the creator and licence.
+- [ ] `screen-color-wheel` · provenance — Confirm who made the colour-wheel screenshot of 2025-02-20 (and what it shows) and that it may be shown publicly; record the creator and licence.
+- [ ] `screen-q-neg-formula` · provenance — Confirm who made the formula screenshot of 2026-09-27 and that it may be shown publicly; record the creator and licence.
+- [ ] `screen-toggle-switches` · provenance — Confirm who made the toggle-switch screenshot of 2026-11-16 (the photo inside it may be a stock image) and that it may be shown publicly; record the creator and licence.
+- [ ] `screen-starry-night-drawing` · provenance — Confirm who made the drawing 'Starry Night.jpg' (artist unknown) and that it may be shown publicly; record the creator and licence.
+- [ ] `screen-porthole` · provenance — Confirm who made the interference pattern porthole_1024.png (likely generated) and that it may be shown publicly; record the creator and licence.
+- [ ] `screen-light-streaks` · provenance — Confirm who made the video 13.10.13-06 (converted from an AVI original) and that it may be shown publicly; record the creator and licence.
+- [ ] `screen-ntsc-ink` · provenance — Confirm who made the video ntsc.003.upperleft.9x (converted from an AVI original) and that it may be shown publicly; record the creator and licence.
+- [ ] `screen-rainbow-flight` · provenance — Confirm who made the video rbFlight and that it may be shown publicly; record the creator and licence.
+
 ## Code and compliance
 
 - [ ] Authentication personal-information gap recorded in `AUTHENTICATION.md` is not fixed yet.
+- [ ] The Game Play TV's static-burst title card (`CrtStaticFlash.js`, AppText) names the band Hüsker Dü; decide whether to keep it publicly.
 - [ ] Remote coverage-classification fallback in `sdk/FractoCoverageUtils.js` was due for review on 2026-10-04 (see its README).

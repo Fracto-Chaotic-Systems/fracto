@@ -27,6 +27,11 @@ store 45° and 3 explicitly. `component_lighting` resolves the same defaults for
 older documents without adding fields or changing their canonical hashes.
 Lighting participates in document validation, save/load, variants and undo/redo.
 
+`FractoMediaMetadata.js` validates the `media` section of media catalog records
+(image, video or audio: format, size, duration, frame rate, codecs). Media is the
+`media` category of the shared catalog; `FractoEnvironmentCatalog.js`'s
+`CATALOG_CATEGORY_KINDS` marks each category as 3D `model` or `media`.
+
 `FractoComponentPublication.js` validates a component's publication log: its publish
 decisions for play, newest first, each with release, source revision and scene hash,
 the release it replaced, time, a one-line commit-like message (1–200 characters) and

@@ -71,7 +71,7 @@ test("shared registration retains construction category independently of descrip
   const registration = environment_registration(base, "a".repeat(64));
   assert.equal(registration.record.model_category, "material");
   assert.equal(registration.record.category, "vegetation/grass");
-  for (const category of ["material", "component", "area"])
+  for (const category of ["material", "component", "area", "media"])
     assert.equal(
       validate_environment_registration(
         environment_registration(
