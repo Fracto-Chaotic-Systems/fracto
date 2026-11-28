@@ -52,6 +52,7 @@
     "start:check": "node scripts/startup_preflight.js",
     "prestart": "node scripts/update_repositories.js",
     "update:repos": "node scripts/update_repositories.js",
+    "push:repos": "node scripts/push_repositories.js",
     "deploy:checklist": "node scripts/deployment_checklist.js",
     "deploy:ec2:first-run": "bash scripts/ec2_deploy.sh first-run",
     "deploy:ec2:update": "bash scripts/ec2_deploy.sh update",

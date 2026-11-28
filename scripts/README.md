@@ -508,6 +508,23 @@ category.
 
 ## Repository and startup orchestration
 
+### `push_repositories.js`
+
+Pushes the root and six service repositories in turn, without prompts, and stops at
+the first error (naming the repository and what was already pushed):
+
+```powershell
+npm run push:repos
+```
+
+For each repository it fetches, then prints the branch and upstream, the commits
+ahead of the upstream, local tags the remote lacks, and warnings for uncommitted files
+(which stay local) or upstream commits not merged here (the push would be refused).
+Unchanged repositories say so. It then pushes the branch to its upstream and the
+missing tags by name, with Git's own output, and ends with a per-repository summary.
+It never force-pushes. Like `update_repositories.js` it uses only Node built-ins and
+`repository_inventory.js`. Tested by `test/push_repositories.test.js`.
+
 ### `update_repositories.js`
 
 Fetches and fast-forwards the root and six service repositories:
