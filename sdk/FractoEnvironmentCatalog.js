@@ -29,19 +29,22 @@ export function normalize_model_folder(value = "") {
 
 // Every catalog category shares one record format, registry, folders, listing,
 // archiving, attribution, history and deployment checklist. Categories differ only
-// in their kind: 3D models (with construction metadata and a 3D preview) or media
-// (images, video and audio with a `media` section and a player preview).
+// in their kind: 3D models (with construction metadata and a 3D preview), media
+// (images, video and audio with a `media` section and a player preview) or MIDI
+// (musical assets with a `midi` section, previewed by the MIDI player).
 export const MODEL_CATEGORY_DIRECTORIES = {
   material: "ingredients",
   component: "composites",
   area: "environments",
   media: "media",
+  midi: "midi",
 };
 export const CATALOG_CATEGORY_KINDS = Object.freeze({
   material: "model",
   component: "model",
   area: "model",
   media: "media",
+  midi: "midi",
 });
 export const catalog_category_kind = (category) =>
   CATALOG_CATEGORY_KINDS[validate_model_category(category)];

@@ -27,6 +27,16 @@ store 45° and 3 explicitly. `component_lighting` resolves the same defaults for
 older documents without adding fields or changing their canonical hashes.
 Lighting participates in document validation, save/load, variants and undo/redo.
 
+`FractoMidiCatalog.js` measures MIDI catalog records from the parsed song
+(`music/MidiEvents.js`): format, PPQ, tracks, notes, duration, first tempo and time
+signature, channels, programs, percussion, track names and title. `midi_text` keeps the
+file's text (copyright, text, markers, cue points, track and instrument names) by kind,
+and `midi_warnings` the parser's findings about the file as codes and counts. MIDI is the `midi`
+category (kind "midi") of the shared catalog.
+
+`music/MidiProgramEdit.js` sets channel programs in MIDI bytes: rewrites program changes in
+place or inserts one at time 0, copying all other bytes (timing, chunks, trailing data).
+
 `FractoMediaFeed.js` validates media feed definitions (a named folder of the media
 catalog, optional subfolders, per-record display hints such as `zoom_out`) and the feeds
 served to players (current items with content-hashed file paths).
