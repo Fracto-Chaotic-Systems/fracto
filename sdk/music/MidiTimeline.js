@@ -7,6 +7,13 @@ import {
 } from "./MidiMetadata.js";
 
 // Input is adapter-validated parser output. Channel state is shared across tracks.
+// Volume and expression are squared (GM's 40·log10 dB curve); volume 100 and
+// full expression leave the instrument's own level unchanged.
+const channel_gain = (channel) =>
+  (channel.volume / 100) ** 2 * (channel.expression / 127) ** 2;
+const channel_pan = (channel) =>
+  Math.max(-1, Math.min(1, (channel.pan - 64) / 63));
+
 export function build_midi_timeline(data) {
   const events = [];
   const tracks = data.track.map((track, track_index) => {
@@ -31,6 +38,10 @@ export function build_midi_timeline(data) {
     program: 0,
     bank_msb: 0,
     bank_lsb: 0,
+    // Channel volume (CC7), expression (CC11) and pan (CC10), GM defaults.
+    volume: 100,
+    expression: 127,
+    pan: 64,
   }));
   const metadata = create_midi_metadata();
   const notes = [];
@@ -108,6 +119,10 @@ export function build_midi_timeline(data) {
         program: channel.program,
         bank_msb: channel.bank_msb,
         bank_lsb: channel.bank_lsb,
+        // The channel's mix when the note starts: amplitude relative to the GM
+        // defaults (volume 100, full expression) and pan from -1 to 1.
+        channel_gain: channel_gain(channel),
+        channel_pan: channel_pan(channel),
         start_seconds: seconds,
         key_release_seconds: null,
         end_seconds: null,
@@ -122,6 +137,9 @@ export function build_midi_timeline(data) {
       const [controller, value] = event.data;
       if (controller === 0) channel.bank_msb = value;
       else if (controller === 32) channel.bank_lsb = value;
+      else if (controller === 7) channel.volume = value;
+      else if (controller === 11) channel.expression = value;
+      else if (controller === 10) channel.pan = value;
       else if (controller === 64) {
         channel.sustain = value >= 64;
         if (!channel.sustain) release_pedal(channel);
@@ -141,6 +159,8 @@ export function build_midi_timeline(data) {
             release_key(channel, pitch);
         }
       } else if (controller === 121) {
+        // Reset All Controllers restores expression; volume and pan stay.
+        channel.expression = 127;
         channel.sustain = false;
         release_pedal(channel);
       }
