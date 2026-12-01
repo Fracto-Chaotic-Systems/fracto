@@ -7,7 +7,7 @@ import {
   create_instrument_registry,
   GRANDB_PROVIDER,
 } from "./MidiInstruments.js";
-import { MidiPlaybackError } from "./MidiPianoSamples.js";
+import { MidiPlaybackError, PIANO_SAMPLE_ROOT } from "./MidiPianoSamples.js";
 import { drum_kit_provider } from "./MidiDrumKit.js";
 const fail = () => {
   throw new MidiPlaybackError(
@@ -215,7 +215,18 @@ export function registry_from_catalog(
     fail();
   }
   const ids = new Set(),
-    definitions = [GRANDB_PROVIDER];
+    definitions = [
+      {
+        ...GRANDB_PROVIDER,
+        sample: (note, options = {}) =>
+          GRANDB_PROVIDER.sample(note, {
+            ...options,
+            sample_root:
+              options.sample_root ??
+              instrument_audio_url(PIANO_SAMPLE_ROOT, catalog_url),
+          }),
+      },
+    ];
   for (const item of catalog.instruments) {
     if (
       !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(item.id) ||
