@@ -145,6 +145,11 @@ Stop the root process with Ctrl+C to forward shutdown to every child service.
 The production image runs the root supervisor and all six internal services in one
 container. Downloaded tiles, generated index generations, assets, and logs use named
 volumes and survive ordinary container replacement and `docker compose down`.
+Development retains its existing catalog/WAV bind mount and mounts
+`fracto-dev-instruments` at the instrument library's `grandb/samples` directory.
+Production and development GrandB playback uses persistent instrument storage;
+each missing MP3 is imported from S3 once on demand and reused across restarts. See the
+[GrandB sample route](servers/fracto-asset-server/instruments/HTTP_API.md).
 Instrument data uses `fracto-instruments` at `/var/lib/fracto/instruments`, separate
 from asset-service code. First startup seeds only catalog-owned data available in
 the image; missing audio can be supplied by the trusted-peer transfer API. Existing

@@ -1,5 +1,4 @@
-export const PIANO_SAMPLE_ROOT =
-  "https://mikehallstudio.s3.amazonaws.com/tone-gallery/instruments/GrandB";
+export const PIANO_SAMPLE_ROOT = "/instruments/grandb/samples";
 export const PIANO_MIN_PITCH = 21;
 export const PIANO_MAX_PITCH = 108;
 
@@ -41,6 +40,7 @@ export function piano_sample(note, root = PIANO_SAMPLE_ROOT) {
   const volume = note.velocity / [128, 128, 144, 256][layer_index];
   return {
     url: `${root.replace(/\/$/, "")}/${layer}/GrandB_${layer}_${String(note.pitch).padStart(3, "0")}_mono.mp3`,
+    credentials: "include",
     gain: volume * 0.5,
     // Native GrandB probes measured 10.033 s mono. Reserve a conservative
     // 10.1 s at the actual context rate instead of treating unknown size as zero.
