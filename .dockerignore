@@ -18,6 +18,7 @@
 /tiles
 /servers/fracto-tiles-server/benchmarks
 /servers/fracto-ai-server/runtime
+/servers/fracto-asset-server/instruments/grandb/samples/
 /servers/fracto-data-server/runtime
 **/tiles.csv
 npm-debug.log*
