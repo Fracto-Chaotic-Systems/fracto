@@ -206,6 +206,20 @@ each current upstream, while EC2 adds `--require-main` to enforce release scope.
 Fresh `build-info.json` is generated after updating and included in the image,
 so `/api/main/healthz` reports the revisions used for this build.
 
+All committed model-library files come from `fracto-asset-server/main`, including
+models, textures, media, originals and catalog metadata under `models/`. After
+updating repositories, both installation and update verify every tracked model
+file against that release before building or stopping the existing stack. Missing
+files (including sparse-checkout omissions) and differing bytes stop deployment;
+restore a complete checkout or commit authored changes, then retry. Verification
+never overwrites local edits. The resolved production Compose configuration must
+bind that checkout's `models` directory at
+`/app/servers/fracto-asset-server/models`, without nested mounts or a catalog
+directory override that hides it. The recreated service uses those updated
+files directly. No separate asset-file transfer is required; instruments and
+generated terrain meshes retain their existing transfer tools. SQL table bundles
+are imported separately.
+
 If an install or update stops on validation, fix the reported configuration or
 deployment issue and rerun the same command. If the tile source/index pairing
 must change, use the documented release-preparation process to select the

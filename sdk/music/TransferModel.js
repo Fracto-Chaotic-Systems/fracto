@@ -41,7 +41,6 @@ export function transfer_receipt_verified(job) {
   );
 }
 const reasons = new Set([
-  "manual_merge_required",
   "upgrade_required",
   "catalog_conflict",
   "file_conflict",

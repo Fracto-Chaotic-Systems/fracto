@@ -1,12 +1,10 @@
 import { TRANSFER_LIMITS, transfer_error } from "./InstrumentTransfer.js";
 
-export function binary_length(headers, { allow_empty = false } = {}) {
+export function binary_length(headers) {
   const get = (name) => (headers.get ? headers.get(name) : headers[name]);
   const length = get("content-length");
   if (
-    !(allow_empty ? /^(?:0|[1-9][0-9]*)$/ : /^[1-9][0-9]*$/).test(
-      length || "",
-    ) ||
+    !/^[1-9][0-9]*$/.test(length || "") ||
     !Number.isSafeInteger(Number(length)) ||
     Number(length) > TRANSFER_LIMITS.file_bytes ||
     get("content-encoding") ||

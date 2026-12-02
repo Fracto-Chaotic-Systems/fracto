@@ -81,6 +81,9 @@ done
 echo "Fast-forwarding the root and six service repositories..."
 npm run update:repos -- --require-main
 
+echo "Verifying all tracked model files in the updated asset release..."
+npm --prefix servers/fracto-asset-server run models:verify-checkout
+
 echo "Validating production Compose settings and protected configuration..."
 "${COMPOSE[@]}" config --quiet
 node scripts/validate_ec2_deployment.js

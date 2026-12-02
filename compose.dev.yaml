@@ -47,7 +47,6 @@ services:
       # Existing catalog/WAV data stays on its persistent development bind mount.
       FRACTO_INSTRUMENT_DIR: /app/servers/fracto-asset-server/instruments
       FRACTO_INSTRUMENT_TRANSFER_PERSISTENT: "true"
-      FRACTO_ASSET_FILE_TRANSFER_PERSISTENT: "true"
       FRACTO_TILES_PORT: 3104
       FRACTO_ADMIN_PORT: 3105
       FRACTO_UI_PORT: 3106

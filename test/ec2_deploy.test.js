@@ -7,6 +7,7 @@ import test from 'node:test'
 import {
    REQUIRED_LOCAL_TILE_LISTINGS,
    validate_ec2_compose_model,
+   validate_model_checkout_mount,
    validate_local_tile_listings,
    validate_local_mesh_directory,
 } from '../scripts/validate_ec2_deployment.js'
@@ -34,6 +35,23 @@ const valid_model = () => ({
          }],
       },
    },
+})
+
+test('EC2 models must come from the updated asset checkout without shadowing mounts', () => {
+   const root = path.resolve('/srv/fracto')
+   const target = '/app/servers/fracto-asset-server/models'
+   const model = () => ({services:{fracto:{environment:{},volumes:[{type:'bind',source:path.join(root,'servers/fracto-asset-server/models'),target}]}}})
+   assert.doesNotThrow(() => validate_model_checkout_mount(model(),root))
+   const missing=model();missing.services.fracto.volumes=[]
+   assert.throws(() => validate_model_checkout_mount(missing,root), /updated asset checkout/)
+   const stale=model();stale.services.fracto.volumes[0].source=path.resolve('/srv/old-models')
+   assert.throws(() => validate_model_checkout_mount(stale,root), /updated asset checkout/)
+   const volume=model();volume.services.fracto.volumes[0].type='volume'
+   assert.throws(() => validate_model_checkout_mount(volume,root), /updated asset checkout/)
+   const hidden=model();hidden.services.fracto.volumes.push({type:'volume',source:'old-models',target:target+'/ingredients'})
+   assert.throws(() => validate_model_checkout_mount(hidden,root), /Nested model mounts/)
+   const redirected=model();redirected.services.fracto.environment.FRACTO_ENVIRONMENT_CATALOG_DIR='/var/lib/old-models'
+   assert.throws(() => validate_model_checkout_mount(redirected,root), /FRACTO_ENVIRONMENT_CATALOG_DIR/)
 })
 
 test('EC2 Compose validation accepts HTTPS OIDC and a read-only local tile mount', () => {

@@ -1,11 +1,5 @@
 # Shared SDK utilities
 
-`AssetFileTransfer.js` validates portable asset-library manifests and catalog
-roots. It uses the streaming manifest contract with explicit path validation and
-empty-sidecar support. `InstrumentTransfer.js` and `InstrumentTransferStream.js`
-keep their original strict instrument defaults unless a caller selects these
-options. Consumers own package construction, trusted peers and publication.
-
 Consumers use these modules through exported `@fracto/sdk/utils/*.js` subpaths.
 The SDK does not import a root/server implementation or own application data.
 

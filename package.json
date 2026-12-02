@@ -15,7 +15,7 @@
   "type": "module",
   "main": "index.js",
   "scripts": {
-    "test:asset-files": "node --test servers/fracto-asset-server/test/asset_file_transfer.test.js servers/fracto-admin-server/test/asset_file_transfer.test.js servers/fracto-admin-server/test/sync_authorization.test.js servers/fracto-ui/test/admin_instrument_transfer.test.js servers/fracto-ui/test/admin_local_transfers.test.js",
+    "test:model-release": "node --test servers/fracto-asset-server/test/model_checkout.test.js test/ec2_deploy.test.js test/ec2_deployment_integration.test.js test/update_repositories.test.js",
     "test:managed-upgrade-plan": "node --test test/managed_upgrade_plan.test.js",
     "test:component-runtime": "node --test test/sdk_component_runtime.test.js servers/fracto-asset-server/test/component_runtime.test.js servers/fracto-asset-server/test/component_publication.test.js test/sdk_component_publication.test.js servers/fracto-ui/test/component_publication_log.test.js servers/fracto-asset-server/test/optimize_glb.test.js servers/fracto-ui/test/component_runtime_package.test.js servers/fracto-ui/test/component_section_content.test.js servers/fracto-ui/test/component_stage_reveal.test.js servers/fracto-ui/test/live_grass_optimization.test.js servers/fracto-ui/test/games_play_grass.test.js",
     "test:path-motion": "node --test test/sdk_path_motion.test.js servers/fracto-ui/test/games_play_grass.test.js",

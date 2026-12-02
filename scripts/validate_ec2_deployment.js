@@ -4,6 +4,22 @@ import {spawnSync} from 'node:child_process'
 
 const ROOT_DIRECTORY = path.resolve(import.meta.dirname, '..')
 const SOURCE_TARGET = '/mnt/fracto-tile-source'
+const MODEL_TARGET = '/app/servers/fracto-asset-server/models'
+export const validate_model_checkout_mount = (model, root = ROOT_DIRECTORY) => {
+   const service = model?.services?.fracto
+   const expected = path.resolve(root, 'servers/fracto-asset-server/models')
+   const mount = service?.volumes?.find(volume => volume.target === MODEL_TARGET)
+   if (!mount || mount.type !== 'bind' || path.resolve(mount.source || '') !== expected) {
+      throw new Error(`The model library must bind-mount the updated asset checkout ${expected} at ${MODEL_TARGET}`)
+   }
+   if (service.volumes.some(volume => volume.target?.startsWith(`${MODEL_TARGET}/`))) {
+      throw new Error('Nested model mounts must not hide files from the updated asset checkout')
+   }
+   const directory = service.environment?.FRACTO_ENVIRONMENT_CATALOG_DIR
+   if (directory && directory !== MODEL_TARGET) {
+      throw new Error(`FRACTO_ENVIRONMENT_CATALOG_DIR must use the updated asset checkout at ${MODEL_TARGET}`)
+   }
+}
 export const REQUIRED_LOCAL_TILE_LISTINGS = ['indexed', 'blank', 'interior', 'needs_update']
 export const validate_local_mesh_directory = source_directory => {
    const directory = path.join(source_directory, 'meshes')
@@ -216,7 +232,9 @@ const validate_host_source = source_directory => {
 
 const main = () => {
    validate_secret_files()
-   const source_directory = validate_ec2_compose_model(read_compose_model())
+   const model = read_compose_model()
+   const source_directory = validate_ec2_compose_model(model)
+   validate_model_checkout_mount(model)
    validate_host_source(source_directory)
    if (process.argv.includes('--source-dir')) {
       process.stdout.write(`${source_directory}\n`)
