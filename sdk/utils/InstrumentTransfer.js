@@ -46,7 +46,10 @@ export function version_body(value) {
   exact_fields(value, ["protocol_version"]);
   if (value.protocol_version !== 1) throw transfer_error("upgrade_required");
 }
-export function canonical_manifest(value) {
+export function canonical_manifest(
+  value,
+  { path_validator, allow_empty = false } = {},
+) {
   exact_fields(value, ["protocol_version", "catalog_sha256", "files"]);
   if (value.protocol_version !== 1) throw transfer_error("upgrade_required");
   if (
@@ -69,17 +72,19 @@ export function canonical_manifest(value) {
         "sha256",
       ]);
       const relative = file.relative_path;
+      if (path_validator) path_validator(relative);
       if (
-        typeof relative !== "string" ||
-        relative.length > 240 ||
-        !/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*(?:\/[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*)*$/.test(
-          relative,
-        ) ||
-        relative
-          .split("/")
-          .some((part) =>
-            /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i.test(part),
-          )
+        !path_validator &&
+        (typeof relative !== "string" ||
+          relative.length > 240 ||
+          !/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*(?:\/[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*)*$/.test(
+            relative,
+          ) ||
+          relative
+            .split("/")
+            .some((part) =>
+              /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i.test(part),
+            ))
       )
         throw transfer_error("invalid_path", 400);
       if (
@@ -90,7 +95,7 @@ export function canonical_manifest(value) {
         ) ||
         !is_hash(file.sha256) ||
         !Number.isSafeInteger(file.bytes) ||
-        file.bytes <= 0
+        file.bytes < (allow_empty ? 0 : 1)
       )
         throw transfer_error("invalid_manifest", 400);
       if (file.bytes > TRANSFER_LIMITS.file_bytes)
