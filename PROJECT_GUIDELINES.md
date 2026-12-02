@@ -244,6 +244,18 @@ in the README for that feature or service.
   items also go in the asset's `asset.json` `deployment_todo` list;
   `npm run deploy:checklist` (and `npm test`) fails if one is missing from the
   checklist. Review the checklist before every deployment.
+- Default release policy: inventory all outstanding code changes across the root
+  and six service repositories, commit and push them to their respective `main`
+  branches, and deploy the matching `main` revisions together. Include the recent
+  application additions in the release inventory, rather than independently
+  selecting a subset of changes for production.
+- If existing authorization does not cover committing and pushing the complete
+  release scope, present that scope and ask the user for permission before doing
+  so. Resolve release scope with the user instead of silently excluding work.
+- If committing and releasing everything is impractical or undesirable, explain
+  the exception and check with the user before creating a branch or separating
+  ongoing development from the release. Once approved, put ongoing development
+  on the agreed branch so production can follow an orderly `main` release.
 - Avoid destructive operations by default. Schema changes and initial database
   snapshots use versioned, idempotent migrations; routine editorial record edits
   use the data service registered request API with validated keys/fields and
