@@ -25,6 +25,14 @@ const run_git = (repository, args, allow_failure = false, show_output = false) =
 
 const git_output = (repository, args) => run_git(repository, args).stdout.trim()
 
+export const assert_main_release = ready => {
+   for (const item of ready) {
+      if (item.branch !== 'main' || item.upstream !== `${item.remote}/main`) {
+         throw new Error(`${item.repository.name}: EC2 releases require main tracking ${item.remote}/main; found ${item.branch} tracking ${item.upstream}. Switch this clean checkout to main and set its upstream to ${item.remote}/main before retrying.`)
+      }
+   }
+}
+
 export const find_diverged_repositories = (ready, git_runner = run_git) =>
    ready.filter(item => {
       const head_is_ancestor = git_runner(
@@ -78,6 +86,8 @@ const assert_repository_ready = repository => {
 const update_repositories = async () => {
    console.log(`Checking ${repositories.length} repositories before startup...`)
    const ready = repositories.map(assert_repository_ready)
+   const require_main = process.argv.includes('--require-main')
+   if (require_main) assert_main_release(ready)
 
    for (const item of ready) {
       console.log(`${item.repository.name}: fetching ${item.remote}...`)
@@ -114,6 +124,9 @@ const update_repositories = async () => {
 
    for (const item of ready) {
       run_git(item.repository, ['merge', '--ff-only', item.upstream], false, true)
+      if (require_main && git_output(item.repository, ['rev-parse', 'HEAD']) !== git_output(item.repository, ['rev-parse', item.upstream])) {
+         throw new Error(`${item.repository.name}: main contains unpublished commits; push main before deploying`)
+      }
       const revision = git_output(item.repository, ['rev-parse', '--short', 'HEAD'])
       console.log(`${item.repository.name}: ready at ${revision}`)
    }

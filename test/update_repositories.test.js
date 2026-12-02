@@ -10,7 +10,15 @@ import { ALL_SERVICES } from "@fracto/sdk/utils/PlatformConstants.js";
 import {
   find_diverged_repositories,
   reset_diverged_repositories,
+  assert_main_release,
 } from "../scripts/update_repositories.js";
+
+test("EC2 main release guard rejects stale production branches and wrong upstreams", () => {
+  const main = { repository: { name: "fracto-ui" }, branch: "main", remote: "origin", upstream: "origin/main" };
+  assert.doesNotThrow(() => assert_main_release([main]));
+  assert.throws(() => assert_main_release([main, { ...main, branch: "codex/sidebar-additions-production", upstream: "origin/codex/sidebar-additions-production" }]), /fracto-ui: EC2 releases require main/);
+  assert.throws(() => assert_main_release([{ ...main, upstream: "origin/release" }]), /set its upstream/);
+});
 
 test("repository updater identifies histories that diverged on both sides", () => {
   const ready = [
@@ -183,6 +191,15 @@ test("repository updates and build metadata work without an SDK checkout or node
     run(process.execPath, ["scripts/update_repositories.js"], root),
     /Repository update phase complete/,
   );
+  assert.match(run(process.execPath, ["scripts/update_repositories.js", "--require-main"], root), /Repository update phase complete/);
+  const ui = repositories.find((r) => r.name === "fracto-ui");
+  git(ui.directory, "switch", "-c", "older-production");
+  git(ui.directory, "branch", "--set-upstream-to=origin/main");
+  const rejected = spawnSync(process.execPath, ["scripts/update_repositories.js", "--require-main"], { cwd: root, env: environment, encoding: "utf8", timeout: 30000 });
+  assert.equal(rejected.status, 1);
+  assert.match(rejected.stderr, /fracto-ui: EC2 releases require main/);
+  assert.equal(git(ui.directory, "branch", "--show-current"), "older-production");
+  git(ui.directory, "switch", "main");
   run(process.execPath, ["scripts/write_build_info.js"], root);
   const info = JSON.parse(
     fs.readFileSync(path.join(root, "build-info.json"), "utf8"),

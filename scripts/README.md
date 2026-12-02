@@ -637,6 +637,12 @@ static mode. Both Vite and static mode run from the UI service directory.
   from the host's SSH agent or credential helper, never from a URL containing
   a token.
 
+  EC2 passes `--require-main`: every checkout must be on `main` tracking its
+  remote's `main`, and the updated revision must have been pushed. An older
+  production branch is rejected before building or stopping services. The
+  script never changes branches automatically. It refreshes `build-info.json`
+  after the repository update so the image records the actual release hashes.
+
   Before changing repositories or containers, the script validates Compose,
   requires OIDC with secure cookies and HTTPS public URLs, checks `.env` and
   `config/*.json` are ignored by Git and have protected permissions, and

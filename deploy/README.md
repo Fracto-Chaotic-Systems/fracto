@@ -198,6 +198,14 @@ the main server and supervises the six dependent services; the workflow does
 not run the standalone tile-server launcher. Existing named volumes are
 preserved.
 
+All seven checkouts must be on `main`, tracking their remote's `main`, with
+no unpublished commits. The workflow stops before building or stopping services
+if a checkout still tracks an older release branch; it never switches branches
+or discards commits automatically. The general `update:repos` command follows
+each current upstream, while EC2 adds `--require-main` to enforce release scope.
+Fresh `build-info.json` is generated after updating and included in the image,
+so `/api/main/healthz` reports the revisions used for this build.
+
 If an install or update stops on validation, fix the reported configuration or
 deployment issue and rerun the same command. If the tile source/index pairing
 must change, use the documented release-preparation process to select the

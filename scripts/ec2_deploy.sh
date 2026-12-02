@@ -79,7 +79,7 @@ for repository in "${SERVICE_REPOSITORIES[@]}"; do
 done
 
 echo "Fast-forwarding the root and six service repositories..."
-npm run update:repos
+npm run update:repos -- --require-main
 
 echo "Validating production Compose settings and protected configuration..."
 "${COMPOSE[@]}" config --quiet
@@ -92,6 +92,7 @@ if [[ "$MODE" == "update" && ! -f "$SOURCE_DIRECTORY/fracto-tile-release.json" ]
 fi
 
 echo "Building the complete Fracto production image..."
+node scripts/write_build_info.js
 "${COMPOSE[@]}" build fracto
 
 echo "Ensuring production is the only active Compose mode before database work..."
