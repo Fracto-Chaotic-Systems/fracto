@@ -1,5 +1,13 @@
 # nginx examples
 
+Fracto services own CORS response headers through the shared SDK policy. Keep
+these proxies from appending another `Access-Control-Allow-Origin` or credential
+header: combined origin values and wildcard/credential conflicts break browser
+access. Public main health/readiness uses `*` without credential permission;
+credentialed service responses use one allowed serialized origin. The example
+configs forward these headers unchanged. See the
+[Fetch CORS rules](https://fetch.spec.whatwg.org/#cors-protocol-and-credentials).
+
 The explicit `/api/environment-catalog` location preserves the Assets inventory
 URL through the UI-owned transport proxy; the asset service owns the application
 route and calls the data service for SQL persistence. The former unknown-API

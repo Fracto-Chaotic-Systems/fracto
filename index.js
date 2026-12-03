@@ -34,6 +34,7 @@ import {
   require_enabled_user_if_configured,
 } from "./handlers/auth.js";
 import { create_health_handler } from "./handlers/health.js";
+import { create_service_cors } from "@fracto/sdk/utils/Cors.js";
 import { handle_clients } from "./handlers/clients.js";
 import { validate_startup } from "./scripts/startup_preflight.js";
 import { root_log } from "@fracto/sdk/utils/Logging.js";
@@ -346,34 +347,7 @@ const discover_runtime_ports = async (admin_service) => {
 
 const create_main_server = () => {
   const app = express();
-  const configured_ui_origin =
-    process.env.FRACTO_UI_ORIGIN ||
-    `http://localhost:${process.env.FRACTO_UI_PORT || 3006}`;
-  app.use((req, res, next) => {
-    const request_origin = req.headers.origin;
-    const allow_all_origins = process.env.FRACTO_ALLOW_CORS_ALL === "true";
-    const allow_credentials = Boolean(
-      request_origin &&
-      (allow_all_origins || request_origin === configured_ui_origin),
-    );
-    res.setHeader(
-      "Access-Control-Allow-Origin",
-      allow_credentials ? request_origin : "*",
-    );
-    res.vary("Origin");
-    if (allow_credentials)
-      res.setHeader("Access-Control-Allow-Credentials", "true");
-    res.setHeader(
-      "Access-Control-Allow-Methods",
-      "GET, POST, PUT, DELETE, OPTIONS",
-    );
-    res.setHeader(
-      "Access-Control-Allow-Headers",
-      "Content-Type, X-Requested-With, X-Fracto-Service-Token",
-    );
-    if (req.method === "OPTIONS") return res.status(204).end();
-    next();
-  });
+  app.use(create_service_cors());
   app.get("/", handle_main_status);
   app.get("/logs", require_enabled_user_if_configured, handle_logs);
   app.get("/auth/login", handle_auth_login);

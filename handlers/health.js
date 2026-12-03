@@ -1,4 +1,5 @@
 import {randomUUID} from 'node:crypto'
+import {public_cors_response} from '@fracto/sdk/utils/Cors.js'
 
 export const create_health_handler = (
    service_states,
@@ -8,7 +9,7 @@ export const create_health_handler = (
 ) => (req, res) => {
    // Health responses contain only public status and build diagnostics.
    // Other Fracto browser UIs need to read them cross-origin without cookies.
-   res.set('Access-Control-Allow-Origin', '*')
+   public_cors_response(res)
    const services = Object.fromEntries(service_states)
    const ready = [...service_states.values()].every(state => state === 'healthy')
    const configured_server_name = typeof server_name === 'string'

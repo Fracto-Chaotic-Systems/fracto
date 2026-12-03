@@ -1,5 +1,17 @@
 # Shared SDK utilities
 
+`Cors.js` provides the common Express-compatible CORS middleware. Responses use
+one serialized HTTP(S) origin with `Access-Control-Allow-Credentials: true` for
+the configured UI or explicitly enabled `FRACTO_ALLOW_CORS_ALL`; other requests
+use `*` without credentials. Malformed/multiple origins and opaque `null` are
+never reflected with credential permission. Configured origin URLs normalize
+host casing, default ports and the optional trailing slash. Methods, request
+headers and exposed headers use validated explicit HTTP token lists; asset
+consumers retain their PATCH/range profile and data retains its narrower list.
+`public_cors_response()` clears inherited credential permission when public
+health routes set wildcard access. This does not authorize API operations or
+change mutation-origin checks. See the Fetch standard's CORS protocol.
+
 Consumers use these modules through exported `@fracto/sdk/utils/*.js` subpaths.
 The SDK does not import a root/server implementation or own application data.
 

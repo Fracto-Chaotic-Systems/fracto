@@ -1,5 +1,9 @@
 # Main server handlers
 
+Public health/readiness responses use the SDK's public CORS profile: one `*`
+origin and no credential permission, including after credentialed middleware.
+Other main-service responses use the validated SDK `create_service_cors` policy.
+
 Application routes belong to their service repositories. The root mounts only
 platform/supervisor endpoints; asset catalog routes are owned by the asset service.
 
