@@ -1,4 +1,5 @@
 import { decode_terrain_bytes } from "./Decode.js";
+import { mesh_source_identity, stable_json } from "./Identity.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
@@ -26,7 +27,10 @@ const hash = (value) => createHash("sha256").update(value).digest("hex");
 const align = (length) => Math.ceil(length / 8) * 8;
 export const terrain_namespace = (source_identity) =>
   hash(
-    JSON.stringify({ source_identity, profile: TERRAIN_MESH_PROFILE }),
+    stable_json({
+      source_identity: mesh_source_identity(source_identity),
+      profile: TERRAIN_MESH_PROFILE,
+    }),
   ).slice(0, 32);
 
 export function encode_terrain_mesh(mesh, metadata) {
@@ -46,7 +50,7 @@ export function encode_terrain_mesh(mesh, metadata) {
     byte_length = align(byte_length + array.byteLength);
   }
   const header = Buffer.from(
-    JSON.stringify({
+    stable_json({
       ...metadata,
       magic: MAGIC,
       profile: TERRAIN_MESH_PROFILE,
@@ -134,6 +138,9 @@ export async function cache_terrain_plan({
         const encoded = encode_terrain_mesh(mesh, {
           short_code,
           namespace,
+          ...(source_identity?.source_generation
+            ? mesh_source_identity(source_identity)
+            : {}),
           bounds: tile.bounds,
           coordinate_system: "tile-local-xz-0-to-1",
           runtime_height_scale: "navigator_scope/25",

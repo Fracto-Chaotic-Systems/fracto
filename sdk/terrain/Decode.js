@@ -1,4 +1,5 @@
 import { TERRAIN_MESH_PROFILE } from "./Profile.js";
+import { stable_json } from "./Identity.js";
 const MAGIC = "FTMESH01";
 const TYPES = {
   positions: Float32Array,
@@ -23,9 +24,7 @@ export function decode_terrain_bytes(raw, include_attributes = true) {
   );
   if (metadata.magic !== MAGIC || metadata.byte_length !== raw.length - start)
     throw new Error("Invalid terrain mesh profile or size");
-  if (
-    JSON.stringify(metadata.profile) !== JSON.stringify(TERRAIN_MESH_PROFILE)
-  ) {
+  if (stable_json(metadata.profile) !== stable_json(TERRAIN_MESH_PROFILE)) {
     const error = new Error("Mesh build profile requires rebuilding");
     error.code = "MESH_STALE";
     throw error;

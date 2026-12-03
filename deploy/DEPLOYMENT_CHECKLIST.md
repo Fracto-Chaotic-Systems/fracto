@@ -9,6 +9,15 @@ Asset items are also recorded in the asset's `asset.json` as
 `` `asset-id` · todo-id ``. `npm run deploy:checklist` reports open items and fails
 when an asset record's item is missing here or ticked while still open.
 
+## Mesh sharing protocol 2 rollout
+
+- [ ] Deploy the matching root SDK, tiles, admin and UI revisions together on
+  every mesh-sharing peer. Protocol 1 peers are intentionally rejected. Confirm
+  numerical-source generation labels describe the same immutable release; index
+  coverage and storage modes may differ. Run a mesh preview with source access
+  available to validate/recover old meshes. Check recovery/exclusion counts and
+  retain `.gz.pre-portable-<sha256>` originals until recovery has been verified.
+
 ## Assets
 
 - [x] `stone-pillar` · authentic-texture — done 2026-11-28: ambientCG Granite003A (CC0).

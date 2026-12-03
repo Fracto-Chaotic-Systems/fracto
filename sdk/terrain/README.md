@@ -49,12 +49,20 @@ source checksum, and the immutable build profile. No numerical tile read is
 needed to load a stored mesh. Runtime palette calculation and coordinate/height
 scaling still depend on the assembled view, as described above.
 
-An identity hash inside each file binds the source/index and build profile.
-Changing either replaces a mesh at the same shortcode path on the next build;
+An identity hash inside each file binds the numerical `source_generation` and
+build profile using canonical JSON. Index fingerprints/coverage, packet timestamps
+and source storage mode do not affect mesh compatibility. Generation labels must
+be immutable, nonempty ASCII letters/digits/dot/underscore/hyphen (up to 128
+characters); the remote default is `remote-default`. Advance the generation when
+numerical tile content changes. `Identity.js` owns this portable contract.
+Changing the generation or profile replaces a mesh at the same shortcode path
+on the next build;
 stale identities are rejected by service retrieval. Assembly manifests live
 under `meshes/manifests/<identity>/`. Older manifests must be regenerated after
 source changes; they do not provide immutable historical mesh snapshots.
 
+Headers use canonical JSON so freshly built and recovered copies of the same
+mesh do not conflict merely because header properties were ordered differently.
 The binary format is little-endian, with an 8-byte magic, a
 uint32 JSON-header length and reserved uint32, an 8-byte-padded JSON header,
 then 8-byte-aligned typed attributes described by byte offsets and lengths.
@@ -62,8 +70,18 @@ Gzip protects the complete payload; decoding validates offsets and counts.
 Writes use temporary files followed by rename. Existing valid files are reused;
 corrupt files are rebuilt. Region manifests store relative file paths and tile
 bounds for later assembly. Source contents are hashed in every built tile;
-remote source replacement without an index/generation change requires an
-explicit rebuild/new source identity.
+remote source replacement requires a new numerical-source generation and
+rebuilding affected meshes. Refreshing only index coverage does not invalidate them.
+
+`Validation.js` validates each mesh against the current numerical tile: shortcode,
+optional bounds/coordinate conventions, generation, immutable profile, source
+SHA-256, and all rebuilt typed attributes/maximum height. A self-declared source
+checksum alone is insufficient. Sharing calls this on both endpoints; ordinary
+mesh reads remain source-free. Legacy files without a portable generation/header
+can be retagged only after full validation; a declared different generation or
+profile is never silently relabeled. Durable preservation/publication belongs to
+the tiles service. Unavailable or differing source data leaves files excluded
+until source access is restored or an explicit rebuild supplies correct geometry.
 
 ## Initialization and access
 

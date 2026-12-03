@@ -1,5 +1,10 @@
 # Fracto tests
 
+`npm run test:mesh-sync` includes the owning tiles service's source/geometry
+validation and stale recovery suites, authenticated two-service transfers, and
+the shared admin-panel tests. These mesh-sharing suites also run in `npm test`
+so Docker builds check the protocol and recovery path.
+
 Health-handler response doubles in `ai_service.integration.test.js` and
 `startup_benchmark.test.js` implement the Express/Node header methods used by
 the shared CORS helper. They also check that public health responses allow
