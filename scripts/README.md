@@ -873,8 +873,19 @@ binds to replacement payloads while preserving data volumes and runtime options.
 The AI-only rehearsal payload remains unchanged. Windows host sources are mapped
 through a verified existing Docker Desktop bind root; ambiguous paths or
 conflicting sources stop instead of silently replacing a mount. The generated
-`.fracto-managed/required-config-mounts.json` contains mount paths only, not
-configuration values. Both it and controller backups remain outside Git/images.
+`.fracto-managed/required-config-mounts.json` contains mount paths and an optional
+`authentication_environment` policy snapshot. `managed_environment.js` selects
+only authentication mode, authentication-required, UI origin and the three lab
+admin access flags explicitly declared in root `.env` or the launching process.
+Values come from resolved Compose, preserving normal shell/interpolation
+precedence. Undeclared Compose defaults never overwrite retained runtime policy.
+The installed adapter applies that snapshot to production replacement payloads,
+so an explicit lab `FRACTO_AUTH_MODE=none` replaces stale container `oidc` values.
+It retains unrelated environment entries, credentials, resource settings and data
+mounts, and leaves AI-only rehearsal unchanged. Invalid policy fails preflight;
+only the selected non-secret policy values are logged. Credentials are never
+copied into the contract. Older mount-only contracts remain valid. The contract
+and controller backups remain outside Git/images.
 This host preflight and adapter use Node built-ins only; they do not require the
 SDK or npm development packages to be installed on the lab host. Node validates
 the staged controller's syntax before its atomic replacement. Stopping already

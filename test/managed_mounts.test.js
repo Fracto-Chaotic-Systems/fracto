@@ -140,7 +140,7 @@ test("configuration overrides require the same source and reject duplicate targe
 });
 
 const controller = `const current = {};
-function upgradePayload({rehearsal}) { return {rehearsal, HostConfig: {Binds: ['ai-data:/var/lib/fracto/ai:rw']}}; }
+function upgradePayload({rehearsal}) { return {rehearsal, Env:['FRACTO_AUTH_MODE=oidc','TOKEN=retain'], HostConfig: {Binds: ['ai-data:/var/lib/fracto/ai:rw']}}; }
 const payload=(rehearsal,name)=>upgradePayload({old:current,rehearsal,name});
 console.log(JSON.stringify([payload(false,'production'),payload(true,'rehearsal')]));`;
 
@@ -157,6 +157,10 @@ function fixture(t) {
   fs.copyFileSync(
     new URL("../scripts/managed_mounts.js", import.meta.url),
     path.join(root, "scripts/managed_mounts.js"),
+  );
+  fs.copyFileSync(
+    new URL("../scripts/managed_environment.js", import.meta.url),
+    path.join(root, "scripts/managed_environment.js"),
   );
   const file = path.join(root, ".fracto-managed/manage-production.mjs");
   fs.writeFileSync(file, controller);
@@ -203,6 +207,35 @@ test("unsupported or ambiguous installed controllers stay unchanged", (t) => {
   }
   const adapted = adapt_managed_controller(controller);
   assert.equal(adapt_managed_controller(adapted), adapted);
+});
+
+test("executed installed-controller adapter replaces stale OIDC policy only on production payloads", (t) => {
+  const { root, file } = fixture(t);
+  fs.writeFileSync(
+    path.join(root, ".fracto-managed/required-config-mounts.json"),
+    JSON.stringify({
+      schema_version: 1,
+      mounts: [required],
+      authentication_environment: {
+        FRACTO_AUTH_MODE: "none",
+        FRACTO_AUTH_REQUIRED: "false",
+        FRACTO_ADMIN_SYNC_LAB_BYPASS: "true",
+        FRACTO_UI_ORIGIN: "http://10.0.0.98:3000",
+      },
+    }),
+  );
+  install_managed_mount_adapter(root);
+  const result = spawnSync(process.execPath, [file], {
+    encoding: "utf8",
+    windowsHide: true,
+    timeout: 10000,
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const [production, rehearsal] = JSON.parse(result.stdout);
+  assert.ok(production.Env.includes("FRACTO_AUTH_MODE=none"));
+  assert.ok(production.Env.includes("FRACTO_ADMIN_SYNC_LAB_BYPASS=true"));
+  assert.ok(production.Env.includes("TOKEN=retain"));
+  assert.deepEqual(rehearsal.Env, ["FRACTO_AUTH_MODE=oidc", "TOKEN=retain"]);
 });
 
 test("the controller migration works without host npm dependencies and ignores quoted/comment decoys", (t) => {

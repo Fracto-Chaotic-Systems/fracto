@@ -150,3 +150,51 @@ test("ordinary Compose and development preflight do not install a managed contro
     false,
   );
 });
+
+test("managed preflight hands explicit resolved authentication settings to the installed adapter without storing credentials", async (t) => {
+  const f = fixture(t, true),
+    environment = {
+      FRACTO_AUTH_MODE: "none",
+      FRACTO_AUTH_REQUIRED: "false",
+      FRACTO_ADMIN_SYNC_LAB_BYPASS: "true",
+      FRACTO_UI_ORIGIN: "http://10.0.0.98:3000",
+      FRACTO_OIDC_CLIENT_SECRET: "not-in-the-contract",
+    };
+  fs.writeFileSync(
+    path.join(f.root, ".env"),
+    Object.entries(environment)
+      .map(([key, value]) => `${key}=${value}`)
+      .join("\n"),
+  );
+  const logs = [];
+  await cold_boot_preflight({
+    ...f.options,
+    log: (value) => logs.push(value),
+    run: () => ({
+      status: 0,
+      stdout: JSON.stringify({
+        services: { fracto: { volumes: f.volumes, environment } },
+      }),
+    }),
+  });
+  const raw = fs.readFileSync(
+      path.join(f.root, ".fracto-managed/required-config-mounts.json"),
+      "utf8",
+    ),
+    contract = JSON.parse(raw);
+  assert.equal(contract.authentication_environment.FRACTO_AUTH_MODE, "none");
+  assert.equal(
+    contract.authentication_environment.FRACTO_ADMIN_SYNC_LAB_BYPASS,
+    "true",
+  );
+  assert.equal(
+    Object.hasOwn(
+      contract.authentication_environment,
+      "FRACTO_OIDC_CLIENT_SECRET",
+    ),
+    false,
+  );
+  assert.ok(!raw.includes("not-in-the-contract"));
+  assert.ok(!logs.join("\n").includes("not-in-the-contract"));
+  assert.ok(logs.some((value) => value.includes("FRACTO_AUTH_MODE=none")));
+});

@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { reconcile_managed_environment } from "./managed_environment.js";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 export const MOUNT_CONTRACT = ".fracto-managed/required-config-mounts.json";
@@ -142,5 +143,8 @@ export function apply_managed_configuration_mounts(
   );
   if (contract.schema_version !== 1)
     throw Error("Unsupported managed mount contract");
-  return reconcile_managed_mounts(payload, contract.mounts);
+  return reconcile_managed_environment(
+    reconcile_managed_mounts(payload, contract.mounts),
+    contract.authentication_environment,
+  );
 }

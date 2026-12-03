@@ -50,8 +50,13 @@ For an installation registered with the managed Windows launcher
 (`.fracto-production.json` exists), apply environment changes through its normal
 `scripts\cold_boot.bat prod` workflow. Retain the managed container/storage
 registration; do not replace it with the plain Compose recreation command below.
-The managed upgrade retains installation-specific environment values, so confirm
-that the intended lab settings actually reached the replacement container.
+Current cold boot applies explicitly declared authentication/lab settings from
+resolved Compose to the managed replacement container, overriding stale values
+retained by older controllers. Other runtime settings and data mounts are
+retained. Preflight logs `Managed authentication settings from resolved Compose`
+with only the selected non-secret policy values. Confirm that this includes
+`FRACTO_AUTH_MODE=none` and `FRACTO_ADMIN_SYNC_LAB_BYPASS=true`. Shell environment
+overrides still take precedence over `.env`, as in normal Docker Compose.
 
 Recreate the application container with the same Compose files and overlays
 used by this installation so it receives the updated environment. For the
@@ -122,9 +127,11 @@ lab session should report `auth_mode: "none"` and `auth_enabled: false`.
 browsing but still requires a signed-in administrator for table transfers.
 That combination therefore produces `401 Authentication required` on
 `/api/admin/table-transfer/groups` rather than granting anonymous lab sync access.
-If `.env` has the correct lab values but the session still reports `oidc`,
-inspect the managed deployment's effective environment before changing any
-authorization code. A code update alone does not change installation settings.
+If `.env` has the correct lab values but the session still reports `oidc`, run
+the latest `scripts\cold_boot.bat prod` to apply the managed authentication
+snapshot, then check that preflight logged `FRACTO_AUTH_MODE=none`. A stale shell
+override or an older running container can still explain a different effective
+value. No changes to table-transfer authorization are needed.
 
 ### Published Play background
 

@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { declared_task_services, run_declared_task } from "./run_owned_task.js";
 import { run_managed_production } from "./managed_production.js";
 import { configuration_mounts, MOUNT_CONTRACT } from "./managed_mounts.js";
+import { explicit_managed_environment } from "./managed_environment.js";
 import { install_managed_mount_adapter } from "./managed_controller_adapter.js";
 import {
   managed_docker,
@@ -53,6 +54,10 @@ export async function cold_boot_preflight({
   }
   if (!configuration.services?.fracto)
     throw Error("Production Compose service is missing");
+  const authentication_environment = explicit_managed_environment(
+    configuration,
+    root,
+  );
   // Inspect only deployment paths; service implementations validate their contents.
   configuration_mounts(configuration, root);
   if (!fs.existsSync(path.join(root, ".fracto-production.json"))) {
@@ -75,7 +80,11 @@ export async function cold_boot_preflight({
     try {
       fs.writeFileSync(
         temporary,
-        JSON.stringify({ schema_version: 1, mounts }, null, 2) + "\n",
+        JSON.stringify(
+          { schema_version: 1, mounts, authentication_environment },
+          null,
+          2,
+        ) + "\n",
         { flag: "wx" },
       );
       fs.renameSync(temporary, contract);
@@ -87,6 +96,13 @@ export async function cold_boot_preflight({
         "Installed the configuration-mount adapter; the original managed controller was backed up.",
       );
     log("Managed recovery and required configuration-mount checks passed.");
+    if (Object.keys(authentication_environment).length)
+      log(
+        "Managed authentication settings from resolved Compose: " +
+          Object.entries(authentication_environment)
+            .map(([key, value]) => `${key}=${value}`)
+            .join(", "),
+      );
   });
 }
 
