@@ -29,6 +29,7 @@ example address with the lab host's stable LAN address:
 FRACTO_AUTH_MODE=none
 FRACTO_AUTH_REQUIRED=false
 FRACTO_ADMIN_READONLY_BYPASS=true
+FRACTO_ADMIN_SYNC_LAB_BYPASS=true
 FRACTO_UI_ORIGIN=http://10.0.0.98:3000
 ```
 
@@ -37,8 +38,20 @@ These settings are for an isolated development lab only. Do not copy them to a
 public deployment or commit the lab `.env` file. The GET-view bypass makes the
 commits, logs, versions, social, and Reference pages available without sign-in.
 Some GET handlers refresh local snapshots or diagnostic files. User lists,
-login audit events, and all write operations remain protected by their
-enabled-admin checks.
+login audit events and unrelated write operations remain protected by their
+enabled-admin checks. The separate `FRACTO_ADMIN_SYNC_LAB_BYPASS=true` setting
+allows the exact browser table import/export and database/mesh/instrument sync
+routes from `FRACTO_UI_ORIGIN`. It does not authorize peer exchange without its
+dedicated token, or user management. It is inactive unless auth mode is `none`
+and authentication is not required. The read-only bypass alone does not enable
+table transfers.
+
+For an installation registered with the managed Windows launcher
+(`.fracto-production.json` exists), apply environment changes through its normal
+`scripts\cold_boot.bat prod` workflow. Retain the managed container/storage
+registration; do not replace it with the plain Compose recreation command below.
+The managed upgrade retains installation-specific environment values, so confirm
+that the intended lab settings actually reached the replacement container.
 
 Recreate the application container with the same Compose files and overlays
 used by this installation so it receives the updated environment. For the
@@ -102,6 +115,16 @@ network policy. This HTTP, authentication-bypass profile is intended only for
 a trusted, isolated development network.
 
 ## Verify access
+
+Check `/api/main/auth/session` after applying the lab configuration. An anonymous
+lab session should report `auth_mode: "none"` and `auth_enabled: false`.
+`auth_mode: "oidc"` with `auth_enabled: false` allows anonymous application
+browsing but still requires a signed-in administrator for table transfers.
+That combination therefore produces `401 Authentication required` on
+`/api/admin/table-transfer/groups` rather than granting anonymous lab sync access.
+If `.env` has the correct lab values but the session still reports `oidc`,
+inspect the managed deployment's effective environment before changing any
+authorization code. A code update alone does not change installation settings.
 
 ### Published Play background
 
