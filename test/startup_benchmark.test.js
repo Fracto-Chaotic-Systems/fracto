@@ -68,8 +68,17 @@ test("failure to launch the host observer does not throw or fail startup", () =>
 test("health has a stable non-personal startup marker unique to each handler instance", () => {
   const states = new Map([["data", "healthy"]]);
   let body;
+  const headers = new Map([["Access-Control-Allow-Credentials", "true"]]);
   const res = {
-    set() {},
+    setHeader(name, value) {
+      headers.set(name, value);
+    },
+    removeHeader(name) {
+      headers.delete(name);
+    },
+    vary(value) {
+      headers.set("Vary", value);
+    },
     status() {
       return this;
     },
@@ -79,6 +88,9 @@ test("health has a stable non-personal startup marker unique to each handler ins
   };
   const first = create_health_handler(states);
   first({ path: "/healthz" }, res);
+  assert.equal(headers.get("Access-Control-Allow-Origin"), "*");
+  assert.equal(headers.has("Access-Control-Allow-Credentials"), false);
+  assert.equal(headers.get("Vary"), "Origin");
   const id = body.startup_id;
   first({ path: "/readyz" }, res);
   assert.equal(body.startup_id, id);

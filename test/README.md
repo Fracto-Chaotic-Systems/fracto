@@ -1,5 +1,10 @@
 # Fracto tests
 
+Health-handler response doubles in `ai_service.integration.test.js` and
+`startup_benchmark.test.js` implement the Express/Node header methods used by
+the shared CORS helper. They also check that public health responses allow
+cross-origin reads while removing any inherited credentials header.
+
 `sdk_component_motion.test.js` checks both legacy straight patrols and bounded
 heading-varied insect routes: forward-facing velocity, constant speed, continuity,
 deterministic seeking, distinct paths and streaming envelopes.

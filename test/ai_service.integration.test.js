@@ -20,13 +20,19 @@ test('AI participates in readiness and has its own centralized log selector', ()
    const states = new Map(ALL_SERVICES.map(item => [item.name, 'healthy']))
    states.set(SERVICE_NAME_AI, 'starting')
    let status, body
+   const headers = new Map([['Access-Control-Allow-Credentials', 'true']])
    const response = {
-      set() {},
+      setHeader(name, value) {headers.set(name, value)},
+      removeHeader(name) {headers.delete(name)},
+      vary(value) {headers.set('Vary', value)},
       status(value) {status = value; return this},
       json(value) {body = value},
    }
    create_health_handler(states)({path: '/readyz'}, response)
    assert.equal(status, 503)
+   assert.equal(headers.get('Access-Control-Allow-Origin'), '*')
+   assert.equal(headers.has('Access-Control-Allow-Credentials'), false)
+   assert.equal(headers.get('Vary'), 'Origin')
    assert.equal(body.services[SERVICE_NAME_AI], 'starting')
    states.set(SERVICE_NAME_AI, 'healthy')
    create_health_handler(states)({path: '/readyz'}, response)
