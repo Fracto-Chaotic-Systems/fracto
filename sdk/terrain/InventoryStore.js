@@ -24,10 +24,18 @@ export class MeshInventoryStore {
     root = MESH_DIRECTORY,
     layout = MESH_LAYOUT,
     source_identity,
+    backend = "journal",
   }) {
     this.root = path.resolve(root);
     this.layout = layout;
-    this.journal = new InventoryJournal(this.root, source_identity);
+    if (!["journal", "sqlite"].includes(backend))
+      throw Error("Invalid inventory backend");
+    this.backend = backend;
+    this.source_identity = source_identity;
+    this.journal =
+      backend === "journal"
+        ? new InventoryJournal(this.root, source_identity)
+        : null;
     this.chain = Promise.resolve();
   }
   get inventory() {
@@ -67,8 +75,20 @@ export class MeshInventoryStore {
     this.chain = result.catch(() => {});
     return result;
   }
+  async close() {
+    await this.chain;
+    this.journal?.close?.();
+  }
   async initialize() {
     await initialize_mesh_storage({ root: this.root, layout: this.layout });
+    if (this.backend === "sqlite") {
+      const { SqliteInventoryJournal } =
+        await import("./SqliteInventoryJournal.js");
+      this.journal = new SqliteInventoryJournal(
+        this.root,
+        this.source_identity,
+      );
+    }
     if (await this.journal.load()) await this.recover_pending();
     else await this.reconcile({ force: true });
     return this;
@@ -85,7 +105,11 @@ export class MeshInventoryStore {
     { complete = false, force = false, validated_sha256 = null } = {},
   ) {
     mesh_relative_path(short_code, this.layout);
+    if (this.paged_sync_owner && !force && !complete && !validated_sha256)
+      return Promise.resolve();
     return this.enqueue(async () => {
+      if (this.paged_sync_owner && !force && !complete && !validated_sha256)
+        return;
       await this.observe_file(short_code, complete, force);
       if (validated_sha256)
         await this.confirm_validation_file(short_code, validated_sha256);
@@ -182,18 +206,28 @@ export class MeshInventoryStore {
   }
   recover_pending() {
     return this.enqueue(async () => {
-      for (const code of [...this.journal.pending])
+      for (const code of this.journal.pending)
         await this.observe_file(code, true);
       await this.journal.checkpoint();
     });
   }
   reconcile({ force = false, on_progress = () => {} } = {}) {
+    if (this.paged_sync_owner)
+      throw Object.assign(Error("Mesh sync owns the inventory"), {
+        status: 409,
+        code: "mesh_jobs_active",
+      });
     return this.enqueue(async () => {
-      const seen = new Set();
+      if (this.paged_sync_owner)
+        throw Object.assign(Error("Mesh sync owns the inventory"), {
+          status: 409,
+          code: "mesh_jobs_active",
+        });
+      const seen = this.journal.begin_scan ? null : new Set();
+      this.journal.begin_scan?.();
+      let checked = 0;
       const visit = async (directory) => {
-        for (const item of await fs.readdir(directory, {
-          withFileTypes: true,
-        })) {
+        for await (const item of await fs.opendir(directory)) {
           if (item.isSymbolicLink()) continue;
           const filename = path.join(directory, item.name);
           if (item.isDirectory()) {
@@ -209,22 +243,26 @@ export class MeshInventoryStore {
               path.join(this.root, mesh_relative_path(code, this.layout))
             )
               continue;
-            seen.add(code);
-            if (seen.size % 64 === 0) on_progress({ files_checked: seen.size });
+            seen?.add(code);
+            if (++checked % 64 === 0) on_progress({ files_checked: checked });
             if (!this.journal.pending.has(code))
               await this.observe_file(code, false, force);
+            this.journal.mark_seen?.(code);
           }
         }
       };
       await visit(this.root);
-      on_progress({ files_checked: seen.size });
-      for (const record of this.inventory.snapshot().records) {
-        if (
-          !seen.has(record.short_code) &&
-          !this.journal.pending.has(record.short_code)
-        )
-          await this.observe_file(record.short_code);
+      on_progress({ files_checked: checked });
+      const missing = this.journal.unseen_codes
+        ? this.journal.unseen_codes()
+        : (function* (inventory) {
+            for (const row of inventory.entries())
+              if (!seen.has(row.short_code)) yield row.short_code;
+          })(this.inventory);
+      for (const code of missing) {
+        if (!this.journal.pending.has(code)) await this.observe_file(code);
       }
+      this.journal.end_scan?.();
       await this.journal.checkpoint();
       return {
         ...this.inventory.summary(),

@@ -183,7 +183,37 @@ serializes filesystem observations and durable updates. `HeatMap.js` now
 provides the mesh heat-map query and rasterization. The transforms page now
 displays that map alongside its independently persisted navigator.
 
-## Persistent inventory lifecycle (step 2)
+## Disk-backed inventory and paging
+
+The tiles service selects `InventoryStore({backend:"sqlite"})`. `SqliteInventoryJournal`
+stores records, file signatures, validation receipts, pending publications and
+metadata in `inventory.sqlite` within the mesh volume. WAL with synchronous FULL
+commits publishes each observation atomically. A 32 MiB page cache and keyset
+queries bound retained memory. Per-level counters avoid full-record summary reads.
+`inventory.page(after,limit)` returns at most 4,096 records; the sync protocol
+uses at most 1,024. Large `snapshot()` calls throw; use pages or `entries()`.
+Spatial queries use level/x indexes and preserve the existing inventory contract.
+
+First startup streams legacy JSON arrays and replays journal events inside one
+transaction, preserving epoch, revision and valid receipts. Duplicate records,
+invalid metadata and sequence gaps roll back; initialization then reconciles mesh
+files with untrusted metadata. Legacy files remain untouched as migration backups.
+Never switch back to those stale files after new SQLite writes: rollback requires
+rebuilding an inventory from current meshes. A corrupt SQLite database fails
+startup explicitly; stop the owner and retain it for diagnosis before rebuilding.
+SQLite files must be on storage supporting SQLite locking and fsync. Back up with
+the owner stopped, including WAL files, or use a consistent SQLite backup.
+
+New installations discover files with streaming directory walks and disk-backed
+scan membership; warm startup loads no whole-record arrays. The journal backend
+remains the SDK constructor default for compatibility tests and small callers.
+Only the owning tiles service opens the persistent inventory; SQLite is local
+mesh metadata storage and does not replace the application data service's SQL engine.
+Protocol `SyncProtocol.js` supplies version 3 page/record validation and safe
+integer counts. Full previews are O(stored meshes); receipts eliminate repeated
+numerical validation, while file signatures still detect ordinary modifications.
+
+## Legacy journal inventory lifecycle
 
 `InventoryJournal.js` persists `inventory.json` and
 `inventory.journal.ndjson` in the mesh root. The snapshot stores raw validation
@@ -196,7 +226,7 @@ source/geometry check appends and fsyncs a `validated` event before trusting it.
 `confirm_validation()` publishes proof through the owner queue. The internal
 `confirm_validation_file()` variant requires that queue already be held.
 
-Subsequent sharing previews stat the mesh tree, reuse unchanged signatures and
+Subsequent sharing previews stat indexed mesh paths page by page, reuse unchanged signatures and
 receipts, and avoid gzip reads/decompression, numerical downloads and mesh
 reconstruction for trusted files. Changed bytes, missing/corrupt files, pending
 writes, a different generation/profile namespace, or a changed validator version

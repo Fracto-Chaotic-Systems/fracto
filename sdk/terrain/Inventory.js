@@ -25,6 +25,7 @@ export class MeshInventory {
   #namespace;
   #revision = 0;
   #epoch = randomUUID();
+  #ordered = null;
 
   constructor(source_identity) {
     if (
@@ -139,6 +140,7 @@ export class MeshInventory {
       JSON.stringify(this.#records.get(short_code)) === JSON.stringify(record)
     )
       return false;
+    if (!this.#records.has(short_code)) this.#ordered = null;
     this.#records.set(short_code, record);
     if (!this.#levels.has(level)) this.#levels.set(level, new Map());
     const columns = this.#levels.get(level),
@@ -171,6 +173,7 @@ export class MeshInventory {
     const record = this.#records.get(short_code);
     if (!record) return false;
     this.#records.delete(short_code);
+    this.#ordered = null;
     const columns = this.#levels.get(record.level),
       column = columns.get(record.bounds.left);
     column.delete(short_code);
@@ -194,6 +197,24 @@ export class MeshInventory {
       this.#spatial.set(level, columns);
     }
     return this.#spatial.get(level);
+  }
+  page(after = "", limit = 1024) {
+    if (
+      (after !== "" && !/^[0-3]{2,34}$/.test(after)) ||
+      !Number.isSafeInteger(limit) ||
+      limit < 1 ||
+      limit > 4096
+    )
+      throw Error("Invalid mesh page");
+    this.#ordered ||= [...this.#records.keys()].sort();
+    let start = lower_bound(this.#ordered, after, (key) => key);
+    if (this.#ordered[start] === after) start++;
+    return this.#ordered
+      .slice(start, start + limit)
+      .map((code) => this.get(code));
+  }
+  *entries() {
+    for (const record of this.#records.values()) yield this.#copy(record);
   }
 
   /** Returns canonical records once; upper-half meshes also cover reflected views. */

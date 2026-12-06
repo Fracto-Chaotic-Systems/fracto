@@ -9,14 +9,20 @@ Asset items are also recorded in the asset's `asset.json` as
 `` `asset-id` · todo-id ``. `npm run deploy:checklist` reports open items and fails
 when an asset record's item is missing here or ticked while still open.
 
-## Mesh sharing protocol 2 rollout
+## Mesh sharing protocol 3 rollout
 
 - [ ] Deploy the matching root SDK, tiles, admin and UI revisions together on
-  every mesh-sharing peer. Protocol 1 peers are intentionally rejected. Confirm
+  every mesh-sharing peer. Protocol 1/2 peers are intentionally rejected. Confirm
   numerical-source generation labels describe the same immutable release; index
   coverage and storage modes may differ. Run a mesh preview with source access
   available to validate/recover old meshes. Check recovery/exclusion counts and
   retain `.gz.pre-portable-<sha256>` originals until recovery has been verified.
+- [ ] Verify mesh-volume free space and SQLite-compatible local locking/fsync
+  before first startup migration. Retain legacy inventory metadata. Provide enough
+  admin temporary-plan space (`FRACTO_MESH_SYNC_PLAN_DIR`) for the expected transfer
+  count. Before claiming 70-million-mesh capacity, measure full-scale inventory,
+  preflight duration, disk usage and transfer throughput; regression tests cover
+  500,001 records with bounded buffers, not a complete 70-million-mesh deployment.
 
 ## Assets
 
