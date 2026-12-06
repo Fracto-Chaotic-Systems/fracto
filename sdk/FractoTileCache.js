@@ -87,7 +87,7 @@ const https_get = async (remote_filepath, localSavePath) => {
    return new Promise((resolve, reject) => {
       const temporaryPath = `${localSavePath}.tmp-${process.pid}-${Date.now()}`
       const fileStream = fs.createWriteStream(temporaryPath, {flags: 'wx'});
-      https.get(remoteGzUrl, (response) => {
+      https.get(remoteGzUrl, {signal: AbortSignal.timeout(120000)}, (response) => {
          if (response.statusCode !== 200) {
             response.resume()
             fileStream.destroy()
@@ -125,7 +125,7 @@ const https_get = async (remote_filepath, localSavePath) => {
 const https_load = async remote_filepath => {
    const remoteGzUrl = await remote_tile_url(remote_filepath)
    return new Promise((resolve, reject) => {
-      https.get(remoteGzUrl, (response) => {
+      https.get(remoteGzUrl, {signal: AbortSignal.timeout(120000)}, (response) => {
          if (response.statusCode !== 200) {
             response.resume()
             reject(new Error(`Tile download returned HTTP ${response.statusCode}`))

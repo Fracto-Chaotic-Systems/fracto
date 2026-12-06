@@ -432,6 +432,27 @@ test('restarting with a new source generation reads the new immutable dataset', 
    assert.equal(generation_two.stats.source_generation, 'generation-two')
 })
 
+test('remote source downloads abort on their deadline and allow a later retry', () => {
+   const script = [
+      "import https from 'node:https'",
+      "import {EventEmitter} from 'node:events'",
+      "let requests = 0; const deadlines = []",
+      "AbortSignal.timeout = ms => { deadlines.push(ms); const c = new AbortController(); setTimeout(() => c.abort(), 5); return c.signal }",
+      "https.get = (url, options) => { requests++; const request = new EventEmitter(); options.signal.addEventListener('abort', () => request.emit('error', Object.assign(new Error('source request timed out'), {name:'AbortError'})), {once:true}); return request }",
+      "const {FractoTileCache} = await import('@fracto/sdk/FractoTileCache.js')",
+      "const first = await FractoTileCache.get_tile('12'); const second = await FractoTileCache.get_tile('12')",
+      "console.log('RESULT:' + JSON.stringify({first:first??null,second:second??null,requests,deadlines}))",
+   ].join(';')
+   const result = spawnSync(process.execPath, ['--input-type=module','-e',script], {
+      cwd:path.resolve(import.meta.dirname,'..'),encoding:'utf8',timeout:10000,
+      env:{...process.env,FRACTO_TILE_SOURCE_MODE:'remote-cache',FRACTO_TILE_DATA_DIR:path.join(temporary_root,'timeout-cache'),FRACTO_TILE_CACHE_READ_ONLY:'true',FRACTO_TILE_REMOTE_BASE_URL:'https://tiles.example.test'},
+   })
+   assert.equal(result.status,0,result.stderr)
+   const line=result.stdout.split('\n').find(line=>line.startsWith('RESULT:'))
+   assert.ok(line,result.stdout)
+   assert.deepEqual(JSON.parse(line.slice(7)),{first:null,second:null,requests:2,deadlines:[120000,120000]})
+})
+
 test('remote-cache mode still downloads once, persists the tile, and serves later from disk', () => {
    const cache_directory = path.join(temporary_root, 'remote-demand-cache')
    const fixture_directory = path.join(temporary_root, 'remote-response')
@@ -448,7 +469,7 @@ test('remote-cache mode still downloads once, persists the tile, and serves late
       "import {Readable} from 'node:stream'",
       'let http_calls = 0',
       "const payload = fs.readFileSync(process.env.TEST_TILE_FIXTURE)",
-      "https.get = (url, callback) => { http_calls++; const request = new EventEmitter(); process.nextTick(() => { const response = Readable.from([payload]); response.statusCode = 200; callback(response) }); return request }",
+      "https.get = (url, options, callback) => { http_calls++; if (!options.signal) throw Error('A download deadline is required'); const request = new EventEmitter(); process.nextTick(() => { const response = Readable.from([payload]); response.statusCode = 200; callback(response) }); return request }",
       "const {FractoTileCache} = await import('@fracto/sdk/FractoTileCache.js')",
       "const tile = await FractoTileCache.get_tile('12')",
       "console.log('RESULT:' + JSON.stringify({tile, http_calls, stats: FractoTileCache.get_stats()}))",

@@ -210,8 +210,11 @@ remains the SDK constructor default for compatibility tests and small callers.
 Only the owning tiles service opens the persistent inventory; SQLite is local
 mesh metadata storage and does not replace the application data service's SQL engine.
 Protocol `SyncProtocol.js` supplies version 3 page/record validation and safe
-integer counts. Full previews are O(stored meshes); receipts eliminate repeated
-numerical validation, while file signatures still detect ordinary modifications.
+integer counts. Metadata-only previews are O(stored meshes) indexed reads with
+no file access or source reconstruction. Receipts eliminate repeated numerical
+validation during transfer preparation; signatures and checksums detect file
+modifications before publication. Numerical HTTPS downloads have a two-minute
+abort deadline, releasing failed in-flight cache entries so later retries work.
 
 ## Legacy journal inventory lifecycle
 
@@ -226,12 +229,13 @@ source/geometry check appends and fsyncs a `validated` event before trusting it.
 `confirm_validation()` publishes proof through the owner queue. The internal
 `confirm_validation_file()` variant requires that queue already be held.
 
-Subsequent sharing previews stat indexed mesh paths page by page, reuse unchanged signatures and
-receipts, and avoid gzip reads/decompression, numerical downloads and mesh
-reconstruction for trusted files. Changed bytes, missing/corrupt files, pending
+Metadata-mode sharing previews read indexed rows only. Transfer preparation stats
+the selected path, reuses unchanged signatures and receipts, and avoids gzip
+decompression, numerical downloads and mesh reconstruction for trusted files.
+Changed bytes, missing/corrupt files, pending
 writes, a different generation/profile namespace, or a changed validator version
 invalidate proof. Torn/unreadable journals discard proof conservatively. Existing
-snapshots without receipts remain readable but require a one-time warm-up check;
+snapshots without receipts remain readable and validate once when copied;
 previous checks from older code cannot be assumed to have persisted proof.
 Source generation labels describe immutable numerical data: change the label
 when the source contents change. No source re-fetch is used to discover silent
