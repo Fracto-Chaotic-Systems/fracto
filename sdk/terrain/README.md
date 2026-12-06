@@ -188,6 +188,31 @@ displays that map alongside its independently persisted navigator.
 `InventoryJournal.js` persists `inventory.json` and
 `inventory.journal.ndjson` in the mesh root. The snapshot stores raw validation
 states, file signatures, pending publication intents, sequence and revision.
+It also retains source-validation receipts keyed by shortcode, exact compressed
+SHA-256, source/profile namespace and validator version. Receipts are local
+proof, never copied from another server. A successful one-time full numerical
+source/geometry check appends and fsyncs a `validated` event before trusting it.
+`is_validated()` checks proof against the current ready record;
+`confirm_validation()` publishes proof through the owner queue. The internal
+`confirm_validation_file()` variant requires that queue already be held.
+
+Subsequent sharing previews stat the mesh tree, reuse unchanged signatures and
+receipts, and avoid gzip reads/decompression, numerical downloads and mesh
+reconstruction for trusted files. Changed bytes, missing/corrupt files, pending
+writes, a different generation/profile namespace, or a changed validator version
+invalidate proof. Torn/unreadable journals discard proof conservatively. Existing
+snapshots without receipts remain readable but require a one-time warm-up check;
+previous checks from older code cannot be assumed to have persisted proof.
+Source generation labels describe immutable numerical data: change the label
+when the source contents change. No source re-fetch is used to discover silent
+changes made under the same label.
+
+Fresh builds send the published checksum in the worker/owner handshake; the
+owner confirms matching stored bytes and persists proof immediately. Reusing an
+older unverified file does not manufacture proof. Known-invalid inventory entries
+force reconstruction on the next selected build instead of reusing their header.
+Imported new bytes earn local proof only after full source validation and durable
+publication; matching retries and sender reads reuse proof after a checksum check.
 Journal records are appended and fsynced before memory is updated. Snapshot
 replacement uses a fsynced temporary file, atomic rename, and directory fsync
 where the OS supports it. Snapshots publish before the journal is compacted;

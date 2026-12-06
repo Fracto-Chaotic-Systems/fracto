@@ -13,11 +13,13 @@ parentPort.on("message", (message) => {
   if (response.error) request.reject(new Error("Mesh inventory update failed"));
   else request.resolve();
 });
-const inventory_request = (action, short_code) =>
+const inventory_request = (action, short_code, evidence = {}) =>
   new Promise((resolve, reject) => {
     const id = ++request_id;
     waiting.set(id, { resolve, reject });
-    parentPort.postMessage({ inventory_request: { id, action, short_code } });
+    parentPort.postMessage({
+      inventory_request: { id, action, short_code, ...evidence },
+    });
   });
 
 try {
@@ -28,10 +30,10 @@ try {
     ...(workerData.maintain_inventory
       ? { before_write: (code) => inventory_request("begin", code) }
       : {}),
-    after_tile: async (code) => {
+    after_tile: async (code, evidence) => {
       FractoTileCache.release_tile(code);
       if (workerData.maintain_inventory)
-        await inventory_request("observe", code);
+        await inventory_request("observe", code, evidence);
     },
   });
   parentPort.postMessage({ result });

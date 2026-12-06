@@ -117,9 +117,12 @@ export async function cache_terrain_plan({
       throw new Error("Invalid tile short code");
     const relative = mesh_relative_path(short_code, mesh_layout);
     const filename = path.join(cache_root, relative);
+    let validated_sha256 = null;
     try {
       let decoded, compressed;
       try {
+        if (tile.force_rebuild)
+          throw new Error("Inventory rejected the existing mesh");
         compressed = await fs.readFile(filename);
         decoded = decode_terrain_mesh(compressed, false);
         if (
@@ -150,6 +153,7 @@ export async function cache_terrain_plan({
         await assert_mesh_capacity(cache_root);
         await before_write(short_code);
         await atomic_write(filename, compressed);
+        validated_sha256 = hash(compressed);
         created++;
       }
       completed.push({
@@ -160,14 +164,14 @@ export async function cache_terrain_plan({
         vertex_count: decoded.metadata.vertex_count,
         triangle_count: decoded.metadata.triangle_count,
         source_sha256: decoded.metadata.source_sha256,
-        sha256: hash(compressed),
+        sha256: validated_sha256 || hash(compressed),
       });
     } catch (error) {
       if (error.code === "MESH_CAPACITY") throw error;
       failed_tiles.push({ short_code, reason: "mesh_build_failed" });
       on_progress({ warning: error.message, short_code });
     }
-    await after_tile(short_code);
+    await after_tile(short_code, { validated_sha256 });
     on_progress({
       processed: completed.length + failed_tiles.length,
       total: plan.tiles.length,

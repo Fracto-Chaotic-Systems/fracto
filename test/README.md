@@ -4,6 +4,8 @@
 validation and stale recovery suites, authenticated two-service transfers, and
 the shared admin-panel tests. These mesh-sharing suites also run in `npm test`
 so Docker builds check the protocol and recovery path.
+The receipt suite verifies one-time checks survive restart, unchanged previews
+perform no numerical or gzip reads, and changed files/identities invalidate proof.
 
 Health-handler response doubles in `ai_service.integration.test.js` and
 `startup_benchmark.test.js` implement the Express/Node header methods used by

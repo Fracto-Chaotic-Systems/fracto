@@ -8,7 +8,10 @@ import {
   MESH_LAYOUT,
   mesh_relative_path,
 } from "./Paths.js";
-import { InventoryJournal } from "./InventoryJournal.js";
+import {
+  InventoryJournal,
+  MESH_VALIDATION_VERSION,
+} from "./InventoryJournal.js";
 
 const signature = (stat) =>
   [stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs]
@@ -30,6 +33,35 @@ export class MeshInventoryStore {
   get inventory() {
     return this.journal.inventory;
   }
+  is_validated(code, sha256) {
+    const receipt = this.journal.validations.get(code);
+    return Boolean(
+      receipt &&
+      (sha256 === undefined || receipt.sha256 === sha256) &&
+      this.journal.matches_validation(code, receipt),
+    );
+  }
+  /** Caller must already hold the single-owner queue and have checked these bytes. */
+  async confirm_validation_file(code, sha256) {
+    const record = this.inventory.get(code);
+    if (
+      record?.status !== "ready" ||
+      record.sha256 !== sha256 ||
+      this.journal.pending.has(code)
+    )
+      throw Error("Mesh changed before validation receipt publication");
+    if (this.is_validated(code, sha256)) return;
+    await this.journal.append({
+      type: "validated",
+      short_code: code,
+      version: MESH_VALIDATION_VERSION,
+      namespace: this.inventory.namespace,
+      sha256,
+    });
+  }
+  confirm_validation(code, sha256) {
+    return this.enqueue(() => this.confirm_validation_file(code, sha256));
+  }
   enqueue(operation) {
     const result = this.chain.then(operation);
     this.chain = result.catch(() => {});
@@ -48,9 +80,16 @@ export class MeshInventoryStore {
         await this.journal.append({ type: "begin", short_code });
     });
   }
-  observe(short_code, { complete = false, force = false } = {}) {
+  observe(
+    short_code,
+    { complete = false, force = false, validated_sha256 = null } = {},
+  ) {
     mesh_relative_path(short_code, this.layout);
-    return this.enqueue(() => this.observe_file(short_code, complete, force));
+    return this.enqueue(async () => {
+      await this.observe_file(short_code, complete, force);
+      if (validated_sha256)
+        await this.confirm_validation_file(short_code, validated_sha256);
+    });
   }
   async observe_file(short_code, complete = false, force = true) {
     const filename = path.join(
