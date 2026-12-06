@@ -32,12 +32,16 @@ export function normalize_model_folder(value = "") {
 // in their kind: 3D models (with construction metadata and a 3D preview), media
 // (images, video and audio with a `media` section and a player preview) or MIDI
 // (musical assets with a `midi` section, previewed by the MIDI player).
+// Characters (models/characters) are 3D models of game characters, such as the
+// persona's face and shoulders. Every branch must list the same categories: an
+// unlisted category fails validation and an unlisted directory reads as material.
 export const MODEL_CATEGORY_DIRECTORIES = {
   material: "ingredients",
   component: "composites",
   area: "environments",
   media: "media",
   midi: "midi",
+  character: "characters",
 };
 export const CATALOG_CATEGORY_KINDS = Object.freeze({
   material: "model",
@@ -45,6 +49,7 @@ export const CATALOG_CATEGORY_KINDS = Object.freeze({
   area: "model",
   media: "media",
   midi: "midi",
+  character: "model",
 });
 export const catalog_category_kind = (category) =>
   CATALOG_CATEGORY_KINDS[validate_model_category(category)];

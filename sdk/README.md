@@ -386,7 +386,11 @@ basis is [Milnor, Astérisque 261 (2000)](https://numdam.org/item/AST_2000__261_
 and [Benini–Lyubich, AIF 64 (2014), polynomial case in §2](https://doi.org/10.5802/aif.2888).
 
 The environment contract includes model categories material/component/area,
-relative library tier names and validated paginated asset summaries. Construction
+media, midi and character, relative library tier names and validated paginated
+asset summaries. `character` (library tier `characters`, kind `model`) holds 3D
+game characters such as the persona; it lives on `main` so every branch reads
+the same catalog, since an unlisted category fails validation and an unlisted
+tier directory reads as material. Construction
 category (`model_category`) is separate from descriptive `category`. Legacy
 registrations omit it and default to material; shared helpers perform no I/O.
 

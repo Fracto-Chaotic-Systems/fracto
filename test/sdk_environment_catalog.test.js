@@ -6,6 +6,10 @@ import {
   validate_catalog_edit,
   CATALOG_FIELDS,
   validate_environment_registration,
+  validate_model_category,
+  catalog_category_kind,
+  model_category_from_path,
+  MODEL_CATEGORY_DIRECTORIES,
 } from "@fracto/sdk/FractoEnvironmentCatalog.js";
 
 test("shared registration contract excludes extensions and rejects unsafe provenance", () => {
@@ -71,7 +75,13 @@ test("shared registration retains construction category independently of descrip
   const registration = environment_registration(base, "a".repeat(64));
   assert.equal(registration.record.model_category, "material");
   assert.equal(registration.record.category, "vegetation/grass");
-  for (const category of ["material", "component", "area", "media"])
+  for (const category of [
+    "material",
+    "component",
+    "area",
+    "media",
+    "character",
+  ])
     assert.equal(
       validate_environment_registration(
         environment_registration(
@@ -233,4 +243,19 @@ test("model management validates action-specific bounded inputs and exact folder
     },
   ])
     assert.throws(() => validate_model_management(body));
+});
+
+test("character is a 3D model category stored under models/characters", () => {
+  assert.equal(validate_model_category("character"), "character");
+  assert.equal(catalog_category_kind("character"), "model");
+  assert.equal(MODEL_CATEGORY_DIRECTORIES.character, "characters");
+  assert.equal(
+    model_category_from_path("characters/claudia/asset.json"),
+    "character",
+  );
+  assert.equal(
+    model_category_from_path("characters\\claudia\\asset.json"),
+    "character",
+  );
+  assert.throws(() => validate_model_category("characters"));
 });
