@@ -116,6 +116,13 @@ export class MeshInventoryStore {
     });
   }
   async observe_file(short_code, complete = false, force = true) {
+    const event = await this.observation_event(short_code, complete, force);
+    if (event) await this.journal.append(event);
+  }
+  /** Read stable on-disk state without publishing it; caller holds owner queue.
+   * Used to commit a bounded publication group after all file writes settle.
+   */
+  async observation_event(short_code, complete = false, force = true) {
     const filename = path.join(
       this.root,
       mesh_relative_path(short_code, this.layout),
@@ -196,13 +203,13 @@ export class MeshInventoryStore {
       !(complete && this.journal.pending.has(short_code))
     )
       return;
-    await this.journal.append({
+    return {
       type: "observe",
       short_code,
       record,
       signature: stamp,
       complete,
-    });
+    };
   }
   recover_pending() {
     return this.enqueue(async () => {

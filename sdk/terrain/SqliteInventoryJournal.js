@@ -77,11 +77,17 @@ export class SqliteInventoryJournal {
     }
   }
   async append(event) {
+    return this.append_many([event]);
+  }
+  async append_many(events) {
     if (this.failure) throw this.failure;
+    if (!events.length) return;
     this.db.exec("BEGIN IMMEDIATE");
     try {
-      this.apply(event);
-      this.meta.set("sequence", this.sequence + 1);
+      for (const event of events) {
+        this.apply(event);
+        this.meta.set("sequence", this.sequence + 1);
+      }
       this.db.exec("COMMIT");
     } catch (error) {
       this.db.exec("ROLLBACK");

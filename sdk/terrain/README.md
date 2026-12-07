@@ -259,8 +259,18 @@ or browser-controlled trust flags. Trust can propagate through configured peers.
 Missing/incompatible claims or older peers retain full numerical validation.
 Unverified/stale sender files must pass full validation/repair before any claim
 is issued. Matching retries and sender reads reuse proof after a checksum check.
-Journal records are appended and fsynced before memory is updated. Snapshot
-replacement uses a fsynced temporary file, atomic rename, and directory fsync
+Journal records are appended and fsynced before memory is updated.
+`append_many()` durably commits an ordered bounded group: one SQLite FULL/WAL
+transaction or one journal append/fsync, retaining individual sequence numbers
+and the existing event format. Receiver groups persist all write intents before
+publishing files, then commit stable observations and validation receipts together
+after all writes settle. A crash before the final commit leaves intents pending
+for normal recovery; no receipt is created from the existence of a file alone.
+`observation_event()` inspects stable bytes without publishing metadata; it is an
+owner-queue-only helper for that final group commit. Independent file fsyncs remain
+required. Capacity checks can reserve the complete group's compressed byte count.
+
+Snapshot replacement uses a fsynced temporary file, atomic rename, and directory fsync
 where the OS supports it. Snapshots publish before the journal is compacted;
 replay ignores events already covered by the snapshot. Mesh file publication
 uses the same durable replacement helper in `DurableFile.js`.

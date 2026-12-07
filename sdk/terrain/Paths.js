@@ -64,12 +64,17 @@ export async function initialize_mesh_storage({
   return { root, layout, ...expected };
 }
 
-export async function assert_mesh_capacity(root = MESH_DIRECTORY) {
+export async function assert_mesh_capacity(
+  root = MESH_DIRECTORY,
+  required_bytes = 0,
+) {
+  if (!Number.isSafeInteger(required_bytes) || required_bytes < 0)
+    throw Error("Invalid mesh capacity reservation");
   const minimum = Number(process.env.FRACTO_TILE_MIN_FREE_BYTES || 1024 ** 3);
   if (!Number.isFinite(minimum) || minimum < 0)
     throw new Error("FRACTO_TILE_MIN_FREE_BYTES must be non-negative");
   const stats = await fs.statfs(root);
-  if (stats.bavail * stats.bsize < minimum)
+  if (stats.bavail * stats.bsize - required_bytes < minimum)
     throw Object.assign(
       new Error("Insufficient free space on the tile/mesh volume"),
       { code: "MESH_CAPACITY" },

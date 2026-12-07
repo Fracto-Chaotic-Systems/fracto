@@ -18,6 +18,31 @@ const entry = (short_code) => ({
   sha256: "a".repeat(64),
 });
 
+test("a grouped SQLite journal commit rolls back every event on failure", async (t) => {
+  const f = await fixture(t),
+    journal = new SqliteInventoryJournal(f.root, identity);
+  try {
+    const sequence = journal.sequence,
+      revision = journal.inventory.revision;
+    await assert.rejects(
+      journal.append_many([
+        { type: "begin", short_code: "00" },
+        { type: "unknown", short_code: "01" },
+      ]),
+      /Invalid mesh inventory event/,
+    );
+    assert.equal(journal.sequence, sequence);
+    assert.equal(journal.inventory.revision, revision);
+    assert.equal(journal.pending.size, 0);
+    await assert.rejects(
+      journal.append({ type: "begin", short_code: "00" }),
+      /Invalid mesh inventory event/,
+    );
+  } finally {
+    journal.close();
+  }
+});
+
 test("queued read observations and reconciles cannot slip behind a paged reservation", async (t) => {
   const f = await fixture(t),
     store = await new MeshInventoryStore({

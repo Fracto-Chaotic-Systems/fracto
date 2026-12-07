@@ -122,12 +122,22 @@ export class InventoryJournal {
   }
 
   async append(event) {
+    return this.append_many([event]);
+  }
+  /** One durable barrier for a bounded set of already ordered owner events. */
+  async append_many(events) {
     if (this.failure) throw this.failure;
-    const next = { ...event, sequence: this.sequence + 1 };
+    if (!events.length) return;
+    const batch = events.map((event, i) => ({
+      ...event,
+      sequence: this.sequence + i + 1,
+    }));
     let handle;
     try {
       handle = await fs.open(this.journal_file, "a");
-      await handle.writeFile(JSON.stringify(next) + "\n");
+      await handle.writeFile(
+        batch.map((event) => JSON.stringify(event) + "\n").join(""),
+      );
       await handle.sync();
       await handle.close();
       handle = null;
@@ -137,8 +147,15 @@ export class InventoryJournal {
     } finally {
       await handle?.close().catch(() => {});
     }
-    this.apply(next);
-    this.sequence = next.sequence;
+    try {
+      for (const event of batch) {
+        this.apply(event);
+        this.sequence = event.sequence;
+      }
+    } catch (error) {
+      this.failure = error;
+      throw error;
+    }
   }
 
   async checkpoint() {

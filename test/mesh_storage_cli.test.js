@@ -52,7 +52,6 @@ const response = () => ({
   },
 });
 
-
 test("default mesh root is on the active tile volume, without import-time writes", async () =>
   with_store(async (directory) => {
     for (const mode of ["remote-cache", "local"]) {
@@ -140,6 +139,9 @@ test("initialization rejects denied writes and mesh capacity enforces the volume
       "process.env.FRACTO_TILE_MIN_FREE_BYTES=String(Number.MAX_SAFE_INTEGER)",
       "let full=false;try{await assert_mesh_capacity(root)}catch(e){full=/Insufficient free space/.test(e.message)}",
       "if(!full)throw new Error('Volume reserve was ignored')",
+      "process.env.FRACTO_TILE_MIN_FREE_BYTES='0'",
+      "let reserved=false;try{await assert_mesh_capacity(root,Number.MAX_SAFE_INTEGER)}catch(e){reserved=/Insufficient free space/.test(e.message)}",
+      "if(!reserved)throw new Error('Group byte reservation was ignored')",
     ].join(";");
     const result = spawnSync(
       process.execPath,
