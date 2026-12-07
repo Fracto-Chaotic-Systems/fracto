@@ -9,6 +9,37 @@ import { valid_source_generation, stable_json } from "./Identity.js";
 import FractoUtil from "../FractoUtil.js";
 
 const fail = (code) => Object.assign(new Error(code), { code, status: 409 });
+/** Structural and portable identity checks; no numerical tile read or rebuild. */
+export function validate_mesh_envelope(bytes, code, identity) {
+  let metadata;
+  try {
+    metadata = decode_terrain_mesh(bytes, false).metadata;
+  } catch (error) {
+    throw fail(
+      error.code === "MESH_STALE"
+        ? "mesh_profile_mismatch"
+        : "invalid_mesh_file",
+    );
+  }
+  if (
+    metadata.short_code !== code ||
+    metadata.namespace !== terrain_namespace(identity) ||
+    metadata.source_generation !== identity.source_generation
+  )
+    throw fail("mesh_source_mismatch");
+  if (
+    !/^[a-f0-9]{64}$/.test(metadata.source_sha256 || "") ||
+    !Number.isFinite(metadata.maximum_height) ||
+    (metadata.bounds !== undefined &&
+      stable_json(metadata.bounds) !==
+        stable_json(FractoUtil.bounds_from_short_code(code))) ||
+    (metadata.coordinate_system !== undefined &&
+      metadata.coordinate_system !== "tile-local-xz-0-to-1") ||
+    (metadata.runtime_height_scale !== undefined &&
+      metadata.runtime_height_scale !== "navigator_scope/25")
+  )
+    throw fail("invalid_mesh_file");
+}
 export const numerical_source_sha256 = (source) =>
   createHash("sha256").update(JSON.stringify(source)).digest("hex");
 

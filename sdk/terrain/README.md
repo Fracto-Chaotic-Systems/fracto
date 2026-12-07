@@ -224,7 +224,7 @@ abort deadline, releasing failed in-flight cache entries so later retries work.
 states, file signatures, pending publication intents, sequence and revision.
 It also retains source-validation receipts keyed by shortcode, exact compressed
 SHA-256, source/profile namespace and validator version. Receipts are local
-proof, never copied from another server. A successful one-time full numerical
+proof, never imported as inventory rows from another server. A successful one-time full numerical
 source/geometry check appends and fsyncs a `validated` event before trusting it.
 `is_validated()` checks proof against the current ready record;
 `confirm_validation()` publishes proof through the owner queue. The internal
@@ -246,8 +246,19 @@ Fresh builds send the published checksum in the worker/owner handshake; the
 owner confirms matching stored bytes and persists proof immediately. Reusing an
 older unverified file does not manufacture proof. Known-invalid inventory entries
 force reconstruction on the next selected build instead of reusing their header.
-Imported new bytes earn local proof only after full source validation and durable
-publication; matching retries and sender reads reuse proof after a checksum check.
+Imported bytes earn local proof after full validation or the authenticated
+`validated-peer-v1` path, followed by durable publication. That optional capability
+uses `PeerValidation.js`: the sender emits `{version,short_code,sha256,bytes,
+namespace,source_generation,profile}` only after checking actual file bytes against
+its durable validation receipt. The receiver matches every field (validator
+version included), checks the compressed SHA-256/length, bounded gzip format,
+attribute layout/dimensions, shortcode and portable generation/profile identity.
+It then persists its own receipt without downloading numerical tiles or rebuilding
+geometry. Claims are assertions by configured authenticated peers, not signatures
+or browser-controlled trust flags. Trust can propagate through configured peers.
+Missing/incompatible claims or older peers retain full numerical validation.
+Unverified/stale sender files must pass full validation/repair before any claim
+is issued. Matching retries and sender reads reuse proof after a checksum check.
 Journal records are appended and fsynced before memory is updated. Snapshot
 replacement uses a fsynced temporary file, atomic rename, and directory fsync
 where the OS supports it. Snapshots publish before the journal is compacted;
