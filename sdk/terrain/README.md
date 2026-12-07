@@ -210,7 +210,8 @@ remains the SDK constructor default for compatibility tests and small callers.
 Only the owning tiles service opens the persistent inventory; SQLite is local
 mesh metadata storage and does not replace the application data service's SQL engine.
 Protocol `SyncProtocol.js` supplies version 3 page/record validation and safe
-integer counts. Metadata-only previews are O(stored meshes) indexed reads with
+integer counts. Its shared batch bounds are eight records and 16 MiB compressed
+bytes; services advertise the optional `batch-v1` transfer capability. Metadata-only previews are O(stored meshes) indexed reads with
 no file access or source reconstruction. Receipts eliminate repeated numerical
 validation during transfer preparation; signatures and checksums detect file
 modifications before publication. Numerical HTTPS downloads have a two-minute

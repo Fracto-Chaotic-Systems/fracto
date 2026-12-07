@@ -2,6 +2,8 @@ import { stable_json, valid_source_generation } from "./Identity.js";
 export const MESH_SYNC_VERSION = 3;
 export const MESH_PAGE_SIZE = 1024;
 export const MESH_PAGE_BYTES = 2 * 1024 * 1024;
+export const MESH_BATCH_FILES = 8;
+export const MESH_BATCH_BYTES = 16 * 1024 * 1024;
 export const mesh_sync_error = (code, status = 409) =>
   Object.assign(Error(code), { code, status });
 export function check_mesh_identity(value) {
