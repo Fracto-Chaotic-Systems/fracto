@@ -33,7 +33,10 @@ export function normalize_model_folder(value = "") {
 // (images, video and audio with a `media` section and a player preview) or MIDI
 // (musical assets with a `midi` section, previewed by the MIDI player).
 // Characters (models/characters) are 3D models of game characters, such as the
-// persona's face and shoulders. Every branch must list the same categories: an
+// persona's face and shoulders. Expressions (models/expressions, kind
+// "expression") are facial-expression recipes with an `expression` section
+// (FractoExpressionCatalog.js), previewed on a character; their only file is an
+// optional thumbnail. Every branch must list the same categories: an
 // unlisted category fails validation and an unlisted directory reads as material.
 export const MODEL_CATEGORY_DIRECTORIES = {
   material: "ingredients",
@@ -42,6 +45,7 @@ export const MODEL_CATEGORY_DIRECTORIES = {
   media: "media",
   midi: "midi",
   character: "characters",
+  expression: "expressions",
 };
 export const CATALOG_CATEGORY_KINDS = Object.freeze({
   material: "model",
@@ -50,6 +54,7 @@ export const CATALOG_CATEGORY_KINDS = Object.freeze({
   media: "media",
   midi: "midi",
   character: "model",
+  expression: "expression",
 });
 export const catalog_category_kind = (category) =>
   CATALOG_CATEGORY_KINDS[validate_model_category(category)];

@@ -46,6 +46,16 @@ served to players (current items with content-hashed file paths).
 `media` category of the shared catalog; `FractoEnvironmentCatalog.js`'s
 `CATALOG_CATEGORY_KINDS` marks each category as 3D `model` or `media`.
 
+`FractoExpressionCatalog.js` validates the `expression` section of facial-expression
+records (category `expression`, kind "expression", stored under `models/expressions`):
+a rig convention (`arkit52`), a family (neutral, smile, emotion, viseme, blink, eyes,
+brows, mouth, other) and weights for the blendshapes it moves, by ARKit name, each
+0–1 with at most 4 decimals. An expression is a recipe applied by name to any
+character whose meshes carry ARKit morph targets; variants point at the expression
+they came from through the record's `parent_id`. `expression_influences` expands a
+recipe to all 52 influences at an intensity; `expression_signature` identifies
+equal recipes for duplicate checks.
+
 `FractoComponentPublication.js` validates a component's publication log: its publish
 decisions for play, newest first, each with release, source revision and scene hash,
 the release it replaced, time, a one-line commit-like message (1–200 characters) and
