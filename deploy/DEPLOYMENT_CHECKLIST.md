@@ -42,6 +42,10 @@ when an asset record's item is missing here or ticked while still open.
 - [ ] `fire-torch` · attribution — creator, source and license of the imported pack are unresolved.
 - [ ] `fire-torch` · scale-metadata — confirm the recorded scale (centimetres, 0.01 m/unit) against the original product.
 
+### Characters
+
+- [ ] `person` · likeness-consent — 3D scan of a real, unnamed person ("portrait of model 2.0" by 3130, CC BY 4.0); the license does not cover her likeness. Do not ship her face as the speaking persona without her consent or a model release; reference/placeholder only.
+
 ### Media (Game Play TV screens)
 
 - [ ] `screen-fractal-0495` · provenance — Confirm who made the fractal render 0495.png (likely a Fracto render) and that it may be shown publicly; record the creator and licence.
