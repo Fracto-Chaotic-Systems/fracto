@@ -892,6 +892,23 @@ the staged controller's syntax before its atomic replacement. Stopping already
 stopped managed production is a successful no-op after verifying its identity,
 so rerunning after migration failures does not introduce another stop failure.
 
+On Windows, managed `start` and `upgrade` first invoke the AI service's declared
+`prepare_managed_inference` command, including direct launcher retries. The
+launcher verifies the registered production container and passes only its retained
+engine, model, Ollama URL and gateway flag to that command over stdin. The service
+starts the deduplicated Windows Ollama controller for the standard local port and
+waits up to three minutes for engine metadata and the exact configured model to
+be available. It reports progress and distinguishes missing model, unavailable
+engine and invalid configuration failures before invoking the managed controller.
+The Docker host gateway is mapped to Windows loopback for this host check;
+custom local ports are checked without starting the standard-port engine.
+No model is selected, pulled or warmed up. Disabled automatic Ollama startup
+still permits an already running configured engine. Stop, rollback, status and
+log actions do not wait for inference. The controller's existing in-container
+connectivity and inference acceptance checks still run after preparation.
+Both root and AI-service checkouts must be updated for this command to exist;
+no host npm installation is required.
+
 When a managed start, stop, upgrade or rollback fails, the launcher automatically
 prints error lines from the operation log changed during that invocation. It
 reads at most the final 1 MiB of newly written output, prints at most eight error

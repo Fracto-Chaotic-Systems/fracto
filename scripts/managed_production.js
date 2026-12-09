@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { prepare_managed_inference } from "./managed_inference.js";
 import {
   managed_log_snapshot,
   report_managed_failure,
@@ -56,8 +57,13 @@ export function run_managed_production({
     ),
   log = console.log,
   error_log = console.error,
+  prepare_engine = () => prepare_managed_inference({ root }),
 } = {}) {
   const plan = managed_production_plan({ root, action });
+  if (["start", "upgrade"].includes(action)) {
+    const code = prepare_engine();
+    if (code !== 0) return code;
+  }
   if (action === "stop" && !inspect_current().State.Running) {
     log(
       "Managed production is already stopped; all containers and volumes retained.",

@@ -137,6 +137,7 @@ test("managed launch uses the installed controller with a non-shell process", (t
   let called;
   assert.equal(
     run_managed_production({
+      prepare_engine: () => 0,
       root,
       action: "upgrade",
       run: (...args) => {
@@ -153,6 +154,7 @@ test("managed launch uses the installed controller with a non-shell process", (t
   assert.equal(called[2].windowsHide, true);
   assert.equal(
     run_managed_production({
+      prepare_engine: () => 0,
       root,
       action: "is-running",
       run: () => ({ status: 1 }),
@@ -162,6 +164,7 @@ test("managed launch uses the installed controller with a non-shell process", (t
   assert.throws(
     () =>
       run_managed_production({
+        prepare_engine: () => 0,
         root,
         action: "is-running",
         run: () => ({ error: new Error("unavailable") }),
@@ -174,6 +177,7 @@ test("managed launch uses the installed controller with a non-shell process", (t
   );
   assert.equal(
     run_managed_production({
+      prepare_engine: () => 0,
       root,
       action: "stop",
       inspect_current: () => ({ State: { Running: false } }),
@@ -187,6 +191,7 @@ test("managed launch uses the installed controller with a non-shell process", (t
   let checks = 0;
   assert.equal(
     run_managed_production({
+      prepare_engine: () => 0,
       root,
       action: "stop",
       inspect_current: () => ({ State: { Running: ++checks === 1 } }),
@@ -197,6 +202,7 @@ test("managed launch uses the installed controller with a non-shell process", (t
   );
   assert.equal(
     run_managed_production({
+      prepare_engine: () => 0,
       root,
       action: "stop",
       inspect_current: () => ({ State: { Running: true } }),
@@ -238,6 +244,7 @@ test("failed managed upgrade reports buried Docker errors without dumping protec
   operation("old", "Error response from daemon: obsolete error\n");
   const output = [];
   const code = run_managed_production({
+    prepare_engine: () => 0,
     root,
     action: "upgrade",
     run: () => {
@@ -274,6 +281,7 @@ test("failure reporting reads only new bytes when an operation log is appended",
   const output = [];
   assert.equal(
     run_managed_production({
+      prepare_engine: () => 0,
       root,
       action: "start",
       run: () => {
@@ -293,6 +301,7 @@ test("managed log reporting is bounded and does not claim success when no error 
   const output = [];
   assert.equal(
     run_managed_production({
+      prepare_engine: () => 0,
       root,
       action: "rollback",
       run: () => {
@@ -318,6 +327,7 @@ test("successful managed operations and is-running false never report log errors
   ]) {
     assert.equal(
       run_managed_production({
+        prepare_engine: () => 0,
         root,
         action,
         run: () => {
@@ -337,6 +347,7 @@ test("missing diagnostics and unchanged old logs preserve the managed failure st
   const output = [];
   const run = () =>
     run_managed_production({
+      prepare_engine: () => 0,
       root,
       action: "upgrade",
       run: () => ({ status: 9 }),
@@ -376,7 +387,7 @@ test("real controller failure keeps live progress and appends error details on s
       "-e",
       `
     import { run_managed_production } from ${JSON.stringify(module)};
-    process.exitCode = run_managed_production({root: ${JSON.stringify(root)}, action: 'upgrade'});
+    process.exitCode = run_managed_production({ prepare_engine: () => 0,root: ${JSON.stringify(root)}, action: 'upgrade'});
   `,
     ],
     { encoding: "utf8", windowsHide: true, timeout: 10000 },
@@ -395,6 +406,7 @@ test("managed failure reporting prints at most eight bounded error lines", (t) =
   const { root, operation } = managed_failure_fixture(t);
   const output = [];
   run_managed_production({
+    prepare_engine: () => 0,
     root,
     action: "upgrade",
     run: () => {
