@@ -26,6 +26,11 @@ when an asset record's item is missing here or ticked while still open.
 
 ## Assets
 
+- [ ] **Final game publication only:** asset provenance is complete. In
+  `servers/fracto-asset-server`, `node scripts/provenance_report.js --final` must
+  pass: every third-party asset and part has its creator, licence and source, and
+  every Fracto creation has its licence decided (`docs/decisions/0012-asset-provenance-policy.md`).
+  Gaps do not block lab work or earlier deployments.
 - [x] `stone-pillar` · authentic-texture — done 2026-11-28: ambientCG Granite003A (CC0).
 - [x] `stone-lintel` · authentic-texture — done 2026-11-28: ambientCG Granite003A (CC0).
 - [ ] `stone-pillar` · texture-source — confirm Granite003A's ambientCG page and CC0 license; record source_url.
@@ -33,11 +38,11 @@ when an asset record's item is missing here or ticked while still open.
 - [ ] `stone-wall-block-large` · authentic-texture — generated placeholder stone texture; replace with an authentic, attributed texture.
 - [ ] `stone-wall-block-medium` · authentic-texture — as above.
 - [ ] `stone-wall-block-small` · authentic-texture — as above.
-- [ ] `stone-pillar` · license-decision — decide and record the license for the original generated stone geometry.
-- [ ] `stone-lintel` · license-decision — as above.
-- [ ] `stone-wall-block-large` · license-decision — as above.
-- [ ] `stone-wall-block-medium` · license-decision — as above.
-- [ ] `stone-wall-block-small` · license-decision — as above.
+- [x] `stone-pillar` · license-decision — done 2026-12-09: Fracto creations are CC BY 4.0 (ADR-0012).
+- [x] `stone-lintel` · license-decision — done 2026-12-09: Fracto creations are CC BY 4.0 (ADR-0012).
+- [x] `stone-wall-block-large` · license-decision — done 2026-12-09: Fracto creations are CC BY 4.0 (ADR-0012).
+- [x] `stone-wall-block-medium` · license-decision — done 2026-12-09: Fracto creations are CC BY 4.0 (ADR-0012).
+- [x] `stone-wall-block-small` · license-decision — done 2026-12-09: Fracto creations are CC BY 4.0 (ADR-0012).
 - [ ] `ground-079s` · texture-source — confirm Ground079S's ambientCG page and CC0 license; record source_url.
 - [ ] `fire-torch` · attribution — creator, source and license of the imported pack are unresolved.
 - [ ] `fire-torch` · scale-metadata — confirm the recorded scale (centimetres, 0.01 m/unit) against the original product.

@@ -230,6 +230,35 @@ in the README for that feature or service.
   because access is protected. Do not add further personal-data transmission
   while extending that API.
 
+## Asset provenance
+
+- Prefer original assets. Purchased or open-source assets are acceptable.
+- Every asset obtained from a third party must record its actual creator
+  information in `asset.json` attribution: creator, source, licence and the
+  licence's conditions. An asset whose creator cannot be established is not
+  used (the `person` scan was abandoned for this reason).
+- An asset created from scratch for Fracto is registered automatically as a
+  Fracto original creation, not left `unresolved`. Most assets mix sources (work
+  often starts from a basic third-party object that Fracto then alters): record them as
+  `mixed`, listing each third-party part with its own creator and licence. Fracto
+  pipelines declare this in a `fracto-provenance.json` next to the exported
+  model; the import dialog's "Fracto original" option covers assets made
+  entirely from scratch (asset server `environment/README.md`, "Asset provenance").
+- Missing provenance details never block imports or lab work. They are reported
+  by the asset server's `scripts/provenance_report.js` and must be resolved
+  before the game's final publication (`--final`, deployment checklist).
+- Agents editing an asset whose origin is not clear from its name or record ask
+  the user for a hint about its origin and record the answer
+  (`scripts/apply_provenance.js` or the catalog details), so assets do not have
+  to be replaced later for lack of provenance.
+- Fracto creations are licensed CC BY 4.0 (attribution required), with a
+  credit line in the Title, Author, Source, Licence form that names third-party
+  parts and notes the modification. Avoid third-party parts under NonCommercial,
+  NoDerivatives or ShareAlike terms (the report flags them). `CREDITS.md` in the
+  asset server is generated from the records; the Fracto name and logos are not
+  CC-licensed.
+- Background: `docs/decisions/0012-asset-provenance-policy.md`.
+
 ## Data, logging, and operations
 
 - Treat the cloud tile source and database migration history as authoritative;

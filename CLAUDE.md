@@ -10,6 +10,7 @@ check). It is distributed to other machines outside git.
 @memory/STATUS.md
 @memory/BACKLOG.md
 @memory/THREADS.md
+@docs/decisions/INDEX.md
 
 ## What this is
 
@@ -70,7 +71,8 @@ Work is split across several chats ("threads"). They share context only
 through these files, so anything not written here is invisible to the others.
 
 **Start of a chat:** read `memory/STATUS.md`, `memory/BACKLOG.md`,
-`memory/THREADS.md` and the latest entries of `memory/LOG.md`. Find this
+`memory/THREADS.md`, `docs/decisions/INDEX.md` and the latest entries of
+`memory/LOG.md`. Find this
 chat's thread row, or add one with its scope. Check cross-thread requests
 addressed to this thread.
 
@@ -80,6 +82,10 @@ addressed to this thread.
 2. Update this thread's row in `memory/THREADS.md`.
 3. Update `memory/STATUS.md` / `memory/BACKLOG.md` if an area's state changed.
 4. Put durable rules in `PROJECT_GUIDELINES.md`, not here.
+5. When the user makes a significant decision, add a record in `docs/decisions/`
+   (or supersede an old one) following its README, update `INDEX.md`, and link it
+   from the LOG entry. Before changing an area, read the records `INDEX.md` lists for it;
+   if a task conflicts with one, raise it with the user instead of working around it.
 
 Edit only your own rows and entries. Keep STATUS, BACKLOG and THREADS short,
 because they're read every session. History belongs in LOG.
