@@ -892,6 +892,16 @@ the staged controller's syntax before its atomic replacement. Stopping already
 stopped managed production is a successful no-op after verifying its identity,
 so rerunning after migration failures does not introduce another stop failure.
 
+When a managed start, stop, upgrade or rollback fails, the launcher automatically
+prints error lines from the operation log changed during that invocation. It
+reads at most the final 1 MiB of newly written output, prints at most eight error
+lines, and redacts common credential patterns. This can expose the Docker daemon
+or inference error even when later service logs bury it. It never dumps commands,
+environment blocks or a raw log tail. The protected log path is printed for full
+diagnostics; if no recognizable error is found, the launcher says so. Successful
+operations and the normal `is-running` false result stay quiet, and reporting
+does not change the controller's exit status or production resources.
+
 Next cold boot runs `node scripts/build_windows_image.js prod` (or `dev`),
 optionally `docker compose run --rm index-refresh`, then checks exclusivity and
 stops the selected application stack (via the controller for managed production).

@@ -2,6 +2,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import {
+  managed_log_snapshot,
+  report_managed_failure,
+} from "./managed_failure_report.js";
+import {
   assert_registered_container,
   managed_docker,
 } from "./managed_recovery.js";
@@ -51,6 +55,7 @@ export function run_managed_production({
       managed_docker(root),
     ),
   log = console.log,
+  error_log = console.error,
 } = {}) {
   const plan = managed_production_plan({ root, action });
   if (action === "stop" && !inspect_current().State.Running) {
@@ -59,6 +64,7 @@ export function run_managed_production({
     );
     return 0;
   }
+  const before = managed_log_snapshot(root, action);
   const result = run(process.execPath, plan.args, plan.options);
   if (result.error) throw result.error;
   if (
@@ -67,7 +73,9 @@ export function run_managed_production({
     !inspect_current().State.Running
   )
     return 0;
-  return result.status ?? 1;
+  const code = result.status ?? 1;
+  if (code !== 0) report_managed_failure(root, before, error_log);
+  return code;
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   try {
