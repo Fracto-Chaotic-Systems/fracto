@@ -1,6 +1,6 @@
 # ADR-0008: Shared asset code stays on `main`; feature branches only where needed
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0013 (2026-12-09)
 - **Date:** 2026-12-06
 - **Decided by:** user
 - **Affects:** asset server, SDK catalog types (root), `persona` branches in ai-server and ui

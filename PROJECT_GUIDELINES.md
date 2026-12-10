@@ -281,10 +281,17 @@ in the README for that feature or service.
 - If existing authorization does not cover committing and pushing the complete
   release scope, present that scope and ask the user for permission before doing
   so. Resolve release scope with the user instead of silently excluding work.
+- All repositories stay on `main`; feature branches are not used (ADR-0013),
+  even while several development efforts run at the same time. Each effort keeps
+  track of the files it changes (its thread row in `memory/THREADS.md` and its
+  LOG entries) and commits only those files, by explicit path.
+- Before changing a file, check whether another effort has changed it and not yet
+  committed it (`git status`, `git diff`, THREADS rows). If one file is being
+  changed for two different features, tell the user before continuing.
 - If committing and releasing everything is impractical or undesirable, explain
-  the exception and check with the user before creating a branch or separating
-  ongoing development from the release. Once approved, put ongoing development
-  on the agreed branch so production can follow an orderly `main` release.
+  the exception and check with the user. Without branches, unfinished work that
+  must not reach production has to be kept out of the release some other way
+  (for example left uncommitted, or hidden behind a setting); agree that with the user.
 - Avoid destructive operations by default. Schema changes and initial database
   snapshots use versioned, idempotent migrations; routine editorial record edits
   use the data service registered request API with validated keys/fields and

@@ -1,6 +1,6 @@
 # ADR-0007: Release all outstanding code through `main`
 
-- **Status:** Accepted
+- **Status:** Accepted; branch exception superseded by ADR-0013 (2026-12-09)
 - **Date:** 2026-12-01
 - **Decided by:** user
 - **Affects:** all seven repositories; deployment
