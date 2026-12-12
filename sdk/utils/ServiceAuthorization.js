@@ -60,6 +60,8 @@ export const require_enabled_user_if_configured = async (req, res, next) => {
       res.status(403).json({ error: "Enabled account required" });
       return;
     }
+    res.locals ??= {};
+    res.locals.enabledUser = session.user;
     return next();
   } catch (error) {
     const failure_type = error?.cause?.code || error?.name || "unknown error";

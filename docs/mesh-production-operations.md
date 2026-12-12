@@ -1,0 +1,86 @@
+# Mesh recovery and distributed production
+
+## Divide production between two lab servers
+
+Install the updated admin, tiles, SDK and UI code on both servers. Each needs its own persistent SQLite mesh inventory, an internal service token and a trusted mesh sync connection to the other server. Only grant peer credentials to servers you trust to coordinate assignments. The admin form requires a signed-in administrator even in read-only lab mode.
+
+1. Pause discovery and let running jobs and sync finish on both servers. A paused job still counts as active.
+2. In Admin → Servers on A, select B. Under **Mesh production by tile level**, enter **12** for A and **13** for B. Check the displayed URLs and select **Save both assignments**.
+3. Confirm both lists. Check Mesh Transforms on each server and make sure manager targets include its assigned levels. Resume discovery. For four concurrent browsers per server, set FRACTO_MESH_BROWSER_LIMIT to 4 on each and use four distinct approved accounts on each. Production enablement, authentication and rollout prefix restrictions still apply.
+
+Before the first assignment, both servers are unrestricted. A saved list accepts comma-separated levels 2 through 34. Blank pauses that server. Unlisted levels stay idle. Coverage, reads, legacy maintenance and mesh sync remain independent. Production checks the assignment on manual submissions, discovery and claims. A level split prevents cross-server duplication but does not balance the number of tiles.
+
+Both servers suspend old assignments before granting new ones. If a save is interrupted, reload both lists, check the intended division and save again. Pending assignments survive restart and cannot issue jobs. The pair is bound to the two inventory identities. Preserve both databases and recheck the division before resuming after a restore or rebuild.
+
+## Rollout status
+
+The implementation spans the root SDK and the separate servers/fracto-tiles-server repository. Deploy them together. The default configuration keeps the existing server queue. The development volume was inventoried without publishing changes. A pilot recovered 12 copied legacy files, reopened SQLite, skipped the completed files and restored their exact original digests. This does not certify the other meshes.
+
+Set FRACTO_MESH_PRODUCTION=true on the tiles service to register recovery and replace region scheduling. Keep a single owner of the SQLite inventory and mesh directory. The flag also resumes a persisted running job at startup. To take browser claims, configure FRACTO_AUTH_REQUIRED=true, FRACTO_UI_ORIGIN and a comma-separated FRACTO_MESH_OPERATOR_IDS list of enabled user IDs. An unauthenticated development instance and an empty list deny all browser claims. Never put the internal token in the browser. The generator UI is a later phase.
+
+## Recovery procedure
+
+Run the scripts in the tiles environment with a private writable directory for reports, outside the mesh store. The audit and plan commands can run before enabling production. Use a fresh snapshot for a new campaign. Store the snapshot, reports and restorable volume backup together. Check the source generation and provenance, available space, live counts and absence of outstanding writes before applying.
+
+    node scripts/audit_mesh_inventory.mjs > audit.json
+    node scripts/recover_mesh_inventory.mjs audit.json plan candidates.ndjson 200000
+    node scripts/recover_mesh_inventory.mjs audit.json inspect assessment.ndjson 12
+    node scripts/recover_mesh_inventory.mjs audit.json apply published.ndjson 12
+
+Plan only reads the audit. Inspect uses the service token and writes classification records to SQLite. The service can fetch uncached numerical sources through the configured tile cache. It does not replace mesh files during inspection. The runner processes local candidates first. It sends bounded groups to the owner, checkpoints each response and stops on HTTP failure. The last argument caps additional items for this invocation. Repeat the same command with the same output journal to advance. Never run apply beyond the inspected prefix. Use a separate assessment journal to revisit unavailable sources. Compare the returned level totals with the snapshot. Keep output files private and use a single runner per journal.
+
+Apply repeats the numerical check and compares the original digest, source digest and active identity. It preserves each original with a verified hard link, writes a pending intent, replaces the file atomically, reads it back through inventory observation and records validation. Interrupted batches can be repeated. Held and regeneration decisions remain untouched by apply. A confirmed mismatch is eligible for a region job only while its original and source digests still match. Default generation is never inferred from a stale file.
+
+For rollback use the same baseline and limit the prefix to the applied scope.
+
+    node scripts/recover_mesh_inventory.mjs audit.json rollback restored.ndjson 12
+
+The owner checks the published digest and retained original before restoration. Changed files stop the batch. Originals and replacement backups remain on disk. After each stage audit again and compare ready counts, held codes, pending intents and unchanged checksums. Run scripts/pilot_mesh_recovery.mjs with 1 to 32 shortcode arguments to exercise the path on temporary copies of cached sources and meshes.
+
+## Region work contract
+
+POST /mesh-transforms/jobs with the existing selection. One distributed region runs at a time. Concurrent parents receive 409. Standalone bailiwick jobs use the old queue with a legacy guard while production is enabled. GET /terrain-cache/jobs/:id reports progress including held items. POST /terrain-cache/jobs/:id/cancel prevents further publication after cancellation returns.
+
+| Method and path | Result |
+|---|---|
+| POST /mesh-work/claim | Job ID, attempt token, metadata, profile, source digest, expiry and source URL. Back off on 204 or 429. |
+| GET /mesh-work/:token/source | Numerical JSON for this attempt. |
+| POST /mesh-work/:token/renew | New expiry. Renew about every 20 seconds. |
+| POST /mesh-work/:token/release | Return an unfinished tile. |
+| PUT /mesh-work/:token/result | Send the gzip file as application/octet-stream without HTTP content encoding. Retry identical bytes after a lost response. |
+
+Use credentialed requests against the tiles origin. Send the claimed metadata and numerical tile to BrowserMesh.worker.js. Compare the returned source digest with the claim before uploading. A 409 means the attempt or payload conflicts. A 422 means validation failed. Acknowledge completion only after the service returns the stored digest. Each principal gets one lease, with eight concurrent leases total. Leases expire after 60 seconds with a ten-minute maximum. The local worker joins after 15 seconds and handles tiles after two unsuccessful browser attempts. Three failed attempts including local work exhaust a tile. The last 50 parent records retain completion receipts.
+
+SQLite persists the selection, tile order, outcomes and commit intents. On restart leases are invalidated, published digests are reconciled and unfinished work is available again. The server reconstructs the canonical uncompressed payload for every browser result in a worker thread. This retains numerical validation costs and avoids server gzip encoding for valid uploads. Measure throughput before enabling broader use. For rollback, drain or cancel active jobs, disable the flag and restart the service. The original queue does not enforce the recovery manifest, so avoid legacy regions when operating with the flag off.
+
+
+## Phase 4 operator controls
+
+Open Tiles → Mesh Transforms. The production panel stays available while you navigate the map. Select a positive can-do count and use the existing operator controls to submit a region. A second authorized browser can join the current job directly with Start generator. Each concurrently participating browser needs a distinct allowed account because Phase 3 limits each account to one lease.
+
+- **Pause job** suspends new assignments for the entire region, including server fallback. Already leased tiles can finish. The pause survives service restart. Resume job allows new claims. Cancel job stops the region and preserves committed files.
+- **Pause after tile** finishes this browser's current request, then stops claiming. Resume continues the same tab's counters. **Stop generator** aborts the local operation and requests release of the current lease. A publication already accepted by the service may finish. Closing the page also stops participation. Manager mode is for monitoring and job controls.
+- **Last saved mesh** loads the existing paired source and terrain preview on demand. The browser verifies the profile and numerical source digest before upload and only counts acknowledged uploads.
+- **Legacy recovery** is read-only. Stale counts come from the current inventory. Decision counts come from the recovery journal for the current namespace, cached for up to 15 seconds. They describe assessments and are not additional inventory totals.
+
+GET /mesh-production returns the live inventory totals, feature and permission flags, current region metrics and recovery summary. Working browsers counts active non-local leases, excluding idle tabs. Job throughput averages created meshes over wall time since the job started, including pauses. Per-browser throughput is calculated at each successful upload over cumulative active time for the mounted tab. POST /mesh-work/jobs/:id/pause, /resume and /cancel use the worker account allowlist. The existing operator selection and local queue remain usable when distributed production is disabled.
+
+Verification used a headless Chrome session with a test identity, an isolated inventory and a cached copy of tile 010. It exercised pause, resume, claim, download, generation, upload and receipt confirmation. The live collection and deployment flags were unchanged.
+
+## Operator, Automation and Manager
+
+The selector on Tiles → Mesh Transforms controls the purpose of the coverage table. The map stays visible in every mode. Switching modes stops participation in this tab. A distributed job continues on the server. Existing local-only manual jobs retain the original stop-on-mode-change behavior.
+
+- **Operator** selects a positive Can Do count to start a manual region transform. Start generator can contribute to an existing job. It never initiates discovery.
+- **Automation** uses Start automation to opt in. It services the current job first. When idle, POST /mesh-work/automate scans indexed candidates in priority order and submits a batch of up to 64 eligible tiles at one level. Each claim advances at most 2,048 scan entries. A completed pass waits one minute before scanning again. Stopping this tab leaves already submitted work available to other clients and local fallback.
+- **Manager** uses Can Do to capture the displayed view and level, or selects the current navigator view or entire index. Set the inclusive level range, choose first or last priority and select Queue target. Move or remove targets to control future batches. Pause discovery prevents new automatic jobs while manual and already active work can continue. Pause job stops assignment within the current job. Cancelling an automatic batch or a failed automatic batch pauses discovery to prevent immediate resubmission.
+
+The initial target covers the entire index at levels 2 through 34. The first custom target replaces that default. Removing all targets leaves discovery empty. Each target is scanned in ascending level order. Targets are recurring and scoped to the mesh namespace. Queue changes use revision checks and share the authenticated worker allowlist. Manager is a UI mode, not a separate account role. POST /mesh-work/targets accepts add, remove, up, down, pause and resume. GET /mesh-production includes queue state. An idle service never starts discovery on its own.
+
+The Chrome integration check used the operator, manager and automation views with an isolated test identity and database. It added a level-3 target, discovered tile 010 without a manual region job and verified the uploaded result. The live configuration remains disabled.
+
+## Phase 5 rollout controls
+
+The [isolated canary report](mesh-production-phase5.md) records the release decision. Live activation remains off. Both Compose configurations pass through the production flag, operator allowlist, browser limit and optional prefix. The deployment entry point defaults to one browser lease. FRACTO_MESH_BROWSER_LIMIT accepts integers from 0 to 8. Zero prevents browser assignments. FRACTO_MESH_BROWSER_PREFIX accepts a canonical 2–34 digit base-four prefix. Quote it to preserve leading zeroes. An empty prefix allows all regions. With a prefix, automation can join existing jobs but cannot discover new batches. A manually submitted region can contain other codes. Only local workers can claim those codes.
+
+POST /internal/mesh-production/drain using the private service authorization mechanism to stop browser claims in the current process. It fences late browser submissions, waits for any publication already inside the inventory owner, requeues remaining browser leases and makes local fallback immediately eligible. Job pauses still apply. A restart reloads configuration, so set the deployment limit to zero before restart to retain local-only service. Do not disable the entire scheduler mid-job. Let the inventory settle and verify the manifest first.

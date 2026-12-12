@@ -2,7 +2,7 @@ import { decode_terrain_bytes } from "./Decode.js";
 import { mesh_source_identity, stable_json } from "./Identity.js";
 import fs from "node:fs/promises";
 import path from "node:path";
-import os from "node:os";
+import { pack_terrain_mesh } from "./Pack.js";
 import { createHash } from "node:crypto";
 import { durable_replace } from "./DurableFile.js";
 import { gzipSync, gunzipSync } from "node:zlib";
@@ -15,16 +15,7 @@ import {
   assert_mesh_capacity,
 } from "./Paths.js";
 
-const MAGIC = "FTMESH01";
-const TYPES = {
-  positions: Float32Array,
-  uvs: Float32Array,
-  indices: Uint32Array,
-  patterns: Int32Array,
-  iterations: Float64Array,
-};
 const hash = (value) => createHash("sha256").update(value).digest("hex");
-const align = (length) => Math.ceil(length / 8) * 8;
 export const terrain_namespace = (source_identity) =>
   hash(
     stable_json({
@@ -34,46 +25,7 @@ export const terrain_namespace = (source_identity) =>
   ).slice(0, 32);
 
 export function encode_terrain_mesh(mesh, metadata) {
-  if (os.endianness() !== "LE")
-    throw new Error("Terrain binary encoding requires a little-endian host");
-  let byte_length = 0;
-  const attributes = {};
-  for (const [name, Type] of Object.entries(TYPES)) {
-    const array = mesh[name];
-    if (!(array instanceof Type))
-      throw new Error(`Invalid mesh attribute: ${name}`);
-    attributes[name] = {
-      offset: byte_length,
-      length: array.length,
-      bytes: array.byteLength,
-    };
-    byte_length = align(byte_length + array.byteLength);
-  }
-  const header = Buffer.from(
-    stable_json({
-      ...metadata,
-      magic: MAGIC,
-      profile: TERRAIN_MESH_PROFILE,
-      vertex_count: mesh.vertex_count,
-      triangle_count: mesh.triangle_count,
-      maximum_height: mesh.maximum_height,
-      source_sha256: mesh.source_sha256,
-      byte_length,
-      attributes,
-    }),
-  );
-  const payload_offset = 16 + align(header.length);
-  const raw = Buffer.alloc(payload_offset + byte_length);
-  raw.write(MAGIC);
-  raw.writeUInt32LE(header.length, 8);
-  header.copy(raw, 16);
-  for (const name of Object.keys(TYPES)) {
-    const array = mesh[name];
-    Buffer.from(array.buffer, array.byteOffset, array.byteLength).copy(
-      raw,
-      payload_offset + attributes[name].offset,
-    );
-  }
+  const raw = pack_terrain_mesh(mesh, metadata);
   return { compressed: gzipSync(raw, { level: 6 }), raw_bytes: raw.length };
 }
 
@@ -182,6 +134,29 @@ export async function cache_terrain_plan({
       mesh_ready: completed.at(-1)?.short_code === short_code,
     });
   }
+  return write_terrain_manifest({
+    plan,
+    cache_root,
+    mesh_layout,
+    source_identity,
+    completed,
+    failed_tiles,
+    created,
+    reused,
+  });
+}
+
+export async function write_terrain_manifest({
+  plan,
+  cache_root,
+  mesh_layout,
+  source_identity,
+  completed,
+  failed_tiles,
+  created,
+  reused,
+}) {
+  const namespace = terrain_namespace(source_identity);
   const status =
     completed.length === 0
       ? "failed"
@@ -190,7 +165,7 @@ export async function cache_terrain_plan({
         : "completed";
   const manifest_name =
     plan.kind === "region"
-      ? `region-level-${plan.level}`
+      ? `region-level-${plan.level}${plan.batch_id ? "-" + hash(plan.batch_id).slice(0, 16) : ""}`
       : `free-bailiwick-${plan.bailiwick_id}`;
   const manifest_relative = `manifests/${namespace}/${manifest_name}-${hash(JSON.stringify(plan.region)).slice(0, 16)}.json`;
   const manifest = {
