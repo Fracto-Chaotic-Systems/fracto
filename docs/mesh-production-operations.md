@@ -2,7 +2,9 @@
 
 ## Divide production between two lab servers
 
-Install the updated admin, tiles, SDK and UI code on both servers. Each needs its own persistent SQLite mesh inventory, an internal service token and a trusted mesh sync connection to the other server. Only grant peer credentials to servers you trust to coordinate assignments. The admin form requires a signed-in administrator even in read-only lab mode.
+Install the updated admin, tiles, SDK and UI code on both servers. Each needs its own persistent SQLite mesh inventory, an internal service token and a trusted mesh sync connection to the other server. Only grant peer credentials to servers you trust to coordinate assignments.
+
+Level assignments use the same authorization as mesh sync. In an isolated lab with `FRACTO_ADMIN_SYNC_LAB_BYPASS=true`, `FRACTO_AUTH_MODE=none` and `FRACTO_AUTH_REQUIRED=false`, open the configured `FRACTO_UI_ORIGIN` to read and save assignments without signing in. Otherwise a signed-in administrator is required. The read-only bypass alone does not grant access. Peer tokens are still required between servers.
 
 1. Pause discovery and let running jobs and sync finish on both servers. A paused job still counts as active.
 2. In Admin → Servers on A, select B. Under **Mesh production by tile level**, enter **12** for A and **13** for B. Check the displayed URLs and select **Save both assignments**.
