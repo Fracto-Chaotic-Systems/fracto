@@ -1,5 +1,14 @@
 # SDK orbital calculation helpers
 
+`FractoSeedSurveyConfirmation.js` provides closure and cyclic-sum confidence
+checks plus `orbital_cycle_multiplier(points)`. The multiplier is the complex
+product of derivatives `∏(2z)` for `z -> z² + c`, evaluated once around distinct
+cycle points after repeated traversals are removed. It returns full numeric
+`re`, `im`, `magnitude`, and `stability` (`attracting`, `repelling`, or
+`near_neutral` within 1e-7 of unit magnitude). Invalid or overflowing calculations
+return null. This measures the refined cycle's dynamical stability independently
+of the original seed and the cyclic-sum confidence score.
+
 This folder contains the numerical building blocks used by the public
 `FractoCardinality` and `FractoOrbitalPoints` interfaces. These helpers are
 kept separate so sampling, candidate scoring, and Newton refinement can be
@@ -56,8 +65,7 @@ explicit seed is provided.
 The complete focal-independent catalog can now be extended in MySQL using
 `scripts/build_database_orbital_catalog.js`. Migration 017 adds denominator
 metadata and canonical family representatives, including families with large
-numerators. The database build covers every odd denominator through
-524287. Increasing the requested bound resumes from committed entries.
+numerators. The database build covers every odd denominator through 524287. Increasing the requested bound resumes from committed entries.
 
 `data/denominator-catalog-small-numerators.json` is a separate database-derived
 SDK projection with `version: "fracto-denominator-catalog-v2"` and
@@ -79,7 +87,7 @@ denominator 524287 contains 16308 families after both filters are applied.
 Database storage and export perform no numerical landing investigations.
 
 Exact angle period 13 first occurs at denominator 8191, period 16 at 257, and
-period 17 at 131071. Candidate *orbital* periods divide angle periods; candidates
+period 17 at 131071. Candidate _orbital_ periods divide angle periods; candidates
 13, 16 and 17 already occur at denominators 53, 97 and 103 respectively. Neither
 catalog membership nor a divisor candidate establishes an orbital's landing or
 existence for a particular focal point.

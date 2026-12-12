@@ -28,6 +28,32 @@ export const orbital_confirmation = (points, magnitude) => {
 /** Absolute Euclidean tolerance for each transition, including last-to-first. */
 export const ORBIT_CLOSURE_TOLERANCE = 1e-7;
 
+/** Numerical band around unit magnitude; not proof of exact neutrality. */
+export const CYCLE_MULTIPLIER_UNIT_TOLERANCE = 1e-7;
+
+/** Product of derivatives over one traversal of the distinct cycle points. */
+export const orbital_cycle_multiplier = (points) => {
+  if (!points?.length) return null;
+  let re = 1;
+  let im = 0;
+  for (const point of points) {
+    if (!Number.isFinite(point?.x) || !Number.isFinite(point?.y)) return null;
+    const next_re = 2 * (re * point.x - im * point.y);
+    im = 2 * (re * point.y + im * point.x);
+    re = next_re;
+    if (!Number.isFinite(re) || !Number.isFinite(im)) return null;
+  }
+  const magnitude = Math.hypot(re, im);
+  if (!Number.isFinite(magnitude)) return null;
+  const stability =
+    Math.abs(magnitude - 1) <= CYCLE_MULTIPLIER_UNIT_TOLERANCE
+      ? "near_neutral"
+      : magnitude < 1
+        ? "attracting"
+        : "repelling";
+  return { re, im, magnitude, stability };
+};
+
 export const orbital_closure_error = (points, parameter) => {
   if (
     !points.length ||
