@@ -2,17 +2,17 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
-import { build_browser_mesh } from "../sdk/terrain/BrowserMesh.js";
-import { decode_terrain_gzip } from "../sdk/terrain/Decode.js";
-import { build_terrain_tile } from "../sdk/terrain/Mesh.js";
+import { build_browser_mesh } from "@fracto/sdk/terrain/BrowserMesh.js";
+import { decode_terrain_gzip } from "@fracto/sdk/terrain/Decode.js";
+import { build_terrain_tile } from "@fracto/sdk/terrain/Mesh.js";
 import {
   encode_terrain_mesh,
   terrain_namespace,
-} from "../sdk/terrain/Cache.js";
+} from "@fracto/sdk/terrain/Cache.js";
 import {
   validate_mesh_source,
   validate_mesh_envelope,
-} from "../sdk/terrain/Validation.js";
+} from "@fracto/sdk/terrain/Validation.js";
 
 const sparse = Array.from({ length: 256 }, (_, x) =>
   Array.from({ length: 256 }, (_, y) =>

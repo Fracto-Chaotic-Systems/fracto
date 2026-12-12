@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
-import { internal_service_headers } from "../sdk/utils/ServiceAuthorization.js";
+import { internal_service_headers } from "@fracto/sdk/utils/ServiceAuthorization.js";
 
 // Run inside the tiles deployment. Input is the read-only audit JSON.
 // Each output journal belongs to a single inventory snapshot and action.

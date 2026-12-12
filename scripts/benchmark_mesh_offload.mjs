@@ -1,6 +1,6 @@
 import {gzipSync} from "node:zlib";
-import {build_terrain_tile} from "../sdk/terrain/Mesh.js";
-import {encode_terrain_mesh} from "../sdk/terrain/Cache.js";
+import {build_terrain_tile} from "@fracto/sdk/terrain/Mesh.js";
+import {encode_terrain_mesh} from "@fracto/sdk/terrain/Cache.js";
 
 for (const kind of ["flat", "gradient", "noisy"]) {
   let seed = 42;

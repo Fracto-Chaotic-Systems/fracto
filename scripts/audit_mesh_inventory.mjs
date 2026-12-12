@@ -3,16 +3,16 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
-import { MESH_DIRECTORY, mesh_relative_path } from "../sdk/terrain/Paths.js";
+import { MESH_DIRECTORY, mesh_relative_path } from "@fracto/sdk/terrain/Paths.js";
 import {
   decode_terrain_mesh,
   terrain_namespace,
-} from "../sdk/terrain/Cache.js";
+} from "@fracto/sdk/terrain/Cache.js";
 import {
   validate_mesh_envelope,
   validate_mesh_source,
-} from "../sdk/terrain/Validation.js";
-import { MESH_VALIDATION_VERSION } from "../sdk/terrain/InventoryJournal.js";
+} from "@fracto/sdk/terrain/Validation.js";
+import { MESH_VALIDATION_VERSION } from "@fracto/sdk/terrain/InventoryJournal.js";
 
 // stdout is the complete JSON snapshot. Never start the writable inventory owner.
 const root = process.argv[2] || MESH_DIRECTORY;
