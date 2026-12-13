@@ -2,7 +2,11 @@ import { build_terrain_geometry } from "./Geometry.js";
 import { pack_terrain_mesh } from "./Pack.js";
 
 /** Run in a secure-context module worker. The caller supplies the job metadata. */
-export async function build_browser_mesh(tile, metadata) {
+export async function build_browser_mesh(
+  tile,
+  metadata,
+  { preview = false } = {},
+) {
   const geometry = build_terrain_geometry(tile);
   const digest = await crypto.subtle.digest(
     "SHA-256",
@@ -16,5 +20,15 @@ export async function build_browser_mesh(tile, metadata) {
     .stream()
     .pipeThrough(new CompressionStream("gzip"));
   const compressed = await new Response(stream).arrayBuffer();
-  return { compressed, raw_bytes: raw.length, source_sha256 };
+  const result = { compressed, raw_bytes: raw.length, source_sha256 };
+  if (preview) {
+    const { positions, uvs, indices, maximum_height } = geometry;
+    result.geometry = {
+      positions,
+      uvs,
+      indices,
+      metadata: { ...metadata, maximum_height },
+    };
+  }
+  return result;
 }

@@ -43,11 +43,20 @@ for (const [name, tile] of Object.entries({
       };
       const mesh = build_terrain_tile(tile);
       const server = encode_terrain_mesh(mesh, metadata);
-      const result = await build_browser_mesh(tile, metadata);
+      const result = await build_browser_mesh(tile, metadata, {
+        preview: true,
+      });
       const bytes = Buffer.from(result.compressed);
       assert.equal(result.raw_bytes, server.raw_bytes);
       assert.deepEqual(gunzipSync(bytes), gunzipSync(server.compressed));
       const decoded = await decode_terrain_gzip(bytes);
+      assert.equal(result.geometry.metadata.short_code, metadata.short_code);
+      assert.equal(
+        result.geometry.metadata.maximum_height,
+        decoded.metadata.maximum_height,
+      );
+      for (const key of ["positions", "uvs", "indices"])
+        assert.deepEqual(result.geometry[key], decoded[key]);
       for (const key of [
         "positions",
         "indices",
