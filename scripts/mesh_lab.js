@@ -14,9 +14,7 @@ function check(condition, message) {
   if (!condition) throw Error(message);
 }
 
-export function settings(source, peer, origin, token) {
-  const env = parseEnv(source);
-  check(hosts.map(web).includes(peer), "Unexpected lab peer");
+function validate_origin(origin) {
   check(
     typeof origin === "string" &&
       origin.startsWith("https://") &&
@@ -24,6 +22,11 @@ export function settings(source, peer, origin, token) {
       !["3006", "3106"].includes(new URL(origin).port),
     "Supply the trusted HTTPS proxy origin without a trailing slash",
   );
+}
+export function settings(source, peer, origin, token) {
+  const env = parseEnv(source);
+  check(hosts.map(web).includes(peer), "Unexpected lab peer");
+  validate_origin(origin);
   check(
     /^[a-fA-F0-9]{64}$/.test(token),
     "Expected a pair-specific 64-character hexadecimal secret",
@@ -66,6 +69,7 @@ export function settings(source, peer, origin, token) {
   );
   const updates = {
     FRACTO_UI_ORIGIN: origin,
+    FRACTO_LAB_SYNC_ORIGIN: hosts.map(web).find((url) => url !== peer),
     FRACTO_AUTH_MODE: "none",
     FRACTO_AUTH_REQUIRED: "false",
     FRACTO_ADMIN_SYNC_LAB_BYPASS: "true",
@@ -79,6 +83,20 @@ export function settings(source, peer, origin, token) {
     !env.FRACTO_MESH_BROWSER_PREFIX,
     "A browser prefix restriction is already configured",
   );
+  return update_env(source, updates);
+}
+
+export function lab_origin(source, ip, https) {
+  if (https !== undefined) validate_origin(https);
+  check(hosts.includes(ip), "Unexpected lab host");
+  return update_env(source, {
+    FRACTO_LAB_SYNC_ORIGIN: web(ip),
+    ...(https && { FRACTO_UI_ORIGIN: https }),
+  });
+}
+
+function update_env(source, updates) {
+  const env = parseEnv(source);
   let text = source;
   for (const [name, value] of Object.entries(updates)) {
     const pattern = new RegExp(
@@ -224,12 +242,15 @@ async function main() {
   const file = path.join(root, ".env");
   const source = fs.readFileSync(file, "utf8");
   const command = process.argv[2];
-  if (command === "configure") {
+  if (command === "configure" || command === "origin") {
     check(
-      process.argv[3]?.startsWith("https://"),
+      command === "origin" || process.argv[3]?.startsWith("https://"),
       "Provide the trusted HTTPS UI origin",
     );
-    const text = settings(source, peer, process.argv[3], await secret());
+    const text =
+      command === "origin"
+        ? lab_origin(source, here[0], process.argv[3])
+        : settings(source, peer, process.argv[3], await secret());
     if (text === source) return console.log("Already configured");
     const backup = file + ".mesh-backup-" + Date.now();
     fs.copyFileSync(file, backup, fs.constants.COPYFILE_EXCL);
@@ -244,7 +265,7 @@ async function main() {
   }
   check(
     ["verify", "pair"].includes(command),
-    "Expected configure, verify or pair",
+    "Expected configure, origin, verify or pair",
   );
   const origin = parseEnv(source).FRACTO_UI_ORIGIN;
   check(

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { parseEnv } from "node:util";
-import { settings, verify } from "../scripts/mesh_lab.js";
+import { lab_origin, settings, verify } from "../scripts/mesh_lab.js";
 const peer = "http://10.0.0.182:3000",
   origin = "https://a.lab.example",
   token = "a".repeat(64);
@@ -15,6 +15,20 @@ test("lab configuration is repeatable, preserves other peers, and requires HTTPS
   assert.equal(env.OTHER, "retain");
   assert.equal(env.FRACTO_MESH_BROWSER_LIMIT, "4");
   assert.equal(env.FRACTO_UI_ORIGIN, origin);
+  assert.equal(env.FRACTO_LAB_SYNC_ORIGIN, "http://10.0.0.98:3000");
+  const fixed = lab_origin(text, "10.0.0.182");
+  assert.deepEqual(parseEnv(fixed), {
+    ...env,
+    FRACTO_LAB_SYNC_ORIGIN: "http://10.0.0.182:3000",
+  });
+  assert.equal(lab_origin(fixed, "10.0.0.182"), fixed);
+  assert.equal(
+    parseEnv(lab_origin(fixed, "10.0.0.182", "https://new.example"))
+      .FRACTO_UI_ORIGIN,
+    "https://new.example",
+  );
+  assert.throws(() => lab_origin(fixed, "10.0.0.182", "http://new.example"));
+  assert.throws(() => lab_origin(text, "10.0.0.194"));
   assert.equal(
     JSON.parse(env.FRACTO_DATABASE_SYNC_PEERS).old.token,
     "b".repeat(64),

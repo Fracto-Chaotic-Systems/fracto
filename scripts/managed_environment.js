@@ -11,6 +11,7 @@ const KEYS = new Set([
   "FRACTO_ADMIN_SYNC_LAB_BYPASS",
   "FRACTO_ADMIN_CHAT_LAB_BYPASS",
   "FRACTO_UI_ORIGIN",
+  "FRACTO_LAB_SYNC_ORIGIN",
   "FRACTO_MESH_PRODUCTION",
   "FRACTO_MESH_LAB_BYPASS",
   "FRACTO_MESH_BROWSER_LIMIT",
@@ -32,7 +33,8 @@ function validate(environment) {
     } else if (key === "FRACTO_AUTH_MODE") {
       if (!["none", "oidc"].includes(value))
         throw Error(`Invalid managed setting: ${key}`);
-    } else if (key === "FRACTO_UI_ORIGIN") {
+    } else if (key === "FRACTO_UI_ORIGIN" || key === "FRACTO_LAB_SYNC_ORIGIN") {
+      if (key === "FRACTO_LAB_SYNC_ORIGIN" && value === "") continue;
       let url;
       try {
         url = new URL(value);
@@ -40,6 +42,7 @@ function validate(environment) {
         throw Error(`Invalid managed setting: ${key}`);
       }
       if (
+        url.hostname.includes("*") ||
         !["http:", "https:"].includes(url.protocol) ||
         url.username ||
         url.password ||
@@ -132,6 +135,7 @@ export function merge_lab_peer(payload, root, policy) {
       typeof peers !== "object" ||
       Array.isArray(peers) ||
       url.origin !== key ||
+      url.hostname.includes("*") ||
       !["http:", "https:"].includes(url.protocol) ||
       entry.endpoint !== key + "/api/admin" ||
       typeof entry.token !== "string" ||

@@ -41,7 +41,9 @@ Some GET handlers refresh local snapshots or diagnostic files. User lists,
 login audit events and unrelated write operations remain protected by their
 enabled-admin checks. The separate `FRACTO_ADMIN_SYNC_LAB_BYPASS=true` setting
 allows the exact browser table import/export and database/mesh/instrument sync
-routes from `FRACTO_UI_ORIGIN`. It does not authorize peer exchange without its
+routes from `FRACTO_UI_ORIGIN` and an optional exact `FRACTO_LAB_SYNC_ORIGIN`.
+The additional origin applies only to the explicit lab sync operations under
+the existing anonymous lab policy. It does not authorize peer exchange without its
 dedicated token, or user management. It is inactive unless auth mode is `none`
 and authentication is not required. The read-only bypass alone does not enable
 table transfers.
@@ -237,6 +239,23 @@ callback URI, secure cookies, and `FRACTO_AUTH_REQUIRED=true`; see
 [`README.md`](README.md) for the production EC2 procedure. Google sign-in on a
 non-localhost address requires HTTPS and a registered hostname, so re-enabling
 OIDC for browsers on the lab LAN requires a separate hostname and TLS setup.
+
+## Repair the Server Awareness origin
+
+On .182 or .98 run `node scripts/mesh_lab.js origin` in the workspace root.
+It detects the host and sets FRACTO_LAB_SYNC_ORIGIN to that machine's own
+private port 3000 proxy address. It backs up the local .env and leaves the
+primary UI origin, login policy, assignments and peer credentials intact.
+To also correct the browser worker address, supply this host's actual HTTPS
+origin, for example `node scripts/mesh_lab.js origin https://tiles98.lab.example`.
+The full configure command below sets both addresses automatically.
+
+Reload the environment with the installed launcher. Managed hosts use
+`scripts\cold_boot.bat prod`. Check that the preflight reports the expected
+origins. Use the LAN proxy for Server Awareness and the primary HTTPS UI
+for browser workers. To revoke the additional origin on a managed host,
+explicitly set FRACTO_LAB_SYNC_ORIGIN to an empty string and recreate.
+Only trust a private listener protected by the lab network restrictions.
 
 ## Four browser workers per physical lab host
 

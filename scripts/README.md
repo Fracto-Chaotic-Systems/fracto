@@ -889,7 +889,9 @@ copied into the contract. Older mount-only contracts remain valid. The contract
 and controller backups remain outside Git/images.
 
 `mesh_lab.js` prepares the two physical lab servers for four clients per host.
-Use `configure` with the host HTTPS origin, then `verify` on both hosts
+Use `origin` to repair just the lab sync origin on an existing installation.
+An optional HTTPS argument also updates the primary UI origin. For full setup
+use `configure` with the host HTTPS origin, then `verify` on both hosts
 after manual restart. Only .98 runs `pair`. See the
 [Windows lab guide](../deploy/WINDOWS_LAB.md#four-browser-workers-per-physical-lab-host).
 The managed adapter reads only the explicitly selected new lab peer from

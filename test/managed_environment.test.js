@@ -28,7 +28,8 @@ const lab = {
   FRACTO_AUTH_MODE: "none",
   FRACTO_AUTH_REQUIRED: "false",
   FRACTO_ADMIN_SYNC_LAB_BYPASS: "true",
-  FRACTO_UI_ORIGIN: "http://10.0.0.98:3000",
+  FRACTO_UI_ORIGIN: "https://tiles.lab.example",
+  FRACTO_LAB_SYNC_ORIGIN: "http://10.0.0.98:3000",
 };
 
 test("explicit lab values reach the managed payload while undeclared defaults and credentials stay retained", (t) => {
@@ -107,6 +108,8 @@ test("invalid policy and unknown fields fail without echoing secrets", (t) => {
   for (const environment of [
     { FRACTO_AUTH_MODE: "unknown" },
     { FRACTO_AUTH_REQUIRED: "yes" },
+    { FRACTO_LAB_SYNC_ORIGIN: "https://*.lab.example" },
+    { FRACTO_LAB_SYNC_ORIGIN: "https://lab.example/path" },
     { FRACTO_UI_ORIGIN: "http://user:password@lab.example" },
     { FRACTO_OIDC_CLIENT_SECRET: "do-not-print" },
   ]) {
