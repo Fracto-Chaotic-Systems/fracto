@@ -8,7 +8,7 @@ Level assignments use the same authorization as mesh sync. In an isolated lab wi
 
 1. Pause discovery and let running jobs and sync finish on both servers. A paused job still counts as active.
 2. In Admin → Servers on A, select B. Under **Mesh production by tile level**, enter **12** for A and **13** for B. Check the displayed URLs and select **Save both assignments**.
-3. Confirm both lists. Check Mesh Transforms on each server and make sure manager targets include its assigned levels. Resume discovery. For four concurrent browsers per server, set FRACTO_MESH_BROWSER_LIMIT to 4 on each and use four distinct approved accounts on each. Production enablement, authentication and rollout prefix restrictions still apply.
+3. Confirm both lists. Check Mesh Transforms on each server and make sure manager targets include its assigned levels. Resume discovery. For four concurrent browsers per server, set FRACTO_MESH_BROWSER_LIMIT to 4 on each and use four separate tabs. Authenticated installations require a different approved account per worker. Production enablement, authentication and rollout prefix restrictions still apply.
 
 Before the first assignment, both servers are unrestricted. A saved list accepts comma-separated levels 2 through 34. Blank pauses that server. Unlisted levels stay idle. Coverage, reads, legacy maintenance and mesh sync remain independent. Production checks the assignment on manual submissions, discovery and claims. A level split prevents cross-server duplication but does not balance the number of tiles.
 
@@ -18,7 +18,13 @@ Both servers suspend old assignments before granting new ones. If a save is inte
 
 The implementation spans the root SDK and the separate servers/fracto-tiles-server repository. Deploy them together. The default configuration keeps the existing server queue. The development volume was inventoried without publishing changes. A pilot recovered 12 copied legacy files, reopened SQLite, skipped the completed files and restored their exact original digests. This does not certify the other meshes.
 
-Set FRACTO_MESH_PRODUCTION=true on the tiles service to register recovery and replace region scheduling. Keep a single owner of the SQLite inventory and mesh directory. The flag also resumes a persisted running job at startup. To take browser claims, configure FRACTO_AUTH_REQUIRED=true, FRACTO_UI_ORIGIN and a comma-separated FRACTO_MESH_OPERATOR_IDS list of enabled user IDs. An unauthenticated development instance and an empty list deny all browser claims. Never put the internal token in the browser. The generator UI is a later phase.
+Set FRACTO_MESH_PRODUCTION=true on the tiles service to register recovery and replace region scheduling. Keep a single owner of the SQLite inventory and mesh directory. The flag also resumes a persisted running job at startup. To take browser claims, configure FRACTO_AUTH_REQUIRED=true, FRACTO_UI_ORIGIN and a comma-separated FRACTO_MESH_OPERATOR_IDS list of enabled user IDs. Never put the internal token in the browser.
+
+### Isolated development lab
+
+In the development Compose stack, set FRACTO_MESH_PRODUCTION=true, FRACTO_MESH_LAB_BYPASS=true and FRACTO_MESH_BROWSER_LIMIT=4 in the local .env. This requires FRACTO_ADMIN_SYNC_LAB_BYPASS=true, FRACTO_AUTH_MODE=none, FRACTO_AUTH_REQUIRED=false and an explicit FRACTO_UI_ORIGIN. Recreate the fracto-dev service after editing its environment. Open the exact configured origin using localhost or HTTPS. Open Tiles → Mesh Transforms and start automation in each participating tab. This also permits job and target controls from the lab UI.
+
+Each page creates a random X-Fracto-Mesh-Client identifier. It separates leases across tabs but provides no authentication. Restrict network access to trusted lab clients. Reloading a tab creates a new identity, so its old lease may remain occupied until expiry. To disable lab access, set FRACTO_MESH_LAB_BYPASS=false and recreate the service.
 
 ## Recovery procedure
 
@@ -58,7 +64,7 @@ SQLite persists the selection, tile order, outcomes and commit intents. On resta
 
 ## Phase 4 operator controls
 
-Open Tiles → Mesh Transforms. The production panel stays available while you navigate the map. Select a positive can-do count and use the existing operator controls to submit a region. A second authorized browser can join the current job directly with Start generator. Each concurrently participating browser needs a distinct allowed account because Phase 3 limits each account to one lease.
+Open Tiles → Mesh Transforms. The production panel stays available while you navigate the map. Select a positive can-do count and use the existing operator controls to submit a region. A second authorized browser can join the current job directly with Start generator. Each approved account or opted-in lab tab can hold one lease.
 
 - **Pause job** suspends new assignments for the entire region, including server fallback. Already leased tiles can finish. The pause survives service restart. Resume job allows new claims. Cancel job stops the region and preserves committed files.
 - **Pause after tile** finishes this browser's current request, then stops claiming. Resume continues the same tab's counters. **Stop generator** aborts the local operation and requests release of the current lease. A publication already accepted by the service may finish. Closing the page also stops participation. Manager mode is for monitoring and job controls.
@@ -77,9 +83,9 @@ The selector on Tiles → Mesh Transforms controls the purpose of the coverage t
 - **Automation** uses Start automation to opt in. It services the current job first. When idle, POST /mesh-work/automate scans indexed candidates in priority order and submits a batch of up to 64 eligible tiles at one level. Each claim advances at most 2,048 scan entries. A completed pass waits one minute before scanning again. Stopping this tab leaves already submitted work available to other clients and local fallback.
 - **Manager** uses Can Do to capture the displayed view and level, or selects the current navigator view or entire index. Set the inclusive level range, choose first or last priority and select Queue target. Move or remove targets to control future batches. Pause discovery prevents new automatic jobs while manual and already active work can continue. Pause job stops assignment within the current job. Cancelling an automatic batch or a failed automatic batch pauses discovery to prevent immediate resubmission.
 
-The initial target covers the entire index at levels 2 through 34. The first custom target replaces that default. Removing all targets leaves discovery empty. Each target is scanned in ascending level order. Targets are recurring and scoped to the mesh namespace. Queue changes use revision checks and share the authenticated worker allowlist. Manager is a UI mode, not a separate account role. POST /mesh-work/targets accepts add, remove, up, down, pause and resume. GET /mesh-production includes queue state. An idle service never starts discovery on its own.
+The initial target covers the entire index at levels 2 through 34. The first custom target replaces that default. Removing all targets leaves discovery empty. Each target is scanned in ascending level order. Targets are recurring and scoped to the mesh namespace. Queue changes use revision checks and use the same access checks as browser workers. Manager is a UI mode, not a separate account role. POST /mesh-work/targets accepts add, remove, up, down, pause and resume. GET /mesh-production includes queue state. An idle service never starts discovery on its own.
 
-The Chrome integration check used the operator, manager and automation views with an isolated test identity and database. It added a level-3 target, discovered tile 010 without a manual region job and verified the uploaded result. The live configuration remains disabled.
+The Chrome integration check used the operator, manager and automation views with an isolated test identity and database. It added a level-3 target, discovered tile 010 without a manual region job and verified the uploaded result. This test runs separately from live production.
 
 ## Phase 5 rollout controls
 
