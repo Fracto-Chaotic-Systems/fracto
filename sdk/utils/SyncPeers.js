@@ -45,18 +45,53 @@ export function configured_peers(env = process.env) {
     throw sync_error("invalid_sync_peer_configuration", 503);
   }
 }
+// Both ends opt in by the public keys of their own existing peer map.
+// Invalid selections disable replication without affecting manual sync.
+export function replication_peers(env = process.env) {
+  const raw = env.FRACTO_MESH_REPLICATION_PEERS;
+  if (!raw) return new Map();
+  try {
+    const selected = JSON.parse(raw);
+    if (!Array.isArray(selected)) throw Error();
+    const peers = configured_peers(env);
+    return new Map(
+      selected.map((value) => {
+        if (typeof value !== "string") throw Error();
+        const key = normalize_peer(value);
+        if (!peers.has(key)) throw Error();
+        return [key, peers.get(key)];
+      }),
+    );
+  } catch {
+    console.error("Mesh replication disabled: invalid peer selection");
+    return new Map();
+  }
+}
+// Invalid configuration must not prevent unrelated services starting.
+export function replication_candidates(env = process.env) {
+  try {
+    return configured_peers(env);
+  } catch {
+    console.error(
+      "Mesh replication unavailable: check trusted peer configuration",
+    );
+    return new Map();
+  }
+}
 const token_digest = (value) => createHash("sha256").update(value).digest();
 export const require_sync_peer =
   (peers = () => configured_peers()) =>
   (req, res, next) => {
     try {
       const supplied = req.get("x-fracto-sync-token") || "";
-      const owner = [...peers().values()].find((p) =>
+      const matches = [...peers().entries()].filter(([, p]) =>
         timingSafeEqual(token_digest(p.token), token_digest(supplied)),
       );
+      const owner = matches[0];
       if (!owner)
         return res.status(403).json({ error: "sync_peer_unauthorized" });
-      req.sync_owner = token_digest(owner.token).toString("hex");
+      req.sync_peer_keys = matches.map(([key]) => key);
+      req.sync_owner = token_digest(owner[1].token).toString("hex");
       next();
     } catch {
       res.status(503).json({ error: "invalid_sync_peer_configuration" });

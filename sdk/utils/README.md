@@ -24,3 +24,9 @@ The root's old utility modules are compatibility exports through the npm package
 
 Other utilities in this directory provide shared file/stream algorithms; callers
 own their input paths, storage lifecycle and service-specific policies.
+
+`SyncPeers.js` resolves configured synchronization peers and authenticates
+pair tokens. Its optional replication selector accepts only keys already
+present in that map. The selection supplies initial defaults for peers with
+no saved local policy. Authentication reports all keys matching the supplied
+token so the admin service can disambiguate shared lab credentials.
