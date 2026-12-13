@@ -11,6 +11,9 @@ const KEYS = new Set([
   "FRACTO_ADMIN_SYNC_LAB_BYPASS",
   "FRACTO_ADMIN_CHAT_LAB_BYPASS",
   "FRACTO_UI_ORIGIN",
+  "FRACTO_MESH_PRODUCTION",
+  "FRACTO_MESH_LAB_BYPASS",
+  "FRACTO_MESH_BROWSER_LIMIT",
 ]);
 
 function validate(environment) {
@@ -23,7 +26,10 @@ function validate(environment) {
   for (const [key, value] of Object.entries(environment)) {
     if (!KEYS.has(key) || typeof value !== "string")
       throw Error("Unsupported managed authentication setting");
-    if (key === "FRACTO_AUTH_MODE") {
+    if (key === "FRACTO_MESH_BROWSER_LIMIT") {
+      if (!/^[0-8]$/.test(value))
+        throw Error("Invalid managed mesh browser limit");
+    } else if (key === "FRACTO_AUTH_MODE") {
       if (!["none", "oidc"].includes(value))
         throw Error(`Invalid managed setting: ${key}`);
     } else if (key === "FRACTO_UI_ORIGIN") {
@@ -97,4 +103,58 @@ export function reconcile_managed_environment(payload, environment = {}) {
       ...Object.entries(environment).map(([key, value]) => `${key}=${value}`),
     ],
   };
+}
+
+// Resolve the explicitly selected lab entry at container creation. Never copy
+// tokens to the mount contract or print them in preflight diagnostics.
+export function merge_lab_peer(payload, root, policy) {
+  if (
+    policy?.FRACTO_MESH_LAB_BYPASS !== "true" ||
+    policy.FRACTO_ADMIN_SYNC_LAB_BYPASS !== "true" ||
+    policy.FRACTO_AUTH_MODE !== "none" ||
+    policy.FRACTO_AUTH_REQUIRED !== "false"
+  )
+    return payload;
+  const file = path.join(root, ".env");
+  if (!fs.existsSync(file)) return payload;
+  const env = parseEnv(fs.readFileSync(file, "utf8"));
+  const key = env.FRACTO_MESH_LAB_PEER;
+  if (!key) return payload;
+  const prefix = "FRACTO_DATABASE_SYNC_PEERS=";
+  try {
+    const entries = payload.Env.filter((s) => s.startsWith(prefix));
+    if (entries.length > 1) throw Error();
+    const peers = JSON.parse(entries[0]?.slice(prefix.length) || "{}");
+    const entry = JSON.parse(env.FRACTO_DATABASE_SYNC_PEERS)[key];
+    const url = new URL(key);
+    if (
+      !peers ||
+      typeof peers !== "object" ||
+      Array.isArray(peers) ||
+      url.origin !== key ||
+      !["http:", "https:"].includes(url.protocol) ||
+      entry.endpoint !== key + "/api/admin" ||
+      typeof entry.token !== "string" ||
+      entry.token.length < 32
+    )
+      throw Error();
+    const existing = peers[key];
+    if (
+      existing &&
+      (existing.token !== entry.token || existing.endpoint !== entry.endpoint)
+    )
+      throw Error();
+    peers[key] = { endpoint: entry.endpoint, token: entry.token };
+    return {
+      ...payload,
+      Env: [
+        ...payload.Env.filter((v) => !v.startsWith(prefix)),
+        prefix + JSON.stringify(peers),
+      ],
+    };
+  } catch {
+    throw Error(
+      "Invalid or conflicting managed lab peer. Check the selected .env entry.",
+    );
+  }
 }

@@ -173,3 +173,73 @@ test("installed production bridge applies lab policy, retains volumes and leaves
     payload,
   );
 });
+
+test("lab mesh opt-in retains existing peers and keeps credentials out of policy", (t) => {
+  const root = fixture(t),
+    file = path.join(root, ".env"),
+    key = "http://10.0.0.98:3000";
+  const entry = { token: "a".repeat(64), endpoint: key + "/api/admin" };
+  const env = {
+    ...lab,
+    FRACTO_MESH_PRODUCTION: "true",
+    FRACTO_MESH_BROWSER_LIMIT: "4",
+    FRACTO_MESH_LAB_BYPASS: "true",
+    FRACTO_MESH_LAB_PEER: key,
+    FRACTO_DATABASE_SYNC_PEERS: JSON.stringify({ [key]: entry }),
+  };
+  fs.writeFileSync(
+    file,
+    Object.entries(env)
+      .map(([k, v]) => k + "='" + v + "'")
+      .join("\n"),
+  );
+  const policy = explicit_managed_environment(configuration(env), root, {});
+  assert.equal(JSON.stringify(policy).includes(entry.token), false);
+  fs.mkdirSync(path.join(root, ".fracto-managed"));
+  const contract = path.join(root, MOUNT_CONTRACT);
+  fs.writeFileSync(
+    contract,
+    JSON.stringify({
+      schema_version: 1,
+      mounts: [],
+      authentication_environment: policy,
+    }),
+  );
+  const prefix = "FRACTO_DATABASE_SYNC_PEERS=";
+  const payload = {
+    HostConfig: {},
+    Env: [
+      prefix + '{"old":{"token":"retained"}}',
+      "FRACTO_MESH_BROWSER_LIMIT=1",
+    ],
+  };
+  const result = apply_managed_configuration_mounts(payload, { root });
+  assert.ok(result.Env.includes("FRACTO_MESH_BROWSER_LIMIT=4"));
+  assert.deepEqual(
+    JSON.parse(
+      result.Env.find((v) => v.startsWith(prefix)).slice(prefix.length),
+    ),
+    { old: { token: "retained" }, [key]: entry },
+  );
+  assert.throws(
+    () =>
+      apply_managed_configuration_mounts(
+        {
+          HostConfig: {},
+          Env: [
+            prefix +
+              JSON.stringify({ [key]: { ...entry, token: "different" } }),
+          ],
+        },
+        { root },
+      ),
+    /conflicting/,
+  );
+  assert.throws(
+    () =>
+      reconcile_managed_environment(payload, {
+        FRACTO_MESH_BROWSER_LIMIT: "9",
+      }),
+    /limit/,
+  );
+});

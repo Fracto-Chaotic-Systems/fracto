@@ -237,3 +237,84 @@ callback URI, secure cookies, and `FRACTO_AUTH_REQUIRED=true`; see
 [`README.md`](README.md) for the production EC2 procedure. Google sign-in on a
 non-localhost address requires HTTPS and a registered hostname, so re-enabling
 OIDC for browsers on the lab LAN requires a separate hostname and TLS setup.
+
+## Four browser workers per physical lab host
+
+This procedure is for the isolated .98 and .182 installations only. Run commands
+from the workspace root. Keep the previous partner FRACTO-4 available until the
+handoff finishes. Pause automation, drain queues, check that no persisted job
+will resume at startup, and leave sharing off. Protect the .env and backup files.
+Preserve local changes before updating all repositories to matching main revisions.
+
+### Browser and network prerequisites
+
+Provide a different trusted HTTPS reverse proxy origin on each host. The sample
+names below are placeholders. Both the browser machines and the host running
+verification must resolve the names to the correct server and trust the certificate
+chain. Use a certificate covering each DNS name. For example, add the following
+to each host's existing private lab Nginx server block, substituting its paths and
+name and replacing the existing server_name directive. Keep the current API
+locations, upload limits, and LAN listener on port 3000.
+
+```nginx
+listen 443 ssl;
+server_name tiles98.lab.example;
+ssl_certificate     C:/nginx/certs/tiles98-chain.pem;
+ssl_certificate_key C:/nginx/certs/tiles98-key.pem;
+```
+
+Test Nginx configuration before reloading. Restrict access to the isolated lab.
+HTTPS authenticates the server. The lab bypass grants access to trusted clients
+without individual logins. The helper retains the existing private HTTP transport
+for server-to-server traffic on port 3000, including sync credentials. Restrict that
+listener to trusted hosts on an isolated network. Do not expose it publicly.
+For a private CA, supply its PEM bundle to Node via NODE_EXTRA_CA_CERTS before
+running verification. Keep TLS validation enabled.
+
+### Manual setup
+
+1. Update both installations. On each host run the matching command below. Use a
+   password manager to generate one random 32-byte secret encoded as 64 hexadecimal
+   characters. Enter that same value at both hidden prompts. Use a fresh secret
+   for this pair and keep it out of chat, command arguments and source control.
+   The helper detects the local IP, backs up the root .env next to it, and edits
+   only the local configuration. It does not change Nginx or start services.
+
+```powershell
+# On 10.0.0.98
+node scripts/mesh_lab.js configure https://tiles98.lab.example
+# On 10.0.0.182
+node scripts/mesh_lab.js configure https://tiles182.lab.example
+```
+
+2. The helper sets FRACTO_UI_ORIGIN to that host's exact HTTPS origin, enables
+   FRACTO_MESH_PRODUCTION, FRACTO_MESH_LAB_BYPASS and FRACTO_ADMIN_SYNC_LAB_BYPASS,
+   sets FRACTO_MESH_BROWSER_LIMIT to 4 and uses the isolated lab's none/false
+   auth mode. FRACTO_MESH_LAB_PEER selects the other host's existing-style
+   http://IP:3000 key in FRACTO_DATABASE_SYNC_PEERS. Its endpoint ends in
+   /api/admin. Keep the old .194 entries and internal service tokens. The managed
+   launcher merges only the selected peer and rejects conflicting credentials.
+   Check for shell overrides. Do not enable automatic sharing through the environment.
+3. Restart both hosts manually through the installed workflow described above
+   (managed Windows installations use `scripts\cold_boot.bat prod`). On **both**
+   hosts run `node scripts/mesh_lab.js verify`. It checks the local HTTPS route,
+   browser eligibility, four slots, and idle reciprocal sharing via the peer API.
+   Check that the UI loads without certificate warnings from each client machine.
+4. Only after both checks pass, run `node scripts/mesh_lab.js pair` **on .98 only**.
+   This pauses .98 in its old division, preserves FRACTO-4's level 11, releases
+   .98 locally and assigns level 12 to .98 and level 13 to .182. FRACTO-4 retains
+   its old partner reference. Its previous division cannot be edited while .98
+   is paired elsewhere. If interrupted, inspect both assignments and pending
+   states before retrying. A released host stays paused. Never delete the inventory
+   to clear an assignment.
+5. Verify levels under Server Awareness. Leave sharing disabled until the baseline.
+   Open Mesh Transforms → Client mode on four client machines per server, using
+   each server's exact HTTPS origin. Confirm four distinct active leases under
+   load. Only enable bidirectional sharing for the selected pair during the test.
+
+For rollback, pause producers, drain healthy queues, and disable sharing on both
+ends. Restore the protected .env backups and use the original startup workflow.
+Managed settings are retained when omitted, so explicitly set FRACTO_MESH_PRODUCTION
+and FRACTO_MESH_LAB_BYPASS to false to turn them off on managed hosts. Restore
+the previous UI origin and browser limit explicitly. Environment rollback does
+not undo durable assignments or remove trusted entries from retained containers.
