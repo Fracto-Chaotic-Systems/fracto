@@ -359,3 +359,5 @@ and authored-speed undo/redo.
 `sdk_component_motion.test.js` verifies the optional facing-patrol contract,
 deterministic speed/distance sampling, forward-facing return legs, JSON/history
 retention and invalid-field rejection.
+
+`mesh_group_configuration.test.js` checks explicit canonical membership, invalid selection failures, preservation of credentials/unrelated connections and a real CLI run on a host without npm dependencies. Managed environment tests cover applying these settings and selected peer entries during registered production replacement without leaking secrets into contracts.

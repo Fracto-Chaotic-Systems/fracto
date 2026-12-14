@@ -6,6 +6,7 @@ import path from "node:path";
 import {
   explicit_managed_environment,
   reconcile_managed_environment,
+  merge_mesh_group_peers,
 } from "../scripts/managed_environment.js";
 import {
   apply_managed_configuration_mounts,
@@ -23,6 +24,91 @@ function fixture(t) {
 }
 const configuration = (environment) => ({
   services: { fracto: { environment } },
+});
+
+test("managed replacement loads explicit mesh membership and merges selected active connections without leaking secrets", (t) => {
+  const root = fixture(t),
+    key = "http://10.0.0.98:3000",
+    other = "http://10.0.0.182:3000";
+  const entry = { endpoint: key + "/api/admin", token: "a".repeat(64) };
+  const second = { endpoint: other + "/api/admin", token: "b".repeat(64) };
+  const values = {
+    FRACTO_MESH_LEVEL_PEERS: JSON.stringify([key, other]),
+    FRACTO_MESH_GROUP_ID: "default",
+    FRACTO_DATABASE_SYNC_PEERS: JSON.stringify({
+      [key]: entry,
+      [other]: second,
+    }),
+  };
+  fs.writeFileSync(
+    path.join(root, ".env"),
+    Object.entries(values)
+      .map(([k, v]) => k + "='" + v + "'")
+      .join("\n"),
+  );
+  const policy = explicit_managed_environment(configuration(values), root, {});
+  assert.equal(JSON.stringify(policy).includes(entry.token), false);
+  assert.equal(JSON.stringify(policy).includes(second.token), false);
+  const prefix = "FRACTO_DATABASE_SYNC_PEERS=",
+    payload = {
+      HostConfig: { Mounts: [{ Target: "/data", Source: "keep-volume" }] },
+      Env: [
+        prefix + JSON.stringify({ [key]: entry, unrelated: { token: "keep" } }),
+        "UNRELATED=retain",
+      ],
+    };
+  fs.mkdirSync(path.join(root, ".fracto-managed"));
+  fs.writeFileSync(
+    path.join(root, MOUNT_CONTRACT),
+    JSON.stringify({
+      schema_version: 1,
+      mounts: [],
+      authentication_environment: policy,
+    }),
+  );
+  const result = apply_managed_configuration_mounts(payload, { root });
+  assert.deepEqual(result.HostConfig, payload.HostConfig);
+  assert.ok(
+    result.Env.includes(
+      "FRACTO_MESH_LEVEL_PEERS=" + values.FRACTO_MESH_LEVEL_PEERS,
+    ),
+  );
+  assert.ok(result.Env.includes("UNRELATED=retain"));
+  assert.deepEqual(
+    JSON.parse(
+      result.Env.find((value) => value.startsWith(prefix)).slice(prefix.length),
+    ),
+    { [key]: entry, [other]: second, unrelated: { token: "keep" } },
+  );
+  assert.equal(merge_mesh_group_peers(payload, root, {}), payload);
+  assert.throws(
+    () =>
+      merge_mesh_group_peers(
+        {
+          Env: [
+            prefix +
+              JSON.stringify({ [key]: { ...entry, token: "different" } }),
+          ],
+        },
+        root,
+        policy,
+      ),
+    /Conflicting selected/,
+  );
+  for (const invalid of [
+    "true",
+    "{}",
+    "bad",
+    JSON.stringify([key, key]),
+    JSON.stringify([key + "/path"]),
+  ])
+    assert.throws(
+      () =>
+        reconcile_managed_environment(payload, {
+          FRACTO_MESH_LEVEL_PEERS: invalid,
+        }),
+      /mesh peer/,
+    );
 });
 const lab = {
   FRACTO_AUTH_MODE: "none",

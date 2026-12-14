@@ -45,6 +45,32 @@ export function configured_peers(env = process.env) {
     throw sync_error("invalid_sync_peer_configuration", 503);
   }
 }
+// The sync address book may contain aliases and installations outside this
+// generation group. Selection is explicit; health never changes membership.
+export function mesh_level_peers(env = process.env) {
+  const peers = configured_peers(env),
+    raw = env.FRACTO_MESH_LEVEL_PEERS;
+  if (!raw) return peers;
+  try {
+    const values = JSON.parse(raw);
+    if (
+      !Array.isArray(values) ||
+      values.length > 63 ||
+      values.some((value) => typeof value !== "string")
+    )
+      throw Error();
+    const keys = values.map(normalize_peer);
+    if (
+      new Set(keys).size !== keys.length ||
+      keys.some((key) => !peers.has(key))
+    )
+      throw Error();
+    return new Map(keys.map((key) => [key, peers.get(key)]));
+  } catch {
+    throw sync_error("invalid_mesh_peer_configuration", 503);
+  }
+}
+
 // Both ends opt in by the public keys of their own existing peer map.
 // Invalid selections disable replication without affecting manual sync.
 export function replication_peers(env = process.env) {

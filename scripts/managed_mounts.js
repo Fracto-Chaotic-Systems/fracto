@@ -3,6 +3,7 @@ import path from "node:path";
 import {
   reconcile_managed_environment,
   merge_lab_peer,
+  merge_mesh_group_peers,
 } from "./managed_environment.js";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -150,5 +151,9 @@ export function apply_managed_configuration_mounts(
     reconcile_managed_mounts(payload, contract.mounts),
     contract.authentication_environment,
   );
-  return merge_lab_peer(updated, root, contract.authentication_environment);
+  return merge_mesh_group_peers(
+    merge_lab_peer(updated, root, contract.authentication_environment),
+    root,
+    contract.authentication_environment,
+  );
 }

@@ -876,7 +876,7 @@ conflicting sources stop instead of silently replacing a mount. The generated
 `.fracto-managed/required-config-mounts.json` contains mount paths and an optional
 `authentication_environment` policy snapshot. `managed_environment.js` selects
 authentication mode, authentication-required, UI origin, mesh production,
-mesh lab access, browser limit and the three lab
+mesh lab access, browser limit, explicit mesh group ID/peer selection and the three lab
 admin access flags explicitly declared in root `.env` or the launching process.
 Values come from resolved Compose, preserving normal shell/interpolation
 precedence. Undeclared Compose defaults never overwrite retained runtime policy.
@@ -892,7 +892,7 @@ and controller backups remain outside Git/images.
 Use `origin` to repair just the lab sync origin on an existing installation.
 An optional HTTPS argument also updates the primary UI origin. For full setup
 use `configure` with the host HTTPS origin, then `verify` on both hosts
-after manual restart. Only .98 runs `pair`. See the
+after manual restart. The old `pair` workflow is retired; use server-owned level settings and the three-server rollout. See the
 [Windows lab guide](../deploy/WINDOWS_LAB.md#four-browser-workers-per-physical-lab-host).
 The managed adapter reads only the explicitly selected new lab peer from
 the host .env during replacement, preserving unrelated retained peers.
@@ -1244,3 +1244,13 @@ To run it manually: powershell.exe -NoProfile -ExecutionPolicy Bypass -File
 scripts/clear_stale_wsl_relays.ps1 -Mode dev. Optional WaitSeconds (0–600) and
 ProbeTimeoutMs (100–10000) bound diagnostics. Permission failures are reported;
 the script never tries to elevate itself.
+
+`configure_mesh_group.js --local URL --members URL,URL [--credential-peer URL]`
+backs up and updates only root `.env` configuration. It selects canonical
+`FRACTO_MESH_LEVEL_PEERS`, keeps unrelated address-book entries and existing pair
+secrets, and can explicitly reuse an active shared lab secret for missing trusted
+connections. It never reads old backups or edits level policy. It needs no npm
+host dependencies. See [the lab rollout](../deploy/MESH_LEVEL_ROLLOUT.md).
+The managed replacement adapter loads the selected active connections separately
+from its non-secret policy contract; credential conflicts fail instead of rotating
+secrets. This works independently of browser-worker opt-in.

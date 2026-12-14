@@ -30,3 +30,5 @@ pair tokens. Its optional replication selector accepts only keys already
 present in that map. The selection supplies initial defaults for peers with
 no saved local policy. Authentication reports all keys matching the supplied
 token so the admin service can disambiguate shared lab credentials.
+
+`SyncPeers.mesh_level_peers()` resolves the explicit `FRACTO_MESH_LEVEL_PEERS` selection from the existing trusted registry. Missing configuration retains the full-registry default; invalid, duplicate or unknown selections fail closed. It does not select members by health or change database/replication peers.

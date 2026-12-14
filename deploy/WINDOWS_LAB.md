@@ -292,48 +292,16 @@ running verification. Keep TLS validation enabled.
 
 ### Manual setup
 
-1. Update both installations. On each host run the matching command below. Use a
-   password manager to generate one random 32-byte secret encoded as 64 hexadecimal
-   characters. Enter that same value at both hidden prompts. Use a fresh secret
-   for this pair and keep it out of chat, command arguments and source control.
-   The helper detects the local IP, backs up the root .env next to it, and edits
-   only the local configuration. It does not change Nginx or start services.
+The old paired level assignment workflow is retired. Use the
+[three-server mesh rollout](MESH_LEVEL_ROLLOUT.md) to update `.98`, `.182` and
+`.194`, configure canonical generation members, and restart through each
+installation's existing workflow. The managed launcher applies explicit mesh
+selection and merges only selected active peer entries while retaining unrelated
+connections, data volumes and authentication settings. Do not run
+`node scripts/mesh_lab.js pair` against the new server-owned policy.
 
-```powershell
-# On 10.0.0.98
-node scripts/mesh_lab.js configure https://tiles98.lab.example
-# On 10.0.0.182
-node scripts/mesh_lab.js configure https://tiles182.lab.example
-```
-
-2. The helper sets FRACTO_UI_ORIGIN to that host's exact HTTPS origin, enables
-   FRACTO_MESH_PRODUCTION, FRACTO_MESH_LAB_BYPASS and FRACTO_ADMIN_SYNC_LAB_BYPASS,
-   sets FRACTO_MESH_BROWSER_LIMIT to 4 and uses the isolated lab's none/false
-   auth mode. FRACTO_MESH_LAB_PEER selects the other host's existing-style
-   http://IP:3000 key in FRACTO_DATABASE_SYNC_PEERS. Its endpoint ends in
-   /api/admin. Keep the old .194 entries and internal service tokens. The managed
-   launcher merges only the selected peer and rejects conflicting credentials.
-   Check for shell overrides. Do not enable automatic sharing through the environment.
-3. Restart both hosts manually through the installed workflow described above
-   (managed Windows installations use `scripts\cold_boot.bat prod`). On **both**
-   hosts run `node scripts/mesh_lab.js verify`. It checks the local HTTPS route,
-   browser eligibility, four slots, and idle reciprocal sharing via the peer API.
-   Check that the UI loads without certificate warnings from each client machine.
-4. Only after both checks pass, run `node scripts/mesh_lab.js pair` **on .98 only**.
-   This pauses .98 in its old division, preserves FRACTO-4's level 11, releases
-   .98 locally and assigns level 12 to .98 and level 13 to .182. FRACTO-4 retains
-   its old partner reference. Its previous division cannot be edited while .98
-   is paired elsewhere. If interrupted, inspect both assignments and pending
-   states before retrying. A released host stays paused. Never delete the inventory
-   to clear an assignment.
-5. Verify levels under Server Awareness. Leave sharing disabled until the baseline.
-   Open Mesh Transforms → Client mode on four client machines per server, using
-   each server's exact HTTPS origin. Confirm four distinct active leases under
-   load. Only enable bidirectional sharing for the selected pair during the test.
-
-For rollback, pause producers, drain healthy queues, and disable sharing on both
-ends. Restore the protected .env backups and use the original startup workflow.
-Managed settings are retained when omitted, so explicitly set FRACTO_MESH_PRODUCTION
-and FRACTO_MESH_LAB_BYPASS to false to turn them off on managed hosts. Restore
-the previous UI origin and browser limit explicitly. Environment rollback does
-not undo durable assignments or remove trusted entries from retained containers.
+`mesh_lab.js origin` still repairs the local browser origin. Four-client worker
+opt-in and HTTPS browser requirements above remain independent of level ownership.
+After migration, set a server's level list only from its own UI. Existing `.98`
+level 12 and `.194` level 11 migrate as candidates; unrestricted `.182` pauses.
+Verify common membership and disjoint effective levels before resuming workers.
