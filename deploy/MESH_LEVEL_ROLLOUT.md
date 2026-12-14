@@ -1,5 +1,7 @@
 # Three-server lab mesh rollout
 
+For routine enrollment after this version is installed, use **This server → Meshes → Lab mesh membership** to invite, request and approve a new machine. The commands below are the earlier three-server bootstrap/upgrade procedure; they are not required each time a machine joins. UI-managed membership is persisted and validated automatically at startup.
+
 These commands establish the generation group consisting of the development
 server `.194`, lab `.98`, and lab `.182`. Other database/transfer connections,
 including the public deployment, stay in the general address book and are not

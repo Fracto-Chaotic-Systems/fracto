@@ -71,3 +71,5 @@ allowlist of fields. Login-session existence does not establish live browser
 presence, and displayed user roles reflect the last session verification.
 
 The logging alias `ai` selects the AI service records.
+
+The supervisor initializes a private sibling-service token whenever none is configured, in all authentication modes, and removes it from the UI child environment. Anonymous labs therefore need no manual internal-token setting to use server-owned mesh UI onboarding.

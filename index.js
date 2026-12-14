@@ -67,10 +67,7 @@ let shutting_down = false;
 let server;
 
 // Child services share a per-process secret for authenticated internal API calls.
-if (
-  process.env.FRACTO_AUTH_REQUIRED === "true" &&
-  !process.env.FRACTO_INTERNAL_SERVICE_TOKEN
-) {
+if (!process.env.FRACTO_INTERNAL_SERVICE_TOKEN) {
   process.env.FRACTO_INTERNAL_SERVICE_TOKEN = randomBytes(32).toString("hex");
 }
 

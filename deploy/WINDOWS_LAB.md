@@ -305,3 +305,7 @@ opt-in and HTTPS browser requirements above remain independent of level ownershi
 After migration, set a server's level list only from its own UI. Existing `.98`
 level 12 and `.194` level 11 migrate as candidates; unrestricted `.182` pauses.
 Verify common membership and disjoint effective levels before resuming workers.
+
+## New-machine membership through the UI
+
+Once the UI onboarding version is installed, open This server → Meshes → Lab mesh membership on an existing server to create an invitation. Request the join from the new server's own UI, compare its address/identity, and approve on the inviter. Keep current members online and idle during preparation. The new server stays unassigned; startup validates the persisted group before generation. No environment edits or peer-secret copying are needed for this flow. See the admin service's `MESH_LEVELS.md` for recovery and protocol details.
