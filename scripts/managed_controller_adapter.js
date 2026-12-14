@@ -125,3 +125,43 @@ export function install_managed_mount_adapter(root, run = spawnSync) {
   }
   return true;
 }
+
+// Build an invocation-only copy beside the installed controller. Its relative
+// imports, registry, rollback, schema, coverage and volume checks stay intact.
+export function adapt_inference_controller(source, policy) {
+  if (!["required", "optional", "disabled"].includes(policy))
+    throw Error("Invalid managed inference policy");
+  if (!source.includes("probe-inference.mjs") && policy === "required")
+    return source;
+  const replaceOnce = (pattern, replacement) => {
+    const matches = [...source.matchAll(pattern)];
+    if (matches.length !== 1 || !code_mask(source)[matches[0].index]?.trim())
+      throw Error(
+        "Unsupported managed inference controller. Original controller retained.",
+      );
+    source = source.replace(pattern, replacement);
+  };
+  // Supply the policy to both container payloads and the same-image reuse check.
+  replaceOnce(
+    /const\s+runtimeEnvironment\s*=\s*await\s+loadManagedEnvironment\(root\)\s*;/g,
+    "const runtimeEnvironment={...await loadManagedEnvironment(root),FRACTO_AI_INFERENCE_POLICY:" +
+      JSON.stringify(policy) +
+      "};",
+  );
+  if (policy === "required") return source;
+  replaceOnce(
+    /state\.baseline_inference\s*=\s*await\s+probe\(current\.Id,\s*['"]probe-inference\.mjs['"],\s*\[registry\.model_digest\]\)\s*;\s*state\.previous\.inference\s*=\s*state\.baseline_inference\s*;/g,
+    "state.inference_policy=" + JSON.stringify(policy) + ";",
+  );
+  replaceOnce(
+    /const\s+inference\s*=\s*await\s+probe\(id,\s*['"]probe-inference\.mjs['"],\s*\[registry\.model_digest\]\)\s*;/g,
+    "const inference=null;",
+  );
+  replaceOnce(
+    /const\s+inference\s*=\s*await\s+probe\(id,\s*['"]probe-inference\.mjs['"],\s*\[registry\.model_digest,\s*retained\?\.request_id\s*\|\|\s*['"]{2}\]\)\s*;\s*if\s*\(retained\s*&&\s*inference\.retained_result_sha256\s*!==\s*retained\.result_sha256\)\s*throw Error\(['"]Existing AI result did not survive the upgrade['"]\)\s*;/g,
+    "const inference=null;",
+  );
+  if (source.includes("probe-inference.mjs"))
+    throw Error("Unexpected inference probe in managed controller");
+  return source;
+}

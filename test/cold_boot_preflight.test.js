@@ -46,7 +46,15 @@ function fixture(t, managed = false) {
     );
     fs.writeFileSync(
       path.join(root, ".fracto-managed/manage-production.mjs"),
-      "const payload=(rehearsal,name)=>upgradePayload({old:current,rehearsal,name});",
+      fs.readFileSync(
+        new URL(
+          "./fixtures/managed-production/inference-controller.mjs",
+          import.meta.url,
+        ),
+        "utf8",
+      ) +
+        "\n" +
+        "const payload=(rehearsal,name)=>upgradePayload({old:current,rehearsal,name});",
     );
   }
   const actual = {

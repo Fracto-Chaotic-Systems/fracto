@@ -1,3 +1,4 @@
+import { managed_policy } from "./inference_policy.js";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -6,7 +7,10 @@ import { declared_task_services, run_declared_task } from "./run_owned_task.js";
 import { run_managed_production } from "./managed_production.js";
 import { configuration_mounts, MOUNT_CONTRACT } from "./managed_mounts.js";
 import { explicit_managed_environment } from "./managed_environment.js";
-import { install_managed_mount_adapter } from "./managed_controller_adapter.js";
+import {
+  install_managed_mount_adapter,
+  adapt_inference_controller,
+} from "./managed_controller_adapter.js";
 import {
   managed_docker,
   recover_managed_production,
@@ -30,6 +34,7 @@ export async function cold_boot_preflight({
   log = console.log,
 } = {}) {
   if (!["prod", "dev"].includes(mode)) throw Error("Expected prod or dev mode");
+  const policy = managed_policy(root);
   await check_services();
   const args = ["compose", "-f", "compose.yaml"];
   if (mode === "dev") args.push("-f", "compose.dev.yaml");
@@ -74,6 +79,13 @@ export async function cold_boot_preflight({
     });
     if (mode === "dev") return;
     const mounts = configuration_mounts(configuration, root, current);
+    adapt_inference_controller(
+      fs.readFileSync(
+        path.join(root, ".fracto-managed/manage-production.mjs"),
+        "utf8",
+      ),
+      policy,
+    );
     const installed = install_managed_mount_adapter(root);
     const contract = path.join(root, MOUNT_CONTRACT),
       temporary = contract + "." + randomUUID() + ".tmp";

@@ -1,4 +1,5 @@
 import "./scripts/configure_environment.js";
+import { inference_policy, monitor_inference } from "./scripts/inference_policy.js";
 import fs from "node:fs";
 import { randomBytes } from "node:crypto";
 import path from "node:path";
@@ -42,6 +43,9 @@ import { ansi_segments } from "@fracto/sdk/utils/AnsiColors.js";
 import { validate_auth_config } from "./utils/auth_config.js";
 import { start_windows_startup_benchmark } from "./utils/startup_benchmark.js";
 
+const policy = inference_policy(process.env);
+process.env.FRACTO_AI_INFERENCE_POLICY = policy;
+const inference = {policy, state: policy === "disabled" ? "disabled" : "checking"};
 const STARTUP_TIMEOUT_MS = Number(
   process.env.FRACTO_STARTUP_TIMEOUT_MS || 300000,
 );
@@ -333,7 +337,7 @@ const create_main_server = () => {
   app.get("/auth/callback", handle_auth_callback);
   app.get("/auth/session", handle_auth_session);
   app.post("/auth/logout", handle_auth_logout);
-  const health_response = create_health_handler(service_states, build_info);
+  const health_response = create_health_handler(service_states, build_info, undefined, undefined, inference);
   app.get("/clients", handle_clients);
   app.get("/healthz", health_response);
   app.get("/readyz", health_response);
@@ -392,6 +396,7 @@ try {
   for (const service of remaining_services) {
     await start_service(service);
   }
+  monitor_inference(inference, process.env.FRACTO_AI_PORT);
   // The tile service starts first to load its local index. Begin the remote
   // classification downloads only after every other service is healthy.
   fetch(`http://127.0.0.1:${tile_service.port}/preload_coverage`).catch(

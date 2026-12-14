@@ -1,3 +1,9 @@
+import {
+  inference_policy,
+  managed_policy,
+  monitor_inference,
+} from "../scripts/inference_policy.js";
+import { adapt_inference_controller } from "../scripts/managed_controller_adapter.js";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -162,4 +168,146 @@ test("the declared preparation executable receives retained settings over stdin 
     }),
     6,
   );
+});
+
+const source = fs.readFileSync(
+  new URL(
+    "./fixtures/managed-production/inference-controller.mjs",
+    import.meta.url,
+  ),
+  "utf8",
+);
+const lab = {
+  FRACTO_AUTH_MODE: "none",
+  FRACTO_AUTH_REQUIRED: "false",
+  FRACTO_ADMIN_SYNC_LAB_BYPASS: "true",
+};
+test("only configured labs default to optional and invalid policies fail closed", (t) => {
+  const root = fixture(t);
+  fs.writeFileSync(
+    path.join(root, ".env"),
+    Object.entries(lab)
+      .map(([k, v]) => k + "=" + v)
+      .join("\n"),
+  );
+  assert.equal(managed_policy(root, {}), "optional");
+  assert.equal(
+    managed_policy(root, { FRACTO_AI_INFERENCE_POLICY: "required" }),
+    "required",
+  );
+  assert.equal(inference_policy({}), "required");
+  assert.equal(
+    inference_policy({ ...lab, FRACTO_AUTH_REQUIRED: "true" }),
+    "required",
+  );
+  assert.throws(() => inference_policy({ FRACTO_AI_INFERENCE_POLICY: "off" }));
+  assert.throws(
+    () =>
+      adapt_inference_controller(
+        source.replace("state.previous.inference", "state.changed"),
+        "optional",
+      ),
+    /Unsupported/,
+  );
+});
+for (const policy of ["required", "optional", "disabled"]) {
+  test(
+    policy +
+      " controller preserves mandatory probes and only required gates on inference",
+    async () => {
+      const script = adapt_inference_controller(source, policy);
+      const { verify } = await import(
+        "data:text/javascript;base64," + Buffer.from(script).toString("base64")
+      );
+      const calls = [];
+      const check = (fail) =>
+        verify(
+          async (id, name) => {
+            calls.push(name);
+            if (name === fail) throw Error(name);
+            return {
+              request_id: "old",
+              result_sha256: "a",
+              retained_result_sha256: "a",
+            };
+          },
+          async () => ({ untouched: "yes" }),
+        );
+      const result = await check();
+      assert.equal(
+        result.runtimeEnvironment.FRACTO_AI_INFERENCE_POLICY,
+        policy,
+      );
+      assert.equal(result.runtimeEnvironment.untouched, "yes");
+      assert.equal(
+        calls.filter((n) => n === "probe-inference.mjs").length,
+        policy === "required" ? 3 : 0,
+      );
+      assert.equal(calls.filter((n) => n === "probe-schema.mjs").length, 2);
+      for (const name of ["probe-coverage-source.mjs", "probe-schema.mjs"])
+        await assert.rejects(check(name), new RegExp(name));
+      if (policy === "required")
+        await assert.rejects(check("probe-inference.mjs"), /probe-inference/);
+      else assert.equal((await check("probe-inference.mjs")).inference, null);
+    },
+  );
+}
+test("optional preparation failure continues, disabled skips it and neither modifies the installed controller", (t) => {
+  const root = fixture(t),
+    file = path.join(root, ".fracto-managed/manage-production.mjs");
+  fs.writeFileSync(file, source);
+  const prepared = [];
+  for (const policy of ["optional", "disabled"]) {
+    fs.writeFileSync(
+      path.join(root, ".env"),
+      "FRACTO_AI_INFERENCE_POLICY=" + policy,
+    );
+    let invoked;
+    assert.equal(
+      run_managed_production({
+        root,
+        action: "upgrade",
+        prepare_engine: (mode) => {
+          prepared.push(mode);
+          return 9;
+        },
+        log: () => {},
+        error_log: () => {},
+        run: (_, [filename]) => {
+          invoked = filename;
+          assert.doesNotMatch(
+            fs.readFileSync(filename, "utf8"),
+            /probe-inference/,
+          );
+          return { status: 0 };
+        },
+      }),
+      0,
+    );
+    assert.equal(fs.existsSync(invoked), false);
+    assert.equal(fs.readFileSync(file, "utf8"), source);
+  }
+  assert.deepEqual(prepared, ["optional"]);
+});
+test("availability monitor is nonblocking, redacts errors and skips disabled engines", async () => {
+  const disabled = { policy: "disabled", state: "disabled" };
+  assert.equal(
+    monitor_inference(disabled, 3007, () => assert.fail()),
+    undefined,
+  );
+  for (const state of ["ready", "model_missing", "private-error"]) {
+    const status = { policy: "optional", state: "checking" };
+    const timer = monitor_inference(
+      status,
+      3007,
+      async () => ({ ok: true, json: async () => ({ state }) }),
+      () => {},
+    );
+    clearInterval(timer);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(
+      status.state,
+      state === "private-error" ? "unavailable" : state,
+    );
+  }
 });

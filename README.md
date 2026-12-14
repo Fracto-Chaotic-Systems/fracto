@@ -690,6 +690,30 @@ Both Compose targets forward optional FRACTO_INTERNAL_SERVICE_TOKEN credentials.
 With auth disabled and no token, only direct loopback CLI calls inside the service
 are accepted.
 
+## AI inference startup policy
+
+Set `FRACTO_AI_INFERENCE_POLICY` in the root `.env` and run the normal cold boot.
+The host environment takes precedence. With no override, login-free labs
+(`FRACTO_AUTH_MODE=none`, `FRACTO_ADMIN_SYNC_LAB_BYPASS=true`, and
+`FRACTO_AUTH_REQUIRED` unset or false) select `optional`. Other installations
+select `required`.
+
+- `required` keeps Windows managed engine preparation, generation probes and
+  retained-result verification as upgrade requirements.
+- `optional` attempts Windows engine startup without waiting for a model.
+  Managed upgrades skip generation and retained-result probes. Unavailable
+  engines produce a warning and can recover while the server runs.
+- `disabled` also skips engine startup, local inference and status polling.
+  It leaves an independently running Ollama process alone.
+
+All modes retain the AI HTTP service, six-service readiness, schema, coverage,
+storage backups and rollback. The managed launcher uses an invocation-specific
+copy of the recognized Windows controller. Unknown probe layouts fail preflight.
+Use an upgrade to change container settings. Starting an existing container
+does not change its environment. Ordinary Compose has no managed generation gate.
+Server Awareness → general displays the policy and engine/model availability
+from the main health response, refreshed every 30 seconds without generating text.
+
 ## AI service foundation
 
 Standard Windows Fracto launchers now start automatic host inventory and
@@ -697,7 +721,7 @@ post-readiness baseline collection, with no separate benchmark command.
 Native Windows supervisor startup does the same. The hidden host observer
 continues across container restarts; failures never block Fracto readiness.
 See `servers/fracto-ai-server/BENCHMARKS.md` for retained local reports and scope.
-They also provision and start the pinned native Ollama engine asynchronously,
+When inference is enabled, they also provision and start the pinned native Ollama engine asynchronously,
 bound to Windows loopback with cloud features disabled. See
 `servers/fracto-ai-server/OLLAMA.md`; no model is loaded by startup.
 

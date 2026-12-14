@@ -1,3 +1,6 @@
+import { randomUUID } from "node:crypto";
+import { managed_policy } from "./inference_policy.js";
+import { adapt_inference_controller } from "./managed_controller_adapter.js";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -57,12 +60,34 @@ export function run_managed_production({
     ),
   log = console.log,
   error_log = console.error,
-  prepare_engine = () => prepare_managed_inference({ root }),
+  prepare_engine = (policy) => prepare_managed_inference({ root, policy }),
 } = {}) {
   const plan = managed_production_plan({ root, action });
+  const controlled = ["upgrade", "rollback"].includes(action);
+  const policy =
+    controlled || action === "start" ? managed_policy(root) : "required";
+  const source = controlled ? fs.readFileSync(plan.args[0], "utf8") : null;
+  const adapted = controlled
+    ? adapt_inference_controller(source, policy)
+    : null;
   if (["start", "upgrade"].includes(action)) {
-    const code = prepare_engine();
-    if (code !== 0) return code;
+    log("Managed inference policy: " + policy);
+    if (policy === "required") {
+      const code = prepare_engine(policy);
+      if (code !== 0) return code;
+    } else if (policy === "optional") {
+      try {
+        if (prepare_engine(policy) !== 0) throw Error();
+      } catch {
+        error_log(
+          "Optional inference preparation failed. Continuing without model readiness.",
+        );
+      }
+    }
+    if (policy !== "required")
+      log(
+        "Skipping generation probes. AI HTTP readiness and schema checks remain enabled during upgrade.",
+      );
   }
   if (action === "stop" && !inspect_current().State.Running) {
     log(
@@ -71,7 +96,18 @@ export function run_managed_production({
     return 0;
   }
   const before = managed_log_snapshot(root, action);
-  const result = run(process.execPath, plan.args, plan.options);
+  let result;
+  if (adapted === source)
+    result = run(process.execPath, plan.args, plan.options);
+  else {
+    const temporary = plan.args[0] + "." + randomUUID() + ".mjs";
+    fs.writeFileSync(temporary, adapted, { flag: "wx", mode: 0o600 });
+    try {
+      result = run(process.execPath, [temporary, action], plan.options);
+    } finally {
+      fs.unlinkSync(temporary);
+    }
+  }
   if (result.error) throw result.error;
   if (
     action === "stop" &&

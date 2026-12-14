@@ -9,6 +9,7 @@ import {
 /** Invoke the service-owned host preparation command with retained, non-secret settings. */
 export function prepare_managed_inference({
   root,
+  policy = "required",
   platform = process.platform,
   run = spawnSync,
   inspect_current = () =>
@@ -19,7 +20,7 @@ export function prepare_managed_inference({
       managed_docker(root),
     ),
 } = {}) {
-  if (platform !== "win32") return 0;
+  if (policy === "disabled" || platform !== "win32") return 0;
   const directory = path.join(root, "servers/fracto-ai-server");
   const manifest = JSON.parse(
     fs.readFileSync(path.join(directory, "package.json"), "utf8"),
@@ -33,7 +34,7 @@ export function prepare_managed_inference({
   const relative = path.relative(directory, entry);
   if (!relative || relative.startsWith("..") || path.isAbsolute(relative))
     throw Error("Invalid AI preparation executable");
-  const environment = {};
+  const environment = { FRACTO_AI_INFERENCE_POLICY: policy };
   const allowed = new Set([
     "FRACTO_AI_ENGINE",
     "FRACTO_AI_MODEL",
@@ -51,13 +52,11 @@ export function prepare_managed_inference({
     input: JSON.stringify(environment),
     stdio: ["pipe", "inherit", "inherit"],
     encoding: "utf8",
-    timeout: 210000,
+    timeout: policy === "optional" ? 10000 : 210000,
     windowsHide: true,
     shell: false,
   });
   if (result.error)
-    throw Error(
-      "Managed inference preparation could not complete; controller was not started",
-    );
+    throw Error("Managed inference preparation could not complete");
   return result.status ?? 1;
 }

@@ -6,6 +6,7 @@ export const create_health_handler = (
    build_info = null,
    server_name = process.env.FRACTO_SERVER_NAME || null,
    startup_id = randomUUID(),
+   inference = undefined,
 ) => (req, res) => {
    // Health responses contain only public status and build diagnostics.
    // Other Fracto browser UIs need to read them cross-origin without cookies.
@@ -22,6 +23,7 @@ export const create_health_handler = (
       status: ready ? 'ready' : 'starting',
       uptime_seconds: Math.round(process.uptime()),
       services,
+      inference,
       build_info,
    })
 }
