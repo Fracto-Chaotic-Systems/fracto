@@ -38,7 +38,7 @@ orders them globally and rejects duplicate numeric versions. An explicit
 `verify_instrument_transfer.js --source <instrument directory> --midi <MIDI file>`
 performs a full-data transfer between loopback services into an owned temporary
 receiver, verifies publication/restart/repair and the MIDI's original sample
-assignments, and saves `logs/instrument_transfer_verification.json`. It never
+assignments, and saves `logs/instruments/instrument_transfer_verification.json`. It never
 contacts configured peers. See `instrument_transfer/README.md` and the deployment
 guide in `deploy/INSTRUMENT_TRANSFER.md`; production export remains explicit.
 
@@ -48,13 +48,13 @@ catalog-only discovery and compact assignment validation. Every published angle
 must match its analytic unit-circle point within 1e-12; no sibling rays, full
 paths or database writes are allowed. It records per-family precision, depth,
 retry counts, sample statistics and result size. Evidence is saved to
-`logs/catalog_confirmation_repair_verification.json` or
-`logs/catalog_confirmation_full_verification.json`. The full repaired run verified
+`logs/orbitals/catalog_confirmation_repair_verification.json` or
+`logs/orbitals/catalog_confirmation_full_verification.json`. The full repaired run verified
 all 412 families and 13,231 ratios with no unresolved cases. Timings are diagnostic
 observations rather than an isolated performance benchmark.
 
 `benchmark_catalog_only_jobs.js [--max-denominator 31] [--case all|unit_circle|basilica|stored_core]
-[--source-id 65] [--reference full|none] [--output logs/catalog_only_jobs_benchmark.json]`
+[--source-id 65] [--reference full|none] [--output logs/orbitals/catalog_only_jobs_benchmark.json]`
 benchmarks the current catalog-only coordinator. It reads application focal
 points but performs all writes in a uniquely owned disposable database. Each
 cold job cancels after two committed families and resumes with a new coordinator;
@@ -73,11 +73,11 @@ evidence rechecking and SQL publication, and selection excludes browser transfer
 and canvas painting. No interval certificate or exhaustive-discovery claim is made.
 
 For a full bundled-catalog durability run, use `--max-denominator 255 --case
-unit_circle --reference none --output logs/catalog_only_full_catalog_benchmark.json`.
+unit_circle --reference none --output logs/orbitals/catalog_only_full_catalog_benchmark.json`.
 This investigates all 412 families, then verifies cached reuse. The general
 benchmark and numerical reference should run sequentially to avoid CPU contention.
 
-`FRACTO_DB_INTEGRATION=1 FRACTO_RAY_BENCHMARK_OUTPUT=logs/selected_catalog_path_benchmark.json
+`FRACTO_DB_INTEGRATION=1 FRACTO_RAY_BENCHMARK_OUTPUT=logs/orbitals/selected_catalog_path_benchmark.json
 node --test test/orbital_selected_paths.integration.test.js` records a separate
 162-ray selection benchmark. It uses connection-local temporary tables and
 measures tracing, saving, and reading/decompressing/validating the full geometry.
@@ -90,12 +90,12 @@ divisor family, period 58, and the former 162-ray blocker. No database is used.
 candidate orbit/representative target. The new solver leaves ratio associations
 pending, so its timings measure less work than complete path validation. Profiles,
 timings, sample counts and serialized result sizes are saved to
-`logs/representative_orbital_benchmark.json`.
+`logs/orbitals/representative_orbital_benchmark.json`.
 
 `--assignments` also runs independent compact landing validation, recording its
 time, result size, trace/transport counters and verified ratio count. Combined
 with `--full-reference`, it checks every angle's target against full-family
-tracing. This mode writes `logs/landing_assignment_benchmark.json`; it does not
+tracing. This mode writes `logs/orbitals/landing_assignment_benchmark.json`; it does not
 change application data or populate caches.
 
 `verify_orbital_catalog_recovery.js RUN_ID [WORKER_FIXTURE.gz]` reads a stopped
@@ -104,12 +104,12 @@ It verifies that two more families commit, the cursor advances, large geometry
 uses bounded chunks, and all rays reload through the Julia cache store. Original
 application rows are read only. The optional gzip fixture contains a previously
 traced `{context,result}` for the blocked family; otherwise the real worker
-calculates it. Evidence is saved to `logs/orbital_catalog_recovery_verification.json`.
+calculates it. Evidence is saved to `logs/orbitals/orbital_catalog_recovery_verification.json`.
 This diagnostic requires the project's MySQL configuration, schema-creation
 privileges and migrations through 015 available to its disposable setup.
 
 `benchmark_orbital_catalog.js [--max-denominator 31] [--grid-size 31]
-[--source-id 65] [--output logs/orbital_catalog_benchmark.json]` verifies and times
+[--source-id 65] [--output logs/orbitals/orbital_catalog_benchmark.json]` verifies and times
 the complete persisted catalog workflow for c=0, c=-1, and one stored core point.
 The selected application source is read only. All survey jobs, orbitals, leases,
 paths and cancellation/resume operations use a unique disposable MySQL schema,
@@ -131,7 +131,7 @@ actual process killed after committing a family outcome, along with owner
 replacement, stale-token fencing, path publication and coverage reload.
 
 `benchmark_orbital_catalog.js [--max-denominator 31] [--grid-size 31]
-[--source-id 65] [--output logs/orbital_catalog_benchmark.json]` verifies and times
+[--source-id 65] [--output logs/orbitals/orbital_catalog_benchmark.json]` verifies and times
 the complete persisted catalog workflow for c=0, c=-1, and one stored core point.
 The selected application source is read only. All survey jobs, orbitals, leases,
 paths and cancellation/resume operations use a unique disposable MySQL schema,
@@ -232,7 +232,7 @@ through the running data server using its existing service authorization. It
 retains the discovered records in the configured application database and
 checks closure, landing families, API/direct database retrieval, idempotency,
 and source-row preservation. It performs no backfill or destructive SQL and
-writes `logs/application_orbital_verification.json`. Repeating this command
+writes `logs/orbitals/application_orbital_verification.json`. Repeating this command
 reuses its fixed request key for that source and settings. The command does not
 apply migrations itself.
 
@@ -241,7 +241,7 @@ apply migrations itself.
 and runs actual SDK workers through the HTTP discovery/storage/read cycle.
 It checks rollback, retry conflicts, deduplication, cancellation, leases, and
 retrieval across a service-process restart. It drops only its generated test
-schema and writes `logs/orbital_discovery_verification.json`. The source and
+schema and writes `logs/orbitals/orbital_discovery_verification.json`. The source and
 application schema are unchanged; no backfill runs. See
 `servers/fracto-data-server/ORBITAL_DATA.md` for permissions and container usage.
 
@@ -1039,14 +1039,20 @@ is retained as a fallback when an index generation is not available.
 
 ### `run_logged.js`
 
-Runs a command while preserving its stdout/stderr and writing a second,
-ANSI-free structured copy to `logs/<label>-log-YYYY-MM-DD.txt`. Each record includes
-the workflow label and source script filename. It is used by maintenance
-wrappers (`database-init`, index refresh, and tile migration), which are not
-already captured by the root supervisor:
+Preserves stdout and stderr and writes structured records to
+`logs/tests/<label>-log-YYYY-MM-DD.txt` by default. Use `--category mesh`
+for mesh tests and benchmarks. Only operational jobs such as Compose database
+initialization, index refresh and tile migration use `--service`. Their dated
+logs remain directly in the service log directory for the log viewer.
+
+Standalone orbital and instrument diagnostics accept a bare report name or
+a path under `logs/orbitals/` or `logs/instruments/` respectively. The older
+`logs/name.json` form is routed into the corresponding directory. The orbital
+ray benchmark writes `logs/orbitals/known-orbital-rays-latest.json`. Mesh
+benchmark reports go to `logs/mesh/mesh-perf-<id>/results.json`.
 
 ```powershell
-node scripts/run_logged.js example npm run db:validate
+node scripts/run_logged.js --category mesh mesh-runtime node --test servers/fracto-tiles-server/test/mesh_runtime.test.js
 ```
 
 The wrapper returns the child command's exit code. Supervisor-managed services do
@@ -1184,7 +1190,7 @@ The AI service participates in repository updates, first-run checks, Docker smok
 verifies one explicit application discovery against Seed Surveys and retrieves
 its stored cycles and validated landing ratios. Optional UUID verifies a prior
 run without starting work. It requires migrations 007–009 and a running data
-service. No backfill or source edits occur. `benchmark_orbital_survey.js 65 250 1`
+service. The default report is `logs/orbitals/orbital_seed_survey_verification.json`. No backfill or source edits occur. `benchmark_orbital_survey.js 65 250 1`
 read-only benchmarks the full scan and optional zero-based orbital ray search.
 
 `recalculate_stored_orbitals.js [manifest_path]` is opt-in maintenance for the
@@ -1200,7 +1206,7 @@ normal accuracy budgets and can take substantially longer than discovery.
 verification schema. It proves canceled-scan and hard-crash recovery, unchanged
 discovery counts/rankings, preserved ray families, skipped finished orbitals,
 single-owner concurrent resumes, stale-owner fencing, and finalization recovery.
-It removes its own schema and writes logs/orbital_resume_verification.json. It
+It removes its own schema and writes logs/orbitals/orbital_resume_verification.json. It
 performs no application-data recalculation or backfill.
 
 ## Dependency enforcement and owned commands

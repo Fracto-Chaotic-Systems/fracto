@@ -1,5 +1,6 @@
+import { diagnostic_path } from "@fracto/sdk/utils/DiagnosticLogs.js";
 import assert from "node:assert/strict";
-import { readFile, mkdir, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { performance } from "node:perf_hooks";
 import { cpus } from "node:os";
 import { catalog_doubling_families } from "@fracto/sdk/orbitals/FractoDenominatorCatalog.js";
@@ -18,7 +19,9 @@ const reference = process.argv.includes("--full-reference");
 const assignments = process.argv.includes("--assignments");
 const catalog = JSON.parse(
   await readFile(
-    new URL(import.meta.resolve("@fracto/sdk/orbitals/data/denominator-catalog.json")),
+    new URL(
+      import.meta.resolve("@fracto/sdk/orbitals/data/denominator-catalog.json"),
+    ),
     "utf8",
   ),
 );
@@ -121,13 +124,12 @@ for (const [name, parameter, key] of [
   report.cases.push(result);
   console.log(JSON.stringify(result));
 }
-await mkdir(new URL("../logs/", import.meta.url), { recursive: true });
 await writeFile(
-  new URL(
+  diagnostic_path(
+    "orbitals",
     assignments
-      ? "../logs/landing_assignment_benchmark.json"
-      : "../logs/representative_orbital_benchmark.json",
-    import.meta.url,
+      ? "landing_assignment_benchmark.json"
+      : "representative_orbital_benchmark.json",
   ),
   JSON.stringify(report, null, 2) + "\n",
 );

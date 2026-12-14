@@ -265,6 +265,9 @@ in the README for that feature or service.
   local caches and packaged snapshots are operational conveniences.
 - Keep logs structured enough to identify their source, preserve useful ANSI
   color semantics, and make anomalous data-layer conditions visible.
+- Write all test and benchmark logs to an appropriate subdirectory of `logs/`,
+  such as `logs/mesh/` for mesh tests and benchmarks. Never write these logs
+  directly to the project root.
 - Mark temporary fallback code with a clear TODO describing exactly when it
   should be removed, and summarize such cleanup work in the relevant README.
 - Record anything that must be done before a production deployment in

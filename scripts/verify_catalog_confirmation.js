@@ -1,6 +1,6 @@
+import { diagnostic_path } from "@fracto/sdk/utils/DiagnosticLogs.js";
 import assert from "node:assert/strict";
-import { readFile, writeFile, mkdir } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { readFile, writeFile } from "node:fs/promises";
 import { performance } from "node:perf_hooks";
 import { cpus } from "node:os";
 import { catalog_doubling_families } from "@fracto/sdk/orbitals/FractoDenominatorCatalog.js";
@@ -25,7 +25,9 @@ const targets = new Set([
 ]);
 const catalog = JSON.parse(
   await readFile(
-    new URL(import.meta.resolve("@fracto/sdk/orbitals/data/denominator-catalog.json")),
+    new URL(
+      import.meta.resolve("@fracto/sdk/orbitals/data/denominator-catalog.json"),
+    ),
     "utf8",
   ),
 );
@@ -116,12 +118,12 @@ report.ratios = report.cases.reduce((sum, row) => sum + row.ratios, 0);
 report.maximum_error = Math.max(
   ...report.cases.map((row) => row.maximum_error),
 );
-const output = resolve(
+const output = diagnostic_path(
+  "orbitals",
   args.includes("--full")
-    ? "logs/catalog_confirmation_full_verification.json"
-    : "logs/catalog_confirmation_repair_verification.json",
+    ? "catalog_confirmation_full_verification.json"
+    : "catalog_confirmation_repair_verification.json",
 );
-await mkdir(dirname(output), { recursive: true });
 await writeFile(output, JSON.stringify(report, null, 2) + "\n");
 console.log(
   JSON.stringify({

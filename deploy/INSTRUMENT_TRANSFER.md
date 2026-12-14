@@ -238,7 +238,7 @@ temporary receiver. It does not contact configured remote peers:
 node scripts/verify_instrument_transfer.js --source servers/fracto-asset-server/instruments --midi /absolute/path/to/Bach_Partita_No1_BWV825_Allemande.mid
 ```
 
-It writes `logs/instrument_transfer_verification.json`, including preview totals,
+It writes `logs/instruments/instrument_transfer_verification.json`, including preview totals,
 verified receipts, restart recovery, same-catalog repair and original MIDI
 assignment/WAV readback. It needs several GB of temporary storage and deletes its
 own receiver on completion. This is data-path verification; native audio output

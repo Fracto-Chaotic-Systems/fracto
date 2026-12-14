@@ -271,7 +271,7 @@ periods, the nearby wrong period-29 root in the period-58 example, the 162-ray
 family that formerly stopped jobs at 233, continuation budgets, and cancellation.
 `npm run data:orbital:representative:benchmark -- --full-reference` compares these
 candidate results with full-family discovery and saves explicit profiles and
-timings to `logs/representative_orbital_benchmark.json`. The comparison has different
+timings to `logs/orbitals/representative_orbital_benchmark.json`. The comparison has different
 validation/geometry requirements and is not a speed guarantee for a completed job.
 
 ### Compact landing-assignment validation
@@ -319,7 +319,7 @@ generation remains reserved for orbital selection in the later integration.
 
 Run `npm run test:orbital-assignments`. The representative benchmark accepts
 `--assignments --full-reference` to compare complete numerical ratio assignments
-against full-family tracing, saving `logs/landing_assignment_benchmark.json`.
+against full-family tracing, saving `logs/orbitals/landing_assignment_benchmark.json`.
 
 ### Existing full-family discovery
 
@@ -439,7 +439,7 @@ owner fencing, real process-death recovery, and coverage reload. Run the root
 `test:orbital-catalog-jobs` commands; database checks require
 `FRACTO_DB_INTEGRATION=1`. `npm run data:orbital:catalog:benchmark` verifies
 cold/resumed, cached, and uninterrupted SDK parity on analytic and stored focal
-points, saving explicit profiles and timings to `logs/orbital_catalog_benchmark.json`.
+points, saving explicit profiles and timings to `logs/orbitals/orbital_catalog_benchmark.json`.
 The default diagnostic denominator bound is 31, separate from the bundled
 catalog bound 255. Larger supported ratios are verified by targeted tests;
 benchmark timings do not imply full-bound runtime or mathematical completeness.

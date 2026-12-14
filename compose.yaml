@@ -82,7 +82,7 @@ services:
   index-refresh:
     image: fracto:local
     profiles: ["maintenance"]
-    command: ["node", "scripts/run_logged.js", "index-refresh", "node", "--max-old-space-size=16384", "scripts/refresh_tile_index.js"]
+    command: ["node", "scripts/run_logged.js", "--service", "index-refresh", "node", "--max-old-space-size=16384", "scripts/refresh_tile_index.js"]
     volumes:
       - ./config:/app/config:ro
       - fracto-tile-index:/var/lib/fracto/index
@@ -96,7 +96,7 @@ services:
   tile-cache-migrate:
     image: fracto:local
     profiles: ["maintenance"]
-    command: ["node", "scripts/run_logged.js", "tile-cache-migrate", "node", "scripts/migrate_tile_cache_index.js", "/legacy-tiles", "/var/lib/fracto/tiles"]
+    command: ["node", "scripts/run_logged.js", "--service", "tile-cache-migrate", "node", "scripts/migrate_tile_cache_index.js", "/legacy-tiles", "/var/lib/fracto/tiles"]
     environment:
       FRACTO_TILE_INDEX_DIR: /var/lib/fracto/index
       FRACTO_MIGRATION_CONCURRENCY: ${FRACTO_MIGRATION_CONCURRENCY:-8}
@@ -114,7 +114,7 @@ services:
   database-init:
     image: fracto:local
     profiles: ["maintenance"]
-    command: ["node", "scripts/run_logged.js", "database-init", "node", "scripts/initialize_database.js"]
+    command: ["node", "scripts/run_logged.js", "--service", "database-init", "node", "scripts/initialize_database.js"]
     environment:
       FRACTO_MYSQL_HOST: ${FRACTO_MYSQL_HOST:-host.docker.internal}
       FRACTO_MYSQL_PORT: ${FRACTO_MYSQL_PORT:-3306}
