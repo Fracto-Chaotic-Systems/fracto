@@ -77,26 +77,6 @@ if (!Number.isFinite(LOG_RETENTION_DAYS) || LOG_RETENTION_DAYS <= 0) {
   throw new Error("FRACTO_LOG_RETENTION_DAYS must be a positive number");
 }
 
-const cleanup_old_logs = () => {
-  const logs_directory = path.join(import.meta.dirname, LOGS_DIRECTORY);
-  const cutoff = Date.now() - LOG_RETENTION_DAYS * 24 * 60 * 60 * 1000;
-  const generated_log = /^[a-z0-9-]+-log-\d{4}-\d{2}-\d{2}\.txt$/i;
-  let deleted = 0;
-  fs.readdirSync(logs_directory, { withFileTypes: true }).forEach((entry) => {
-    if (!entry.isFile() || !generated_log.test(entry.name)) return;
-    const filepath = path.join(logs_directory, entry.name);
-    if (fs.statSync(filepath).mtimeMs < cutoff) {
-      fs.rmSync(filepath);
-      deleted++;
-    }
-  });
-  if (deleted) {
-    const message = `Removed ${deleted} log file(s) older than ${LOG_RETENTION_DAYS} days.`;
-    root_log(message);
-    console.log(chalk.blue(message));
-  }
-};
-
 const ensure_runtime_directories = () => {
   const runtime_directories = [
     TILE_INDEX_ROOT,
@@ -111,7 +91,6 @@ const ensure_runtime_directories = () => {
   runtime_directories.forEach((directory) => {
     fs.mkdirSync(directory, { recursive: true });
   });
-  cleanup_old_logs();
 };
 
 const shutdown = (signal) => {

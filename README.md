@@ -179,9 +179,14 @@ down`. It refuses to run while production is already running and never uses
 npm run test:docker
 ```
 
-Generated log files are cleaned up at supervisor startup. Retention defaults to
-30 days and can be changed with `FRACTO_LOG_RETENTION_DAYS`; only files matching
-Fracto's dated service-log names are eligible for removal.
+Under Server Awareness → general, choose **scan logs** to review logs last
+modified more than 30 days ago. Set `FRACTO_LOG_RETENTION_DAYS` to change the
+interval. **Remove now** deletes only the displayed files that are still unchanged.
+Review up to 500 files per scan. Scans expire after ten minutes. Startup never
+purges logs. The scan covers dated service logs, .log and .tap files and known
+diagnostic reports under logs/. Archives, links and unrelated files are skipped.
+Remote cleanup requires a configured synchronization peer with lab synchronization
+enabled on the destination. Otherwise open that server directly as an administrator.
 The tile service also exposes `/cache_status`, reporting request counts, memory
 hits, disk loads, downloads, read-only downloads, failures, coalesced requests,
 evictions, in-flight work, and cache mode. It also retains the most recent 60

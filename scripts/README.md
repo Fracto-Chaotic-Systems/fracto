@@ -1107,8 +1107,8 @@ tile-index data.
 
 The supervisor writes newline-delimited JSON records under `logs/`, with
 timestamp, service, source script, level, and ANSI-free message fields. Console output remains
-colored. Generated dated service logs older than 30 days are removed at startup;
-set `FRACTO_LOG_RETENTION_DAYS` to change that interval.
+colored. Review expired logs from Server Awareness → general → scan logs.
+The default is 30 days. Set `FRACTO_LOG_RETENTION_DAYS` to change that interval.
 
 The supervisor exposes `/healthz` and `/readyz`. The data service probe checks
 MySQL. Set `FRACTO_ALLOW_DEGRADED_DB=true` to allow startup with a degraded data
