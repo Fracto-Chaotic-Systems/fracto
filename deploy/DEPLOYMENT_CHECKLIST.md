@@ -26,6 +26,9 @@ when an asset record's item is missing here or ticked while still open.
 
 ## Assets
 
+- [ ] `camaro` · attribution — before final game publication, confirm creator, source and license for the imported model.
+- [ ] `camaro` · scale-and-textures — verify real-world scale and texture roles before production use.
+
 - [ ] **Final game publication only:** asset provenance is complete. In
   `servers/fracto-asset-server`, `node scripts/provenance_report.js --final` must
   pass: every third-party asset and part has its creator, licence and source, and
