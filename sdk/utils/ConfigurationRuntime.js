@@ -3,6 +3,7 @@
  */
 import http from "node:http";
 import { randomUUID, timingSafeEqual } from "node:crypto";
+import { isMainThread } from "node:worker_threads";
 import { CONFIGURATION_MARKER, configuration_descriptor, redact_configuration,
   validate_configuration_value } from "./ServerConfiguration.js";
 
@@ -61,4 +62,10 @@ export function start_configuration_runtime({ env = process.env, host = "127.0.0
   return server;
 }
 
-if (process.env.FRACTO_CONFIG_RUNTIME_TOKEN) start_configuration_runtime();
+// A regular SDK import (including tests/tools), or a worker inheriting Node's
+// preload arguments, must not create another service adapter or announcement.
+const supervised_preload = process.execArgv.some((arg, index, args) =>
+  (arg === "--import" && args[index + 1] === "@fracto/sdk/utils/ConfigurationRuntime.js") ||
+  arg === "--import=@fracto/sdk/utils/ConfigurationRuntime.js");
+if (isMainThread && supervised_preload && process.env.FRACTO_CONFIG_SERVICE_ID &&
+    process.env.FRACTO_CONFIG_RUNTIME_TOKEN) start_configuration_runtime();

@@ -62,10 +62,20 @@ const args = static_ui
         "index.js",
       ];
 
-const configuration_args = process.env.FRACTO_CONFIG_RUNTIME_TOKEN
+// Private runtime credentials belong to one supervisor-selected service.
+// Standalone launches must not reuse a parent service's adapter credentials.
+const managed_configuration = !!process.env.FRACTO_CONFIG_RUNTIME_TOKEN &&
+  process.env.FRACTO_CONFIG_SERVICE_ID === service.name;
+const child_environment = { ...process.env };
+if (!managed_configuration) {
+  delete child_environment.FRACTO_CONFIG_RUNTIME_TOKEN;
+  delete child_environment.FRACTO_CONFIG_SERVICE_ID;
+}
+const configuration_args = managed_configuration
   ? ["--import", "@fracto/sdk/utils/ConfigurationRuntime.js"] : [];
 const child = spawn(command, [...configuration_args, ...args], {
   cwd: service_folder,
+  env: child_environment,
   stdio: "inherit",
   shell: false,
 });

@@ -85,23 +85,40 @@ test("service launcher preserves the original failure and reports the child exit
   fs.writeFileSync(path.join(service, "package.json"), '{"type":"module"}');
   fs.writeFileSync(
     path.join(service, "index.js"),
-    "console.error('Fixture startup failure'); process.exit(17);",
+    "if (process.env.FRACTO_CONFIG_RUNTIME_TOKEN || process.env.FRACTO_CONFIG_SERVICE_ID) { console.error('Leaked parent runtime credentials'); process.exit(18); } console.error('Fixture startup failure'); process.exit(17);",
   );
-  const result = spawnSync(
-    process.execPath,
-    [path.join(scripts, "launch_service.js"), "fixture-data-server"],
-    {
-      cwd: root,
-      encoding: "utf8",
-      timeout: 10000,
-      windowsHide: true,
-      env: { ...process.env, FRACTO_WATCH: "false" },
-    },
-  );
-  assert.equal(result.status, 17, result.stderr);
-  assert.match(result.stderr, /Fixture startup failure/);
-  assert.match(
-    result.stderr,
-    /fixture-data-server: child exited \(code=17, signal=none\)/,
-  );
+  for (const inherited of [
+    { FRACTO_CONFIG_RUNTIME_TOKEN: "", FRACTO_CONFIG_SERVICE_ID: "" },
+    { FRACTO_CONFIG_RUNTIME_TOKEN: "fixture-parent-only-token", FRACTO_CONFIG_SERVICE_ID: "" },
+    { FRACTO_CONFIG_RUNTIME_TOKEN: "fixture-parent-only-token", FRACTO_CONFIG_SERVICE_ID: "another-service" },
+  ]) {
+    const result = spawnSync(
+      process.execPath,
+      [path.join(scripts, "launch_service.js"), "fixture-data-server"],
+      {
+        cwd: root,
+        encoding: "utf8",
+        timeout: 10000,
+        windowsHide: true,
+        env: { ...process.env, FRACTO_WATCH: "false", ...inherited },
+      },
+    );
+    assert.equal(result.status, 17, result.stderr);
+    assert.match(result.stderr, /Fixture startup failure/);
+    assert.match(
+      result.stderr,
+      /fixture-data-server: child exited \(code=17, signal=none\)/,
+    );
+  }
+
+  // The explicitly selected service must still preload its adapter, including
+  // when that adapter is missing: do not hide a supervised deployment error.
+  const managed = spawnSync(process.execPath,
+    [path.join(scripts, "launch_service.js"), "fixture-data-server"], {
+      cwd: root, encoding: "utf8", timeout: 10000, windowsHide: true,
+      env: { ...process.env, FRACTO_WATCH: "false", FRACTO_CONFIG_RUNTIME_TOKEN: "fixture-selected-only-token", FRACTO_CONFIG_SERVICE_ID: "fixture-data-server" },
+    });
+  assert.equal(managed.status, 1, managed.stderr);
+  assert.match(managed.stderr, /ERR_MODULE_NOT_FOUND/);
+  assert.doesNotMatch(managed.stderr, /Fixture startup failure|Leaked parent runtime credentials/);
 });

@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { once } from "node:events";
+import { spawnSync } from "node:child_process";
 import express from "express";
 import { randomUUID } from "node:crypto";
 import { ServerConfiguration } from "../handlers/server_configuration.js";
@@ -12,6 +13,31 @@ import { create_health_handler } from "../handlers/health.js";
 import { configuration_host_arguments } from "../scripts/server_config.js";
 import { configuration_descriptor, configuration_issues, CONFIGURATION_MARKER } from "@fracto/sdk/utils/ServerConfiguration.js";
 import { start_configuration_runtime, register_configuration_handler } from "@fracto/sdk/utils/ConfigurationRuntime.js";
+
+test("private runtime starts only for an explicit supervised main-thread preload", () => {
+  const specifier = "@fracto/sdk/utils/ConfigurationRuntime.js";
+  for (const preload of [false, true]) {
+    const program = `
+      await import(${JSON.stringify(specifier)});
+      const { Worker } = await import("node:worker_threads");
+      const { once } = await import("node:events");
+      const worker = new Worker(new URL("data:text/javascript," + encodeURIComponent(
+        "await import(" + JSON.stringify(import.meta.resolve(${JSON.stringify(specifier)})) + ");"
+      )), { execArgv: ["--import", ${JSON.stringify(specifier)}] });
+      await once(worker, "exit");
+      await new Promise(resolve => setTimeout(resolve, 30));
+    `;
+    const result = spawnSync(process.execPath, [
+      ...(preload ? ["--import", specifier] : []), "--input-type=module", "-e", program,
+    ], {
+      cwd: path.resolve(import.meta.dirname, ".."), encoding: "utf8", timeout: 30000, windowsHide: true,
+      env: { ...process.env, FRACTO_CONFIG_RUNTIME_TOKEN: "fixture-runtime-only-token", FRACTO_CONFIG_SERVICE_ID: "fixture-service" },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const announcements = result.stdout.split(/\r?\n/).filter(line => line.startsWith(CONFIGURATION_MARKER));
+    assert.equal(announcements.length, preload ? 1 : 0, "Only the supervised service main thread may announce an adapter");
+  }
+});
 
 test("host commands resolve exactly one container and never execute a caller-supplied command", () => {
   const id = "a".repeat(64), root = path.join(os.tmpdir(), "not-a-registered-config-test-checkout");

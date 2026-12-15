@@ -140,6 +140,11 @@ the SDK preload, authenticated by a separate random per-child token. Its bounded
 POST `/snapshot` and `/apply` contracts use protocol/instance IDs, 3-second root
 timeouts and explicit handler acknowledgments. No private adapter port is
 published. The UI child still never receives the root internal service token.
+The launcher accepts runtime credentials only when their service ID matches the
+selected service; standalone launches discard inherited adapter credentials.
+Only an explicit supervisor preload in the service's main thread starts an
+adapter. SDK imports in diagnostic tools and inherited worker preloads do not
+create extra listeners or replace the service's runtime announcement.
 
 ## Upgrade and verification
 
