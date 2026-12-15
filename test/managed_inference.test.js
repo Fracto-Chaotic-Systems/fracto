@@ -11,6 +11,7 @@ import path from "node:path";
 import test from "node:test";
 import { prepare_managed_inference } from "../scripts/managed_inference.js";
 import { run_managed_production } from "../scripts/managed_production.js";
+import { MOUNT_CONTRACT } from "../scripts/managed_mounts.js";
 
 function fixture(t) {
   const root = fs.mkdtempSync(
@@ -182,6 +183,129 @@ const lab = {
   FRACTO_AUTH_REQUIRED: "false",
   FRACTO_ADMIN_SYNC_LAB_BYPASS: "true",
 };
+
+test("same-image managed reuse checks the requested mesh policy before skipping replacement", async (t) => {
+  const root = fixture(t),
+    file = path.join(root, ".fracto-managed/manage-production.mjs");
+  fs.writeFileSync(file, source);
+  fs.writeFileSync(
+    path.join(root, ".env"),
+    "FRACTO_AI_INFERENCE_POLICY=optional\n",
+  );
+  for (const enabled of ["true", "false"]) {
+    const environment = {
+      ...lab,
+      FRACTO_UI_ORIGIN: "http://10.0.0.98:3000",
+      FRACTO_MESH_PRODUCTION: enabled,
+      FRACTO_MESH_LAB_BYPASS: enabled,
+    };
+    fs.writeFileSync(
+      path.join(root, MOUNT_CONTRACT),
+      JSON.stringify({
+        schema_version: 1,
+        mounts: [],
+        authentication_environment: environment,
+      }),
+    );
+    let invocation, script;
+    assert.equal(
+      run_managed_production({
+        root,
+        action: "upgrade",
+        prepare_engine: () => 0,
+        log: () => {},
+        run: (_, [name]) => {
+          invocation = name;
+          script = fs.readFileSync(name, "utf8");
+          return { status: 0 };
+        },
+      }),
+      0,
+    );
+    const { verify } = await import(
+      "data:text/javascript;base64," + Buffer.from(script).toString("base64")
+    );
+    const base = {
+      FRACTO_AI_INFERENCE_POLICY: "optional",
+      untouched: "retained",
+    };
+    const probe = async () => ({}),
+      load = async () => base;
+    const stale = {
+      ...base,
+      ...environment,
+      FRACTO_MESH_PRODUCTION: enabled === "true" ? "false" : "true",
+    };
+    const changed = await verify(probe, load, stale);
+    assert.equal(
+      changed.reused,
+      false,
+      "same image with different environment must be replaced",
+    );
+    assert.equal(changed.runtimeEnvironment.FRACTO_MESH_PRODUCTION, enabled);
+    assert.equal(changed.runtimeEnvironment.FRACTO_MESH_LAB_BYPASS, enabled);
+    assert.equal(changed.runtimeEnvironment.untouched, "retained");
+    assert.equal(
+      (await verify(probe, load, { ...base, ...environment })).reused,
+      true,
+      "matching image and policy may be reused",
+    );
+    assert.equal(fs.existsSync(invocation), false);
+    assert.equal(fs.readFileSync(file, "utf8"), source);
+  }
+});
+
+test("rollback ignores newer mesh policy, and upgrade rejects credentials in the policy contract", (t) => {
+  const root = fixture(t),
+    file = path.join(root, ".fracto-managed/manage-production.mjs");
+  fs.writeFileSync(file, source);
+  fs.writeFileSync(
+    path.join(root, ".env"),
+    "FRACTO_AI_INFERENCE_POLICY=optional\n",
+  );
+  fs.writeFileSync(
+    path.join(root, MOUNT_CONTRACT),
+    JSON.stringify({
+      schema_version: 1,
+      mounts: [],
+      authentication_environment: { FRACTO_MESH_PRODUCTION: "true" },
+    }),
+  );
+  let script;
+  assert.equal(
+    run_managed_production({
+      root,
+      action: "rollback",
+      log: () => {},
+      run: (_, [name]) => {
+        script = fs.readFileSync(name, "utf8");
+        return { status: 0 };
+      },
+    }),
+    0,
+  );
+  assert.ok(!script.includes('"FRACTO_MESH_PRODUCTION":"true"'));
+  fs.writeFileSync(
+    path.join(root, MOUNT_CONTRACT),
+    JSON.stringify({
+      schema_version: 1,
+      authentication_environment: {
+        FRACTO_DATABASE_SYNC_PEERS: "private-credential",
+      },
+    }),
+  );
+  assert.throws(
+    () =>
+      run_managed_production({
+        root,
+        action: "upgrade",
+        log: () => {},
+        run: () => assert.fail("Must reject before invocation"),
+      }),
+    /Unsupported managed authentication setting/,
+  );
+  assert.equal(fs.readFileSync(file, "utf8"), source);
+});
 test("only configured labs default to optional and invalid policies fail closed", (t) => {
   const root = fixture(t);
   fs.writeFileSync(

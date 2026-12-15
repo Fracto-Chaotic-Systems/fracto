@@ -1263,3 +1263,8 @@ verifies public policy boot identity and worker access. It refuses wrong hosts,
 remote Docker contexts, authentication changes, unverified ownership and image
 changes. It edits no level or peer credentials. See
 [production repair and the central API proposal](../deploy/MESH_PRODUCTION_CONTROL.md).
+
+Managed upgrades pass the validated non-secret policy contract into the installed
+controller's runtime environment before its same-image reuse decision. An image
+match alone cannot skip changed mesh/auth settings. Matching settings retain the
+reuse optimization; rollback uses captured policy rather than newer overrides.

@@ -50,6 +50,14 @@ report does not prove mesh computation; production counters and job levels must
 still be sampled after starting a worker. The local operator client currently
 provides automation discovery; the API design below moves that loop to the owner.
 
+The managed launch adapter supplies the validated policy contract before checking
+whether an existing image can be reused. This fixes the older updater's early
+"Built image is already active" return, which otherwise skipped an environment-only
+repair. A matching image with different requested policy must still be replaced.
+Policy values are also used for candidate payload construction; only validated
+non-secret settings enter the temporary invocation copy. Peer secrets stay in
+their existing payload reconciliation path. Rollback retains captured policy.
+
 This command is a one-time host operation because the currently deployed APIs
 cannot change process startup configuration. A general remote shell or a
 credential-bearing configuration editor should not be added to mesh peer APIs.

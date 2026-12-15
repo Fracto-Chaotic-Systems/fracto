@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { managed_policy } from "./inference_policy.js";
 import { adapt_inference_controller } from "./managed_controller_adapter.js";
+import { MOUNT_CONTRACT } from "./managed_mounts.js";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -67,8 +68,19 @@ export function run_managed_production({
   const policy =
     controlled || action === "start" ? managed_policy(root) : "required";
   const source = controlled ? fs.readFileSync(plan.args[0], "utf8") : null;
+  let environment = {};
+  // A rollback restores captured configuration, rather than applying a newer
+  // policy contract to the retained container.
+  const contract_file = path.join(root, MOUNT_CONTRACT);
+  if (action === "upgrade" && fs.existsSync(contract_file)) {
+    const contract = JSON.parse(fs.readFileSync(contract_file, "utf8"));
+    if (contract.schema_version !== 1)
+      throw Error("Unsupported managed mount contract");
+    if (Object.hasOwn(contract, "authentication_environment"))
+      environment = contract.authentication_environment;
+  }
   const adapted = controlled
-    ? adapt_inference_controller(source, policy)
+    ? adapt_inference_controller(source, policy, environment)
     : null;
   if (["start", "upgrade"].includes(action)) {
     log("Managed inference policy: " + policy);

@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
+import { reconcile_managed_environment } from "./managed_environment.js";
 
 const NAME = "__fracto_apply_configuration_mounts";
 const SOURCE = "../scripts/managed_mounts.js";
@@ -128,10 +129,17 @@ export function install_managed_mount_adapter(root, run = spawnSync) {
 
 // Build an invocation-only copy beside the installed controller. Its relative
 // imports, registry, rollback, schema, coverage and volume checks stay intact.
-export function adapt_inference_controller(source, policy) {
+export function adapt_inference_controller(source, policy, environment = {}) {
   if (!["required", "optional", "disabled"].includes(policy))
     throw Error("Invalid managed inference policy");
-  if (!source.includes("probe-inference.mjs") && policy === "required")
+  // Only the non-secret, validated deployment policy may enter this copy.
+  // Credentials continue to be reconciled inside the payload factory.
+  reconcile_managed_environment({ Env: [] }, environment);
+  if (
+    !source.includes("probe-inference.mjs") &&
+    policy === "required" &&
+    !Object.keys(environment).length
+  )
     return source;
   const replaceOnce = (pattern, replacement) => {
     const matches = [...source.matchAll(pattern)];
@@ -141,10 +149,14 @@ export function adapt_inference_controller(source, policy) {
       );
     source = source.replace(pattern, replacement);
   };
-  // Supply the policy to both container payloads and the same-image reuse check.
+  // Supply the same desired policy to payload construction AND the same-image
+  // reuse check. Applying it only in the payload factory is too late: the
+  // installed controller can return early without ever creating a payload.
   replaceOnce(
     /const\s+runtimeEnvironment\s*=\s*await\s+loadManagedEnvironment\(root\)\s*;/g,
-    "const runtimeEnvironment={...await loadManagedEnvironment(root),FRACTO_AI_INFERENCE_POLICY:" +
+    "const runtimeEnvironment={...await loadManagedEnvironment(root),..." +
+      JSON.stringify(environment) +
+      ",FRACTO_AI_INFERENCE_POLICY:" +
       JSON.stringify(policy) +
       "};",
   );

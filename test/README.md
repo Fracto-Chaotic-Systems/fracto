@@ -370,3 +370,8 @@ actionable timeout errors and preservation of owner HTTP errors.
 `mesh_production_repair.test.js` checks host repair of production flags with stale
 shell overrides, retained credentials/origins, managed and Compose replacement,
 image and host guards, secret-free reports, and public/container identity binding.
+
+The managed inference/upgrade-plan tests execute the installed controller's
+representative same-image environment guard: changed mesh flags require a new
+payload, matching flags can reuse the container, rollback ignores newer policy,
+and credentials cannot enter the invocation copy's non-secret policy contract.

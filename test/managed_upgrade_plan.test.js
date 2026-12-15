@@ -92,6 +92,20 @@ test('existing AI structured mount options survive production upgrade', () => {
   assert.deepEqual(mounts(upgradePayload(args)).find(item => item.Target === AI), mount);
 });
 
+test('same-image replacement applies requested mesh policy while retaining stores and credentials', () => {
+  const args = fixture();
+  args.newImage.Id = args.old.Image;
+  args.old.Config.Env.push('FRACTO_MESH_PRODUCTION=false', 'FRACTO_MESH_LAB_BYPASS=false');
+  Object.assign(args.runtimeEnvironment, { FRACTO_MESH_PRODUCTION: 'true', FRACTO_MESH_LAB_BYPASS: 'true', FRACTO_UI_ORIGIN: 'http://10.0.0.98:3000' });
+  const before = structuredClone(args), body = upgradePayload(args), env = pairs(body.Env);
+  assert.equal(body.Image, args.old.Image);
+  assert.equal(env.FRACTO_MESH_PRODUCTION, 'true');
+  assert.equal(env.FRACTO_MESH_LAB_BYPASS, 'true');
+  assert.equal(env.TOKEN, 'a=b');
+  for (const retained of args.old.Mounts) assert.equal(mounts(body).filter(mount => mount.Target === retained.Destination).length, 1);
+  assert.deepEqual(args, before);
+});
+
 test('adds missing named correction and instrument volumes without anonymous stores', () => {
   const body = upgradePayload(fixture());
   assert.equal(mounts(body).find(item => item.Target === CORRECTIONS).Source, 'corrections');
