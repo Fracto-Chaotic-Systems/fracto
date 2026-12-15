@@ -5,6 +5,7 @@ services:
       target: development
     image: fracto:dev
     environment:
+      FRACTO_CONFIGURATION_DIR: /var/lib/fracto/configuration
       FRACTO_SERVER_NAME: ${FRACTO_SERVER_NAME:-}
       FRACTO_DATABASE_SYNC_PEERS: ${FRACTO_DATABASE_SYNC_PEERS:-}
       FRACTO_MESH_GROUP_ID: ${FRACTO_MESH_GROUP_ID:-default}
@@ -116,6 +117,7 @@ services:
       # the meshes subtree on this same volume must be writable.
       - fracto-tile-data:/var/lib/fracto/tiles
       - fracto-dev-ai-data:/var/lib/fracto/ai
+      - fracto-dev-configuration:/var/lib/fracto/configuration
       - fracto-dev-data-corrections:/var/lib/fracto/data-corrections
       - fracto-tile-index:/var/lib/fracto/index:ro
       - fracto-dev-assets:/app/assets
@@ -132,6 +134,7 @@ services:
         max-file: "5"
 
 volumes:
+  fracto-dev-configuration:
   fracto-dev-ai-data:
   fracto-dev-data-corrections:
   fracto-dev-assets:

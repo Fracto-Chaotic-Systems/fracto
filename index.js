@@ -1,4 +1,6 @@
+import { configuration_store, deployment_environment, configuration_boot_id } from "./scripts/load_server_configuration.js";
 import "./scripts/configure_environment.js";
+import { ServerConfiguration } from "./handlers/server_configuration.js";
 import { inference_policy, monitor_inference } from "./scripts/inference_policy.js";
 import fs from "node:fs";
 import { randomBytes } from "node:crypto";
@@ -70,6 +72,20 @@ let server;
 if (!process.env.FRACTO_INTERNAL_SERVICE_TOKEN) {
   process.env.FRACTO_INTERNAL_SERVICE_TOKEN = randomBytes(32).toString("hex");
 }
+const server_configuration = new ServerConfiguration({
+  store: configuration_store, deployment: deployment_environment, boot_id: configuration_boot_id,
+  administrator: async (req) => {
+    const response = await fetch(`http://127.0.0.1:${process.env.FRACTO_SERVER_PORT || FRACTO_SERVER_PORT}/auth/session`, {
+      headers: { cookie: req.headers.cookie || "" }, signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) return false;
+    const session = await response.json();
+    return session.authenticated && session.auth_state === "authenticated" &&
+      (session.user?.enabled === true || Number(session.user?.enabled) === 1) && session.user?.role === "admin";
+  },
+});
+fs.writeFileSync(path.join(configuration_store.directory, "host-token"), process.env.FRACTO_INTERNAL_SERVICE_TOKEN, { mode: 0o600 });
+fs.chmodSync(path.join(configuration_store.directory, "host-token"), 0o600);
 
 if (!Number.isFinite(STARTUP_TIMEOUT_MS) || STARTUP_TIMEOUT_MS <= 0) {
   throw new Error("FRACTO_STARTUP_TIMEOUT_MS must be a positive number");
@@ -172,6 +188,9 @@ const start_service = async (service, show_output = false) => {
   );
   const log_stream = fs.createWriteStream(log_path, { flags: "a" });
   const service_env = { ...process.env };
+  service_env.FRACTO_CONFIG_RUNTIME_TOKEN = randomBytes(32).toString("hex");
+  service_env.FRACTO_CONFIG_SERVICE_ID = service.name;
+  server_configuration.register_runtime(service.name, service_env.FRACTO_CONFIG_RUNTIME_TOKEN);
   if (service.name === SERVICE_NAME_UI)
     delete service_env.FRACTO_INTERNAL_SERVICE_TOKEN;
   const child = spawn(
@@ -189,6 +208,7 @@ const start_service = async (service, show_output = false) => {
     const write_record = (raw_message) => {
       if (!raw_message) return;
       const message = raw_message.replace(ANSI_ESCAPE_PATTERN, "");
+      if (server_configuration.announce(service.name, message)) return;
       let structured_data = {};
       if (message.startsWith(STRUCTURED_LOG_PREFIX)) {
         try {
@@ -327,6 +347,8 @@ const discover_runtime_ports = async (admin_service) => {
 
 const create_main_server = () => {
   const app = express();
+  app.use("/server-config", server_configuration.router());
+  app.use("/internal/server-config", server_configuration.internal_router(process.env.FRACTO_INTERNAL_SERVICE_TOKEN));
   app.use(create_service_cors());
   app.get("/", handle_main_status);
   app.get("/logs", require_enabled_user_if_configured, handle_logs);
@@ -334,7 +356,7 @@ const create_main_server = () => {
   app.get("/auth/callback", handle_auth_callback);
   app.get("/auth/session", handle_auth_session);
   app.post("/auth/logout", handle_auth_logout);
-  const health_response = create_health_handler(service_states, build_info, undefined, undefined, inference);
+  const health_response = create_health_handler(service_states, build_info, () => process.env.FRACTO_SERVER_NAME, configuration_boot_id, inference);
   app.get("/clients", handle_clients);
   app.get("/healthz", health_response);
   app.get("/readyz", health_response);

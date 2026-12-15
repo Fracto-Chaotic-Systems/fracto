@@ -62,7 +62,9 @@ const args = static_ui
         "index.js",
       ];
 
-const child = spawn(command, args, {
+const configuration_args = process.env.FRACTO_CONFIG_RUNTIME_TOKEN
+  ? ["--import", "@fracto/sdk/utils/ConfigurationRuntime.js"] : [];
+const child = spawn(command, [...configuration_args, ...args], {
   cwd: service_folder,
   stdio: "inherit",
   shell: false,

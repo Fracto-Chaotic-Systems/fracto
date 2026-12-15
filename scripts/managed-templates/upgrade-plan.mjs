@@ -90,7 +90,11 @@ export function upgradePayload({
   // The controller probes these fixed internal ports during acceptance.
   for (const [key, port] of Object.entries({ SERVER: 3001, DATA: 3002, ASSET: 3003, TILES: 3004, ADMIN: 3005, UI: 3006, AI: 3007 }))
     env['FRACTO_' + key + '_PORT'] = String(port);
-  if (rehearsal) env.FRACTO_TILE_CACHE_READ_ONLY = 'true';
+  if (rehearsal) {
+    env.FRACTO_TILE_CACHE_READ_ONLY = 'true';
+    // Never initialize pairing/desired settings in the production store during rehearsal.
+    env.FRACTO_CONFIGURATION_DIR = '/app/logs/rehearsal-configuration';
+  }
   body.Env = Object.entries(env).map(([key, value]) => key + '=' + value);
 
   if (!rehearsal && originalBinds.length + originalMounts.length) {

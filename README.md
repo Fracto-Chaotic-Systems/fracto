@@ -2,6 +2,11 @@
 
 Main server for the Fracto mediaplex.
 
+The Servers **config** tab supports local environment validation, persistent
+overrides and acknowledged live changes, with explicit restart requirements.
+See [Server configuration](deploy/SERVER_CONFIGURATION.md) for pairing, access,
+peer read-only inspection and host restart commands.
+
 The root owns orchestration and deployment infrastructure. It cannot import server
 files; servers cannot import root or other server implementations. Common code
 belongs in the SDK and all consumers, including the root, use `@fracto/sdk` through

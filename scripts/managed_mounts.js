@@ -38,7 +38,7 @@ export function configuration_mounts(
     if (source.toLowerCase().endsWith(suffix.toLowerCase()))
       engine_roots.add(source.slice(0, -suffix.length));
   }
-  return binds.map((bind) => {
+  const result = binds.map((bind) => {
     if (
       !paths.isAbsolute(bind.source) ||
       !bind.target?.startsWith("/") ||
@@ -83,6 +83,17 @@ export function configuration_mounts(
       ReadOnly: true,
     };
   });
+  const setting = (configuration.services?.fracto?.volumes || []).find(item => item.target === "/var/lib/fracto/configuration");
+  if (setting) {
+    const source = configuration.volumes?.[setting.source]?.name;
+    if (setting.type !== "volume" || setting.read_only || !source || !/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(source))
+      throw Error("Invalid persistent platform configuration volume");
+    const existing = current?.Mounts?.find(item => item.Destination === setting.target);
+    if (existing && (existing.Type !== "volume" || existing.Name !== source))
+      throw Error("Refusing to replace an existing server configuration store");
+    result.push({ Type: "volume", Source: source, Target: setting.target, ReadOnly: false });
+  }
+  return result;
 }
 
 /** Add only declared configuration binds; keep data volumes and runtime limits intact. */
@@ -96,8 +107,8 @@ export function reconcile_managed_mounts(payload, required) {
     binds = [...(host.Binds || [])];
   for (const item of required) {
     if (
-      item.Type !== "bind" ||
-      item.ReadOnly !== true ||
+      !((item.Type === "bind" && item.ReadOnly === true) ||
+        (item.Type === "volume" && item.ReadOnly === false && item.Target === "/var/lib/fracto/configuration")) ||
       typeof item.Source !== "string" ||
       !item.Source ||
       !item.Target?.startsWith("/") ||
@@ -115,11 +126,11 @@ export function reconcile_managed_mounts(payload, required) {
       throw Error("Duplicate managed configuration mount target");
     if (matches.length) {
       if (
-        matches[0].Type !== "bind" ||
+        matches[0].Type !== item.Type ||
         !same_source(matches[0].Source, item.Source)
       )
         throw Error("Conflicting managed configuration mount");
-      mounts[mounts.indexOf(matches[0])] = { ...matches[0], ReadOnly: true };
+      mounts[mounts.indexOf(matches[0])] = { ...matches[0], ReadOnly: item.ReadOnly };
     } else if (matching_binds.length) {
       const { index, match } = matching_binds[0];
       if (!same_source(match[1], item.Source))
@@ -128,7 +139,7 @@ export function reconcile_managed_mounts(payload, required) {
         .split(",")
         .filter((value) => value && !["ro", "rw"].includes(value));
       binds[index] =
-        `${match[1]}:${item.Target}:${[...options, "ro"].join(",")}`;
+        `${match[1]}:${item.Target}:${[...options, item.ReadOnly ? "ro" : "rw"].join(",")}`;
     } else mounts.push({ ...item });
   }
   host.Mounts = mounts;

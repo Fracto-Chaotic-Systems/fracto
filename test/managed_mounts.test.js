@@ -20,6 +20,16 @@ const required = {
   ReadOnly: true,
 };
 
+test("configuration store uses the declared named volume and refuses replacement or generic writable mounts", () => {
+  const config = { services: { fracto: { volumes: [{ type: "volume", source: "settings", target: "/var/lib/fracto/configuration" }] } }, volumes: { settings: { name: "fracto_configuration" } } };
+  const mounts = configuration_mounts(config, "/workspace");
+  assert.deepEqual(mounts, [{ Type: "volume", Source: "fracto_configuration", Target: "/var/lib/fracto/configuration", ReadOnly: false }]);
+  const payload = reconcile_managed_mounts({ HostConfig: { Mounts: [] } }, mounts);
+  assert.deepEqual(payload.HostConfig.Mounts, mounts);
+  assert.throws(() => configuration_mounts(config, "/workspace", { Mounts: [{ Type: "volume", Name: "other", Destination: "/var/lib/fracto/configuration" }] }), /Refusing/);
+  assert.throws(() => reconcile_managed_mounts({ HostConfig: {} }, [{ ...mounts[0], Target: "/other" }]), /Invalid/);
+});
+
 test("Windows configuration mounts follow the verified Docker Desktop root without reading credentials", () => {
   const configuration = {
     services: {

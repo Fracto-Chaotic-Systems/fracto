@@ -13,8 +13,9 @@ export const create_health_handler = (
    public_cors_response(res)
    const services = Object.fromEntries(service_states)
    const ready = [...service_states.values()].every(state => state === 'healthy')
-   const configured_server_name = typeof server_name === 'string'
-      ? server_name.trim() || null
+   const current_server_name = typeof server_name === 'function' ? server_name() : server_name
+   const configured_server_name = typeof current_server_name === 'string'
+      ? current_server_name.trim() || null
       : null
    res.status(req.path === '/readyz' && !ready ? 503 : 200).json({
       contract_version: 1,
