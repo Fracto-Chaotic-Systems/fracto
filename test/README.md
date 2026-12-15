@@ -366,3 +366,7 @@ retention and invalid-field rejection.
 
 `sdk_service_fixture.test.js` verifies explicit HTTP fixture request deadlines,
 actionable timeout errors and preservation of owner HTTP errors.
+
+`mesh_production_repair.test.js` checks host repair of production flags with stale
+shell overrides, retained credentials/origins, managed and Compose replacement,
+image and host guards, secret-free reports, and public/container identity binding.

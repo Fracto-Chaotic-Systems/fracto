@@ -1,5 +1,11 @@
 # Three-server lab mesh rollout
 
+If assignments are correct but production remains disabled or worker access is
+denied, use the [production repair procedure](MESH_PRODUCTION_CONTROL.md). It
+verifies the running container and public routing and applies the intended lab
+flags without another application build or tile-index refresh. That document also
+specifies a central runtime API to remove this host step in a subsequent upgrade.
+
 For routine enrollment after this version is installed, use **This server → Meshes → Lab mesh membership** to invite, request and approve a new machine. The commands below are the earlier three-server bootstrap/upgrade procedure; they are not required each time a machine joins. UI-managed membership is persisted and validated automatically at startup.
 
 These commands establish the generation group consisting of the development

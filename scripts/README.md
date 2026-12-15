@@ -1254,3 +1254,12 @@ host dependencies. See [the lab rollout](../deploy/MESH_LEVEL_ROLLOUT.md).
 The managed replacement adapter loads the selected active connections separately
 from its non-secret policy contract; credential conflicts fail instead of rotating
 secrets. This works independently of browser-worker opt-in.
+
+`repair_mesh_production.js --server http://10.0.0.98:3000 [--apply]` (or `.182`)
+reports the actual container's non-secret mesh policy and worker origin. Apply
+backs up and repairs an already opted-in anonymous lab's settings, overrides stale
+host-shell values for the replacement, reuses the current immutable image, and
+verifies public policy boot identity and worker access. It refuses wrong hosts,
+remote Docker contexts, authentication changes, unverified ownership and image
+changes. It edits no level or peer credentials. See
+[production repair and the central API proposal](../deploy/MESH_PRODUCTION_CONTROL.md).
