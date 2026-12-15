@@ -363,3 +363,6 @@ retention and invalid-field rejection.
 `mesh_group_configuration.test.js` checks explicit canonical membership, invalid selection failures, preservation of credentials/unrelated connections and a real CLI run on a host without npm dependencies. Managed environment tests cover applying these settings and selected peer entries during registered production replacement without leaking secrets into contracts.
 
 `mesh_membership_contract.test.js` checks enrollment address canonicalization and bounded additive membership snapshots. `test:mesh-onboarding` includes service-owned enrollment/recovery and UI tests through their published HTTP/SDK boundaries.
+
+`sdk_service_fixture.test.js` verifies explicit HTTP fixture request deadlines,
+actionable timeout errors and preservation of owner HTTP errors.

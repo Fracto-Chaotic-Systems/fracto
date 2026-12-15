@@ -29,4 +29,8 @@ its explicit operation allowlist. Operations include instrument state/restart,
 mesh state/lock conflicts, correction preview/approval/apply/rollback and auth
 configuration. Chat and Newton fixtures expose their normal endpoint contracts.
 Readiness is a single `@@fixture {"url":...}` stdout line; startup and requests
-have 15-second bounds. Children close after the test and on parent exit.
+have 15-second bounds by default. Composite orchestration tests can give a request
+an explicit deadline with `request(operation, body, { timeout_ms })`; this does
+not change production transport deadlines. Timeout errors identify the operation
+and deadline without including its body, URL or credential. Children close after
+the test and on parent exit.

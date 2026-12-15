@@ -50,20 +50,35 @@ export async function launch_service_fixture(entry, options = {}, test) {
     }
   };
   test?.after(close);
-  const request = async (operation, body = {}) => {
-    const response = await fetch(base + "/__fixture/" + operation, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Fixture-Token": token },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(15000),
-    });
-    const data = await response.json();
-    if (!response.ok)
-      throw Object.assign(new Error(data.error), {
-        status: response.status,
-        code: data.error,
+  const request = async (operation, body = {}, { timeout_ms = 15000 } = {}) => {
+    try {
+      const response = await fetch(base + "/__fixture/" + operation, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Fixture-Token": token,
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(timeout_ms),
       });
-    return data;
+      const data = await response.json();
+      if (!response.ok)
+        throw Object.assign(new Error(data.error), {
+          status: response.status,
+          code: data.error,
+        });
+      return data;
+    } catch (error) {
+      if (error.name === "TimeoutError" || error.name === "AbortError")
+        throw Object.assign(
+          new Error(
+            `Fixture request "${operation}" timed out after ${timeout_ms}ms`,
+            { cause: error },
+          ),
+          { code: "fixture_request_timeout" },
+        );
+      throw error;
+    }
   };
   const sync = (operation, body = {}) => {
     const code = `const r=await fetch(process.argv[1],{method:"POST",headers:{"Content-Type":"application/json","X-Fixture-Token":process.argv[2]},body:process.argv[3],signal:AbortSignal.timeout(15000)});process.stdout.write(JSON.stringify({status:r.status,data:await r.json()}));`;
