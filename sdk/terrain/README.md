@@ -397,3 +397,5 @@ Lod.js enumerates only complete ready child quartets for each physical base-tile
 `LevelAssignment.js` exports normalized exact level lists (2–34), protocol-1 mesh policy operation and member validation, opaque ID validation and controlled policy errors. These are shared contracts only; the tiles service owns policy persistence and admin owns peer exchanges. Legacy `check_division` remains available for compatibility, but new server-owned saves do not edit a pair.
 
 `Membership.js` defines membership protocol 1, canonical public/admin addresses and bounded additive group proposals. It validates exact old membership, an unassigned candidate, unique identities/endpoints and disjoint level snapshots. It owns no credentials, enrollment state or service persistence.
+
+`BrowserMesh.js` accepts an optional `digest(bytes)` SHA-256 callback returning digest bytes (or a promise). Its default uses Web Crypto; HTTP lab UIs can provide a browser-compatible implementation without changing source hashing, packing or geometry. The bundled SDK worker retains its default Web Crypto path.
