@@ -26,6 +26,15 @@ when an asset record's item is missing here or ticked while still open.
 
 ## Assets
 
+- [ ] `coding-chameleon` · attribution — before final game publication, confirm creators, source and licensing for the model and reference images.
+- [ ] `coding-chameleon` · scale-and-textures — verify real-world scale and texture roles before production use.
+- [ ] `duck` · attribution — before final game publication, confirm creators, source and licensing for the model and reference images.
+- [ ] `duck` · scale-and-textures — verify real-world scale and texture roles before production use.
+- [ ] `elephant` · attribution — before final game publication, confirm creators, source and licensing for the model and reference images.
+- [ ] `elephant` · scale-and-textures — verify real-world scale and texture roles before production use.
+- [ ] `teapot` · attribution — before final game publication, confirm creators, source and licensing for the model and reference images.
+- [ ] `teapot` · scale-and-textures — verify real-world scale and texture roles before production use.
+
 - [ ] `camaro` · attribution — before final game publication, confirm creator, source and license for the imported model.
 - [ ] `camaro` · scale-and-textures — verify real-world scale and texture roles before production use.
 
