@@ -92,3 +92,10 @@ The Chrome integration check used the operator, manager and automation views wit
 The [isolated canary report](mesh-production-phase5.md) records the release decision. Live activation remains off. Both Compose configurations pass through the production flag, operator allowlist, browser limit and optional prefix. The deployment entry point defaults to one browser lease. FRACTO_MESH_BROWSER_LIMIT accepts integers from 0 to 8. Zero prevents browser assignments. FRACTO_MESH_BROWSER_PREFIX accepts a canonical 2–34 digit base-four prefix. Quote it to preserve leading zeroes. An empty prefix allows all regions. With a prefix, automation can join existing jobs but cannot discover new batches. A manually submitted region can contain other codes. Only local workers can claim those codes.
 
 POST /internal/mesh-production/drain using the private service authorization mechanism to stop browser claims in the current process. It fences late browser submissions, waits for any publication already inside the inventory owner, requeues remaining browser leases and makes local fallback immediately eligible. Job pauses still apply. A restart reloads configuration, so set the deployment limit to zero before restart to retain local-only service. Do not disable the entire scheduler mid-job. Let the inventory settle and verify the manifest first.
+
+Peer downtime does not pause committed local mesh production. A restarted server
+can restore its exact saved ownership after checking unchanged local membership
+and peer configuration; it cannot acquire an offline peer's levels. New ownership,
+unfinished transitions and known conflicts remain gated. Mesh publication is local;
+failed peer delivery retries from the durable outbox, and synchronization can fill
+remote gaps later. A known overlap stays held across restart until reconciled.

@@ -73,7 +73,7 @@ cmd /c scripts\cold_boot.bat dev
 A container restart alone does not load changed Compose environment values.
 The installed cold-boot workflow recreates/upgrades the appropriate container.
 
-## Verify ownership before production
+## Verify initial ownership before production
 
 Allow the ten-second reconciliation loop to complete after all three servers
 are healthy. From `.194`:
@@ -114,3 +114,10 @@ $p.job | Select-Object id,level,created,processed,total
 must report level 11. Read it again after commits and confirm `created` or
 `processed` increases. An enabled but idle producer is not evidence of completed
 work. Recheck the ownership snapshot while production runs.
+
+After ownership has been committed, routine peer downtime does not require this
+all-online bootstrap procedure again. Running servers keep their levels, and
+restarted servers recover unchanged committed ownership even with peers offline.
+New levels still require every member, and detected conflicts or incomplete
+membership/assignment transactions remain paused. Peer distribution catches up
+through the durable retry queue and later mesh synchronization.

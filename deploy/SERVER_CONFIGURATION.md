@@ -85,8 +85,9 @@ The helper verifies the registered production container (or exactly one Compose
 container) and restarts that container with its existing image and volumes. It
 does not rebuild or recreate it. Refresh afterward to verify active values and
 service health. Restarting reloads saved overrides even if Docker's original
-`Config.Env` still contains old deployment defaults. Existing mesh level policy
-continues to pause production until membership and non-overlap checks succeed.
+`Config.Env` still contains old deployment defaults. Committed mesh levels can recover after restart when local membership and peer
+configuration are unchanged, even if another server is offline. New ownership,
+unfinished transitions and recorded conflicts remain paused until validation.
 
 Ports/mounts require deployment changes; `VITE_*` settings require an image/UI
 rebuild. They are explicitly read-only here, since a runtime override cannot

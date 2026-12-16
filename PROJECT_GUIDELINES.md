@@ -56,6 +56,10 @@ in the README for that feature or service.
 - Prefer incremental, reversible changes over broad rewrites.
 - Keep service boundaries clear and avoid introducing side effects into shared
   rendering or data paths without an explicit reason.
+- An unavailable mesh peer delays distribution and new ownership coordination,
+  not production on already committed local levels. Restarts can recover unchanged
+  durable ownership offline. Never take over an offline peer's assigned levels;
+  queued replication and later mesh synchronization reconcile remote gaps.
 - Keep the persistent tile cache optional: it is valuable for lab/research
   installations, while network/CDN-backed operation may suit public use.
 - In the physically controlled lab, the existing explicit anonymous lab policy
