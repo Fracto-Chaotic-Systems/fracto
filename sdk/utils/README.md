@@ -10,7 +10,10 @@ headers and exposed headers use validated explicit HTTP token lists; asset
 consumers retain their PATCH/range profile and data retains its narrower list.
 `public_cors_response()` clears inherited credential permission when public
 health routes set wildcard access. This does not authorize API operations or
-change mutation-origin checks. See the Fetch standard's CORS protocol.
+change mutation-origin checks. A consumer may supply an `additional_origins()`
+callback for a bounded, feature-specific allowlist evaluated on each request.
+The default is empty; declaring a lab alias alone does not affect other services.
+See the Fetch standard's CORS protocol.
 
 Consumers use these modules through exported `@fracto/sdk/utils/*.js` subpaths.
 The SDK does not import a root/server implementation or own application data.

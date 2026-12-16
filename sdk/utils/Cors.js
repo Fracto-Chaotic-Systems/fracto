@@ -50,6 +50,7 @@ export function create_service_cors({
   methods = DEFAULT_METHODS,
   allow_headers = DEFAULT_HEADERS,
   expose_headers = [],
+  additional_origins = () => [],
   env = process.env,
 } = {}) {
   const allowed_methods = header_list(methods),
@@ -61,7 +62,10 @@ export function create_service_cors({
       env.FRACTO_UI_ORIGIN || `http://localhost:${env.FRACTO_UI_PORT || 3006}`,
     );
     const credentialed =
-      origin && (origin === ui_origin || env.FRACTO_ALLOW_CORS_ALL === "true");
+      origin &&
+      (origin === ui_origin ||
+        env.FRACTO_ALLOW_CORS_ALL === "true" ||
+        additional_origins().some((value) => origin === cors_origin(value)));
     if (credentialed) {
       res.setHeader("Access-Control-Allow-Origin", origin);
       res.setHeader("Access-Control-Allow-Credentials", "true");

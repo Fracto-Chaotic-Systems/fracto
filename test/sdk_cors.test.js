@@ -164,3 +164,56 @@ test("public CORS removes inherited credential permission and preflight returns 
   ])
     assert.throws(() => create_service_cors(options), /explicit HTTP tokens/);
 });
+
+test("an explicit origin callback scopes extra credentialed origins and can revoke access live", async (t) => {
+  const alias = "http://10.0.0.182:3000";
+  let origins = [
+    alias,
+    "*",
+    "https://user:secret@other.example",
+    "https://other.example/path",
+  ];
+  const base = await fixture(
+    t,
+    { FRACTO_UI_ORIGIN: "http://localhost:3000" },
+    { additional_origins: () => origins },
+  );
+  const request = (origin) =>
+    fetch(base, {
+      method: "OPTIONS",
+      headers: { Origin: origin, "Access-Control-Request-Method": "POST" },
+    });
+  const accepted = await request(alias);
+  assert.equal(accepted.status, 204);
+  assert.equal(accepted.headers.get("access-control-allow-origin"), alias);
+  assert.equal(
+    accepted.headers.get("access-control-allow-credentials"),
+    "true",
+  );
+  for (const origin of [
+    "https://other.example",
+    alias + "/",
+    alias + "/tiles",
+    "null",
+  ]) {
+    const rejected = await request(origin);
+    assert.equal(rejected.headers.get("access-control-allow-origin"), "*");
+    assert.equal(
+      rejected.headers.get("access-control-allow-credentials"),
+      null,
+    );
+  }
+  origins = [];
+  const revoked = await request(alias);
+  assert.equal(revoked.headers.get("access-control-allow-origin"), "*");
+  assert.equal(revoked.headers.get("access-control-allow-credentials"), null);
+  const primary = await request("http://localhost:3000");
+  assert.equal(primary.headers.get("access-control-allow-credentials"), "true");
+  // Merely declaring a lab alias never widens the default policy for other routes.
+  const standard = await fixture(t, {
+    FRACTO_UI_ORIGIN: "http://localhost:3000",
+    FRACTO_LAB_SYNC_ORIGIN: alias,
+  });
+  const unchanged = await fetch(standard, { headers: { Origin: alias } });
+  assert.equal(unchanged.headers.get("access-control-allow-credentials"), null);
+});
