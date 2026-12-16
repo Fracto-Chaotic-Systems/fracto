@@ -664,8 +664,19 @@ docker compose -f compose.yaml -f compose.dev.yaml up --build --renew-anon-volum
 ## Validation
 
 ```powershell
+npm ci
+npm ci --prefix servers/fracto-ui --include=dev
 npm run check
 ```
+
+Install the UI's development dependencies on the machine running the checks.
+The JSX tests require React and esbuild; a production-only UI installation omits
+the compiler. Root dependency installation does not install packages in the
+independent service repositories. `npm run check` first asks each service with a
+declared test-dependency check to verify its prerequisites. The UI check reports
+missing packages and verifies that esbuild's native compiler runs on the current
+OS and architecture before starting the test suite. Reinstall dependencies on
+the target OS when moving between Windows and Docker/Linux.
 
 ### Survey dimension capacity
 
