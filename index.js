@@ -84,8 +84,6 @@ const server_configuration = new ServerConfiguration({
       (session.user?.enabled === true || Number(session.user?.enabled) === 1) && session.user?.role === "admin";
   },
 });
-fs.writeFileSync(path.join(configuration_store.directory, "host-token"), process.env.FRACTO_INTERNAL_SERVICE_TOKEN, { mode: 0o600 });
-fs.chmodSync(path.join(configuration_store.directory, "host-token"), 0o600);
 
 if (!Number.isFinite(STARTUP_TIMEOUT_MS) || STARTUP_TIMEOUT_MS <= 0) {
   throw new Error("FRACTO_STARTUP_TIMEOUT_MS must be a positive number");

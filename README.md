@@ -4,7 +4,7 @@ Main server for the Fracto mediaplex.
 
 The Servers **config** tab supports local environment validation, persistent
 overrides and acknowledged live changes, with explicit restart requirements.
-See [Server configuration](deploy/SERVER_CONFIGURATION.md) for pairing, access,
+See [Server configuration](deploy/SERVER_CONFIGURATION.md) for automatic lab access, administrator access,
 peer read-only inspection and host restart commands.
 
 The root owns orchestration and deployment infrastructure. It cannot import server

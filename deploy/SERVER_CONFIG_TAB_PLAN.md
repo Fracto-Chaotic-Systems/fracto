@@ -100,18 +100,18 @@ whose values silently overwrite one another.
 Reuse the Servers page's local/remote presentation, but authorize every mutation
 again on the server. Never accept a client-supplied `is_local` flag as permission.
 
-- Editing requires an enabled administrator session, or a separately bootstrapped
-  and explicitly scoped local lab configuration-editor capability. Existing
-  read-only and sync bypasses do not grant blanket environment-editing access.
+- Editing is automatic for the existing explicit anonymous lab sync policy,
+  without browser pairing. Outside lab mode it requires an enabled administrator.
+  Authentication enabled/required always disables automatic lab access.
 - Bind the editor session/CSRF capability to the installation ID, current boot,
   authenticated actor and trusted installation origin/base path.
 - The mutation endpoint always edits its own installation. Requests include its
   expected installation ID and configuration revision; arbitrary target URLs,
   server selectors and forwarded remote-write requests are rejected.
-- Remote configuration access is a distinct read capability. A local administrator
-  or generic database/mesh credential does not automatically gain access to all
-  remote configuration. Unsupported or unauthorized remote inspection shows a
-  clear access/upgrade state.
+- Verified current mesh peers can inspect redacted configuration automatically
+  in explicit anonymous lab mode. Authenticated deployments retain source
+  administrator authorization and target opt-in for remote inspection.
+  Unsupported or unauthorized inspection shows a clear access/upgrade state.
 - Peer configuration endpoints, if introduced, support redacted reads only.
   Network aliases, browser UI state and a forged origin cannot turn a remote
   inspection request into an authorized configuration mutation.
@@ -122,8 +122,9 @@ status, with write-only **Replace** and validated **Clear** actions locally.
 Mask nested credentials inside JSON variables as well as obvious password/token
 keys. Treat unclassified values conservatively until their sensitivity is known.
 An unchanged secret is omitted from the patch; a masking placeholder must never
-be saved as its replacement. Secret replacements use protected administrator
-transport and the appropriate protected configuration/credential storage.
+be saved as its replacement. Outside lab mode, secret replacements require HTTPS or loopback transport.
+The explicitly configured HTTP lab UIs permit write-only replacements. Saved
+credentials remain in the root-owned configuration store.
 
 ## 4. Validate before saving and before application
 

@@ -6,27 +6,23 @@ This server. Remote selections are read-only and offer a link to that server.
 
 ## Access
 
-An enabled administrator can use the editor from the configured
-`FRACTO_UI_ORIGIN`. The sync/read-only lab bypasses do not grant configuration
-access. With authentication disabled (`FRACTO_AUTH_MODE=none` and authentication
-not required), pair a browser once from that host's checkout:
+Lab configuration access is automatic with the existing lab policy:
+`FRACTO_AUTH_MODE=none`, `FRACTO_AUTH_REQUIRED` not `true`, and
+`FRACTO_ADMIN_SYNC_LAB_BYPASS=true`. No browser pairing, code, cookie or expiry is
+required. Refreshing or changing browsers does not lose access. Editing is
+limited to the connected installation's `FRACTO_UI_ORIGIN` (or its configured
+`FRACTO_LAB_SYNC_ORIGIN` alias in lab mode).
 
-```powershell
-node scripts/server_config.js pair
-# Development installation:
-node scripts/server_config.js pair --dev
-```
+Outside lab mode, sign in as an enabled administrator. Enabling authentication
+or requiring it disables automatic lab access even if the lab flag remains set.
+The old pairing command, endpoints and grants no longer authorize access.
+Future EC2 deployments must use authenticated administration rather than lab mode.
 
-Enter the displayed code in the tab. It expires in ten minutes and works once;
-the HttpOnly, SameSite=Strict editor cookie expires after eight hours. Pairing
-requires host access, and does not grant access to another server. An anonymous
-browser cannot issue itself a code. Existing paired grants are ignored when
-authentication is required. Generate a new code to pair another browser.
-
-Secret replacement requires HTTPS or a loopback browser origin. HTTP lab
-connections can still correct non-secret flags. Secrets are never returned,
-including in service snapshots, validation errors, operation responses or build
-metadata. Unknown settings are masked conservatively until registered.
+HTTP lab connections can correct all editable settings, including write-only
+credentials. Outside lab mode, credential changes require HTTPS or a loopback
+browser origin. Secrets are never returned, including in service snapshots,
+validation errors, operation responses or build metadata. Unknown settings are
+masked conservatively until registered.
 
 ## Inventory and editing
 
@@ -56,7 +52,7 @@ named volume (separate production and development stores). They take precedence
 over deployment environment settings when the application starts, before root
 constants, authentication and child services load. No service database or
 `.env` file is rewritten. Back up this volume as confidential installation data;
-it contains saved secrets and hashed editor grants. Do not put it in an image or
+it contains saved secrets. Do not put it in an image or
 source control. Native startup defaults to `runtime/configuration`, or accepts
 `FRACTO_CONFIGURATION_DIR` from the launch environment.
 
@@ -99,8 +95,9 @@ application gets no Docker socket or shell/restart privileges.
 
 ## Remote inspection
 
-On a target server, enable `FRACTO_CONFIG_PEER_READ` locally to allow redacted
-inspection by current mesh members. It defaults to false and applies live. The
+Verified current mesh members may inspect redacted configuration automatically
+in lab mode. Outside lab mode the target must enable `FRACTO_CONFIG_PEER_READ`
+locally (defaults to false and applies live). The
 source browser must independently have local configuration access. The source
 admin service selects a current configured member; the target verifies existing
 peer credentials and endpoint identity, including shared-credential challenges.
@@ -116,7 +113,6 @@ All JSON responses are `no-store`. Public paths below are under the main service
 | Method/path | Contract |
 | --- | --- |
 | GET `/status` | Authorized redacted inventory, installation/boot/revision, local CSRF token, active/saved/default sources, scopes and capabilities. Same-origin GETs may use Referer when Origin is absent. |
-| POST `/pair` | Exact local Origin; one-use code; rate limited; sets editor cookie. No inventory or secrets in response. |
 | POST `/validate` | Local Origin + editor + CSRF; identity/revision and 1–100 `{name,action,value?}` changes. Returns field issue codes without values. |
 | POST `/save` | Same checks and patch; `request_id` and optional `apply_live` (default true). Persists desired state before applying supported live handlers. Repeated identical request IDs return their recorded outcome; reuse for another patch is 409. |
 | POST `/apply` | Same checks and identity/revision; retry supported live application of saved overrides. Unsupported settings stay restart-required. |
@@ -128,7 +124,7 @@ Bodies are bounded to 128 KiB. CSRF tokens are in `X-Fracto-Config-CSRF` and are
 bound to the editor and boot. Values are literal strings; `unset` deletes the
 environment key and `reset` returns to the deployment layer.
 
-Root-private `/internal/server-config/{pair-code,check-access,remote-status}`
+Root-private `/internal/server-config/{check-access,remote-status}`
 accepts POST only, loopback connections, and `X-Fracto-Service-Token`. The peer
 transport is POST `/mesh-sync/peer/level-policy/configuration/status` on admin;
 the local UI orchestration route is POST admin `/server-config/remote` with a

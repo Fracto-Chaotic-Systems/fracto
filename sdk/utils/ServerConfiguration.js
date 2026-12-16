@@ -5,10 +5,10 @@ export const MASKED_CONFIGURATION_VALUE = "<hidden>";
 const main = ["main"], tiles = ["fracto-tiles-server"], operators = ["fracto-admin-server", "fracto-tiles-server"];
 export const CONFIGURATION_DEFINITIONS = {
   FRACTO_SERVER_NAME: { type: "string", max_length: 160, owners: main, apply: "live", sensitive: false, description: "Public name reported by this server's health endpoint." },
-  FRACTO_CONFIG_PEER_READ: { type: "boolean", default: "false", owners: main, apply: "live", description: "Allow verified members of this mesh group to read redacted configuration. Editing remains local." },
+  FRACTO_CONFIG_PEER_READ: { type: "boolean", default: "false", owners: main, apply: "live", description: "Allow verified mesh members to read redacted configuration outside lab mode. Lab mode permits these reads automatically. Editing remains local." },
   FRACTO_MESH_PRODUCTION: { type: "boolean", default: "false", owners: tiles, description: "Enable the server production engine. Application restart required." },
   FRACTO_MESH_LAB_BYPASS: { type: "boolean", default: "false", owners: tiles, apply: "live", description: "Permit anonymous lab workers when the other lab authorization checks also pass." },
-  FRACTO_ADMIN_SYNC_LAB_BYPASS: { type: "boolean", default: "false", owners: operators, apply: "live", description: "Enable the existing anonymous lab sync/operator policy." },
+  FRACTO_ADMIN_SYNC_LAB_BYPASS: { type: "boolean", default: "false", owners: ["main", ...operators], apply: "live", description: "Enable anonymous lab sync, operator and local configuration access when authentication is disabled." },
   FRACTO_MESH_BROWSER_LIMIT: { type: "integer", min: 0, max: 8, default: "1", owners: tiles, description: "Concurrent browser-worker slots. Zero reserves work for the server worker." },
   FRACTO_MESH_BROWSER_PREFIX: { type: "string", pattern: "^(?:[0-3]{2,34})?$", default: "", owners: tiles, description: "Optional prefix restriction for browser claims." },
   FRACTO_AUTH_MODE: { type: "enum", choices: ["none", "oidc"], default: "oidc", description: "Authentication mode used at startup." },

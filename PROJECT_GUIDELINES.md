@@ -58,6 +58,11 @@ in the README for that feature or service.
   rendering or data paths without an explicit reason.
 - Keep the persistent tile cache optional: it is valuable for lab/research
   installations, while network/CDN-backed operation may suit public use.
+- In the physically controlled lab, the existing explicit anonymous lab policy
+  provides operator/configuration access without browser pairing. Keep edits
+  local to the connected server and preserve coordinated server identities and
+  non-overlapping mesh levels. Future EC2 administration requires authenticated
+  administrator access and proper peer credentials.
 
 ## Component and state ownership
 

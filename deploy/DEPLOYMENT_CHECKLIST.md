@@ -9,6 +9,13 @@ Asset items are also recorded in the asset's `asset.json` as
 `` `asset-id` · todo-id ``. `npm run deploy:checklist` reports open items and fails
 when an asset record's item is missing here or ticked while still open.
 
+## Future EC2 administration
+
+- [ ] Before exposing lab configuration or mesh sharing on EC2, enable authenticated
+  administrator access and disable anonymous lab bypasses. Verify anonymous config
+  requests fail; configure HTTPS and explicit peer credentials/read opt-in.
+  Lab server identities and level assignments continue to prevent duplicated work.
+
 ## Mesh sharing protocol 3 rollout
 
 - [ ] Deploy the matching root SDK, tiles, admin and UI revisions together on

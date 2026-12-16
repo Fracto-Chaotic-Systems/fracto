@@ -16,7 +16,6 @@ export class ServerConfiguration {
     this.runtimes = new Map();
     this.csrf_key = randomBytes(32);
     this.busy = false;
-    this.pair_attempts = [];
     this.ui_origin = origin(env.FRACTO_UI_ORIGIN || `http://localhost:${env.FRACTO_UI_PORT || 3006}`);
   }
   register_runtime(service, token) { this.runtimes.set(service, { token }); }
@@ -52,7 +51,7 @@ export class ServerConfiguration {
     return value;
   }
   async snapshots() {
-    const result = { main: { values: redact_configuration(this.env), live: ["FRACTO_SERVER_NAME", "FRACTO_CONFIG_PEER_READ"] } };
+    const result = { main: { values: redact_configuration(this.env), live: ["FRACTO_SERVER_NAME", "FRACTO_CONFIG_PEER_READ", "FRACTO_ADMIN_SYNC_LAB_BYPASS"] } };
     await Promise.all([...this.runtimes.keys()].map(async service => {
       try { result[service] = await this.runtime(service, "/snapshot"); }
       catch { result[service] = { unavailable: true, values: {}, live: [] }; }
@@ -69,21 +68,19 @@ export class ServerConfiguration {
   csrf(actor) {
     return createHmac("sha256", this.csrf_key).update(`${this.store.read().server_id}:${this.boot_id}:${actor}`).digest("hex");
   }
-  pairing_available() { return this.env.FRACTO_AUTH_MODE === "none" && this.env.FRACTO_AUTH_REQUIRED !== "true"; }
-  create_pair_code() {
-    if (!this.pairing_available()) throw configuration_error("administrator_sign_in_required", 403);
-    const code = randomBytes(24).toString("base64url");
-    this.store.update(state => { state.pairing = { hash: hash(code), expires: this.now() + 600000 }; });
-    return { code, expires_in: 600 };
+  lab_access() {
+    return this.env.FRACTO_AUTH_MODE === "none" && this.env.FRACTO_AUTH_REQUIRED !== "true" &&
+      this.env.FRACTO_ADMIN_SYNC_LAB_BYPASS === "true";
+  }
+  local_origin(value) {
+    return !!value && (value === this.ui_origin ||
+      (this.lab_access() && value === origin(this.env.FRACTO_LAB_SYNC_ORIGIN)));
   }
   async actor(req) {
-    const cookie = /(?:^|;\s*)fracto_config_editor=([^;]+)/.exec(req.headers.cookie || "")?.[1];
-    if (this.pairing_available() && cookie) {
-      const digest = hash(cookie), grant = this.store.read().grants[digest];
-      if (grant?.expires > this.now() && grant.origin === this.ui_origin) return `paired:${digest}`;
-    }
+    const supplied = req.headers.origin || origin(req.headers.referer);
+    if (this.lab_access() && this.local_origin(supplied)) return "local-lab";
     if (await this.administrator(req)) return "administrator:" + hash(req.headers.cookie || "");
-    throw configuration_error("configuration_access_required", 401, { pairing_available: this.pairing_available() });
+    throw configuration_error("configuration_access_required", 401);
   }
   identity(body) {
     const state = this.store.read();
@@ -117,7 +114,7 @@ export class ServerConfiguration {
       };
     });
     return { protocol: 1, server_id: state.server_id, boot_id: this.boot_id, revision: state.revision,
-      local, csrf: local ? this.csrf(actor) : undefined, variables,
+      local, access_mode: this.lab_access() ? "lab" : "administrator", csrf: local ? this.csrf(actor) : undefined, variables,
       services: Object.fromEntries(Object.entries(snapshots).map(([key, s]) => [key, { available: !s.unavailable }])),
       pending_application: variables.some(v => v.pending),
       restart_required: variables.some(v => v.pending && v.application !== "live"), restart_command: "node scripts/server_config.js restart [--dev]",
@@ -142,9 +139,10 @@ export class ServerConfiguration {
         candidate[name] = value; overrides[name] = { value };
       } else if (action === "unset") { delete candidate[name]; overrides[name] = { value: null }; }
       else { delete overrides[name]; if (own(this.deployment, name)) candidate[name] = this.deployment[name]; else delete candidate[name]; }
-      // Plain HTTP lab access permits flags, never credential replacement.
+      // Explicit lab mode supports the existing HTTP lab UIs. Authenticated
+      // deployments retain the HTTPS requirement for credential changes.
       const url = new URL(this.ui_origin);
-      if (d.sensitive && url.protocol !== "https:" && !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) errors.push({ name, code: "https_required_for_secret_changes" });
+      if (d.sensitive && !this.lab_access() && url.protocol !== "https:" && !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) errors.push({ name, code: "https_required_for_secret_changes" });
     }
     const baseline = new Set(configuration_issues(desired).map(issue => `${issue.name}:${issue.code}`));
     if (Object.keys(overrides).length > 1024 || Buffer.byteLength(JSON.stringify(overrides)) > 262144)
@@ -212,19 +210,16 @@ export class ServerConfiguration {
       next();
     });
     router.use(express.json({ limit: "16kb" }));
-    router.post("/pair-code", (req, res, next) => {
-      try { res.json(this.create_pair_code()); } catch (error) { next(error); }
-    });
     router.post("/check-access", async (req, res, next) => {
       try {
-        if (req.body.origin !== this.ui_origin) throw configuration_error("local_browser_required", 403);
-        await this.actor({ headers: { cookie: req.body.cookie || "" } });
+        if (!this.local_origin(req.body.origin)) throw configuration_error("local_browser_required", 403);
+        await this.actor({ headers: { origin: req.body.origin, cookie: req.body.cookie || "" } });
         res.json({ authorized: true });
       } catch (error) { next(error); }
     });
     router.post("/remote-status", async (req, res, next) => {
       try {
-        if (this.env.FRACTO_CONFIG_PEER_READ !== "true") throw configuration_error("remote_configuration_read_disabled", 403);
+        if (!this.lab_access() && this.env.FRACTO_CONFIG_PEER_READ !== "true") throw configuration_error("remote_configuration_read_disabled", 403);
         res.json(await this.status("verified-mesh-peer", false));
       } catch (error) { next(error); }
     });
@@ -237,7 +232,7 @@ export class ServerConfiguration {
       res.setHeader("Cache-Control", "no-store");
       res.setHeader("Vary", "Origin");
       const supplied = req.headers.origin || (req.method === "GET" ? origin(req.headers.referer) : undefined);
-      const local = supplied === this.ui_origin;
+      const local = this.local_origin(supplied);
       // A selected remote server may only be read with its own administrator session.
       const peers = (() => { try { return JSON.parse(this.env.FRACTO_MESH_LEVEL_PEERS || "[]").map(origin); } catch { return []; } })();
       const remote_read = req.method === "GET" && req.path === "/status" && peers.includes(supplied);
@@ -250,27 +245,9 @@ export class ServerConfiguration {
       req.configuration_local = local; next();
     });
     router.use(express.json({ limit: "128kb", strict: true }));
-    router.post("/pair", (req, res, next) => {
-      try {
-        this.pair_attempts = this.pair_attempts.filter(at => at > this.now() - 60000);
-        if (this.pair_attempts.length >= 10) throw configuration_error("pairing_rate_limited", 429);
-        this.pair_attempts.push(this.now());
-        if (!this.pairing_available() || typeof req.body.code !== "string" || req.body.code.length > 100) throw configuration_error("invalid_pairing_code", 403);
-        const token = randomBytes(32).toString("base64url");
-        this.store.update(state => {
-          if (!state.pairing || state.pairing.expires <= this.now() || !equal(state.pairing.hash, hash(req.body.code))) throw configuration_error("invalid_pairing_code", 403);
-          state.pairing = null;
-          state.grants = Object.fromEntries(Object.entries(state.grants).filter(([, g]) => g.expires > this.now()));
-          state.grants[hash(token)] = { expires: this.now() + 28800000, origin: this.ui_origin };
-        });
-        res.cookie("fracto_config_editor", token, { httpOnly: true, sameSite: "strict", secure: this.ui_origin.startsWith("https:"), path: "/", maxAge: 28800000 });
-        res.json({ paired: true });
-      } catch (error) { next(error); }
-    });
     router.use(async (req, res, next) => {
       try {
         req.configuration_actor = await this.actor(req);
-        if (!req.configuration_local && req.configuration_actor.startsWith("paired:")) throw configuration_error("remote_administrator_required", 403);
         if (req.method !== "GET" && !equal(req.headers["x-fracto-config-csrf"], this.csrf(req.configuration_actor))) throw configuration_error("invalid_configuration_csrf", 403);
         next();
       } catch (error) { next(error); }

@@ -6,7 +6,7 @@ import path from "node:path";
 import { once } from "node:events";
 import { spawnSync } from "node:child_process";
 import express from "express";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { ServerConfiguration } from "../handlers/server_configuration.js";
 import { ServerConfigurationStore, apply_startup_configuration } from "../utils/server_configuration_store.js";
 import { create_health_handler } from "../handlers/health.js";
@@ -46,7 +46,7 @@ test("host commands resolve exactly one container and never execute a caller-sup
     return { status: 0, stdout: id + "\n" };
   };
   assert.deepEqual(configuration_host_arguments("restart", { root, dev: true, run }), ["container", "restart", "--time", "30", id]);
-  assert.deepEqual(configuration_host_arguments("pair", { root, dev: true, run }), ["container", "exec", id, "node", "scripts/server_config.js", "pair", "--inside"]);
+  assert.throws(() => configuration_host_arguments("pair", { root, dev: true, run }), /Usage/);
   assert.throws(() => configuration_host_arguments("restart", { root, dev: true, run: () => ({status:0,stdout:id+"\n"+id}) }), /exactly one/);
   assert.throws(() => configuration_host_arguments("arbitrary", { root, dev: true, run }), /Usage/);
 });
@@ -198,22 +198,56 @@ test("resetting a running startup override remains restart-required until a subs
   assert.equal(status.restart_required, false);
 });
 
-test("pairing is one-use, cookie-bound, local-only, and unavailable when authentication is required", async t => {
-  const f = await fixture(t);
-  const { code } = f.manager.create_pair_code();
-  const paired = await f.request("/pair", { code }, { Cookie: "" });
-  assert.equal(paired.status, 200);
-  assert.match(paired.headers.get("set-cookie"), /HttpOnly/);
-  const cookie = paired.headers.get("set-cookie").split(";")[0];
-  assert.equal((await f.request("/pair", { code }, { Cookie: "" })).status, 403);
-  assert.equal((await f.request("/status", undefined, { Cookie: cookie })).status, 200);
-  assert.equal((await f.request("/status", undefined, { Cookie: cookie, Origin: "https://peer.example" })).status, 403);
-  f.env.FRACTO_AUTH_REQUIRED = "true";
-  assert.equal((await f.request("/status", undefined, { Cookie: cookie })).status, 401);
-  assert.throws(() => f.manager.create_pair_code(), /administrator_sign_in_required/);
+test("lab browsers edit without pairing, retain overrides across startup, and cannot edit peers", async t => {
+  const f = await fixture(t, { FRACTO_ADMIN_SYNC_LAB_BYPASS: "true", FRACTO_UI_ORIGIN: "http://10.0.0.98:3000", FRACTO_LAB_SYNC_ORIGIN: "http://lab98:3000" });
+  const headers = { Cookie: "" };
+  const status = (await f.request("/status", undefined, headers)).body;
+  assert.equal(status.access_mode, "lab"); assert.ok(status.csrf);
+  const input = f.input(status, [{ name: "FRACTO_SERVER_NAME", action: "set", value: "Lab 98" }]);
+  assert.equal((await f.request("/save", input, headers)).status, 403);
+  assert.equal((await f.request("/save", input, { ...headers, "X-Fracto-Config-CSRF": status.csrf, Origin: "https://peer.example" })).status, 403);
+  assert.equal((await f.request("/status", undefined, { ...headers, Origin: "https://peer.example" })).status, 401);
+  assert.equal((await f.request("/status", undefined, { ...headers, Origin: "http://unrelated:3000" })).status, 403);
+  assert.equal((await f.request("/status", undefined, { ...headers, Origin: "http://lab98:3000" })).status, 200);
+  assert.equal((await f.request("/save", input, { ...headers, "X-Fracto-Config-CSRF": status.csrf })).status, 200);
+  f.manager.boot_id = randomUUID();
+  const refreshed = (await f.request("/status", undefined, headers)).body;
+  assert.equal(refreshed.variables.find(v => v.name === "FRACTO_SERVER_NAME").saved, "Lab 98");
+  const restarted = { ...f.manager.deployment };
+  apply_startup_configuration(f.store, restarted);
+  assert.equal(restarted.FRACTO_SERVER_NAME, "Lab 98");
+  assert.equal((await f.request("/save", f.input(refreshed, input.changes), { ...headers, "X-Fracto-Config-CSRF": status.csrf })).status, 403);
 });
 
-test("secret replacement is write-only, and rejected over non-loopback HTTP", async t => {
+test("lab config access and peer inspection remain private to the configured lab and never bypass authenticated deployments", async t => {
+  const f = await fixture(t, { FRACTO_ADMIN_SYNC_LAB_BYPASS: "true" });
+  const post = async (route, body, token = f.env.FRACTO_INTERNAL_SERVICE_TOKEN) => {
+    const r = await fetch(f.base + "/internal/server-config/" + route, { method: "POST", headers: { "Content-Type": "application/json", "X-Fracto-Service-Token": token }, body: JSON.stringify(body) });
+    return { status: r.status, body: await r.json() };
+  };
+  assert.equal((await post("check-access", { origin: f.env.FRACTO_UI_ORIGIN })).status, 200);
+  assert.equal((await post("check-access", { origin: "https://peer.example" })).status, 403);
+  assert.equal((await post("remote-status", {}, "bad-token")).status, 403);
+  const view = await post("remote-status", {});
+  assert.equal(view.status, 200); assert.equal(view.body.local, false); assert.equal(view.body.csrf, undefined);
+  assert.ok(view.body.variables.every(v => v.read_only));
+  assert.ok(!JSON.stringify(view.body).includes("private-test-value"));
+  for (const [name, value] of [["FRACTO_AUTH_REQUIRED", "true"], ["FRACTO_AUTH_MODE", "oidc"], ["FRACTO_ADMIN_SYNC_LAB_BYPASS", "false"]]) {
+    const before = f.env[name]; f.env[name] = value;
+    assert.equal((await f.request("/status", undefined, { Cookie: "" })).status, 401);
+    assert.equal((await post("check-access", { origin: f.env.FRACTO_UI_ORIGIN })).status, 401);
+    assert.equal((await post("remote-status", {})).status, 403);
+    assert.equal((await f.request()).status, 200);
+    f.env[name] = before;
+  }
+  f.store.update(state => { state.grants[createHash("sha256").update("obsolete-grant").digest("hex")] = { expires: Date.now() + 28800000, origin: f.env.FRACTO_UI_ORIGIN }; });
+  f.env.FRACTO_AUTH_REQUIRED = "true";
+  assert.equal((await f.request("/status", undefined, { Cookie: "fracto_config_editor=obsolete-grant" })).status, 401);
+  f.env.FRACTO_AUTH_REQUIRED = "false"; f.env.FRACTO_ADMIN_SYNC_LAB_BYPASS = "false";
+  assert.equal((await f.request("/status", undefined, { Cookie: "fracto_config_editor=obsolete-grant" })).status, 401);
+});
+
+test("secret replacement is write-only; non-lab HTTP remains restricted", async t => {
   const f = await fixture(t);
   const status = (await f.request()).body;
   const saved = await f.request("/save", f.input(status, [{ name: "FRACTO_OIDC_CLIENT_SECRET", action: "set", value: "new-private-secret" }]), { "X-Fracto-Config-CSRF": status.csrf });
@@ -225,6 +259,11 @@ test("secret replacement is write-only, and rejected over non-loopback HTTP", as
   const invalid = await http.request("/save", http.input(httpStatus, [{ name: "FRACTO_OIDC_CLIENT_SECRET", action: "set", value: "private" }]), { "X-Fracto-Config-CSRF": httpStatus.csrf });
   assert.equal(invalid.status, 422);
   assert.ok(invalid.body.details.issues.some(i => i.code === "https_required_for_secret_changes"));
+  http.env.FRACTO_ADMIN_SYNC_LAB_BYPASS = "true";
+  const labStatus = (await http.request("/status", undefined, { Cookie: "" })).body;
+  const labSave = await http.request("/save", http.input(labStatus, [{ name: "FRACTO_OIDC_CLIENT_SECRET", action: "set", value: "lab-private-secret" }]), { Cookie: "", "X-Fracto-Config-CSRF": labStatus.csrf });
+  assert.equal(labSave.status, 200);
+  assert.ok(!JSON.stringify((await http.request()).body).includes("lab-private-secret"));
 });
 
 test("service live handlers require private authentication and explicit acknowledgement; failures stay pending", async t => {
@@ -251,4 +290,16 @@ test("service live handlers require private authentication and explicit acknowle
   assert.deepEqual(failed.body.restart_required, ["FRACTO_MESH_LAB_BYPASS"]);
   assert.ok(!JSON.stringify(failed.body).includes("private-failure-value"));
   assert.equal(f.store.read().overrides.FRACTO_MESH_LAB_BYPASS.value, "false");
+  // All live consumers, including root access policy, acknowledge lab flag changes.
+  register_configuration_handler("FRACTO_ADMIN_SYNC_LAB_BYPASS", { apply(value) { serviceEnv.FRACTO_ADMIN_SYNC_LAB_BYPASS = value; }, read() { return serviceEnv.FRACTO_ADMIN_SYNC_LAB_BYPASS; } });
+  f.manager.register_runtime("fracto-admin-server", serviceEnv.FRACTO_CONFIG_RUNTIME_TOKEN);
+  f.manager.announce("fracto-admin-server", CONFIGURATION_MARKER + JSON.stringify({ port, instance_id: snapshot.instance_id }));
+  status = (await f.request()).body;
+  assert.equal(status.variables.find(v => v.name === "FRACTO_ADMIN_SYNC_LAB_BYPASS").application, "live");
+  const disabled = await f.request("/save", f.input(status, [{ name: "FRACTO_ADMIN_SYNC_LAB_BYPASS", action: "set", value: "false" }]), { "X-Fracto-Config-CSRF": status.csrf });
+  assert.deepEqual(disabled.body.applied, ["FRACTO_ADMIN_SYNC_LAB_BYPASS"]);
+  assert.equal(f.env.FRACTO_ADMIN_SYNC_LAB_BYPASS, "false");
+  assert.equal(serviceEnv.FRACTO_ADMIN_SYNC_LAB_BYPASS, "false");
+  assert.equal((await f.request("/status", undefined, { Cookie: "" })).status, 401);
+
 });

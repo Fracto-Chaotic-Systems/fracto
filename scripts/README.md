@@ -1268,3 +1268,5 @@ Managed upgrades pass the validated non-secret policy contract into the installe
 controller's runtime environment before its same-image reuse decision. An image
 match alone cannot skip changed mesh/auth settings. Matching settings retain the
 reuse optimization; rollback uses captured policy rather than newer overrides.
+
+`server_config.js restart [--dev]` restarts the single verified application container so it reloads saved configuration overrides. Browser pairing has been removed: the config tab uses automatic access in explicit anonymous lab mode and administrator access elsewhere.

@@ -52,3 +52,5 @@ request-specific behavior in these handlers.
   tracked. Sessions disappear on logout, expiration or process restart.
 
 The centralized log handler also accepts the `ai` service selector.
+
+`server_configuration.js` owns the root configuration inventory and validated overrides API. Explicit anonymous lab sync mode grants local-browser access without pairing; authenticated deployments require an enabled administrator. Verified mesh peers receive redacted read-only snapshots through the private service channel. See `deploy/SERVER_CONFIGURATION.md`.
