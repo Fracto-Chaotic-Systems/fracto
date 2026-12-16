@@ -678,6 +678,14 @@ missing packages and verifies that esbuild's native compiler runs on the current
 OS and architecture before starting the test suite. Reinstall dependencies on
 the target OS when moving between Windows and Docker/Linux.
 
+The full suite first runs `npm run test:mesh-coordination` with one test file at
+a time, then runs the remaining tests with four workers. This keeps nested mesh
+fixtures and their real peer deadlines separate from parallel numerical tests.
+Both phases are required; a failure stops the check. Mesh policy fixtures use
+the production inventory journal's WAL mode and FULL commit durability, including
+after reopen. Fixture startup, request and cleanup bounds are documented in
+[`sdk/testing/README.md`](sdk/testing/README.md).
+
 ### Survey dimension capacity
 
 The data service accepts independent square `grid_size` and `canvas_size`

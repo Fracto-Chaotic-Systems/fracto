@@ -19,7 +19,7 @@ synthetic library files and catalogs in owned temporary directories.
 
 Fixture controls are not production endpoints. Each owner declares its operation
 allowlist in a CLI-only fixture; normal service entrypoints do not import these
-executables. Cleanup closes only the child launched by the test. These tools
+executables. Cleanup closes the fixture and its owned child processes. These tools
 must never point at a production library, database or service token.
 
 The control protocol uses `POST /__fixture/:operation`, `X-Fixture-Token` and
@@ -28,9 +28,27 @@ operation errors return their bounded error code and status. Each owner defines
 its explicit operation allowlist. Operations include instrument state/restart,
 mesh state/lock conflicts, correction preview/approval/apply/rollback and auth
 configuration. Chat and Newton fixtures expose their normal endpoint contracts.
-Readiness is a single `@@fixture {"url":...}` stdout line; startup and requests
-have 15-second bounds by default. Composite orchestration tests can give a request
-an explicit deadline with `request(operation, body, { timeout_ms })`; this does
-not change production transport deadlines. Timeout errors identify the operation
-and deadline without including its body, URL or credential. Children close after
-the test and on parent exit.
+Readiness is a single `@@fixture {"url":...}` stdout line containing a literal
+loopback HTTP endpoint. Startup has a 60-second bound and fixture control requests
+have a 120-second bound: composite operations must have enough time for their
+bounded production peer exchanges. Both `request(operation, body, { timeout_ms })`
+and `sync(operation, body, { timeout_ms })` honor explicit shorter deadlines.
+Synchronous helper-process startup has its own startup allowance. Production
+peer transport deadlines remain enforced by the owning service.
+
+`launch_service_fixture(entry, ownerOptions, test, limits)` accepts
+`startup_timeout_ms`, `request_timeout_ms`, `shutdown_timeout_ms` (default 5000),
+and an optional `signal`; the test's cancellation signal is used by default.
+Timeouts must be positive integer milliseconds, at most 300000. Startup errors
+identify the executable and deadline, and request errors identify the operation
+and deadline without including its body, URL or credential. Failed startup and
+cancellation close the child before returning. Readiness listeners and parent
+exit hooks are removed when their fixture closes.
+
+`close()` is repeatable. The SDK's reserved POST `/__fixture/shutdown` requires
+the same private fixture token and first stops the server gracefully. Owners
+which launch other fixtures supply `serve_fixture(app, express, handlers,
+{ close: async () => owner.close() })`, so nested owners finish before their
+parent exits. A shutdown deadline escalates to the owned Unix process group or
+Windows process tree; parent exit also stops owned children. These controls are
+available only in explicitly invoked test fixtures.
