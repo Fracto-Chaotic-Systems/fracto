@@ -11,9 +11,18 @@ export function same_secret(a, b) {
     timingSafeEqual(Buffer.from(a), Buffer.from(b))
   );
 }
-const proof = (target, parent, action, method, time) =>
+const proof = (target, parent, action, method, time, observation) =>
   createHmac("sha256", process.env.FRACTO_TELEMETRY_CONTEXT_TOKEN || "")
-    .update([target, parent, action, method, time].join("|"))
+    .update(
+      [
+        target,
+        parent,
+        action,
+        method,
+        time,
+        ...(observation ? [observation] : []),
+      ].join("|"),
+    )
     .digest("hex");
 export function local_target(input, env = process.env) {
   try {
@@ -76,20 +85,24 @@ export function outbound_span(input, method = "GET") {
   } catch {
     return null;
   }
+  const target = local_target(input);
   const span = begin_activity("http.client", {
     type: "request_lifecycle",
     phase: "request_issued",
     method,
     source: runtime.nodeId,
-    target: local_target(input),
+    target,
     operationId: uuid(),
     attempt: 1,
   });
+  span.telemetryTarget = target;
   span.method = method.toUpperCase();
   return span;
 }
 export function context_headers(span, input) {
-  if (!span?.context || local_target(input).startsWith("external/")) return {};
+  if (!span?.context) return {};
+  const target = span.telemetryTarget || local_target(input);
+  if (target.startsWith("external/")) return {};
   if (!process.env.FRACTO_TELEMETRY_CONTEXT_TOKEN) return {};
   const parent = `00-${span.context.traceId}-${span.context.spanId}-01`,
     time = String(Date.now());
@@ -97,12 +110,16 @@ export function context_headers(span, input) {
     traceparent: parent,
     "x-fracto-action-id": span.context.actionId,
     "x-fracto-trace-time": time,
+    ...(span.context.observationId
+      ? { "x-fracto-observation-id": span.context.observationId }
+      : {}),
     "x-fracto-trace-proof": proof(
-      local_target(input),
+      target,
       parent,
       span.context.actionId,
       span.method,
       time,
+      span.context.observationId,
     ),
   };
 }
@@ -121,6 +138,7 @@ export function telemetry_middleware(req, res, next) {
         req.headers["x-fracto-action-id"],
         req.method,
         time,
+        req.headers["x-fracto-observation-id"],
       ),
     );
   const incoming = trusted && parse_parent(req.headers.traceparent);
@@ -133,6 +151,7 @@ export function telemetry_middleware(req, res, next) {
           ? req.headers["x-fracto-action-id"]
           : uuid(),
         action: "http.request",
+        observationId: req.headers["x-fracto-observation-id"],
       }
     : null;
   const span = begin_activity(
@@ -151,8 +170,11 @@ export function telemetry_middleware(req, res, next) {
   const end = res.end;
   let processed = false;
   res.end = function (...args) {
-    if (!processed) { processed = true; span.event("processing_completed", {route:req.route?.path}); }
-    return end.apply(this,args);
+    if (!processed) {
+      processed = true;
+      span.event("processing_completed", { route: req.route?.path });
+    }
+    return end.apply(this, args);
   };
   let headers = false;
   res.writeHead = function (...args) {

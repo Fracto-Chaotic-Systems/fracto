@@ -408,3 +408,9 @@ Lod.js enumerates only complete ready child quartets for each physical base-tile
 `Membership.js` defines membership protocol 1, canonical public/admin addresses and bounded additive group proposals. It validates exact old membership, an unassigned candidate, unique identities/endpoints and disjoint level snapshots. It owns no credentials, enrollment state or service persistence.
 
 `BrowserMesh.js` accepts an optional `digest(bytes)` SHA-256 callback returning digest bytes (or a promise). Its default uses Web Crypto; HTTP lab UIs can provide a browser-compatible implementation without changing source hashing, packing or geometry. The bundled SDK worker retains its default Web Crypto path.
+
+Observed mesh workers receive a bounded shared capture gate with a generation,
+absolute lease deadline and observation ID. A queued job keeps that gate even if
+viewers disconnect before dispatch. The worker stops instrumentation when demand
+ends or expires; a later window cannot inherit old worker context as a complete
+trace. Business work and inventory messages continue independently of telemetry.

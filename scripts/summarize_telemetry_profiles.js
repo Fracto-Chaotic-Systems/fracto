@@ -16,7 +16,8 @@ async function visit(directory) {
       for (const n of p.nodes)
         for (const id of n.children || []) parents.set(id, n.id);
       const self = new Map(),
-        inclusive = new Map();
+        inclusive = new Map(),
+        selfByFile = new Map();
       for (let i = 0; i < (p.samples || []).length; i++) {
         const ms = (p.timeDeltas?.[i] || 1000) / 1000,
           seen = new Set();
@@ -29,6 +30,9 @@ async function visit(directory) {
             ":" +
             (n.callFrame.lineNumber + 1);
         self.set(key, (self.get(key) || 0) + ms);
+        const file =
+          n.callFrame.url.split("/").at(-1) || n.callFrame.functionName;
+        selfByFile.set(file, (selfByFile.get(file) || 0) + ms);
         while (id) {
           const node = nodes.get(id),
             file = node.callFrame.url.split("/").at(-1);
@@ -52,6 +56,31 @@ async function visit(directory) {
         durationMs: (p.endTime - p.startTime) / 1000,
         self: top(self),
         inclusive: top(inclusive),
+        selfByFile: top(selfByFile),
+      });
+    } else if (entry.name.endsWith(".heapprofile")) {
+      const profile = JSON.parse(await fs.readFile(filename, "utf8"));
+      const direct = new Map(),
+        attributed = new Map();
+      function visitHeap(node, owner) {
+        const file = node.callFrame.url.split("/").at(-1),
+          key = `${node.callFrame.functionName} ${file}:${node.callFrame.lineNumber + 1}`;
+        if (file && /^(?:Telemetry|telemetry)/.test(file)) owner = file;
+        direct.set(key, (direct.get(key) || 0) + node.selfSize);
+        if (owner)
+          attributed.set(owner, (attributed.get(owner) || 0) + node.selfSize);
+        for (const child of node.children || []) visitHeap(child, owner);
+      }
+      visitHeap(profile.head);
+      const top = (map) =>
+        [...map]
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 30)
+          .map(([name, bytes]) => ({ name, bytes }));
+      output.push({
+        profile: path.relative(root, filename),
+        allocations: top(direct),
+        telemetryAllocationStacks: top(attributed),
       });
     }
   }

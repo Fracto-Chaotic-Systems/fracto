@@ -5,6 +5,8 @@ export const MASKED_CONFIGURATION_VALUE = "<hidden>";
 const main = ["main"], tiles = ["fracto-tiles-server"], operators = ["fracto-admin-server", "fracto-tiles-server"];
 export const CONFIGURATION_DEFINITIONS = {
   FRACTO_TELEMETRY_ENABLED: {type: "boolean", default: "false", description: "Emit local correlated lifecycle telemetry. Restart required."},
+  FRACTO_TELEMETRY_RECORDING: {type: "enum", choices: ["memory", "durable"], default: "memory", description: "Keep telemetry in memory by default; durable opts into disk recording. Restart required."},
+  FRACTO_TELEMETRY_MEMORY_RETENTION_SECONDS: {type: "integer", min: 60, max: 60, default: "60", description: "One-minute memory-only collector history, subject to its 64 MiB database cap. Restart required."},
   FRACTO_TELEMETRY_DEPLOYMENT_ID: {type: "string", max_length: 96, pattern: "^[a-zA-Z][a-zA-Z0-9_.:-]{0,95}$", description: "Stable non-personal installation ID for telemetry. Restart required."},
   FRACTO_SERVER_NAME: { type: "string", max_length: 160, owners: main, apply: "live", sensitive: false, description: "Public name reported by this server's health endpoint." },
   FRACTO_CONFIG_PEER_READ: { type: "boolean", default: "false", owners: main, apply: "live", description: "Allow verified mesh members to read redacted configuration outside lab mode. Lab mode permits these reads automatically. Editing remains local." },

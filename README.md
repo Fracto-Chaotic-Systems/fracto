@@ -7,6 +7,14 @@ overrides and acknowledged live changes, with explicit restart requirements.
 See [Server configuration](deploy/SERVER_CONFIGURATION.md) for automatic lab access, administrator access,
 peer read-only inspection and host restart commands.
 
+The local server's **telemetry** tab provides a React Flow entity/resource topology
+and correlated event/error drill-down. Enabled telemetry defaults to bounded
+one-minute memory history; `FRACTO_TELEMETRY_RECORDING=durable` opts into disk recording.
+Capture requires a connected viewer, with at most three per server.
+It is implemented for local review; emission is disabled pending performance
+acceptance and broader rollout remains held. See the
+[visualization validation report](docs/telemetry-visualization-validation.md).
+
 The root owns orchestration and deployment infrastructure. It cannot import server
 files; servers cannot import root or other server implementations. Common code
 belongs in the SDK and all consumers, including the root, use `@fracto/sdk` through

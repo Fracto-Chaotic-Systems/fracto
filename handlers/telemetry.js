@@ -1,4 +1,6 @@
 import express from "express";
+import { telemetry_observation } from "./telemetry_observation.js";
+import { telemetry_recording } from "@fracto/sdk/utils/TelemetryRecording.js";
 import path from "node:path";
 import { TelemetryDisk } from "@fracto/sdk/utils/TelemetryDisk.js";
 import {
@@ -11,23 +13,45 @@ import {
 import { same_secret } from "@fracto/sdk/utils/TelemetryHttp.js";
 import { telemetry_topology } from "../utils/telemetry_topology.js";
 import { attach_telemetry_stream } from "./telemetry_stream.js";
+import { create_service_cors } from "@fracto/sdk/utils/Cors.js";
 export function create_telemetry_collector({
   env = process.env,
   authorize = async () => false,
   availability = () => ({}),
   disk: suppliedDisk,
+  observing,
 } = {}) {
-  const disk =
-    suppliedDisk ||
-    new TelemetryDisk({
-      filename: path.join(
-        env.FRACTO_TELEMETRY_DIRECTORY ||
-          path.join(process.cwd(), "logs", "telemetry"),
-        "collector.sqlite",
-      ),
-      collector: true,
-      maxBytes: 2 * 1024 ** 3,
-    });
+  const observation = telemetry_observation();
+  const isObserving = () =>
+    observing ? observing() : observation.state().active;
+  const recording = telemetry_recording(env);
+  const recordingInfo = {
+    mode: recording.mode,
+    durable: recording.durable,
+    ...(recording.durable
+      ? { successfulRetentionSeconds: 86400, failedRetentionSeconds: 604800 }
+      : { retentionSeconds: recording.retentionSeconds }),
+    maxBytes: recording.durable ? 2 * 1024 ** 3 : 64 * 1024 ** 2,
+  };
+  let storage;
+  const disk = suppliedDisk || {
+    call(...args) {
+      return (storage ??= new TelemetryDisk({
+        filename: path.join(
+          env.FRACTO_TELEMETRY_DIRECTORY ||
+            path.join(process.cwd(), "logs", "telemetry"),
+          "collector.sqlite",
+        ),
+        collector: true,
+        maxBytes: recordingInfo.maxBytes,
+        memory: !recording.durable,
+        retentionSeconds: recording.retentionSeconds,
+      })).call(...args);
+    },
+    async close() {
+      await storage?.close();
+    },
+  };
   const credentials = new Map(),
     latest = new Map(),
     listeners = new Set(),
@@ -87,7 +111,10 @@ export function create_telemetry_collector({
       pendingWrites.push({ batches, resolve, reject });
       if (pendingWrites.length >= 8 && !writing) void flushWrites();
       else if (!writeTimer && !writing) {
-        writeTimer = setTimeout(() => void flushWrites(), 100);
+        writeTimer = setTimeout(
+          () => void flushWrites(),
+          recording.durable ? 100 : 0,
+        );
         writeTimer.unref();
       }
     });
@@ -96,25 +123,39 @@ export function create_telemetry_collector({
     if (!service_ids.includes(serviceId)) throw Error("unknown_service");
     credentials.set(serviceId, { token, time: Date.now(), n: 0 });
   };
-  const snapshot = () => ({
-    epoch,
-    cursor,
-    counters: { ...counters },
-    availability: availability(),
-    latest: [...latest.values()].map((event) => ({
-      ...event,
-      freshness:
-        Math.max(Date.now() - event.receivedAt, Date.now() - event.timestamp) <
-        6000
-          ? "fresh"
-          : Math.max(
-                Date.now() - event.receivedAt,
-                Date.now() - event.timestamp,
-              ) < 15000
-            ? "stale"
-            : "unavailable",
-    })),
-  });
+  const snapshot = () => {
+    if (!recording.durable) {
+      const cutoff = Date.now() - recording.retentionSeconds * 1000;
+      for (const [key, value] of latest)
+        if (value.timestamp < cutoff) latest.delete(key);
+    }
+    return {
+      epoch,
+      recording: recordingInfo,
+      observation: {
+        ...observation.state(),
+        producers: [...credentials.keys()],
+      },
+      cursor,
+      counters: { ...counters },
+      availability: availability(),
+      latest: [...latest.values()].map((event) => ({
+        ...event,
+        freshness:
+          Math.max(
+            Date.now() - event.receivedAt,
+            Date.now() - event.timestamp,
+          ) < 6000
+            ? "fresh"
+            : Math.max(
+                  Date.now() - event.receivedAt,
+                  Date.now() - event.timestamp,
+                ) < 15000
+              ? "stale"
+              : "unavailable",
+      })),
+    };
+  };
   const topology = () => telemetry_topology(env);
   const publish = (event) => {
     const value = { ...event, receivedAt: Date.now(), epoch, cursor: ++cursor };
@@ -129,12 +170,51 @@ export function create_telemetry_collector({
     for (const listener of listeners) listener(value);
   };
   const router = express.Router();
+  router.use(
+    "/api/telemetry",
+    create_service_cors({
+      env,
+      allow_headers: [
+        "Content-Type",
+        "X-Requested-With",
+        "X-Fracto-Service-Token",
+        "X-Fracto-Telemetry-Viewer",
+      ],
+    }),
+  );
   const wrap = (fn) => (req, res, next) =>
     Promise.resolve(fn(req, res)).catch(() => {
       counters.storageFailures++;
       if (!res.headersSent)
         res.status(503).json({ error: "telemetry_unavailable" });
     });
+  router.post("/internal/telemetry/v1/demand-ready", (req, res) => {
+    if (
+      !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(
+        req.socket.remoteAddress,
+      )
+    )
+      return res.sendStatus(403);
+    const entry = [...credentials].find(([, value]) =>
+      same_secret(req.get("x-fracto-telemetry-token"), value.token),
+    );
+    if (!entry) return res.sendStatus(403);
+    res.sendStatus(observation.acknowledge(entry[0], req.query.id) ? 204 : 409);
+  });
+  router.get("/internal/telemetry/v1/demand", (req, res) => {
+    if (
+      !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(
+        req.socket.remoteAddress,
+      )
+    )
+      return res.sendStatus(403);
+    const entry = [...credentials].find(([, value]) =>
+      same_secret(req.get("x-fracto-telemetry-token"), value.token),
+    );
+    if (!entry) return res.sendStatus(403);
+    res.set("Cache-Control", "no-store");
+    observation.control(entry[0], req, res);
+  });
   router.post(
     ["/internal/telemetry/v1/batches", "/internal/telemetry/v1/batch-groups"],
     (req, res, next) => {
@@ -159,6 +239,8 @@ export function create_telemetry_collector({
         counters.rejected++;
         return res.status(429).set("Retry-After", "1").end();
       }
+      if (!isObserving())
+        return res.status(409).json({ error: "telemetry_not_observed" });
       req.telemetryProducer = entry[0];
       next();
     },
@@ -267,10 +349,13 @@ export function create_telemetry_collector({
       }
       res.status(202).json(
         grouped
-          ? { batchIds: batches.map((b) => b.batchId), durable: true }
+          ? {
+              batchIds: batches.map((b) => b.batchId),
+              durable: recording.durable,
+            }
           : {
               batchId: batches[0].batchId,
-              durable: true,
+              durable: recording.durable,
               duplicate: byId.get(batches[0].batchId)?.duplicate || false,
             },
       );
@@ -278,12 +363,28 @@ export function create_telemetry_collector({
   );
   const reader = wrap(async (req, res) => {
     if (!(await authorize(req))) return res.sendStatus(403);
+    if (
+      !observing &&
+      !observation.canRead(req.get("x-fracto-telemetry-viewer"))
+    )
+      return res
+        .status(429)
+        .json({ error: "telemetry_viewer_required", limit: 3 });
     res.set("Cache-Control", "no-store");
     return true;
   });
+  const activityReads = new Map();
+  let activeReads = 0;
   const read = (fn) =>
     wrap(async (req, res) => {
       if (!(await authorize(req))) return res.sendStatus(403);
+      if (
+        !observing &&
+        !observation.canRead(req.get("x-fracto-telemetry-viewer"))
+      )
+        return res
+          .status(429)
+          .json({ error: "telemetry_viewer_required", limit: 3 });
       res.set("Cache-Control", "no-store");
       await fn(req, res);
     });
@@ -294,6 +395,64 @@ export function create_telemetry_collector({
   router.get(
     "/api/telemetry/v1/snapshot",
     read((_req, res) => res.json(snapshot())),
+  );
+  router.get(
+    "/api/telemetry/v1/activities",
+    read(async (req, res) => {
+      const cursor = Number(req.query.cursor || Number.MAX_SAFE_INTEGER);
+      const nodeId = req.query.nodeId,
+        target = req.query.target;
+      const stages =
+        typeof req.query.stages === "string" ? req.query.stages.split(",") : [];
+      if (
+        Object.keys(req.query).some(
+          (k) =>
+            !["cursor", "nodeId", "stages", "target", "errorsOnly"].includes(k),
+        ) ||
+        !Number.isSafeInteger(cursor) ||
+        cursor < 1 ||
+        (nodeId !== undefined &&
+          (typeof nodeId !== "string" ||
+            !topology().nodes.some((n) => n.id === nodeId))) ||
+        (target !== undefined &&
+          (typeof target !== "string" || target.length > 200)) ||
+        stages.length > 12 ||
+        stages.some((s) => !/^[a-z][a-z0-9_.-]{0,95}$/.test(s)) ||
+        (req.query.stages !== undefined &&
+          typeof req.query.stages !== "string") ||
+        (req.query.errorsOnly !== undefined && req.query.errorsOnly !== "true")
+      )
+        return res.sendStatus(400);
+      const args = {
+        cursor,
+        nodeId,
+        stages,
+        target,
+        errorsOnly: req.query.errorsOnly === "true",
+      };
+      const key = JSON.stringify(args),
+        cached = activityReads.get(key);
+      if (cached && cached.expires > Date.now())
+        return res.type("json").send(await cached.promise);
+      if (activeReads >= 2)
+        return res.status(429).json({ error: "telemetry_read_busy" });
+      if (activityReads.size >= 32)
+        activityReads.delete(activityReads.keys().next().value);
+      activeReads++;
+      const promise = disk
+        .call("activities", args)
+        .then(JSON.stringify)
+        .finally(() => {
+          activeReads--;
+        });
+      activityReads.set(key, { expires: Date.now() + 2000, promise });
+      try {
+        res.type("json").send(await promise);
+      } catch (error) {
+        activityReads.delete(key);
+        throw error;
+      }
+    }),
   );
   router.get(
     "/api/telemetry/v1/errors",
@@ -337,12 +496,11 @@ export function create_telemetry_collector({
       if (!valid_trace(req.params.traceId)) return res.sendStatus(400);
       const after = Number(req.query.after || 0);
       if (!Number.isSafeInteger(after) || after < 0) return res.sendStatus(400);
-      const page = await disk.call("trace", {
+      const { page, state } = await disk.call("trace_details", {
         traceId: req.params.traceId,
         after,
         limit: 50,
       });
-      const state = await disk.call("state", { traceId: req.params.traceId });
       const missing = state.spans.filter((s) => s.first !== 1 || s.n < s.last);
       const present = new Set(state.spans.map((s) => s.span));
       const missingParents = state.spans
@@ -370,13 +528,27 @@ export function create_telemetry_collector({
                 state.links.length >= 10000 ||
                 !state.spans.some((s) => s.root)
               ? "incomplete"
-              : state.spans.some((s) => !s.ended)
-                ? "active"
-                : "complete";
+              : state.spans.some((s) => s.boundary)
+                ? "incomplete"
+                : state.spans.some((s) => !s.ended)
+                  ? "active"
+                  : "complete";
       res.json({
         traceId: req.params.traceId,
+        recording: recordingInfo,
+        epoch,
         ...page,
-        status,
+        status:
+          status === "active" &&
+          page.events.some(
+            (e) =>
+              e.observationId &&
+              (!observation.state().active ||
+                e.observationId !== observation.state().id),
+          )
+            ? "incomplete"
+            : status,
+        observation: observation.state(),
         errorCount: state.errorCount,
         missingSpans: missing,
         missingParents,
@@ -391,7 +563,9 @@ export function create_telemetry_collector({
         ],
         interrupted: !!state.interrupted,
         completenessBasis: "captured_local_boundaries",
-        captureLimit: "uncommitted_process_tail_may_be_unknown",
+        captureLimit: recording.durable
+          ? "uncommitted_process_tail_may_be_unknown"
+          : "memory_history_lost_on_restart_or_eviction",
         diagnosticsRedacted: true,
       });
     }),
@@ -408,11 +582,13 @@ export function create_telemetry_collector({
     register,
     disk,
     snapshot,
+    observation,
     topology,
     stop_stream() {
       stopStream?.();
     },
     interrupt(serviceId) {
+      if (!isObserving()) return Promise.resolve();
       return disk
         .call("interrupt", {
           nodeId: `${env.FRACTO_TELEMETRY_DEPLOYMENT_ID}/${serviceId}`,
@@ -430,6 +606,7 @@ export function create_telemetry_collector({
           listeners.add(fn);
           return () => listeners.delete(fn);
         },
+        observation,
         origins: [env.FRACTO_UI_ORIGIN, env.FRACTO_LAB_SYNC_ORIGIN].filter(
           Boolean,
         ),
@@ -437,6 +614,7 @@ export function create_telemetry_collector({
     },
     async close() {
       stopStream?.();
+      observation.close();
       ingestClosed = true;
       while (pendingWrites.length || writing) await flushWrites();
       clearTimeout(writeTimer);

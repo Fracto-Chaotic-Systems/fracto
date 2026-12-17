@@ -1,5 +1,8 @@
 import { parentPort, workerData } from "node:worker_threads";
-import { set_telemetry_runtime, trace_activity } from "../utils/TelemetryContext.js";
+import {
+  set_telemetry_runtime,
+  trace_activity,
+} from "../utils/TelemetryContext.js";
 import FractoTileCache from "../FractoTileCache.js";
 import { cache_terrain_plan } from "./Cache.js";
 
@@ -23,21 +26,47 @@ const inventory_request = (action, short_code, evidence = {}) =>
     });
   });
 
-if (workerData.telemetryContext) set_telemetry_runtime({ enabled: true, errors: new WeakMap(), open() {}, finish() {}, emit: event => parentPort.postMessage({telemetryEvent: event}) });
-try {
-  const result = await trace_activity("mesh.worker", () => cache_terrain_plan({
-    ...workerData,
-    read_tile: (short_code) => FractoTileCache.get_tile(short_code),
-    on_progress: (progress) => parentPort.postMessage({ progress }),
-    ...(workerData.maintain_inventory
-      ? { before_write: (code) => inventory_request("begin", code) }
-      : {}),
-    after_tile: async (code, evidence) => {
-      FractoTileCache.release_tile(code);
-      if (workerData.maintain_inventory)
-        await inventory_request("observe", code, evidence);
+if (workerData.telemetryContext) {
+  const gate = workerData.telemetryObservation;
+  const signal = gate && new Int32Array(gate.signal);
+  const observing = () =>
+    !gate ||
+    (Atomics.load(signal, 0) === gate.generation &&
+      ((Atomics.load(signal, 1) - Date.now()) | 0) > 0);
+  set_telemetry_runtime({
+    get enabled() {
+      return observing();
     },
-  }), {}, workerData.telemetryContext);
+    observationId:
+      gate?.observationId || workerData.telemetryContext.observationId,
+    errors: new WeakMap(),
+    open() {},
+    finish() {},
+    emit: (event) => {
+      if (observing()) parentPort.postMessage({ telemetryEvent: event });
+    },
+  });
+}
+try {
+  const result = await trace_activity(
+    "mesh.worker",
+    () =>
+      cache_terrain_plan({
+        ...workerData,
+        read_tile: (short_code) => FractoTileCache.get_tile(short_code),
+        on_progress: (progress) => parentPort.postMessage({ progress }),
+        ...(workerData.maintain_inventory
+          ? { before_write: (code) => inventory_request("begin", code) }
+          : {}),
+        after_tile: async (code, evidence) => {
+          FractoTileCache.release_tile(code);
+          if (workerData.maintain_inventory)
+            await inventory_request("observe", code, evidence);
+        },
+      }),
+    {},
+    workerData.telemetryContext,
+  );
   parentPort.postMessage({ result });
 } catch (error) {
   parentPort.postMessage({ error: error.message, code: error.code });

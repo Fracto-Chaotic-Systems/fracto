@@ -1,6 +1,6 @@
 # ADR-0015: Correlated lifecycle telemetry and recoverable error traces
 
-Status: Accepted
+Status: Superseded by ADR-0018 (2026-12-17)
 Date: 2026-12-16
 Decided by: user in the telemetry-plan discussion
 Affects: telemetry event/transport contracts, SDK context, local service instrumentation

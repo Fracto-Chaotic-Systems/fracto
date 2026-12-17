@@ -2,6 +2,12 @@
 
 Date: 2026-12-17 UTC. Local development container, Node 22.24 / SQLite 3.54.1.
 
+This records the earlier emitter acceptance. Subsequent active-visualization
+validation found a regression and added collector WAL/batching optimizations;
+the combined budget still fails. See the current
+[validation report](telemetry-visualization-validation.md#emitter-only-regression-follow-up)
+for measurements and the held rollout decision.
+
 Telemetry is now enabled on this local installation after representative
 acceptance passed. Defaults for other installations remain off. Visualization
 is outside this change.

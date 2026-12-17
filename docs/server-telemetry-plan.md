@@ -1,5 +1,24 @@
 # Server telemetry emitter plan
 
+Current performance decision: the [private-transport follow-up](telemetry-transport-validation.md)
+still fails the unchanged throughput budget with three viewers. All seven normal
+local services remain disabled; timestamps, complete stages and durability are preserved.
+
+Current observation policy: [ADR-0019](decisions/0019-demand-driven-telemetry.md)
+requires connected viewers (at most three) before capture starts. No viewer means
+no event capture or resource sampling. One-minute memory reads preserve original
+capture times; observation boundaries remain explicit.
+
+Current recording policy: [ADR-0018](decisions/0018-memory-first-telemetry.md)
+changes the default to memory-only, with optional durable recording. Preserve all
+separate timestamped/correlated stages. Producers use bounded 4 MiB/256-batch
+memory retry buffers; the collector retains a recent one-minute history in a
+64 MiB in-memory database (fixed 60 seconds, capacity may shorten it).
+Memory ACKs report `durable:false`; restart and eviction lose history explicitly.
+Disk spooling/FULL ACKs and 24-hour/seven-day retention described below now apply
+only to `FRACTO_TELEMETRY_RECORDING=durable`. Existing recordings are left intact
+in memory mode. The performance budget is unchanged; see current validation.
+
 Status: design baseline, implemented starting 2026-12-16. See
 [runtime documentation](server-telemetry.md) for actual contracts, defaults,
 coverage and observation limits; numeric design proposals below are not all
@@ -272,10 +291,18 @@ nesting and numeric ranges before allocating collector state.
 Initial configurable limits, with validated values and enforced hard ceilings:
 
 - Producer persistence: 100 ms; transport: 250 ms or a 384-event burst.
+  Align periodic deadlines across local producers to those wall-clock boundaries
+  without rounding capture timestamps or extending either maximum timer interval.
   At most 100 events / 64 KiB per batch, 4 KiB per event; one in-flight group
   combines up to four durable batches and one summary batch within 320 KiB.
   Durable acknowledgment timeout: 2 seconds. Timestamp events at capture, never
-  at flush. Reclaim acknowledged spool rows with the next append transaction.
+  at flush. Periodic transport must not force extra persistence commits between
+  the 100 ms persistence ticks. Explicit flush/close and capture-pressure flushes
+  may persist earlier. Reclaim acknowledged spool rows with the next append
+  transaction, using a bounded read-only transport exclusion until deletion.
+  Idle cleanup reclaims four rows per two seconds; stop draining at 16 retained
+  acknowledgements on cleanup failure. Collector FULL acknowledgements precede
+  exclusion; process restart safely replays retained rows with their original IDs.
 - Producer memory queue: 1,000 events / 1 MiB, separate latest-health slot.
   Lifecycle records drain to a bounded asynchronous disk spool; do not expire
   them after 5 seconds or silently replace them with summaries.
@@ -314,7 +341,7 @@ changes the live stream epoch but preserves retained trace IDs/history.
 Snapshot/live handoff uses an epoch/sequence cursor so clients detect gaps and
 resynchronize. Retrieve older records through trace queries, not unlimited WS replay.
 
-Eligible producer spools use bounded WAL/FULL on patched SQLite and recognized local Linux filesystems; unsupported, small or full stores retain DELETE/FULL. The collector remains DELETE/FULL. WAL/SHM reserve is inside the producer cap, checkpoint backpressure bounds growth, and pending records survive retries. Empty acknowledged incremental-vacuum spools may reclaim free pages once at startup. See [durable spool acceptance](telemetry-spool-optimization.md) for eligibility, bounds, recovery tests and measured cost.
+Eligible producer spools and collectors use bounded WAL/FULL on patched SQLite and recognized local Linux filesystems; unsupported, small or nearly full stores retain DELETE/FULL. Producers reserve 8 MiB inside their cap. Collectors require at least 512 MiB, completed trace/expiry indexes and a 256 MiB WAL/SHM reservation inside their configured cap. Ingest is bounded to 40 batches of 100 records, each at most 4 KiB. Collector maintenance removes at most 512 correlated records per transaction and tombstones partial history before deletion. Checkpoint guards, native crash/quota/backpressure tests and FULL acknowledgements preserve durability. Old index migration finishes in rollback mode before WAL is eligible on the next open. See [runtime details](server-telemetry.md), [earlier producer acceptance](telemetry-spool-optimization.md) and [current validation](telemetry-visualization-validation.md).
 
 Proposed retention/resource budgets, to validate with measured workloads:
 
@@ -657,3 +684,15 @@ window against the required diagnostic window and workload before implementation
 Local cross-service tracing and bounded diagnostic retention are now in scope.
 Cross-installation tracing/federation, long-term analytics, host/container/accelerator
 monitoring, browser emitters and UI design remain later work.
+
+## Demand-driven profiling refinement (2026-12-17)
+
+ADR-0019 adds a hard three-viewer cap per installation and capture only while an
+admitted viewing WebSocket exists. HTTP reads require that viewing slot. Hidden,
+inactive and paused tabs disconnect. Private bounded control streams stop producer
+capture, health sampling and scheduling while idle, with fail-closed 2.5-second
+leases. A capture-window UUID isolates stale local/worker context; readiness is
+explicit and pre-observation work has incomplete coverage. Default memory history
+is exactly 60 seconds, filtered using original capture times. Required stages stay
+unsampled. Keep the ADR-0016 budget and validate idle, one viewer, three viewers and
+collector ingestion outage with the real tab active before enabling.

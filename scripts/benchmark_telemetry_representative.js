@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import express from "express";
 import { once } from "node:events";
+import { fork } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import { launch_service_fixture } from "@fracto/sdk/testing/ServiceFixture.js";
@@ -31,6 +32,8 @@ const adminExecutable = await fixture_executable("fracto-admin-server"),
 const count = Number(process.argv[3] || 32),
   rounds = Number(process.argv[2] || 3);
 const agedSpool = process.argv[4] === "aged";
+const viewers = Number(process.env.FRACTO_TELEMETRY_BENCH_VIEWERS || 3);
+if (![1, 3].includes(viewers)) throw Error("Viewer count must be 1 or 3");
 if (process.argv[4] && !agedSpool)
   throw Error("Optional scenario must be aged");
 if (
@@ -53,20 +56,82 @@ const token = randomBytes(32).toString("hex"),
 process.env.FRACTO_INTERNAL_SERVICE_TOKEN = randomBytes(32).toString("hex");
 const env = {
   FRACTO_TELEMETRY_ENABLED: "true",
+  FRACTO_TELEMETRY_RECORDING:
+    process.env.FRACTO_TELEMETRY_RECORDING || "memory",
   FRACTO_TELEMETRY_DEPLOYMENT_ID: "benchmark-local",
   FRACTO_TELEMETRY_DIRECTORY: path.join(root, "collector"),
   FRACTO_TELEMETRY_TOKEN: token,
   FRACTO_TELEMETRY_CONTEXT_TOKEN: context,
 };
-const collector = create_telemetry_collector({ env });
+if (agedSpool && env.FRACTO_TELEMETRY_RECORDING !== "durable")
+  throw Error("Aged disk-spool validation requires durable recording");
+const collector = create_telemetry_collector({
+  env,
+  authorize: async () => true,
+});
 collector.register("fracto-admin-server", token);
 collector.register("fracto-tiles-server", tilesToken);
 const app = express();
+let ingestionUnavailable = false;
+// Restore ingestion at the same address without restarting memory-only emitters.
+// Reader sockets remain available, exercising fan-out alongside collector outage.
+app.use((req, res, next) => {
+  if (ingestionUnavailable && /\/internal\/telemetry\/v1\/batch/.test(req.path))
+    return res.status(503).set("Retry-After", "1").end();
+  next();
+});
 app.use(collector.router);
 const server = app.listen(0, "127.0.0.1");
 await once(server, "listening");
+collector.attach(server);
+const viewerBase = `http://127.0.0.1:${server.address().port}`;
+async function attach_viewers(count) {
+  if (!count)
+    return async () => ({ clients: 0, receivedFrames: 0, failures: 0 });
+  const child = fork(
+    new URL("./telemetry_viewer_load.js", import.meta.url),
+    ["--serve-fixture", viewerBase, String(count)],
+    { execArgv: [], stdio: ["ignore", "ignore", "inherit", "ipc"] },
+  );
+  const ready = await new Promise((resolve, reject) => {
+    const deadline = setTimeout(() => {
+      child.kill();
+      reject(Error("Viewer startup deadline"));
+    }, 15000);
+    child.once("message", (result) => {
+      clearTimeout(deadline);
+      resolve(result);
+    });
+    child.once("error", (error) => {
+      clearTimeout(deadline);
+      reject(error);
+    });
+    child.once("exit", () => {
+      clearTimeout(deadline);
+      reject(Error("Viewer exited before ready"));
+    });
+  });
+  if (!ready.ready) {
+    child.kill();
+    throw Error("Viewer fixture startup failed");
+  }
+  let stopping;
+  return () =>
+    (stopping ||= new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        child.kill();
+        reject(Error("Viewer shutdown deadline"));
+      }, 5000);
+      child.once("message", (result) => {
+        clearTimeout(timer);
+        resolve(result);
+      });
+      child.send("stop");
+    }));
+}
+
 const result = [];
-const modes = ["disabled", "enabled", "collector_down"];
+const modes = ["disabled", "idle", "enabled", "viewers", "collector_down"];
 const percentile = (a, p) =>
   [...a].sort((a, b) => a - b)[
     Math.min(a.length - 1, Math.floor(a.length * p))
@@ -74,8 +139,8 @@ const percentile = (a, p) =>
 try {
   for (let round = 0; round < rounds; round++)
     for (const mode of [
-      ...modes.slice(round % 3),
-      ...modes.slice(0, round % 3),
+      ...modes.slice(round % modes.length),
+      ...modes.slice(0, round % modes.length),
     ]) {
       const telemetry = {
         ...env,
@@ -85,11 +150,9 @@ try {
           `${round}-${mode}`,
           "admin",
         ),
-        FRACTO_TELEMETRY_COLLECTOR_URL:
-          mode === "collector_down"
-            ? "http://127.0.0.1:1"
-            : `http://127.0.0.1:${server.address().port}`,
+        FRACTO_TELEMETRY_COLLECTOR_URL: `http://127.0.0.1:${server.address().port}`,
       };
+      ingestionUnavailable = mode === "collector_down";
       const fixture = await launch_service_fixture(adminExecutable, {
         root: path.join(root, `${round}-${mode}`),
         telemetry,
@@ -97,9 +160,31 @@ try {
         tilesExecutable,
         agedSpool,
       });
+      let stopViewers;
       try {
+        stopViewers = await attach_viewers(
+          ["viewers", "collector_down"].includes(mode)
+            ? viewers
+            : mode === "enabled"
+              ? 1
+              : 0,
+        );
         const call = (op, body = {}) =>
           fixture.request(op, body, { timeout_ms: 180000 });
+        if (!["disabled", "idle"].includes(mode)) {
+          const readyAt = Date.now() + 10000;
+          while (
+            collector.snapshot().observation.ready.length < 2 &&
+            Date.now() < readyAt
+          )
+            await new Promise((r) => setTimeout(r, 20));
+          assert.equal(
+            collector.snapshot().observation.ready.length,
+            2,
+            "Both producers must acknowledge capture before work",
+          );
+        }
+        const acceptedBefore = collector.snapshot().counters.accepted;
         const coldStarted = performance.now();
         await call("tiles", { codes });
         const coldMs = performance.now() - coldStarted;
@@ -111,15 +196,24 @@ try {
         await profile.start();
         const cpu = process.cpuUsage(),
           started = performance.now(),
-          samples = [];
+          samples = [],
+          stages = [];
         // Disk reread, memory hit, worker build, validation and durable publication.
         for (let i = 0; i < codes.length; i += 2) {
           const pair = codes.slice(i, i + 2),
             t = performance.now();
           await call("tiles", { codes: pair, release: true });
+          const diskFinished = performance.now();
           await call("tiles", { codes: pair });
+          const memoryFinished = performance.now();
           await call("build", { codes: pair });
-          samples.push(performance.now() - t);
+          const finished = performance.now();
+          samples.push(finished - t);
+          stages.push({
+            diskMs: diskFinished - t,
+            memoryMs: memoryFinished - diskFinished,
+            buildMs: finished - memoryFinished,
+          });
         }
         const builtMs = performance.now() - started;
         const shareStarted = performance.now();
@@ -133,7 +227,7 @@ try {
         for (const measured of [metrics, ...metrics.children]) {
           assert.equal(measured.telemetry.droppedTotal || 0, 0);
           assert.equal(measured.telemetry.storageFailures || 0, 0);
-          if (mode === "enabled")
+          if (["enabled", "viewers"].includes(mode))
             assert.equal(measured.telemetry.sendFailures || 0, 0);
         }
         assert.equal(metrics.children[0].cache.disk_hits, codes.length);
@@ -141,12 +235,9 @@ try {
         assert.equal(metrics.children[0].cache.memory_hits, codes.length * 2);
         assert.equal(share.files_processed, codes.length);
         let recovery;
-        if (mode !== "disabled") {
+        if (!["disabled", "idle"].includes(mode)) {
           const error = await call("error");
-          if (mode === "collector_down")
-            await call("recover", {
-              url: `http://127.0.0.1:${server.address().port}`,
-            });
+          if (mode === "collector_down") ingestionUnavailable = false;
           const deadline = Date.now() + 20000;
           while (Date.now() < deadline) {
             await call("metrics");
@@ -187,10 +278,17 @@ try {
           }
           assert.ok(
             recovery,
-            "Error trace must be durably recoverable after transport recovery",
+            "Error trace must be recoverable after transport recovery",
           );
         }
+        if (mode === "idle")
+          assert.equal(
+            collector.snapshot().counters.accepted,
+            acceptedBefore,
+            "No data emitted without a viewer",
+          );
         const row = {
+          viewers: await stopViewers(),
           round,
           mode,
           tiles: codes.length,
@@ -200,6 +298,8 @@ try {
           elapsed,
           tilesPerSecond: codes.length / (elapsed / 1000),
           pairP95Ms: percentile(samples, 0.95),
+          pairSamplesMs: samples,
+          pairStagesMs: stages,
           collectorCpu,
           metrics,
           share,
@@ -213,6 +313,7 @@ try {
         );
         console.log(JSON.stringify(row));
       } finally {
+        await stopViewers?.();
         await fixture.close();
       }
     }
@@ -252,6 +353,8 @@ try {
     }),
   );
   const summary = {
+    recording: env.FRACTO_TELEMETRY_RECORDING,
+    viewers,
     scenario: agedSpool ? "aged-spool" : "fresh-spool",
     report: root,
     rounds,
@@ -267,6 +370,7 @@ try {
   );
   console.log(JSON.stringify(summary));
 } finally {
+  collector.stop_stream();
   server.closeAllConnections();
   await new Promise((r) => server.close(r));
   await collector.close();

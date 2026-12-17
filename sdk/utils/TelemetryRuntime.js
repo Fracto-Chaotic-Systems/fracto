@@ -1,6 +1,11 @@
 import path from "node:path";
 import { monitorEventLoopDelay } from "node:perf_hooks";
 import { TelemetryDisk } from "./TelemetryDisk.js";
+import { TelemetryMemoryQueue } from "./TelemetryMemoryQueue.js";
+import { telemetry_recording } from "./TelemetryRecording.js";
+import { watch_telemetry_demand } from "./TelemetryDemand.js";
+import { TelemetryTransport } from "./TelemetryTransport.js";
+import { telemetry_schedule } from "./TelemetrySchedule.js";
 import { uuid, safe_fields, service_ids, label } from "./TelemetryContract.js";
 import {
   set_telemetry_runtime,
@@ -20,8 +25,9 @@ export function start_service_telemetry(serviceId, options = {}) {
   if (env.FRACTO_TELEMETRY_ENABLED !== "true") return disabled;
   const deployment = env.FRACTO_TELEMETRY_DEPLOYMENT_ID;
   const token = env.FRACTO_TELEMETRY_TOKEN;
-  let collector;
+  let collector, recording;
   try {
+    recording = telemetry_recording(env);
     collector = new URL(
       env.FRACTO_TELEMETRY_COLLECTOR_URL ||
         `http://127.0.0.1:${env.FRACTO_SERVER_PORT || 3001}`,
@@ -45,13 +51,15 @@ export function start_service_telemetry(serviceId, options = {}) {
   const nodeId = `${deployment}/${serviceId}`;
   const disk =
     options.disk ||
-    new TelemetryDisk({
-      filename: path.join(
-        env.FRACTO_TELEMETRY_DIRECTORY ||
-          path.join(process.cwd(), "logs", "telemetry"),
-        `${serviceId}-spool.sqlite`,
-      ),
-    });
+    (recording.durable
+      ? new TelemetryDisk({
+          filename: path.join(
+            env.FRACTO_TELEMETRY_DIRECTORY ||
+              path.join(process.cwd(), "logs", "telemetry"),
+            `${serviceId}-spool.sqlite`,
+          ),
+        })
+      : new TelemetryMemoryQueue());
   const state = {
     dropped: 0,
     droppedTotal: 0,
@@ -67,6 +75,16 @@ export function start_service_telemetry(serviceId, options = {}) {
     retryAt = 0,
     statsAt = 0,
     expired = 0;
+  let observation = options.observation || { active: false },
+    validUntil = 0;
+  let stopDemand = () => {},
+    transport,
+    stopFlushTimer = () => {},
+    stopPersistTimer = () => {},
+    healthTimer;
+  const workerSignal = new Int32Array(new SharedArrayBuffer(8));
+  let workerGeneration = 0,
+    pendingObservationGap = false;
   const instanceId = uuid(),
     summaries = new Map(),
     gauges = new Map(),
@@ -100,15 +118,37 @@ export function start_service_telemetry(serviceId, options = {}) {
   let storageRetryAt = 0,
     storageBackoff = 250,
     hasPending = true,
-    pendingAt = 0;
+    pendingAt = 0,
+    reclaimedAt = now();
   let flushWaiters = [];
   let persisting = null;
   const acknowledged = new Set();
   let burstFlush;
+  function recordLoss(stats) {
+    const lost = stats.expiredEvents ?? stats.expiredBatches;
+    if (lost > expired) {
+      runtime.emit({
+        type: "gap",
+        reason: recording.durable ? "spool_expired" : "memory_queue_overflow",
+        dropped: lost - expired,
+      });
+      if (!recording.durable) state.droppedTotal += lost - expired;
+      expired = lost;
+    }
+  }
   function persistQueue() {
     if (persisting) return persisting;
     if (now() < storageRetryAt) return Promise.resolve();
-    if (!queue.length && !state.dropped && !acknowledged.size)
+    const hasEvents = queue.length || state.dropped;
+    // Collector acknowledgements already prove FULL durable ingestion. Retain
+    // those spool rows until the next capture commit (or bounded idle cleanup),
+    // instead of issuing an extra fsync for each transport response. A crash
+    // simply replays the retained rows through collector deduplication.
+    if (
+      !hasEvents &&
+      (!acknowledged.size ||
+        (acknowledged.size < 16 && now() - reclaimedAt < 2000))
+    )
       return Promise.resolve();
     const ackIds = [...acknowledged].slice(0, 4);
     for (const id of ackIds) acknowledged.delete(id);
@@ -146,10 +186,13 @@ export function start_service_telemetry(serviceId, options = {}) {
         batches: batches.map((batch) => ({
           batchId: batch.batchId,
           body: batchJson(batch),
+          eventCount: batch.events.length,
         })),
         acknowledged: ackIds,
       })
-      .then(() => {
+      .then((stats) => {
+        if (!recording.durable && stats) recordLoss(stats);
+        reclaimedAt = now();
         storageRetryAt = 0;
         storageBackoff = 250;
         hasPending = true;
@@ -182,11 +225,12 @@ export function start_service_telemetry(serviceId, options = {}) {
   const summaryKey = (stage, fields) =>
     `${label(stage)}:${fields?.target || "local"}`;
   function capture(fields, filtered, timestamp) {
-    if (closed) return;
+    if (!runtime.enabled) return;
     const { type, traceId, spanId, parentSpanId, spanSequence, elapsedMs } =
       fields;
     const event = {
       schemaVersion: 1,
+      observationId: runtime.observationId,
       id: uuid(),
       nodeId,
       instanceId,
@@ -240,17 +284,40 @@ export function start_service_telemetry(serviceId, options = {}) {
       });
   }
   const runtime = {
-    enabled: true,
+    get enabled() {
+      return (
+        !closed &&
+        observation.active &&
+        (!!options.observation || Date.now() < validUntil)
+      );
+    },
+    get observationId() {
+      return observation.id || instanceId;
+    },
+    get workerObservation() {
+      return {
+        signal: workerSignal.buffer,
+        generation: workerGeneration,
+        observationId: runtime.observationId,
+      };
+    },
+    recording: recording.mode,
     nodeId,
     instanceId,
     errors: new WeakMap(),
     state,
     disk,
     emit(fields) {
+      if (!runtime.enabled) return;
       const timestamp = Date.now();
       capture(fields, safe_fields(fields), timestamp);
     },
     relay(fields) {
+      if (
+        !runtime.enabled ||
+        (fields.observationId && fields.observationId !== runtime.observationId)
+      )
+        return;
       const timestamp =
         Number.isSafeInteger(fields.timestamp) && fields.timestamp >= 0
           ? fields.timestamp
@@ -258,6 +325,7 @@ export function start_service_telemetry(serviceId, options = {}) {
       capture(fields, safe_fields(fields), timestamp);
     },
     activity_emitter(context, fields) {
+      const observed = runtime.observationId;
       const base = safe_fields(fields);
       const identity = {
         traceId: context.traceId,
@@ -266,6 +334,7 @@ export function start_service_telemetry(serviceId, options = {}) {
         actionId: context.actionId,
       };
       return (phase, extra, type, spanSequence, elapsedMs) => {
+        if (!runtime.enabled || observed !== runtime.observationId) return;
         const timestamp = Date.now();
         capture(
           { ...identity, type, spanSequence, elapsedMs },
@@ -322,13 +391,16 @@ export function start_service_telemetry(serviceId, options = {}) {
       m.durationMaxMs = Math.max(m.durationMaxMs, duration);
       m.lastProgressAt = Date.now();
     },
-    async flush() {
-      if (closed) return;
-      await persistQueue();
+    async flush(persist = true) {
+      if (!runtime.enabled) return;
+      if (persist) await persistQueue();
+      else if (persisting) await persisting;
       if (busy) {
         if (flushWaiters.length >= 32) return;
         await new Promise((resolve) => flushWaiters.push(resolve));
-        if (queue.length) await runtime.flush();
+        // persistQueue may already have moved newer records into the spool
+        // after the active sender took its snapshot. They still need delivery.
+        if (persist) await runtime.flush();
         return;
       }
       busy = true;
@@ -336,20 +408,18 @@ export function start_service_telemetry(serviceId, options = {}) {
         if (Date.now() - statsAt > 2000) {
           statsAt = Date.now();
           const stats = await disk.call("stats");
-          if (stats.expiredBatches > expired) {
-            runtime.emit({
-              type: "gap",
-              reason: "spool_expired",
-              dropped: stats.expiredBatches - expired,
-            });
-            expired = stats.expiredBatches;
-          }
+          recordLoss(stats);
         }
         if (Date.now() < retryAt) return;
+        // If reclamation is backing off, stop draining more acknowledged rows
+        // into memory. Unacknowledged work remains durable in the spool.
+        if (acknowledged.size >= 16) return;
         let pending = null;
         if (hasPending || now() - pendingAt >= 2000) {
           pendingAt = now();
-          pending = await disk.call("pending_many");
+          pending = await disk.call("pending_many", {
+            acknowledged: [...acknowledged],
+          });
           hasPending = !!pending;
         }
         const events = [];
@@ -362,41 +432,74 @@ export function start_service_telemetry(serviceId, options = {}) {
         }
         const summaryId = events.length ? uuid() : null;
         if (!pending && !summaryId) return;
-        let batchesJson = pending?.batchesJson || "[]";
-        if (summaryId)
-          batchesJson =
-            batchesJson.slice(0, -1) +
-            (pending ? "," : "") +
-            batchJson({ batchId: summaryId, events }) +
-            "]";
+        let body;
+        if (Array.isArray(pending?.batchBodies)) {
+          // Flatten once from cached immutable batch strings. Avoid materializing
+          // an intermediate group and flattening it again when fetch encodes it.
+          const parts = ['{"schemaVersion":1,"batches":['];
+          for (let i = 0; i < pending.batchBodies.length; i++) {
+            if (i) parts.push(",");
+            parts.push(pending.batchBodies[i]);
+          }
+          if (summaryId) {
+            parts.push(",");
+            parts.push(batchJson({ batchId: summaryId, events }));
+          }
+          parts.push("]}");
+          body = parts.join("");
+        } else {
+          let batchesJson = pending?.batchesJson || "[]";
+          if (summaryId)
+            batchesJson =
+              batchesJson.slice(0, -1) +
+              (pending ? "," : "") +
+              batchJson({ batchId: summaryId, events }) +
+              "]";
+          body = '{"schemaVersion":1,"batches":' + batchesJson + "}";
+        }
         const batchIds = [
           ...(pending?.batchIds || []),
           ...(summaryId ? [summaryId] : []),
         ];
-        const response = await (options.fetch || nativeFetch)(
-          new URL("/internal/telemetry/v1/batch-groups", collector),
-          {
-            method: "POST",
-            headers: {
-              "content-type": "application/json",
-              "x-fracto-telemetry-token": token,
-            },
-            body: '{"schemaVersion":1,"batches":' + batchesJson + "}",
-            signal: AbortSignal.timeout(2000),
-          },
-        );
+        if (!runtime.enabled) return;
+        const response = options.fetch
+          ? await options.fetch(
+              new URL("/internal/telemetry/v1/batch-groups", collector),
+              {
+                method: "POST",
+                headers: {
+                  "content-type": "application/json",
+                  "x-fracto-telemetry-token": token,
+                },
+                body,
+                signal: AbortSignal.timeout(2000),
+              },
+            )
+          : await (transport ??= new TelemetryTransport({
+              collector,
+              token,
+            })).send(body);
         const ack = response.ok ? await response.json() : null;
         if (
           !response.ok ||
           !Array.isArray(ack?.batchIds) ||
           ack.batchIds.length !== batchIds.length ||
           ack.batchIds.some((id, i) => id !== batchIds[i]) ||
-          ack?.durable !== true
+          (recording.durable
+            ? ack?.durable !== true
+            : typeof ack?.durable !== "boolean")
         )
           throw Error("unacknowledged");
         // Reclaim acknowledged rows in the next append transaction, allowing
         // retries after a crash and avoiding a separate fsync for every batch.
-        for (const id of pending?.batchIds || []) acknowledged.add(id);
+        if (recording.durable) {
+          for (const id of pending?.batchIds || []) acknowledged.add(id);
+        } else if (pending) {
+          await disk.call("append_many", {
+            batches: [],
+            acknowledged: pending.batchIds,
+          });
+        }
         for (const event of events) {
           const key = `${event.type}:${event.stageId || ""}:${event.target || "local"}`;
           if (volatile.get(key)?.id === event.id) {
@@ -419,15 +522,17 @@ export function start_service_telemetry(serviceId, options = {}) {
     },
     async close() {
       if (telemetry_runtime() === runtime) set_telemetry_runtime(null);
-      clearInterval(flushTimer);
-      clearInterval(persistTimer);
+      stopFlushTimer();
+      stopPersistTimer();
       clearImmediate(burstFlush);
       clearInterval(healthTimer);
       process.off("beforeExit", beforeExit);
       loop.disable();
       await runtime.flush();
       for (let i = 0; queue.length && i < 12; i++) await runtime.flush();
-      await persistQueue();
+      if (runtime.enabled) await persistQueue();
+      stopDemand();
+      transport?.close();
       closed = true;
       await disk.close();
       if (telemetry_runtime() === runtime) set_telemetry_runtime(null);
@@ -435,16 +540,17 @@ export function start_service_telemetry(serviceId, options = {}) {
   };
   set_telemetry_runtime(runtime);
   const loop = monitorEventLoopDelay({ resolution: 20 });
-  loop.enable();
+
   let previousCpu = process.cpuUsage(),
     previousTime = performance.now();
-  const flushTimer = setInterval(() => void runtime.flush(), 250);
-  flushTimer.unref();
+  // Transport never cuts a partly filled persistence window short. Explicit
+  // flush/close and capture-pressure flushes still force persistence immediately.
+
   // Preserve the existing capture-to-spool crash window independently of the
   // longer transport batching interval. Request paths never await either.
-  const persistTimer = setInterval(() => void persistQueue(), 100);
-  persistTimer.unref();
-  const healthTimer = setInterval(() => {
+
+  const emitHealth = () => {
+    if (!runtime.enabled) return;
     const now = performance.now(),
       cpu = process.cpuUsage(),
       memory = process.memoryUsage();
@@ -496,11 +602,66 @@ export function start_service_telemetry(serviceId, options = {}) {
         });
       }
     }
-  }, 2000);
-  healthTimer.unref();
+  };
   const beforeExit = () => {
     void runtime.close();
   };
   process.once("beforeExit", beforeExit);
+  function observe(next) {
+    const wasActive = runtime.enabled,
+      previousId = runtime.observationId;
+    validUntil = next.expiresAt || Date.now() + 2500;
+    if (next.interrupted) pendingObservationGap = true;
+    observation = next;
+    Atomics.store(workerSignal, 1, validUntil | 0);
+    if (!runtime.enabled || previousId !== runtime.observationId) {
+      Atomics.store(workerSignal, 0, 0);
+      stopFlushTimer();
+      stopPersistTimer();
+      clearInterval(healthTimer);
+      loop.disable();
+      queue = [];
+      queueBytes = 0;
+      volatile.clear();
+      volatileBytes = 0;
+      summaries.clear();
+      if (!recording.durable) disk.reset?.();
+    }
+    if (
+      runtime.enabled &&
+      (!wasActive || previousId !== runtime.observationId)
+    ) {
+      retryAt = 0;
+      backoff = 250;
+      Atomics.store(workerSignal, 0, ++workerGeneration);
+      previousCpu = process.cpuUsage();
+      previousTime = performance.now();
+      loop.reset();
+      loop.enable();
+      stopFlushTimer = telemetry_schedule(250, () => void runtime.flush(false));
+      stopPersistTimer = telemetry_schedule(100, () => void persistQueue());
+      healthTimer = setInterval(emitHealth, 2000);
+      healthTimer.unref();
+      if (pendingObservationGap) {
+        runtime.emit({
+          type: "gap",
+          reason: "observation_interrupted",
+          dropped: 0,
+        });
+        pendingObservationGap = false;
+      }
+      if (!options.observation) emitHealth();
+    }
+  }
+  if (options.observation) {
+    observation = { active: false };
+    observe(options.observation);
+  } else
+    stopDemand = watch_telemetry_demand({
+      collector,
+      token,
+      fetcher: options.controlFetch || nativeFetch,
+      update: observe,
+    });
   return runtime;
 }

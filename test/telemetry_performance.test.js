@@ -6,6 +6,11 @@ import {
   begin_activity,
 } from "@fracto/sdk/utils/TelemetryContext.js";
 import { start_service_telemetry } from "@fracto/sdk/utils/TelemetryRuntime.js";
+import { telemetry_schedule } from "@fracto/sdk/utils/TelemetrySchedule.js";
+import { TelemetryTransport } from "@fracto/sdk/utils/TelemetryTransport.js";
+import { createServer } from "node:http";
+import { once } from "node:events";
+import path from "node:path";
 import {
   validate_event,
   uuid,
@@ -14,6 +19,94 @@ import {
   valid_trace,
   valid_span,
 } from "@fracto/sdk/utils/TelemetryContract.js";
+
+test("private batch delivery reuses one connection and preserves exact UTF-8 records", async () => {
+  const bodies = [],
+    sockets = new Set();
+  const server = createServer(async (req, res) => {
+    sockets.add(req.socket);
+    assert.equal(req.url, "/internal/telemetry/v1/batch-groups");
+    assert.equal(req.headers["x-fracto-telemetry-token"], "t".repeat(64));
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const body = Buffer.concat(chunks);
+    assert.equal(body.length, Number(req.headers["content-length"]));
+    bodies.push(body.toString("utf8"));
+    res.end(JSON.stringify({ batchIds: ["original"], durable: true }));
+  }).listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const transport = new TelemetryTransport({
+    collector: `http://127.0.0.1:${server.address().port}`,
+    token: "t".repeat(64),
+  });
+  const body = JSON.stringify({
+    timestamp: 1700000000123,
+    traceId: "same",
+    events: ["é漢字😀"],
+  });
+  try {
+    for (let i = 0; i < 2; i++) {
+      const response = await transport.send(body);
+      assert.equal(response.ok, true);
+      assert.deepEqual(await response.json(), {
+        batchIds: ["original"],
+        durable: true,
+      });
+    }
+    assert.deepEqual(bodies, [body, body]);
+    assert.equal(sockets.size, 1);
+  } finally {
+    transport.close();
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("private delivery bounds ACKs, times out, and recovers without accepting a partial ACK", async () => {
+  let mode = "invalid";
+  const server = createServer((req, res) => {
+    req.resume();
+    if (mode === "invalid") res.end("{");
+    else if (mode === "large") res.end("x".repeat(8193));
+    else if (mode === "partial") {
+      res.writeHead(200, { "Content-Length": 100 });
+      res.write("{");
+      setImmediate(() => res.destroy());
+    } else if (mode === "unavailable") {
+      res.statusCode = 503;
+      res.end();
+    } else if (mode === "ok") res.end('{"batchIds":[],"durable":false}');
+  }).listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const transport = new TelemetryTransport({
+    collector: `http://127.0.0.1:${server.address().port}`,
+    token: "t".repeat(64),
+    timeout: 150,
+  });
+  try {
+    for (mode of ["invalid", "large", "partial", "timeout"]) {
+      await assert.rejects(transport.send("{}"), /telemetry_/);
+      assert.equal(transport.busy, false);
+    }
+    mode = "unavailable";
+    assert.equal((await transport.send("{}")).ok, false);
+    mode = "ok";
+    assert.deepEqual(await (await transport.send("{}")).json(), {
+      batchIds: [],
+      durable: false,
+    });
+    mode = "timeout";
+    const pending = transport.send("{}");
+    await assert.rejects(transport.send("{}"), /unavailable/);
+    transport.close();
+    await assert.rejects(pending, /telemetry_/);
+    await assert.rejects(transport.send("{}"), /unavailable/);
+  } finally {
+    transport.close();
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
 
 test("pooled random identifiers remain valid and unique across entropy refills", () => {
   const traces = new Set(),
@@ -32,9 +125,250 @@ test("pooled random identifiers remain valid and unique across entropy refills",
 
 const env = {
   FRACTO_TELEMETRY_ENABLED: "true",
+  FRACTO_TELEMETRY_RECORDING: "durable",
   FRACTO_TELEMETRY_DEPLOYMENT_ID: "performance-test",
   FRACTO_TELEMETRY_TOKEN: "t".repeat(64),
 };
+test("explicit flush delivers records persisted while an older group is in flight", async () => {
+  let enter, release;
+  const entered = new Promise((resolve) => {
+    enter = resolve;
+  });
+  const blocked = new Promise((resolve) => {
+    release = resolve;
+  });
+  const delivered = [];
+  const runtime = start_service_telemetry("fracto-root", {
+    env: { ...env, FRACTO_TELEMETRY_RECORDING: "memory" },
+    observation: { active: true },
+    fetch: async (_url, { body }) => {
+      const group = JSON.parse(body);
+      if (!delivered.length) {
+        enter();
+        await blocked;
+      }
+      delivered.push(...group.batches);
+      return {
+        ok: true,
+        json: async () => ({
+          batchIds: group.batches.map((b) => b.batchId),
+          durable: false,
+        }),
+      };
+    },
+  });
+  try {
+    const first = begin_activity("first");
+    first.end();
+    const older = runtime.flush();
+    await entered;
+    const second = begin_activity("second");
+    second.end();
+    const newer = runtime.flush();
+    // Admission/persistence happens before waiting on the active transport.
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal((await runtime.disk.call("stats")).batches, 2);
+    release();
+    await Promise.all([older, newer]);
+    const records = delivered.flatMap((b) => b.events);
+    for (const span of [first, second])
+      assert.ok(
+        records.some(
+          (event) => event.traceId === span.context.traceId && event.terminal,
+        ),
+      );
+    assert.equal((await runtime.disk.call("stats")).batches, 0);
+  } finally {
+    release();
+    await runtime.close();
+  }
+});
+test("real private delivery preserves durable retry records until a durable ACK", async () => {
+  let durable = false;
+  const received = [];
+  const server = createServer(async (req, res) => {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const group = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    received.push(group);
+    res.end(
+      JSON.stringify({
+        batchIds: group.batches.map((b) => b.batchId),
+        durable,
+      }),
+    );
+  }).listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const runtime = start_service_telemetry("fracto-root", {
+    observation: { active: true },
+    env: {
+      ...env,
+      FRACTO_TELEMETRY_COLLECTOR_URL: `http://127.0.0.1:${server.address().port}`,
+      FRACTO_TELEMETRY_DIRECTORY: path.resolve("logs/telemetry/tests", uuid()),
+    },
+  });
+  try {
+    const span = begin_activity("origin");
+    span.run(() => trace_activity("tile.cache", () => 1));
+    span.end();
+    await runtime.flush();
+    assert.equal(runtime.state.sendFailures, 1);
+    const saved = await runtime.disk.call("pending");
+    assert.ok(saved);
+    assert.equal((await runtime.disk.call("stats")).synchronous, 2);
+    durable = true;
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    await runtime.flush();
+    assert.ok(received.length >= 2);
+    const batch = received[0].batches[0];
+    assert.deepEqual(
+      received.at(-1).batches.find((b) => b.batchId === batch.batchId),
+      batch,
+    );
+    assert.ok(
+      batch.events.some(
+        (e) => e.traceId === span.context.traceId && e.terminal,
+      ),
+    );
+    for (const event of batch.events) validate_event(event, event.nodeId);
+    // Durable ACK reclamation intentionally shares a later commit (or bounded idle cleanup).
+    await new Promise((resolve) => setTimeout(resolve, 2100));
+    await runtime.flush();
+    assert.equal(await runtime.disk.call("pending"), null);
+  } finally {
+    await runtime.close();
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+test("producer timers share deadlines without extending periods or rounding observations", () => {
+  const deadlines = [];
+  for (const period of [100, 250]) {
+    for (const start of [1001, 1029, 1099]) {
+      let clock = start,
+        pending,
+        calls = 0,
+        cleared;
+      const stop = telemetry_schedule(
+        period,
+        () => {
+          calls++;
+          assert.equal(clock, 1113);
+        },
+        {
+          now: () => clock,
+          set: (fn, delay) => {
+            assert.ok(delay > 0 && delay <= period);
+            pending = { fn, delay, unref() {} };
+            return pending;
+          },
+          clear: (timer) => {
+            cleared = timer;
+          },
+        },
+      );
+      deadlines.push({ period, deadline: start + pending.delay });
+      clock = 1113;
+      pending.fn();
+      assert.equal(calls, 1);
+      assert.equal(clock + pending.delay, period === 100 ? 1200 : 1250);
+      const last = pending;
+      stop();
+      assert.equal(cleared, last);
+      last.fn();
+      assert.equal(calls, 1);
+    }
+  }
+  assert.deepEqual(
+    [
+      ...new Set(
+        deadlines.filter((d) => d.period === 100).map((d) => d.deadline),
+      ),
+    ],
+    [1100],
+  );
+  assert.deepEqual(
+    [
+      ...new Set(
+        deadlines.filter((d) => d.period === 250).map((d) => d.deadline),
+      ),
+    ],
+    [1250],
+  );
+});
+test("durably acknowledged rows piggyback on capture commits without duplicate transport", async () => {
+  let clock = 1000;
+  const rows = new Map(),
+    appends = [],
+    delivered = [];
+  const disk = {
+    async call(op, data = {}) {
+      if (op === "append_many") {
+        appends.push(data);
+        for (const id of data.acknowledged) rows.delete(id);
+        for (const b of data.batches) rows.set(b.batchId, JSON.parse(b.body));
+      }
+      if (op === "stats") return { expiredBatches: 0 };
+      if (op === "pending_many") {
+        const pending = [...rows.values()]
+          .filter((b) => !data.acknowledged.includes(b.batchId))
+          .slice(0, 4);
+        return pending.length
+          ? {
+              batchIds: pending.map((b) => b.batchId),
+              batchesJson: JSON.stringify(pending),
+            }
+          : null;
+      }
+    },
+    async close() {},
+  };
+  const runtime = start_service_telemetry("fracto-root", {
+    observation: { active: true },
+    env,
+    disk,
+    now: () => clock,
+    fetch: async (_url, options) => {
+      const { batches } = JSON.parse(options.body);
+      delivered.push(...batches.flatMap((b) => b.events));
+      return {
+        ok: true,
+        json: async () => ({
+          durable: true,
+          batchIds: batches.map((b) => b.batchId),
+        }),
+      };
+    },
+  });
+  try {
+    const timestamp = Date.now() - 1234;
+    for (let i = 0; i < 6; i++) {
+      runtime.relay({
+        type: "activity",
+        stageId: "tile.disk",
+        phase: "processing",
+        timestamp,
+      });
+      await runtime.flush();
+      await runtime.flush();
+      clock += 10;
+    }
+    assert.equal(appends.length, 6);
+    assert.ok(appends.every((a) => a.batches.length === 1));
+    assert.equal(delivered.length, 6);
+    assert.equal(new Set(delivered.map((e) => e.id)).size, 6);
+    assert.ok(delivered.every((e) => e.timestamp === timestamp));
+    // The last ACK remains on disk until bounded idle cleanup, never resending.
+    assert.equal(rows.size, 1);
+    clock += 2000;
+    await runtime.flush();
+    assert.equal(rows.size, 0);
+    assert.equal(appends.at(-1).batches.length, 0);
+    assert.equal(delivered.length, 6);
+  } finally {
+    await runtime.close();
+  }
+});
 function fixture() {
   let clock = 1000,
     failing = false;
@@ -67,6 +401,91 @@ function fixture() {
     },
   };
 }
+test("periodic transport does not cut the capture persistence window short", async () => {
+  const f = fixture(),
+    runtime = start_service_telemetry("fracto-root", {
+      observation: { active: true },
+      env,
+      disk: f.disk,
+      now: f.now,
+    });
+  try {
+    const span = begin_activity("tile.disk");
+    span.end();
+    await runtime.flush(false);
+    assert.equal(f.saved.length, 0);
+    await runtime.flush();
+    assert.equal(f.saved.flatMap((b) => b.events).length, 2);
+    assert.equal(runtime.state.droppedTotal, 0);
+  } finally {
+    await runtime.close();
+  }
+});
+
+test("failed acknowledgement reclamation bounds transport without deleting pending records", async () => {
+  const batches = Array.from({ length: 20 }, () => ({
+    schemaVersion: 1,
+    batchId: uuid(),
+    events: [],
+  }));
+  const rows = new Map(batches.map((b) => [b.batchId, b]));
+  let clock = 1000,
+    failing = true,
+    sent = 0;
+  const runtime = start_service_telemetry("fracto-root", {
+    observation: { active: true },
+    env,
+    now: () => clock,
+    disk: {
+      async call(op, data = {}) {
+        if (op === "stats") return { expiredBatches: 0 };
+        if (op === "pending_many") {
+          assert.ok(data.acknowledged.length <= 16);
+          const pending = [...rows.values()]
+            .filter((b) => !data.acknowledged.includes(b.batchId))
+            .slice(0, 4);
+          return pending.length
+            ? {
+                batchIds: pending.map((b) => b.batchId),
+                batchesJson: JSON.stringify(pending),
+              }
+            : null;
+        }
+        if (op === "append_many") {
+          if (failing) throw Error("disk_full");
+          for (const id of data.acknowledged) rows.delete(id);
+        }
+      },
+      async close() {},
+    },
+    fetch: async (_url, options) => {
+      const { batches } = JSON.parse(options.body);
+      sent += batches.length;
+      return {
+        ok: true,
+        json: async () => ({
+          durable: true,
+          batchIds: batches.map((b) => b.batchId),
+        }),
+      };
+    },
+  });
+  try {
+    for (let i = 0; i < 12; i++) await runtime.flush();
+    assert.equal(sent, 16);
+    assert.equal(rows.size, 20);
+    assert.equal(runtime.state.droppedTotal, 0);
+    failing = false;
+    for (let i = 0; i < 8; i++) {
+      clock += 2100;
+      await runtime.flush();
+    }
+    assert.equal(sent, 20);
+    assert.equal(rows.size, 0);
+  } finally {
+    await runtime.close();
+  }
+});
 test("disabled activity preserves the original promise, callback and thrown error", () => {
   const value = Promise.resolve(1),
     fn = () => value;
@@ -85,6 +504,7 @@ test("failed storage backs off without retrying on every flush and recovers queu
   const f = fixture();
   f.fail(true);
   const runtime = start_service_telemetry("fracto-root", {
+    observation: { active: true },
     env,
     disk: f.disk,
     now: f.now,
@@ -116,6 +536,7 @@ test("failed storage backs off without retrying on every flush and recovers queu
 test("an empty spool is not polled at the flush cadence", async () => {
   const f = fixture();
   const runtime = start_service_telemetry("fracto-root", {
+    observation: { active: true },
     env,
     disk: f.disk,
     now: f.now,
@@ -136,6 +557,7 @@ test("waiting for a transport acknowledgment does not delay capture persistence"
   let release, started;
   const sending = new Promise((resolve) => (started = resolve));
   const runtime = start_service_telemetry("fracto-root", {
+    observation: { active: true },
     env,
     disk: {
       async call(operation, data) {
@@ -195,96 +617,113 @@ test("waiting for a transport acknowledgment does not delay capture persistence"
     await runtime.close();
   }
 });
-test("large summaries share bounded groups without blocking durable lifecycle records", async () => {
-  const stored = [],
-    sent = [];
-  let largest = 0;
-  const runtime = start_service_telemetry("fracto-root", {
-    env,
-    disk: {
-      async call(operation, data) {
-        if (operation === "append_many") {
-          for (const id of data.acknowledged || []) {
-            const i = stored.findIndex((b) => b.batchId === id);
-            if (i >= 0) stored.splice(i, 1);
+for (const useParts of [false, true])
+  test(`large summaries share bounded groups without blocking lifecycle records (${useParts ? "parts" : "legacy"})`, async () => {
+    const stored = [],
+      sent = [];
+    let largest = 0;
+    const runtime = start_service_telemetry("fracto-root", {
+      observation: { active: true },
+      env,
+      disk: {
+        async call(operation, data) {
+          if (operation === "append_many") {
+            for (const id of data.acknowledged || []) {
+              const i = stored.findIndex((b) => b.batchId === id);
+              if (i >= 0) stored.splice(i, 1);
+            }
+            stored.push(...data.batches);
           }
-          stored.push(...data.batches);
-        }
-        if (operation === "stats") return { expiredBatches: 0 };
-        if (operation === "pending_many") {
-          const rows = stored.slice(0, 4);
-          return rows.length
-            ? {
-                batchIds: rows.map((b) => b.batchId),
-                batchesJson: "[" + rows.map((b) => b.body).join(",") + "]",
-              }
-            : null;
-        }
+          if (operation === "stats") return { expiredBatches: 0 };
+          if (operation === "pending_many") {
+            const rows = stored
+              .filter((b) => !data.acknowledged.includes(b.batchId))
+              .slice(0, 4);
+            return rows.length
+              ? {
+                  batchIds: rows.map((b) => b.batchId),
+                  batchBodies: useParts
+                    ? Object.freeze(rows.map((b) => b.body))
+                    : undefined,
+                  get batchesJson() {
+                    if (useParts)
+                      throw Error(
+                        "Transport must not build the legacy group string",
+                      );
+                    return "[" + rows.map((b) => b.body).join(",") + "]";
+                  },
+                }
+              : null;
+          }
+        },
+        async close() {},
       },
-      async close() {},
-    },
-    fetch: async (_url, options) => {
-      const bytes = Buffer.byteLength(options.body);
-      largest = Math.max(largest, bytes);
-      assert.ok(bytes <= 320 * 1024);
-      const group = JSON.parse(options.body);
-      assert.ok(group.batches.length <= 5);
-      for (const batch of group.batches) {
-        assert.ok(batch.events.length <= 100);
-        for (const event of batch.events) {
-          validate_event(event, event.nodeId);
-          sent.push(event);
+      fetch: async (_url, options) => {
+        const bytes = Buffer.byteLength(options.body);
+        largest = Math.max(largest, bytes);
+        assert.ok(bytes <= 320 * 1024);
+        const group = JSON.parse(options.body);
+        assert.equal(options.body, JSON.stringify(group));
+        assert.ok(group.batches.length <= 5);
+        for (const batch of group.batches) {
+          assert.ok(batch.events.length <= 100);
+          for (const event of batch.events) {
+            validate_event(event, event.nodeId);
+            sent.push(event);
+          }
         }
-      }
-      return {
-        ok: true,
-        json: async () => ({
-          durable: true,
-          batchIds: group.batches.map((b) => b.batchId),
-        }),
-      };
-    },
-  });
-  const fields = Object.fromEntries(
-    [
-      "operation",
-      "resourceType",
-      "reason",
-      "code",
-      "category",
-      "action",
-      "method",
-      "outcome",
-      "direction",
-      "byteMeasurement",
-      "readiness",
-      "evidence",
-      "kind",
-      "module",
-      "symbol",
-    ].map((k) => [k, "a".repeat(96)]),
-  );
-  try {
-    for (let i = 0; i < 80; i++)
-      runtime.emit({
-        type: "activity_summary",
-        stageId: `summary.${i}`,
-        ...fields,
-      });
-    for (let i = 0; i < 100; i++) begin_activity("tile.disk", fields).end();
-    for (let i = 0; i < 12; i++) await runtime.flush();
-    assert.equal(sent.filter((e) => e.type === "activity").length, 200);
-    assert.equal(sent.filter((e) => e.type === "activity_summary").length, 80);
-    assert.equal(runtime.state.droppedTotal, 0);
-    assert.equal(runtime.state.sendFailures, 0);
-    assert.ok(
-      largest > 240000,
-      "exercise a combined group near the transport bound",
+        return {
+          ok: true,
+          json: async () => ({
+            durable: true,
+            batchIds: group.batches.map((b) => b.batchId),
+          }),
+        };
+      },
+    });
+    const fields = Object.fromEntries(
+      [
+        "operation",
+        "resourceType",
+        "reason",
+        "code",
+        "category",
+        "action",
+        "method",
+        "outcome",
+        "direction",
+        "byteMeasurement",
+        "readiness",
+        "evidence",
+        "kind",
+        "module",
+        "symbol",
+      ].map((k) => [k, "a".repeat(96)]),
     );
-  } finally {
-    await runtime.close();
-  }
-});
+    try {
+      for (let i = 0; i < 80; i++)
+        runtime.emit({
+          type: "activity_summary",
+          stageId: `summary.${i}`,
+          ...fields,
+        });
+      for (let i = 0; i < 100; i++) begin_activity("tile.disk", fields).end();
+      for (let i = 0; i < 12; i++) await runtime.flush();
+      assert.equal(sent.filter((e) => e.type === "activity").length, 200);
+      assert.equal(
+        sent.filter((e) => e.type === "activity_summary").length,
+        80,
+      );
+      assert.equal(runtime.state.droppedTotal, 0);
+      assert.equal(runtime.state.sendFailures, 0);
+      assert.ok(
+        largest > 240000,
+        "exercise a combined group near the transport bound",
+      );
+    } finally {
+      await runtime.close();
+    }
+  });
 test("scalar validation stays strict without repeated JSON comparison", () => {
   const event = {
     schemaVersion: 1,
@@ -341,6 +780,7 @@ test("scalar validation stays strict without repeated JSON comparison", () => {
 test("local worker relay retains capture time while ordinary emit stamps its own observation", async () => {
   const f = fixture(),
     runtime = start_service_telemetry("fracto-root", {
+      observation: { active: true },
       env,
       disk: f.disk,
       now: f.now,
@@ -376,6 +816,7 @@ test("local worker relay retains capture time while ordinary emit stamps its own
 test("prepared span capture sanitizes private copies of base and per-stage metadata", async () => {
   const f = fixture(),
     runtime = start_service_telemetry("fracto-root", {
+      observation: { active: true },
       env,
       disk: f.disk,
       now: f.now,

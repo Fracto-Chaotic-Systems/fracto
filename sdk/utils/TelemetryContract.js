@@ -102,7 +102,13 @@ const numbers = new Set([
   "unknownBytes",
   "lastProgressAt",
 ]);
-const ids = new Set(["operationId", "errorId", "causeErrorId", "actionId"]);
+const ids = new Set([
+  "observationId",
+  "operationId",
+  "errorId",
+  "causeErrorId",
+  "actionId",
+]);
 const modules = new Set([
   "FractoTileCache.js",
   "FractoTileSource.js",

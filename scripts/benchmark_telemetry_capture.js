@@ -7,6 +7,7 @@ for (let round = 0; round < 5; round++)
     ? ["prepared", "generic"]
     : ["generic", "prepared"]) {
     const runtime = start_service_telemetry("fracto-root", {
+      observation: { active: true },
       env: {
         FRACTO_TELEMETRY_ENABLED: "true",
         FRACTO_TELEMETRY_DEPLOYMENT_ID: "capture-test",

@@ -1,5 +1,7 @@
 # nginx examples
 
+The /api/main/ proxy examples forward WebSocket Upgrade/Connection headers for /api/main/ws/telemetry. Keep the existing administrator/session and Origin rules; no producer ingestion credentials are exposed. Deploy the updated proxy configuration when using same-origin TLS routing.
+
 Fracto services own CORS response headers through the shared SDK policy. Keep
 these proxies from appending another `Access-Control-Allow-Origin` or credential
 header: combined origin values and wildcard/credential conflicts break browser

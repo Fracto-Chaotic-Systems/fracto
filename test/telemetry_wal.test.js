@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { fork } from "node:child_process";
+import { gzipSync } from "node:zlib";
 import { once } from "node:events";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
@@ -48,7 +49,11 @@ function batch() {
   };
 }
 async function eligible(t, filename) {
-  const disk = new TelemetryDisk({ filename, maxBytes, journalMode: "WAL" });
+  const disk = new TelemetryDisk({
+    filename,
+    maxBytes,
+    journalMode: "WAL",
+  });
   const stats = await disk.call("stats");
   if (!stats.walEligible) {
     assert.equal(stats.journalMode, "delete");
@@ -64,6 +69,70 @@ async function eligible(t, filename) {
   assert.equal(stats.walReserve, 8 * 1024 ** 2);
   return disk;
 }
+
+test("acknowledgement exclusion is read-only, bounded and safely replayable after reopen", async () => {
+  const filename = path.join(directory, "ack-exclusion.sqlite");
+  let disk = new TelemetryDisk({ filename, maxBytes });
+  const batches = Array.from({ length: 4 }, () => batch());
+  try {
+    await disk.call("append_many", { batches });
+    const acknowledged = batches.slice(0, 2).map((b) => b.batchId);
+    const stats = await disk.call("stats");
+    const pending = await disk.call("pending_many", { acknowledged });
+    assert.deepEqual(JSON.parse(pending.batchesJson), batches.slice(2));
+    assert.equal((await disk.call("stats")).transactions, stats.transactions);
+    await assert.rejects(
+      disk.call("pending_many", {
+        acknowledged: Array(33).fill(batches[0].batchId),
+      }),
+    );
+    await disk.close();
+    disk = new TelemetryDisk({ filename, maxBytes });
+    // Nothing was deleted or re-timestamped; collector deduplication owns replay.
+    assert.deepEqual(
+      JSON.parse((await disk.call("pending_many")).batchesJson),
+      batches,
+    );
+    const next = batch();
+    await disk.call("append_many", { batches: [next], acknowledged });
+    assert.deepEqual(
+      JSON.parse((await disk.call("pending_many")).batchesJson),
+      [...batches.slice(2), next],
+    );
+    assert.equal((await disk.call("stats")).synchronous, 2);
+  } finally {
+    await disk.close();
+  }
+});
+
+test("experimental compressed spool rows remain exactly replayable with the plain writer", async () => {
+  const filename = path.join(directory, "experimental-read.sqlite"),
+    first = batch(),
+    second = batch();
+  let disk = new TelemetryDisk({ filename, maxBytes });
+  await disk.call("append_many", { batches: [first] });
+  await disk.close();
+  const raw = new DatabaseSync(filename);
+  try {
+    raw
+      .prepare("UPDATE batches SET body=? WHERE id=?")
+      .run(gzipSync(JSON.stringify(first)), first.batchId);
+  } finally {
+    raw.close();
+  }
+  disk = new TelemetryDisk({ filename, maxBytes });
+  try {
+    assert.equal(await disk.call("pending"), JSON.stringify(first));
+    await disk.call("append_many", { batches: [second] });
+    assert.deepEqual(
+      JSON.parse((await disk.call("pending_many")).batchesJson),
+      [first, second],
+    );
+    assert.equal((await disk.call("stats")).synchronous, 2);
+  } finally {
+    await disk.close();
+  }
+});
 
 test("startup reclaims only empty acknowledged freelists and keeps pending records intact", async () => {
   for (const keepPending of [false, true]) {

@@ -47,10 +47,9 @@ test(
         denied.addEventListener("error", resolve, { once: true }),
       );
       allowed = true;
-      const span = begin_activity("origin");
+      const viewerId = uuid();
       socket = new WebSocket(
-        base.replace("http:", "ws:") +
-          `/ws/telemetry?traceId=${span.context.traceId}`,
+        base.replace("http:", "ws:") + `/ws/telemetry?viewerId=${viewerId}`,
       );
       const frames = [];
       socket.addEventListener("message", (event) =>
@@ -60,6 +59,19 @@ test(
         socket.addEventListener("open", resolve, { once: true });
         socket.addEventListener("error", reject, { once: true });
       });
+      const readyAt = Date.now() + 5000;
+      while (!runtime.enabled && Date.now() < readyAt)
+        await new Promise((r) => setTimeout(r, 10));
+      assert.ok(runtime.enabled);
+      const span = begin_activity("origin");
+      socket = new WebSocket(
+        base.replace("http:", "ws:") +
+          `/ws/telemetry?viewerId=${viewerId}&traceId=${span.context.traceId}`,
+      );
+      socket.addEventListener("message", (event) =>
+        frames.push(JSON.parse(event.data)),
+      );
+      await once(socket, "open");
       span.run(() => {
         const child = begin_activity("tile.fetch");
         child.event("request_issued");
@@ -96,10 +108,6 @@ test(
       );
       span.end();
       await runtime.flush();
-      socket.send(JSON.stringify({ type: "forged_event" }));
-      await new Promise((resolve) =>
-        socket.addEventListener("close", resolve, { once: true }),
-      );
       const malformed = await fetch(`${base}/internal/telemetry/v1/batches`, {
         method: "POST",
         headers: {
@@ -113,6 +121,10 @@ test(
         }),
       });
       assert.equal(malformed.status, 400);
+      socket.send(JSON.stringify({ type: "forged_event" }));
+      await new Promise((resolve) =>
+        socket.addEventListener("close", resolve, { once: true }),
+      );
     } finally {
       socket?.close();
       await runtime.close();

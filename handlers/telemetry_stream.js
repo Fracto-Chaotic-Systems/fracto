@@ -1,5 +1,8 @@
 import { createHash } from "node:crypto";
-import { valid_trace } from "@fracto/sdk/utils/TelemetryContract.js";
+import {
+  valid_trace,
+  valid_uuid,
+} from "@fracto/sdk/utils/TelemetryContract.js";
 function frame(payload, opcode = 1) {
   const data = Buffer.from(payload);
   const header = Buffer.alloc(data.length < 126 ? 2 : 4);
@@ -11,7 +14,7 @@ function frame(payload, opcode = 1) {
 /** Read-only RFC6455 stream. Clients may send only bounded control frames. */
 export function attach_telemetry_stream(
   server,
-  { authorize, snapshot, topology, subscribe, origins = [] },
+  { authorize, snapshot, topology, subscribe, observation, origins = [] },
 ) {
   const sockets = new Set();
   let upgrades = 0;
@@ -30,16 +33,22 @@ export function attach_telemetry_stream(
       );
     const deny = (status) =>
       socket.end(`HTTP/1.1 ${status} Rejected\r\nConnection: close\r\n\r\n`);
-    if (++upgrades > 20 || sockets.size >= 10) return deny(429);
+    if (++upgrades > 20) return deny(429);
     if (req.headers.origin && !origins.includes(req.headers.origin))
       return deny(403);
     if (!(await authorize(req))) return deny(403);
+    if (socket.destroyed) return;
     if (
       req.headers["sec-websocket-version"] !== "13" ||
       !/^[A-Za-z0-9+/]{22}==$/.test(req.headers["sec-websocket-key"] || "") ||
       head.length
     )
       return deny(400);
+    const viewerId = new URL(req.url, "http://localhost").searchParams.get(
+      "viewerId",
+    );
+    if (!valid_uuid(viewerId)) return deny(400);
+    if (!observation.acquire(viewerId, socket)) return deny(429);
     const accept = createHash("sha1")
       .update(
         req.headers["sec-websocket-key"] +
@@ -76,6 +85,9 @@ export function attach_telemetry_stream(
         part: offset / 40,
         final: offset + 40 >= initial.latest.length,
       });
+    const demandStop = observation.subscribe(() =>
+      send({ type: "observation", observation: snapshot().observation }),
+    );
     let pending = [],
       bytes = 0;
     const unsubscribe = subscribe((event) => {
@@ -141,7 +153,9 @@ export function attach_telemetry_stream(
       clearInterval(ping);
       clearInterval(reauth);
       unsubscribe();
+      demandStop();
       sockets.delete(socket);
+      observation.release(viewerId, socket);
     });
     socket.on("error", () => socket.destroy());
   };

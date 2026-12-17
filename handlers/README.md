@@ -1,5 +1,7 @@
 # Main server handlers
 
+Telemetry GET /api/telemetry/v1/activities provides authorized bounded reverse-journal event scans (512 examined / 50 returned), with original correlation/timestamps, explicit scan cursors and a shared two-second/32-entry cache. Only two uncached reads are admitted concurrently. It adds no capture-path index/write. Browser read routes use the existing credentialed CORS policy.
+
 `telemetry.js` owns private producer ingestion, authorized topology/snapshot/error/
 action/trace queries and collector lifecycle. `telemetry_stream.js` provides the
 bounded read-only WebSocket transport. They use SDK validation/durable workers;
@@ -71,3 +73,15 @@ request-specific behavior in these handlers.
 The centralized log handler also accepts the `ai` service selector.
 
 `server_configuration.js` owns the root configuration inventory and validated overrides API. Explicit anonymous lab sync mode grants local-browser access without pairing; authenticated deployments require an enabled administrator. Verified mesh peers receive redacted read-only snapshots through the private service channel. See `deploy/SERVER_CONFIGURATION.md`.
+
+Telemetry collector defaults to bounded memory-only history (`:memory:`, 64 MiB database pages, five minutes). `FRACTO_TELEMETRY_RECORDING=durable` opts into the existing FULL journal. Snapshot/trace responses disclose mode, epoch and retention; batch ACKs report actual durability. Memory restarts lose history; old disk journals are untouched. See `docs/server-telemetry.md`.
+
+Telemetry profiling now requires an admitted connected viewer (maximum three per
+installation); HTTP reads carry its viewer ID. `TelemetryDemand` and the collector
+observation manager use private persistent control streams with fail-closed leases,
+readiness and capture-window isolation. Idle producers skip capture, timers and
+resource sampling. Memory history is fixed at 60 seconds; timestamps/stages remain
+unsampled. The representative harness checks disabled, armed-idle, one-viewer,
+three-viewer and ingestion-outage modes against the unchanged performance budget.
+`test/telemetry_demand.test.js` covers real atomic admission, idle capture, window
+boundaries and absolute lease expiry. See docs/server-telemetry.md and ADR-0019.

@@ -101,11 +101,69 @@ export function create_telemetry_fetch(implementation) {
       });
       return observed;
     };
+    let exposedBody;
+    const body = () =>
+      (exposedBody ||= new Proxy(response.body, {
+        get(target, property) {
+          // Keep normal async iteration on the native stream. An extra stream /
+          // Response pump adds queues and promises for every payload chunk even
+          // though telemetry needs only its byte count and completion boundary.
+          if (
+            !observed &&
+            (property === Symbol.asyncIterator || property === "values")
+          )
+            return (options) => {
+              const iterator = target.values(options);
+              return {
+                async next(...args) {
+                  try {
+                    const value = await iterator.next(...args);
+                    if (value.done) {
+                      meta.responseBytes = observedBytes;
+                      meta.byteMeasurement = "observed";
+                      finish();
+                    } else {
+                      observedBytes += value.value.byteLength;
+                      meta.responseBytes = observedBytes;
+                      meta.byteMeasurement = "observed";
+                    }
+                    return value;
+                  } catch (error) {
+                    fail(error);
+                    throw error;
+                  }
+                },
+                async return(...args) {
+                  try {
+                    const value = await iterator.return(...args);
+                    if (!options?.preventCancel) span.end("canceled", meta);
+                    return value;
+                  } catch (error) {
+                    fail(error);
+                    throw error;
+                  }
+                },
+                [Symbol.asyncIterator]() {
+                  return this;
+                },
+              };
+            };
+          if (property === "locked")
+            return target.locked || !!observed?.body.locked;
+          if (!observed && target.locked) {
+            const value = Reflect.get(target, property, target);
+            return typeof value === "function" ? value.bind(target) : value;
+          }
+          const stream = monitored().body;
+          const value = Reflect.get(stream, property, stream);
+          return typeof value === "function" ? value.bind(stream) : value;
+        },
+      }));
     return new Proxy(response, {
       get(target, property) {
-        if (property === "body") return monitored().body;
+        if (property === "body") return body();
         if (property === "bodyUsed")
-          return observed ? observed.bodyUsed : target.bodyUsed;
+          return target.bodyUsed || !!observed?.bodyUsed;
         if (
           ["text", "json", "arrayBuffer", "blob", "formData", "bytes"].includes(
             property,

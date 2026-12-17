@@ -31,12 +31,21 @@ export function begin_activity(
 ) {
   const runtime = telemetry_runtime();
   if (!runtime?.enabled) return noop;
+  const discontinuity =
+    parent?.observationId &&
+    runtime.observationId &&
+    parent.observationId !== runtime.observationId;
+  if (discontinuity) parent = null;
   const context = {
+    ...(runtime.observationId ? { observationId: runtime.observationId } : {}),
     traceId: parent?.traceId || trace_id(),
     actionId: parent?.actionId || uuid(),
     spanId: span_id(),
     parentSpanId: parent?.spanId || null,
   };
+  const observing = () =>
+    runtime.enabled &&
+    (!runtime.observationId || runtime.observationId === context.observationId);
   const started = performance.now();
   let sequence = 0,
     ended = false;
@@ -45,11 +54,12 @@ export function begin_activity(
     operation: stageId,
     action: parent?.action || fields.action || stageId,
     ...fields,
+    ...(discontinuity ? { contextDiscontinuity: true } : {}),
   });
   context.action = base.action;
   const emit = runtime.activity_emitter?.(context, base);
   const event = (phase, extra = {}, type = fields.type || "activity") => {
-    if (ended) return;
+    if (ended || !observing()) return;
     if (emit) {
       emit(phase, extra, type, ++sequence, performance.now() - started);
       return;
@@ -69,8 +79,9 @@ export function begin_activity(
   const span = {
     context,
     event,
-    run: (fn) => state.storage.run(context, fn),
+    run: (fn) => (observing() ? state.storage.run(context, fn) : fn()),
     error(error, extra = {}) {
+      if (!observing()) return;
       const errorId = uuid();
       const causeErrorId =
         runtime.errors.get(error?.cause) || runtime.errors.get(error);
@@ -92,6 +103,10 @@ export function begin_activity(
         );
     },
     end(phase = "completed", extra = {}) {
+      if (!observing()) {
+        ended = true;
+        return;
+      }
       if (!ended) {
         event(phase, {
           ...extra,
@@ -145,7 +160,14 @@ export function trace_activity(stageId, fn, fields = {}, parent) {
 export function bind_telemetry(fn) {
   if (!telemetry_runtime()?.enabled) return fn;
   const context = telemetry_context();
-  return (...args) => state.storage.run(context, () => fn(...args));
+  return (...args) => {
+    const runtime = telemetry_runtime();
+    return runtime?.enabled &&
+      (!context?.observationId ||
+        runtime.observationId === context.observationId)
+      ? state.storage.run(context, () => fn(...args))
+      : fn(...args);
+  };
 }
 export function trace_methods(target, methods) {
   for (const [name, stage] of Object.entries(methods)) {

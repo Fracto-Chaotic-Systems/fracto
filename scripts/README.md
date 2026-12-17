@@ -1,5 +1,16 @@
 # Fracto scripts
 
+`benchmark_telemetry_fetch.js` is an isolated native-stream transport diagnostic:
+five rotated enabled/disabled comparisons read exact 64 MiB totals, verify observed
+byte counts and separate lifecycle records, and report CPU/time. Its fake spool
+excludes storage cost; it never establishes representative performance acceptance.
+`benchmark_telemetry_storage.js` compares the previous producer 2 MiB WAL guard
+with the 4 MiB guard and compares collector rollback journals with eligible WAL.
+It reports forced checkpoint/transaction counts and commit duration. Every mode
+retains FULL durability; journal reservations stay inside each configured cap.
+
+Set FRACTO_TELEMETRY_BENCH_VIEWERS=1 or 10 for representative telemetry viewer fan-out validation. The four modes are disabled, emitter-only, emitter plus viewers and collector-down. A separate private loopback client process attaches actual overview WebSockets and bounded journal reads every five seconds; client CPU stays separate from collector CPU. This measures server delivery/read cost, not browser rendering performance.
+
 `generate_telemetry_topology.js` writes a validated seven-service topology from
 effective environment plus the reviewed call-site manifest. Set the stable
 `FRACTO_TELEMETRY_DEPLOYMENT_ID`; no service execution or host scan is performed.
@@ -1303,3 +1314,30 @@ match alone cannot skip changed mesh/auth settings. Matching settings retain the
 reuse optimization; rollback uses captured policy rather than newer overrides.
 
 `server_config.js restart [--dev]` restarts the single verified application container so it reloads saved configuration overrides. Browser pairing has been removed: the config tab uses automatic access in explicit anonymous lab mode and administrator access elsewhere.
+
+Representative telemetry validation defaults to memory recording; set `FRACTO_TELEMETRY_RECORDING=durable` to validate disk recording explicitly. The aged-spool scenario requires durable mode. Both modes retain the same workload, hash/error-origin checks and 2% throughput / max(1 ms,2%) p95 budgets.
+
+Telemetry profiling now requires an admitted connected viewer (maximum three per
+installation); HTTP reads carry its viewer ID. `TelemetryDemand` and the collector
+observation manager use private persistent control streams with fail-closed leases,
+readiness and capture-window isolation. Idle producers skip capture, timers and
+resource sampling. Memory history is fixed at 60 seconds; timestamps/stages remain
+unsampled. The representative harness checks disabled, armed-idle, one-viewer,
+three-viewer and ingestion-outage modes against the unchanged performance budget.
+`test/telemetry_demand.test.js` covers real atomic admission, idle capture, window
+boundaries and absolute lease expiry. See docs/server-telemetry.md and ADR-0019.
+
+`benchmark_telemetry_encoding.js` is an isolated capture/serialization diagnostic:
+seven rounds of 10,000 lifecycle events with exact delivery-count/no-drop checks
+and bounded in-memory retry batches. It is not an acceptance gate. The existing
+`benchmark_telemetry_capture.js` prepared/generic comparison remains available and
+uses a code-only observation fixture now that production capture is demand-gated.
+`FRACTO_TELEMETRY_LOAD_ALLOCATIONS=true` with the explicit load profiler adds
+sampling heap profiles; `summarize_telemetry_profiles.js` reports direct CPU files,
+allocation sites and inclusive telemetry allocation stacks. Inclusive stacks may
+include application work. Use unprofiled representative runs for budget decisions.
+
+`benchmark_telemetry_transport.js` alternates native fetch and the private callback
+HTTP sender against the same loopback endpoint (five rounds, 200 groups per mode,
+35,056 bytes per group), checking exact body bytes and ACKs. CPU includes the local
+endpoint. This isolates delivery machinery; it is not representative acceptance.

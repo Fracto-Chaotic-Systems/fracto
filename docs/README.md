@@ -5,7 +5,13 @@ Project-level documentation that belongs to the root repository and is tracked i
 - [Server telemetry emitter plan](server-telemetry-plan.md): proposed emitter,
   collector, topology and transport contracts; visualization is a separate phase.
 - [Server telemetry runtime](server-telemetry.md): startup settings, lifecycle/error
-  trace queries, durable recovery, coverage, schemas and operational limits.
+  trace queries, memory-only defaults, optional durable recording/recovery, coverage,
+  schemas, three-viewer admission, demand-only capture and one-minute memory history.
+- [Telemetry visualization plan](telemetry-visualization-plan.md): single-server
+  entity/volume topology, dashed API/payload flows, package comparison, correlated
+  event/error drill-down and UI validation.
+- [Telemetry visualization validation](telemetry-visualization-validation.md): implemented
+  React Flow tab, bounded read API, browser checks and viewer-load measurements.
 - [Telemetry load validation](telemetry-load-validation.md): real tile/cache/mesh/
   storage/sharing measurements and the local rollout decision.
 - [Durable spool acceptance](telemetry-spool-optimization.md): producer WAL/FULL,
@@ -17,6 +23,13 @@ Project-level documentation that belongs to the root repository and is tracked i
   neighbour halos so stored meshes match exactly; code steps and migration.
 - [Telemetry capture profile](telemetry-capture-profile.md): capture, validation,
   durable storage profiling, optimizations and historical acceptance results.
+
+- [Telemetry group encoding validation](telemetry-group-encoding-validation.md):
+  CPU/allocation diagnosis, reduced-copy memory groups, three-viewer validation
+  and the resulting enablement decision.
+- [Telemetry private transport validation](telemetry-transport-validation.md):
+  callback delivery profiling, explicit-flush correctness and renewed three-viewer
+  validation against the unchanged budget.
 
 | Folder       | Purpose                                                                                      |
 | ------------ | -------------------------------------------------------------------------------------------- |

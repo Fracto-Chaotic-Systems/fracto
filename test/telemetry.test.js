@@ -23,6 +23,7 @@ import { DatabaseSync } from "node:sqlite";
 const directory = path.resolve("logs/telemetry/tests", uuid());
 const env = {
   FRACTO_TELEMETRY_ENABLED: "true",
+  FRACTO_TELEMETRY_RECORDING: "durable",
   FRACTO_TELEMETRY_DEPLOYMENT_ID: "test-local",
   FRACTO_TELEMETRY_TOKEN: "a".repeat(64),
   FRACTO_TELEMETRY_CONTEXT_TOKEN: "c".repeat(64),
@@ -51,6 +52,163 @@ function captured() {
   set_telemetry_runtime(runtime);
   return events;
 }
+
+test("trace detail reads use one snapshot and never mark partially retained rows complete", async () => {
+  const traceId = "a".repeat(32),
+    calls = [];
+  const collector = create_telemetry_collector({
+    observing: () => true,
+    authorize: async () => true,
+    disk: {
+      async call(operation) {
+        calls.push(operation);
+        assert.equal(operation, "trace_details");
+        return {
+          page: {
+            events: [{ id: uuid(), traceId, timestamp: 1234 }],
+            next: null,
+            tombstone: "capacity_evicted",
+          },
+          state: {
+            spans: [
+              {
+                span: "b".repeat(16),
+                parent: null,
+                root: 1,
+                ended: 1,
+                first: 1,
+                last: 2,
+                n: 2,
+              },
+            ],
+            links: [],
+            missingReceivers: [],
+            gap: 0,
+            interrupted: 0,
+            errorCount: 1,
+          },
+        };
+      },
+      async close() {},
+    },
+  });
+  const app = express();
+  app.use(collector.router);
+  const server = await listen(app);
+  try {
+    const response = await fetch(
+      `http://127.0.0.1:${server.address().port}/api/telemetry/v1/traces/${traceId}`,
+    );
+    assert.equal(response.status, 200);
+    const detail = await response.json();
+    assert.equal(detail.status, "incomplete");
+    assert.equal(detail.errorCount, 1);
+    assert.equal(detail.events[0].timestamp, 1234);
+    assert.deepEqual(calls, ["trace_details"]);
+  } finally {
+    await close(server);
+    await collector.close();
+  }
+});
+
+test("stream iteration preserves native chunks, demand, locks and resumable byte totals", async () => {
+  const events = captured(),
+    chunks = [new Uint8Array([1, 2]), new Uint8Array([3, 4, 5])];
+  let pulls = 0;
+  const native = new Response(
+    new ReadableStream(
+      {
+        pull(c) {
+          pulls++;
+          if (chunks.length) c.enqueue(chunks.shift());
+          else c.close();
+        },
+      },
+      { highWaterMark: 0 },
+    ),
+  );
+  try {
+    const response = await create_telemetry_fetch(async () => native)(
+      "http://transport.test/payload",
+    );
+    assert.equal(pulls, 0);
+    assert.equal(response.bodyUsed, false);
+    const iterator = response.body.values({ preventCancel: true });
+    assert.equal(response.body.locked, true);
+    assert.throws(() => response.body.getReader(), TypeError);
+    const first = chunks[0];
+    assert.equal((await iterator.next()).value, first);
+    assert.equal(pulls, 1);
+    assert.equal(response.bodyUsed, true);
+    await iterator.return();
+    assert.equal(response.body.locked, false);
+    assert.equal(events.filter((e) => e.terminal).length, 0);
+    const before = Date.now();
+    let bytes = first.byteLength;
+    for await (const chunk of response.body) bytes += chunk.byteLength;
+    const completed = events.filter((e) => e.phase === "response_completed");
+    assert.equal(bytes, 5);
+    assert.equal(completed.length, 1);
+    assert.equal(completed[0].responseBytes, 5);
+    assert.equal(completed[0].byteMeasurement, "observed");
+    assert.ok(
+      completed[0].timestamp >= before && completed[0].timestamp <= Date.now(),
+    );
+  } finally {
+    set_telemetry_runtime(null);
+  }
+});
+
+test("stream iterator cancellation and source failure retain correlated terminal context", async () => {
+  for (const failing of [false, true]) {
+    const events = captured(),
+      failure = Object.assign(Error("private"), { code: "ECONNRESET" });
+    let pulls = 0,
+      canceled = false;
+    const native = new Response(
+      new ReadableStream(
+        {
+          pull(c) {
+            if (pulls++ === 0) c.enqueue(new Uint8Array([1, 2, 3]));
+            else c.error(failure);
+          },
+          cancel() {
+            canceled = true;
+          },
+        },
+        { highWaterMark: 0 },
+      ),
+    );
+    try {
+      const response = await create_telemetry_fetch(async () => native)(
+        "http://transport.test/payload",
+      );
+      const consume = async () => {
+        for await (const chunk of response.body) {
+          assert.equal(chunk.byteLength, 3);
+          if (!failing) break;
+        }
+      };
+      if (failing)
+        await assert.rejects(consume(), (error) => error === failure);
+      else await consume();
+      const terminal = events.filter((e) => e.terminal);
+      assert.equal(terminal.length, 1);
+      assert.equal(terminal[0].phase, failing ? "failed" : "canceled");
+      assert.equal(terminal[0].responseBytes, 3);
+      assert.equal(canceled, !failing);
+      const issued = events.find((e) => e.phase === "request_issued");
+      assert.equal(terminal[0].traceId, issued.traceId);
+      assert.equal(terminal[0].spanId, issued.spanId);
+      if (failing)
+        assert.ok(
+          events.some((e) => e.type === "error" && e.code === "ECONNRESET"),
+        );
+    } finally {
+      set_telemetry_runtime(null);
+    }
+  }
+});
 test("async context isolates parallel roots and preserves nested failure causes", async () => {
   const events = captured();
   try {
@@ -112,6 +270,7 @@ test(
   async () => {
     await fs.mkdir(directory, { recursive: true });
     let collector = create_telemetry_collector({
+      observing: () => true,
       env,
       authorize: async (req) => req.headers["x-test-reader"] === "yes",
     });
@@ -276,6 +435,7 @@ test(
       const firstTrace = children[0].traceId;
       await collector.close();
       collector = create_telemetry_collector({
+        observing: () => true,
         env,
         authorize: async () => true,
       });
@@ -314,6 +474,7 @@ test("spool retains an outage trace, replays idempotently and rejects unsafe fie
     };
   };
   let runtime = start_service_telemetry("fracto-root", {
+    observation: { active: true },
     env: { ...env, FRACTO_TELEMETRY_DIRECTORY: path.join(directory, "outage") },
     fetch: send,
   });
@@ -330,6 +491,7 @@ test("spool retains an outage trace, replays idempotently and rejects unsafe fie
   }
   available = true;
   runtime = start_service_telemetry("fracto-root", {
+    observation: { active: true },
     env: { ...env, FRACTO_TELEMETRY_DIRECTORY: path.join(directory, "outage") },
     fetch: send,
   });
@@ -362,7 +524,10 @@ test("burst groups preserve capture timestamps and complete spans across lost ac
     ...env,
     FRACTO_TELEMETRY_DIRECTORY: path.join(directory, "burst-groups"),
   };
-  const collector = create_telemetry_collector({ env: groupEnv });
+  const collector = create_telemetry_collector({
+    observing: () => true,
+    env: groupEnv,
+  });
   collector.register("fracto-root", env.FRACTO_TELEMETRY_TOKEN);
   const app = express();
   app.use(collector.router);
@@ -372,6 +537,7 @@ test("burst groups preserve capture timestamps and complete spans across lost ac
     requests = 0,
     maxBatches = 0;
   const runtime = start_service_telemetry("fracto-root", {
+    observation: { active: true },
     env: {
       ...groupEnv,
       FRACTO_TELEMETRY_COLLECTOR_URL: `http://127.0.0.1:${server.address().port}`,
@@ -525,6 +691,7 @@ test("burst groups preserve capture timestamps and complete spans across lost ac
 
 test("concurrent producer retries share a commit without losing the first accepted events", async () => {
   const collector = create_telemetry_collector({
+    observing: () => true,
     env: {
       ...env,
       FRACTO_TELEMETRY_DIRECTORY: path.join(directory, "coalesced"),

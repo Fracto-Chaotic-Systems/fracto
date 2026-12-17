@@ -10,7 +10,12 @@ identities; it is not a production service and does not import consumer internal
 With `FRACTO_TELEMETRY_LOAD_PROFILE=true`, it records separate main-thread and
 telemetry storage-worker CPU profiles and thread CPU usage where available.
 Profiling is never initialized by normal service startup; profiled measurements
-are diagnostic and excluded from performance acceptance.
+are diagnostic and excluded from performance acceptance. Adding
+`FRACTO_TELEMETRY_LOAD_ALLOCATIONS=true` samples allocations (including collected
+objects) into `allocation.heapprofile` alongside CPU profiles. This option has no
+normal startup entry point and requires the explicit profiling flag. Allocation
+stacks can contain business work beneath tracing wrappers; use direct frames and
+specific copy sites rather than treating inclusive totals as tracer overhead.
 
 `ConstructionBuilds.js` defines synthetic calibrated catalog descriptors and
 representative component batches shared across owner tests: plain floor, wooded

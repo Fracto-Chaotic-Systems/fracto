@@ -1,5 +1,7 @@
 # Fracto tests
 
+telemetry_activities.test.js checks read authorization, credentialed CORS, bounded empty-page continuation, filtering, stable keyset pages and exact retained correlation/timestamps without new capture indexes.
+
 `telemetry_wal.test.js` verifies producer WAL/FULL eligibility/fallback, actual process-kill recovery, exact event/error context, disk-full bounds, pinned-reader backpressure, bounded expiry and safe empty-spool reclamation. WAL-specific tests require an eligible native engine/filesystem; run them in the development container.
 
 `telemetry.test.js` covers async causal isolation, real streamed fetch completion,
@@ -9,6 +11,13 @@ events and ingestion validation. Fixtures import only the SDK npm interface;
 their SQLite artifacts stay under `logs/telemetry/tests/`.
 `telemetry_performance.test.js` verifies the disabled fast path, bounded storage
 retry frequency, recovery of retained records and idle-spool polling behavior.
+It also covers transport/persistence cadence separation, acknowledgement cleanup
+sharing capture commits, and bounded draining during cleanup failures. WAL tests
+verify read-only acknowledgement exclusion leaves exact records replayable after
+reopen and does not change FULL synchronous storage.
+`telemetry_collector_wal.test.js` covers eligible collector FULL-WAL process-kill
+recovery, exact trace/error/action indexes and dedup receipts, pinned-reader and
+actual quota backpressure, bounded partial retention and old-index migration.
 Burst-group tests verify capture-time timestamps, all span sequence records,
 lost-ack deduplication, whole-group privacy rejection and disk-full atomicity.
 Slow-transport coverage verifies that capture continues to persist independently
@@ -394,3 +403,27 @@ The managed inference/upgrade-plan tests execute the installed controller's
 representative same-image environment guard: changed mesh flags require a new
 payload, matching flags can reuse the container, rollback ignores newer policy,
 and credentials cannot enter the invocation copy's non-secret policy contract.
+
+`telemetry_memory.test.js` covers the default memory mode, bounded retry/eviction accounting, exact retry timestamps and causal error/action recovery, restart loss/epoch, expiry tombstones and untouched old disk recordings. Existing durable suites explicitly opt into durable mode and retain process-kill/quota/replay checks.
+
+Telemetry profiling now requires an admitted connected viewer (maximum three per
+installation); HTTP reads carry its viewer ID. `TelemetryDemand` and the collector
+observation manager use private persistent control streams with fail-closed leases,
+readiness and capture-window isolation. Idle producers skip capture, timers and
+resource sampling. Memory history is fixed at 60 seconds; timestamps/stages remain
+unsampled. The representative harness checks disabled, armed-idle, one-viewer,
+three-viewer and ingestion-outage modes against the unchanged performance budget.
+`test/telemetry_demand.test.js` covers real atomic admission, idle capture, window
+boundaries and absolute lease expiry. See docs/server-telemetry.md and ADR-0019.
+
+Telemetry group-encoding checks exercise both legacy spool strings and immutable
+memory batch snapshots near the existing transport bound. They verify byte-exact
+compact JSON, strict event validation and summary/lifecycle delivery, and fail if
+the reduced-copy path materializes the legacy group string. Memory queue tests
+also preserve exact UTF-8 byte accounting and immutable retry snapshots.
+
+Private HTTP delivery tests in `telemetry_performance.test.js` check connection
+reuse, exact UTF-8 body bytes, bounded/malformed/truncated ACKs, wall timeouts,
+single-flight admission and cancellation on close. A real HTTP durable retry test
+requires a durable ACK, verifies FULL synchronous mode, and compares replayed
+records including original timestamps and causal IDs before spool reclamation.

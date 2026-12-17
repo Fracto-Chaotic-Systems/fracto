@@ -6,6 +6,7 @@ import { trace_activity } from "../utils/TelemetryContext.js";
 import { telemetry_fetch } from "../utils/TelemetryFetch.js";
 const runtime = start_service_telemetry(
   process.env.FRACTO_TELEMETRY_SERVICE_ID,
+  { observation: { active: true, id: "11111111-1111-4111-8111-111111111111" } },
 );
 const app = express();
 app.use(telemetry_middleware);

@@ -1,15 +1,54 @@
 # Local server telemetry
 
-Local telemetry is enabled following the [durable spool acceptance](telemetry-spool-optimization.md). Other installations remain off by default.
+Current local acceptance: memory-mode correctness passes but performance fails
+the unchanged gate. Local emission is disabled pending further optimization;
+see [latest private-transport validation](telemetry-transport-validation.md).
+
+When enabled, telemetry is memory-only by default. Durable recording is optional.
+The previous durable implementation missed renewed active-tab performance gates;
+see [current validation](telemetry-visualization-validation.md). Other installations
+remain off by default pending their own acceptance.
 
 The emitter runs in the root, data, asset, tiles, admin, UI server and AI
 processes. It emits correlated lifecycle records and resource activity without
-changing application response bodies. No visualization is included.
+changing application response bodies. The server page telemetry tab provides a
+bounded React Flow overview and retained event/error drill-down; see
+[visualization implementation](telemetry-visualization-validation.md).
+
+## On-demand observation
+
+The startup flag arms the feature; capture starts only when an authorized viewer
+opens `/ws/telemetry?viewerId=<uuid>`. At most three viewer IDs are admitted
+atomically after authorization. Same-ID overview/trace replacement occupies one
+slot. Excess viewers receive HTTP 429 before upgrade. Every read API requires
+`X-Fracto-Telemetry-Viewer` matching a currently connected slot; polling cannot
+activate collection or bypass the limit. Existing origin/session checks remain. Only telemetry read routes add this viewer
+header to their CORS preflight; other services keep their existing header policy.
+
+A private persistent NDJSON control stream per service communicates active demand
+and its observation UUID. It uses registered producer credentials and loopback
+only. Producers acknowledge readiness before the tab reports Live; activation is
+not retroactive. Active leases expire after at most 2.5 seconds, with one-second
+renewals and absolute expiry checked in event/worker capture. Idle control streams
+heartbeat every 20 seconds without collecting workload/resource data. Losing the
+stream stops capture, timers and memory sends. A disconnected last viewer stops
+capture as soon as the control update is delivered (or the lease expires).
+
+The UI closes viewing connections on pause, hiding, leaving the tab or unmount.
+Observation IDs travel in authenticated local causal context and worker messages.
+Records from a previous window are excluded; continued work starts with an explicit
+context boundary. An unfinished trace from a stopped window is incomplete. No
+unobserved period is replayed as live data. Capture timestamps are never replaced
+by batch-send timestamps. Already retained records remain readable only through a
+newly admitted viewing connection and within retention. Pausing does not create a
+background recording session. Optional durable mode follows the same demand gate.
 
 ## Enable and operate
 
-Use Node 22.19 or newer. SQLite runs in a dedicated worker, with full synchronous
-durability in that worker, not in application handlers. Existing SDK package
+Use Node 22.19 or newer. The collector runs SQLite in a dedicated worker. In
+memory mode it uses `:memory:` and memory temporary storage, with no telemetry
+journal or filesystem access. Durable mode uses FULL synchronous recording in
+workers, never in application handlers. Existing SDK package
 links and manifests already cover all seven consumers; no new npm dependency is
 required.
 
@@ -21,6 +60,31 @@ FRACTO_TELEMETRY_ENABLED=true
 FRACTO_TELEMETRY_DEPLOYMENT_ID=lab182
 ```
 
+Recording settings (startup/restart required):
+
+- `FRACTO_TELEMETRY_RECORDING=memory` is the default. Producers retain at most
+  256 serialized retry batches / 4 MiB each, plus the existing 1 MiB capture queue.
+  Oldest retry batches are evicted on pressure; exact lost-event counts produce
+  a gap record and increment dropped totals immediately. No required stages are
+  sampled or coalesced. Retry preserves original event/batch IDs and timestamps.
+- The in-memory collector allows 64 MiB of database pages, plus SQLite/runtime
+  overhead. `FRACTO_TELEMETRY_MEMORY_RETENTION_SECONDS=60` retains recent history
+  for exactly one minute (the only accepted value is 60), subject to that cap.
+  Indexed retention/capacity maintenance reclaims at most 512 correlated records
+  per transaction and tombstones partial histories. Acknowledgements explicitly
+  say `durable:false`; process restart loses memory buffers/history.
+- `FRACTO_TELEMETRY_RECORDING=durable` enables existing producer spools and the
+  retained collector journal with FULL acknowledgements. The disk guarantees,
+  caps and longer retention below apply only to this option. Durable producers
+  reject non-durable acknowledgements. Configure the same mode across services.
+- Switching to memory does not open, replay, delete or modify earlier recordings.
+  Switching back to durable reopens them under their existing retention rules.
+  Stop/restart the stack to switch modes; the UI reports mode, and collector
+  epochs distinguish restarts. Do not interpret missing/expired history as complete.
+
+See [ADR-0018](decisions/0018-memory-first-telemetry.md). Memory mode changes crash
+recovery guarantees, not event timestamps, correlation or lifecycle boundaries.
+
 Choose a stable, non-personal installation label. Telemetry is off by default.
 Root generates per-service ingestion credentials and a separate private context
 signing key, including for the UI server. None belongs in browser/Vite variables.
@@ -30,7 +94,7 @@ same private `FRACTO_TELEMETRY_CONTEXT_TOKEN` on both services. Context headers
 contain a short-lived destination/method-bound HMAC proof, never that signing key.
 Remote peer/EC2 calls receive no generated local trace proof.
 
-Root sets an absolute `FRACTO_TELEMETRY_DIRECTORY`, defaulting to `logs/telemetry`
+For durable recording, root sets an absolute `FRACTO_TELEMETRY_DIRECTORY`, defaulting to `logs/telemetry`
 in its checkout. It contains the collector database and separate service spools.
 In Docker this uses the existing persisted logs volume. Restrict filesystem access
 as for private operational logs. Do not put spools on a public static-files mount.
@@ -48,25 +112,40 @@ report CPU (100% = one core), RSS/heap in bytes, loop delay in milliseconds,
 uptime and transport/capture counters. Readiness without supervisor evidence stays
 unknown; missing telemetry alone never means a remote peer died.
 
-Eligible producer spools use bounded WAL/FULL on patched SQLite and recognized local Linux filesystems; unsupported, small or full stores retain DELETE/FULL. The collector remains DELETE/FULL. WAL/SHM reserve is inside the producer cap, checkpoint backpressure bounds growth, and pending records survive retries. Empty acknowledged incremental-vacuum spools may reclaim free pages once at startup. See [durable spool acceptance](telemetry-spool-optimization.md) for eligibility, bounds, recovery tests and measured cost.
+In durable mode, eligible producer spools and collectors use bounded WAL/FULL on patched SQLite
+and recognized local Linux filesystems; unsupported, small or nearly full stores
+retain DELETE/FULL. Producers reserve 8 MiB inside their cap. Collectors require
+at least 512 MiB, completed trace/expiry indexes, and a 256 MiB WAL/SHM reservation
+inside their existing cap (1.75 GiB data allowance for the default 2 GiB cap).
+Collector WAL ingest admits at most 40 batches of 100 records, each at most 4 KiB.
+Checkpoint backpressure bounds growth; FULL acknowledgement and replay semantics
+are unchanged. Retention/capacity transactions remove at most 512 correlated
+records, tombstoning partial history before deletion so it cannot appear complete.
+Old collector index migration runs in rollback mode; WAL becomes eligible on the
+next open after successful migration. Empty acknowledged producer spools may
+reclaim free pages once at startup. See [durable spool acceptance](telemetry-spool-optimization.md)
+for the earlier producer-only acceptance; the visualization validation report
+records the subsequent collector optimization and performance gate.
 
 ## Endpoints and trace context
 
-| Endpoint                                   | Access and result                                                                                                                                                                                                                                  |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /internal/telemetry/v1/batches`      | Loopback plus scoped producer credential. Versioned batch ID and events. Durable `202` acknowledgement after lifecycle journal commit; duplicate replay is acknowledged without double counting.                                                   |
-| `POST /internal/telemetry/v1/batch-groups` | Same producer authorization; up to five batches / 320 KiB total. Validate the entire group before one FULL journal transaction; acknowledge all batch IDs only after commit.                                                                       |
-| `GET /api/telemetry/v1/topology`           | Administrator or explicitly enabled existing anonymous lab operator policy. Seven services, local resource stages and opaque configured external endpoints.                                                                                        |
-| `GET /api/telemetry/v1/snapshot`           | Same read authorization; latest health/summaries, freshness, supervisor availability, collector counters, epoch/cursor.                                                                                                                            |
-| `GET /api/telemetry/v1/errors`             | Same authorization; latest 50 error records, `cursor` pagination and optional `before` timestamp.                                                                                                                                                  |
-| `GET /api/telemetry/v1/errors/:errorId`    | Find an error and its trace/action context.                                                                                                                                                                                                        |
-| `GET /api/telemetry/v1/actions/:actionId`  | Resolve a retained originating action to its trace IDs.                                                                                                                                                                                            |
-| `GET /api/telemetry/v1/traces/:traceId`    | 50 records per page; follow `next` with `?after=`. Includes completeness, missing records/receivers, linked trace IDs and interruption evidence.                                                                                                   |
-| `/ws/telemetry`                            | Read-only authenticated WebSocket, allowed Origin only. Topology, chunked initial snapshot, then health/activity summaries every 100 ms. `?traceId=` selects individual lifecycle records for one diagnostic trace. No ingestion over this socket. |
+| Endpoint                                             | Access and result                                                                                                                                                                                                                                  |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /internal/telemetry/v1/demand`                  | Private loopback/scoped producer NDJSON control stream; state/window/absolute lease expiry only, no workload data.                                                                                                                                 |
+| `POST /internal/telemetry/v1/demand-ready?id=<uuid>` | Same private producer authorization; acknowledges current observation readiness, 204 or 409.                                                                                                                                                       |
+| `POST /internal/telemetry/v1/batches`                | Loopback plus scoped producer credential. Versioned batch ID and events. `202` after memory ingestion (`durable:false`) or FULL journal commit (`durable:true`); duplicate replay does not double count.                                           |
+| `POST /internal/telemetry/v1/batch-groups`           | Same producer authorization; up to five batches / 320 KiB total. Validate the entire group before ingestion; acknowledge all batch IDs with actual recording durability. Durable mode uses one FULL journal transaction.                           |
+| `GET /api/telemetry/v1/topology`                     | Administrator or explicitly enabled existing anonymous lab operator policy. Seven services, local resource stages and opaque configured external endpoints.                                                                                        |
+| `GET /api/telemetry/v1/snapshot`                     | Same read authorization; latest health/summaries, freshness, supervisor availability, collector counters, epoch/cursor.                                                                                                                            |
+| `GET /api/telemetry/v1/errors`                       | Same authorization; latest 50 error records, `cursor` pagination and optional `before` timestamp.                                                                                                                                                  |
+| `GET /api/telemetry/v1/errors/:errorId`              | Find an error and its trace/action context.                                                                                                                                                                                                        |
+| `GET /api/telemetry/v1/actions/:actionId`            | Resolve a retained originating action to its trace IDs.                                                                                                                                                                                            |
+| `GET /api/telemetry/v1/traces/:traceId`              | 50 records per page; follow `next` with `?after=`. Includes completeness, missing records/receivers, linked trace IDs and interruption evidence.                                                                                                   |
+| `/ws/telemetry`                                      | Read-only authenticated WebSocket, allowed Origin only. Topology, chunked initial snapshot, then health/activity summaries every 100 ms. `?traceId=` selects individual lifecycle records for one diagnostic trace. No ingestion over this socket. |
 
 WebSocket sessions recheck read access every 30 seconds. Clients send only bounded
 ping/pong/close control frames; application messages close the connection. At most
-10 clients, 60 KiB output frames and 256 KiB socket backlog. Slow readers reconnect
+3 clients, 60 KiB output frames and 256 KiB socket backlog. Slow readers reconnect
 and reload a snapshot or query retained traces. Live cursors reset on root restart.
 
 HTTP ingestion uses at most 100 records / 64 KiB per batch and 4 KiB per event.
@@ -75,11 +154,24 @@ bodies 413, unauthorized producers 403, rate limits 429 and storage overload 503
 Grouped delivery combines up to four existing durable spool batches (240 KiB)
 and one latest-summary batch; its body limit is 320 KiB and 500 records maximum.
 Per-event capture timestamps, monotonic elapsed times, IDs and sequences remain
-unchanged across grouping and replay. Quiet transport flushes every 250 ms,
-with an earlier flush at 384 queued events. Independent 100 ms persistence keeps
-the previous capture-to-spool crash window; neither timer blocks requests.
+unchanged across grouping and replay. Quiet transport flushes every 250 ms, with
+an earlier flush at 384 queued events.
+All local producers share wall-clock flush deadlines. Persistence uses
+shared 100 ms deadlines, allowing filesystem syncs and collector requests to
+coalesce across services without extending either interval. Events keep their
+actual capture timestamps; timestamps are never rounded to a flush boundary.
+Periodic transport waits for in-flight persistence and never forces a partly
+filled capture window to commit early;
+explicit flush/close and capture-pressure flushes still persist immediately.
+Independent 100 ms persistence keeps the previous capture-to-spool crash window;
+neither timer blocks requests.
 Durable acknowledgments are reclaimed with the next append transaction. A crash
-before reclamation safely replays the same IDs. Worker serialization avoids
+before reclamation safely replays the same IDs. Acknowledged rows are excluded
+from transport using a bounded read-only filter, then deleted with the next
+capture commit. Idle cleanup reclaims up to four rows every two seconds; transport
+stops draining at 16 retained acknowledgements if cleanup fails. This avoids
+acknowledgement-only fsyncs during steady capture without extending the capture
+persistence interval. Worker serialization avoids
 reparsing complete events on the emitter main thread. Each event's sanitized
 capture serialization is also reused for spool writes, avoiding a second full
 serialization/structured clone of all event objects. Its weak cache follows the
@@ -126,17 +218,18 @@ missing parent spans as well as missing lifecycle sequence numbers. Collector
 validation compares allowed scalar values directly and still rejects unsafe
 nested fields, without serializing each field for comparison.
 
-Lifecycle boundaries are unsampled. Capture enqueues without awaiting I/O; the
-worker commits spool groups independently of network sends. All producers, including
+Lifecycle boundaries are unsampled. Capture enqueues without awaiting I/O. Memory mode stages serialized retry
+batches in memory; durable mode commits spool groups in a worker independently
+of network sends. All producers, including
 root, use the same bounded HTTP validation/acknowledgement path; telemetry endpoints
 are excluded from HTTP instrumentation to prevent recursion. Producers retry
-unchanged batch/event IDs until
-durable acknowledgement. Spools survive process/root restarts, including old
+unchanged batch/event IDs until acknowledgement of the configured kind. In
+durable mode only, spools survive process/root restarts, including old
 instance records replayed under the new credential for the same service. Current
 health is separate from replayed lifecycle history. Latest health/summaries use
 bounded replacement slots and do not occupy the diagnostic journal.
 
-Defaults: 1,000 events / 1 MiB producer memory, 256 MiB per-service spool, 24-hour
+Durable-mode defaults: 1,000 events / 1 MiB producer memory, 256 MiB per-service spool, 24-hour
 spool retry horizon, 2 GiB collector database, 24-hour successful trace retention
 and 7-day failed trace retention. Storage caps can shorten these windows. Whole
 traces are evicted with tombstones; failed traces are preferred over successful
@@ -151,6 +244,22 @@ gaps. A hard crash can lose the uncommitted capture tail, including registration
 not yet journaled; queries explicitly identify that limitation. A root response
 does not by itself close detached child work. No remote internals or unlimited
 historical recovery are implied.
+
+## Visualization read contract
+
+GET `/api/telemetry/v1/activities` uses the same read authorization as trace queries.
+Optional `nodeId`, comma-separated `stages` (at most 12), `target`, `errorsOnly=true`
+and positive integer `cursor` filter retained events. Each request examines at most
+512 journal rows in reverse arrival order and returns at most 50 matching original
+records with cursors. Follow `next` even on an empty page; no complete time-window
+search is implied. `basis` is `retained_journal_arrival_order`; `windowComplete` is
+false. Late replay is historical evidence, never proof of live activity.
+
+No additional maintained index or capture writes are introduced. Identical reads
+share results for two seconds with a 32-entry cap; at most two uncached scans run
+at once, otherwise 429. Refresh/scan controls drive reads; the UI does not poll
+whole traces in the background. Disabled/unavailable routes and forbidden access
+are labeled distinctly where the endpoint can establish the difference.
 
 ## Instrumentation coverage
 

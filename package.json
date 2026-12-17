@@ -15,7 +15,7 @@
   "type": "module",
   "main": "index.js",
   "scripts": {
-    "test:telemetry": "node --test --test-concurrency=1 test/telemetry.test.js test/telemetry_stream.test.js test/telemetry_performance.test.js test/telemetry_wal.test.js",
+    "test:telemetry": "node --test --test-concurrency=1 test/telemetry.test.js test/telemetry_stream.test.js test/telemetry_performance.test.js test/telemetry_memory.test.js test/telemetry_demand.test.js test/telemetry_wal.test.js test/telemetry_collector_wal.test.js test/telemetry_activities.test.js servers/fracto-ui/test/telemetry_model.test.js servers/fracto-ui/test/telemetry_live.test.js servers/fracto-ui/test/telemetry_render.test.js servers/fracto-ui/test/telemetry_plugin.test.js",
     "telemetry:topology": "node scripts/generate_telemetry_topology.js",
     "precheck": "node scripts/check_test_dependencies.js",
     "test:server-config": "node --test test/server_configuration.test.js test/managed_mounts.test.js servers/fracto-admin-server/test/server_configuration.test.js servers/fracto-ui/test/admin_server_config.test.js servers/fracto-ui/test/admin_server_tabs.test.js",

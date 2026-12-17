@@ -6,19 +6,21 @@ import { TelemetryDisk } from "@fracto/sdk/utils/TelemetryDisk.js";
 const root = path.resolve("logs/telemetry/storage-profile", randomUUID());
 await fs.mkdir(root, { recursive: true });
 const results = [];
-const modes = ["DELETE", "PERSIST", "WAL"];
+const modes = ["DELETE", "PERSIST", "WAL_PREVIOUS_GUARD", "WAL"];
 for (let round = 0; round < 3; round++)
   for (const journalMode of [...modes.slice(round), ...modes.slice(0, round)]) {
     for (const collector of [false, true]) {
-      if (collector && journalMode === "WAL") continue;
+      if (collector && journalMode === "WAL_PREVIOUS_GUARD") continue;
       const disk = new TelemetryDisk({
         filename: path.join(
           root,
           `${round}-${journalMode}-${collector}.sqlite`,
         ),
         collector,
-        journalMode,
-        maxBytes: 64 * 1024 ** 2,
+        journalMode: journalMode.startsWith("WAL") ? "WAL" : journalMode,
+        walCheckpointGuardBytes:
+          journalMode === "WAL_PREVIOUS_GUARD" ? 2 * 1024 ** 2 : undefined,
+        maxBytes: (collector && journalMode === "WAL" ? 512 : 64) * 1024 ** 2,
       });
       try {
         await disk.call("stats");
