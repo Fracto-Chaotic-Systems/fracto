@@ -1,3 +1,4 @@
+import { telemetry_fetch as fetch } from "@fracto/sdk/utils/TelemetryFetch.js";
 import { get_auth_config } from "../utils/auth_config.js";
 import { trusted_mutation_origin } from "@fracto/sdk/utils/AuthRequestOrigin.js";
 import { record_runtime_metric } from "@fracto/sdk/utils/WindowedMetrics.js";

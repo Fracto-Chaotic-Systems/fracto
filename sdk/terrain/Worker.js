@@ -1,4 +1,5 @@
 import { parentPort, workerData } from "node:worker_threads";
+import { set_telemetry_runtime, trace_activity } from "../utils/TelemetryContext.js";
 import FractoTileCache from "../FractoTileCache.js";
 import { cache_terrain_plan } from "./Cache.js";
 
@@ -22,8 +23,9 @@ const inventory_request = (action, short_code, evidence = {}) =>
     });
   });
 
+if (workerData.telemetryContext) set_telemetry_runtime({ enabled: true, errors: new WeakMap(), open() {}, finish() {}, emit: event => parentPort.postMessage({telemetryEvent: event}) });
 try {
-  const result = await cache_terrain_plan({
+  const result = await trace_activity("mesh.worker", () => cache_terrain_plan({
     ...workerData,
     read_tile: (short_code) => FractoTileCache.get_tile(short_code),
     on_progress: (progress) => parentPort.postMessage({ progress }),
@@ -35,7 +37,7 @@ try {
       if (workerData.maintain_inventory)
         await inventory_request("observe", code, evidence);
     },
-  });
+  }), {}, workerData.telemetryContext);
   parentPort.postMessage({ result });
 } catch (error) {
   parentPort.postMessage({ error: error.message, code: error.code });

@@ -1,5 +1,13 @@
 # Main server utilities
 
+`telemetry_topology.js` defines the reviewed local service/resource call-site
+manifest and opaque external endpoint inventory. It emits no private host URLs
+or credentials; runtime ports/configuration determine the topology version.
+
+`telemetry_topology.js` defines the reviewed local service/resource call-site
+manifest and opaque external endpoint inventory. It emits no private host URLs
+or credentials; runtime ports/configuration determine the topology version.
+
 `service_authorization.js` and `auth_request_origin.js` are root-local compatibility
 exports from the npm SDK. Server consumers must import the SDK helpers directly;
 they must not import these root files. Shared implementation belongs in the SDK.

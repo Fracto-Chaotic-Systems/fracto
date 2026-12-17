@@ -1,5 +1,4 @@
-import http from "node:http";
-import https from "node:https";
+import { telemetry_http as http, telemetry_https as https } from "./TelemetryNodeHttp.js";
 
 /** Bounded streaming transport; endpoint ownership and authorization stay with callers. */
 export function create_http_proxy({

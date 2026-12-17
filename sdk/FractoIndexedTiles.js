@@ -1,6 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import fetch from 'node-fetch';
+import native_fetch from 'node-fetch';
+import { create_telemetry_fetch } from './utils/TelemetryFetch.js';
+const fetch = create_telemetry_fetch(native_fetch);
 import csv from 'csv-parser';
 import {TILE_SOURCE_DIRECTORY, TILE_SOURCE_MODE} from './FractoTilePaths.js'
 

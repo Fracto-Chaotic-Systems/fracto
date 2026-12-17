@@ -1,5 +1,24 @@
 # Fracto tests
 
+`telemetry_wal.test.js` verifies producer WAL/FULL eligibility/fallback, actual process-kill recovery, exact event/error context, disk-full bounds, pinned-reader backpressure, bounded expiry and safe empty-spool reclamation. WAL-specific tests require an eligible native engine/filesystem; run them in the development container.
+
+`telemetry.test.js` covers async causal isolation, real streamed fetch completion,
+seven isolated service identities, durable error recovery and spool replay/dedup.
+`telemetry_stream.test.js` checks authorized read-only WebSockets, prompt intermediate
+events and ingestion validation. Fixtures import only the SDK npm interface;
+their SQLite artifacts stay under `logs/telemetry/tests/`.
+`telemetry_performance.test.js` verifies the disabled fast path, bounded storage
+retry frequency, recovery of retained records and idle-spool polling behavior.
+Burst-group tests verify capture-time timestamps, all span sequence records,
+lost-ack deduplication, whole-group privacy rejection and disk-full atomicity.
+Slow-transport coverage verifies that capture continues to persist independently
+of HTTP acknowledgment waits.
+Capture/storage regressions also check private prepared metadata, strict
+single-pass serialization and custom-serializer rejection, sparse frame arrays,
+worker capture timestamps, concurrent retries sharing a commit and interrupted
+FULL rollback-journal recovery. Both original and compact prevalidated storage
+paths retain event/action/error context.
+
 `npm run test:mesh-sync` includes the owning tiles service's source/geometry
 validation and stale recovery suites, authenticated two-service transfers, and
 the shared admin-panel tests. These mesh-sharing suites also run in `npm test`

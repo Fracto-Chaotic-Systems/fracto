@@ -1,0 +1,443 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fracto.local/contracts/telemetry-event-v1",
+  "title": "Fracto telemetry event v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "type",
+    "id",
+    "nodeId",
+    "instanceId",
+    "sequence",
+    "timestamp"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "type": {
+      "enum": [
+        "request_lifecycle",
+        "activity",
+        "error",
+        "span_link",
+        "health",
+        "activity_summary",
+        "gap"
+      ]
+    },
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "instanceId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "nodeId": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "timestamp": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "traceId": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{32}$"
+    },
+    "spanId": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{16}$"
+    },
+    "parentSpanId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[a-f0-9]{16}$"
+    },
+    "spanSequence": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "elapsedMs": {
+      "type": "number",
+      "minimum": 0
+    },
+    "stageId": {
+      "type": "string",
+      "maxLength": 96
+    },
+    "operation": {
+      "type": "string",
+      "maxLength": 96
+    },
+    "resourceType": {
+      "type": "string",
+      "maxLength": 96
+    },
+    "phase": {
+      "type": "string",
+      "maxLength": 96
+    },
+    "reason": {
+      "type": "string",
+      "maxLength": 96
+    },
+    "code": {
+      "type": "string",
+      "maxLength": 96
+    },
+    "category": {
+      "type": "string",
+      "maxLength": 96
+    },
+    "action": {
+      "type": "string",
+      "maxLength": 96
+    },
+    "method": {
+      "type": "string",
+      "maxLength": 96
+    },
+    "outcome": {
+      "type": "string",
+      "maxLength": 96
+    },
+    "target": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "source": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "direction": {
+      "type": "string",
+      "maxLength": 96
+    },
+    "byteMeasurement": {
+      "type": "string",
+      "maxLength": 96
+    },
+    "readiness": {
+      "type": "string",
+      "maxLength": 96
+    },
+    "evidence": {
+      "type": "string",
+      "maxLength": 96
+    },
+    "kind": {
+      "type": "string",
+      "maxLength": 96
+    },
+    "module": {
+      "type": "string",
+      "maxLength": 96
+    },
+    "symbol": {
+      "type": "string",
+      "maxLength": 96
+    },
+    "status": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "attempt": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "itemCount": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "bytes": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "requestBytes": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "responseBytes": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "durationMs": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "cpuPercent": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "rssBytes": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "heapUsedBytes": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "heapTotalBytes": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "loopDelayP95Ms": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "loopDelayMaxMs": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "uptimeSeconds": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "queued": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "inFlight": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "oldestAgeMs": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "dropped": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "storageFailures": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "sendFailures": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "count": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "failed": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "completed": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "skipped": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "durationSumMs": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "durationMaxMs": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "unknownBytes": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "lastProgressAt": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "operationId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "errorId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "causeErrorId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "actionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "linkedSpanId": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{16}$"
+    },
+    "linkedTraceId": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{32}$"
+    },
+    "terminal": {
+      "type": "boolean"
+    },
+    "root": {
+      "type": "boolean"
+    },
+    "retryable": {
+      "type": "boolean"
+    },
+    "diagnosticsOmitted": {
+      "type": "boolean"
+    },
+    "contextDiscontinuity": {
+      "type": "boolean"
+    },
+    "frames": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "module",
+          "line"
+        ],
+        "properties": {
+          "module": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "route": {
+      "type": "string",
+      "maxLength": 160,
+      "pattern": "^/[a-zA-Z0-9_/:.*{}-]*$"
+    },
+    "droppedTotal": {
+      "type": "number",
+      "minimum": 0
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "enum": [
+              "request_lifecycle",
+              "activity",
+              "error",
+              "span_link"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "traceId",
+          "spanId",
+          "parentSpanId",
+          "spanSequence",
+          "actionId",
+          "elapsedMs"
+        ]
+      }
+    }
+  ]
+}

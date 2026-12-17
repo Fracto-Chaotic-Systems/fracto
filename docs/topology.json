@@ -1,0 +1,620 @@
+{
+  "schemaVersion": 1,
+  "deploymentId": "example-local",
+  "nodes": [
+    {
+      "id": "example-local/fracto-root",
+      "serviceId": "fracto-root",
+      "name": "fracto-root",
+      "role": "orchestrator",
+      "port": 3001,
+      "dependencies": [
+        "example-local/fracto-data-server",
+        "example-local/fracto-asset-server",
+        "example-local/fracto-tiles-server",
+        "example-local/fracto-admin-server",
+        "example-local/fracto-ui",
+        "example-local/fracto-ai-server"
+      ]
+    },
+    {
+      "id": "example-local/fracto-data-server",
+      "serviceId": "fracto-data-server",
+      "name": "fracto-data-server",
+      "role": "service",
+      "port": 3002,
+      "dependencies": []
+    },
+    {
+      "id": "example-local/fracto-asset-server",
+      "serviceId": "fracto-asset-server",
+      "name": "fracto-asset-server",
+      "role": "service",
+      "port": 3003,
+      "dependencies": [
+        "example-local/fracto-data-server"
+      ]
+    },
+    {
+      "id": "example-local/fracto-tiles-server",
+      "serviceId": "fracto-tiles-server",
+      "name": "fracto-tiles-server",
+      "role": "service",
+      "port": 3004,
+      "dependencies": [
+        "example-local/fracto-data-server"
+      ]
+    },
+    {
+      "id": "example-local/fracto-admin-server",
+      "serviceId": "fracto-admin-server",
+      "name": "fracto-admin-server",
+      "role": "service",
+      "port": 3005,
+      "dependencies": [
+        "example-local/fracto-root",
+        "example-local/fracto-data-server",
+        "example-local/fracto-asset-server",
+        "example-local/fracto-tiles-server",
+        "example-local/fracto-ai-server"
+      ]
+    },
+    {
+      "id": "example-local/fracto-ui",
+      "serviceId": "fracto-ui",
+      "name": "fracto-ui",
+      "role": "service",
+      "port": 3006,
+      "dependencies": [
+        "example-local/fracto-data-server",
+        "example-local/fracto-asset-server",
+        "example-local/fracto-ai-server"
+      ]
+    },
+    {
+      "id": "example-local/fracto-ai-server",
+      "serviceId": "fracto-ai-server",
+      "name": "fracto-ai-server",
+      "role": "service",
+      "port": 3007,
+      "dependencies": [
+        "example-local/fracto-data-server",
+        "example-local/fracto-asset-server"
+      ]
+    }
+  ],
+  "externalEndpoints": [
+    {
+      "id": "external/unknown",
+      "name": "Other external endpoint",
+      "kind": "external",
+      "opaque": true
+    }
+  ],
+  "activityStages": [
+    {
+      "id": "example-local/fracto-tiles-server/tile.lookup",
+      "operation": "tile.lookup",
+      "ownerNodeId": "example-local/fracto-tiles-server",
+      "resourceType": "tile"
+    },
+    {
+      "id": "example-local/fracto-tiles-server/tile.memory",
+      "operation": "tile.memory",
+      "ownerNodeId": "example-local/fracto-tiles-server",
+      "resourceType": "tile"
+    },
+    {
+      "id": "example-local/fracto-tiles-server/tile.disk",
+      "operation": "tile.disk",
+      "ownerNodeId": "example-local/fracto-tiles-server",
+      "resourceType": "tile"
+    },
+    {
+      "id": "example-local/fracto-tiles-server/tile.source",
+      "operation": "tile.source",
+      "ownerNodeId": "example-local/fracto-tiles-server",
+      "resourceType": "tile"
+    },
+    {
+      "id": "example-local/fracto-tiles-server/tile.fetch",
+      "operation": "tile.fetch",
+      "ownerNodeId": "example-local/fracto-tiles-server",
+      "resourceType": "tile"
+    },
+    {
+      "id": "example-local/fracto-tiles-server/tile.cache",
+      "operation": "tile.cache",
+      "ownerNodeId": "example-local/fracto-tiles-server",
+      "resourceType": "tile"
+    },
+    {
+      "id": "example-local/fracto-tiles-server/mesh.claim",
+      "operation": "mesh.claim",
+      "ownerNodeId": "example-local/fracto-tiles-server",
+      "resourceType": "mesh"
+    },
+    {
+      "id": "example-local/fracto-tiles-server/mesh.build",
+      "operation": "mesh.build",
+      "ownerNodeId": "example-local/fracto-tiles-server",
+      "resourceType": "mesh"
+    },
+    {
+      "id": "example-local/fracto-tiles-server/mesh.validate",
+      "operation": "mesh.validate",
+      "ownerNodeId": "example-local/fracto-tiles-server",
+      "resourceType": "mesh"
+    },
+    {
+      "id": "example-local/fracto-tiles-server/mesh.publish",
+      "operation": "mesh.publish",
+      "ownerNodeId": "example-local/fracto-tiles-server",
+      "resourceType": "mesh"
+    },
+    {
+      "id": "example-local/fracto-tiles-server/mesh.commit",
+      "operation": "mesh.commit",
+      "ownerNodeId": "example-local/fracto-tiles-server",
+      "resourceType": "mesh"
+    },
+    {
+      "id": "example-local/fracto-tiles-server/mesh.share",
+      "operation": "mesh.share",
+      "ownerNodeId": "example-local/fracto-tiles-server",
+      "resourceType": "mesh"
+    },
+    {
+      "id": "example-local/fracto-tiles-server/mesh.receive",
+      "operation": "mesh.receive",
+      "ownerNodeId": "example-local/fracto-tiles-server",
+      "resourceType": "mesh"
+    },
+    {
+      "id": "example-local/fracto-tiles-server/tile.lookup.waiter",
+      "operation": "tile.lookup.waiter",
+      "ownerNodeId": "example-local/fracto-tiles-server",
+      "resourceType": "tile"
+    },
+    {
+      "id": "example-local/fracto-tiles-server/tile.evict",
+      "operation": "tile.evict",
+      "ownerNodeId": "example-local/fracto-tiles-server",
+      "resourceType": "tile"
+    },
+    {
+      "id": "example-local/fracto-tiles-server/mesh.queue",
+      "operation": "mesh.queue",
+      "ownerNodeId": "example-local/fracto-tiles-server",
+      "resourceType": "mesh"
+    },
+    {
+      "id": "example-local/fracto-tiles-server/mesh.worker",
+      "operation": "mesh.worker",
+      "ownerNodeId": "example-local/fracto-tiles-server",
+      "resourceType": "mesh"
+    },
+    {
+      "id": "example-local/fracto-tiles-server/mesh.production",
+      "operation": "mesh.production",
+      "ownerNodeId": "example-local/fracto-tiles-server",
+      "resourceType": "mesh"
+    },
+    {
+      "id": "example-local/fracto-tiles-server/mesh.receive.accepted",
+      "operation": "mesh.receive.accepted",
+      "ownerNodeId": "example-local/fracto-tiles-server",
+      "resourceType": "mesh"
+    },
+    {
+      "id": "example-local/fracto-root/http.server",
+      "operation": "http.server",
+      "ownerNodeId": "example-local/fracto-root",
+      "resourceType": "http"
+    },
+    {
+      "id": "example-local/fracto-root/http.client",
+      "operation": "http.client",
+      "ownerNodeId": "example-local/fracto-root",
+      "resourceType": "http"
+    },
+    {
+      "id": "example-local/fracto-data-server/http.server",
+      "operation": "http.server",
+      "ownerNodeId": "example-local/fracto-data-server",
+      "resourceType": "http"
+    },
+    {
+      "id": "example-local/fracto-data-server/http.client",
+      "operation": "http.client",
+      "ownerNodeId": "example-local/fracto-data-server",
+      "resourceType": "http"
+    },
+    {
+      "id": "example-local/fracto-asset-server/http.server",
+      "operation": "http.server",
+      "ownerNodeId": "example-local/fracto-asset-server",
+      "resourceType": "http"
+    },
+    {
+      "id": "example-local/fracto-asset-server/http.client",
+      "operation": "http.client",
+      "ownerNodeId": "example-local/fracto-asset-server",
+      "resourceType": "http"
+    },
+    {
+      "id": "example-local/fracto-tiles-server/http.server",
+      "operation": "http.server",
+      "ownerNodeId": "example-local/fracto-tiles-server",
+      "resourceType": "http"
+    },
+    {
+      "id": "example-local/fracto-tiles-server/http.client",
+      "operation": "http.client",
+      "ownerNodeId": "example-local/fracto-tiles-server",
+      "resourceType": "http"
+    },
+    {
+      "id": "example-local/fracto-admin-server/http.server",
+      "operation": "http.server",
+      "ownerNodeId": "example-local/fracto-admin-server",
+      "resourceType": "http"
+    },
+    {
+      "id": "example-local/fracto-admin-server/http.client",
+      "operation": "http.client",
+      "ownerNodeId": "example-local/fracto-admin-server",
+      "resourceType": "http"
+    },
+    {
+      "id": "example-local/fracto-ui/http.server",
+      "operation": "http.server",
+      "ownerNodeId": "example-local/fracto-ui",
+      "resourceType": "http"
+    },
+    {
+      "id": "example-local/fracto-ui/http.client",
+      "operation": "http.client",
+      "ownerNodeId": "example-local/fracto-ui",
+      "resourceType": "http"
+    },
+    {
+      "id": "example-local/fracto-ai-server/http.server",
+      "operation": "http.server",
+      "ownerNodeId": "example-local/fracto-ai-server",
+      "resourceType": "http"
+    },
+    {
+      "id": "example-local/fracto-ai-server/http.client",
+      "operation": "http.client",
+      "ownerNodeId": "example-local/fracto-ai-server",
+      "resourceType": "http"
+    },
+    {
+      "id": "example-local/fracto-admin-server/mesh.share",
+      "operation": "mesh.share",
+      "ownerNodeId": "example-local/fracto-admin-server",
+      "resourceType": "mesh"
+    },
+    {
+      "id": "example-local/fracto-admin-server/mesh.share.preview",
+      "operation": "mesh.share.preview",
+      "ownerNodeId": "example-local/fracto-admin-server",
+      "resourceType": "mesh"
+    }
+  ],
+  "edges": [
+    {
+      "id": "root-fracto-data-server-health",
+      "source": "example-local/fracto-root",
+      "target": "example-local/fracto-data-server",
+      "kind": "health",
+      "protocol": "http",
+      "evidence": [
+        "index.js:wait_for_health"
+      ]
+    },
+    {
+      "id": "root-fracto-asset-server-health",
+      "source": "example-local/fracto-root",
+      "target": "example-local/fracto-asset-server",
+      "kind": "health",
+      "protocol": "http",
+      "evidence": [
+        "index.js:wait_for_health"
+      ]
+    },
+    {
+      "id": "root-fracto-tiles-server-health",
+      "source": "example-local/fracto-root",
+      "target": "example-local/fracto-tiles-server",
+      "kind": "health",
+      "protocol": "http",
+      "evidence": [
+        "index.js:wait_for_health"
+      ]
+    },
+    {
+      "id": "root-fracto-admin-server-health",
+      "source": "example-local/fracto-root",
+      "target": "example-local/fracto-admin-server",
+      "kind": "health",
+      "protocol": "http",
+      "evidence": [
+        "index.js:wait_for_health"
+      ]
+    },
+    {
+      "id": "root-fracto-ui-health",
+      "source": "example-local/fracto-root",
+      "target": "example-local/fracto-ui",
+      "kind": "health",
+      "protocol": "http",
+      "evidence": [
+        "index.js:wait_for_health"
+      ]
+    },
+    {
+      "id": "root-fracto-ai-server-health",
+      "source": "example-local/fracto-root",
+      "target": "example-local/fracto-ai-server",
+      "kind": "health",
+      "protocol": "http",
+      "evidence": [
+        "index.js:wait_for_health"
+      ]
+    },
+    {
+      "id": "0-1-application",
+      "source": "example-local/fracto-root",
+      "target": "example-local/fracto-data-server",
+      "kind": "application",
+      "protocol": "http",
+      "evidence": [
+        "handlers/auth.js"
+      ]
+    },
+    {
+      "id": "2-1-application",
+      "source": "example-local/fracto-asset-server",
+      "target": "example-local/fracto-data-server",
+      "kind": "application",
+      "protocol": "http",
+      "evidence": [
+        "servers/fracto-asset-server/environment/registry_client.js"
+      ]
+    },
+    {
+      "id": "3-1-application",
+      "source": "example-local/fracto-tiles-server",
+      "target": "example-local/fracto-data-server",
+      "kind": "application",
+      "protocol": "http",
+      "evidence": [
+        "servers/fracto-tiles-server/handlers/handle_automation.js"
+      ]
+    },
+    {
+      "id": "4-0-application",
+      "source": "example-local/fracto-admin-server",
+      "target": "example-local/fracto-root",
+      "kind": "application",
+      "protocol": "http",
+      "evidence": [
+        "servers/fracto-admin-server/handlers/server_configuration.js"
+      ]
+    },
+    {
+      "id": "4-1-application",
+      "source": "example-local/fracto-admin-server",
+      "target": "example-local/fracto-data-server",
+      "kind": "application",
+      "protocol": "http",
+      "evidence": [
+        "servers/fracto-admin-server/handlers/users.js"
+      ]
+    },
+    {
+      "id": "4-2-application",
+      "source": "example-local/fracto-admin-server",
+      "target": "example-local/fracto-asset-server",
+      "kind": "application",
+      "protocol": "http",
+      "evidence": [
+        "servers/fracto-admin-server/handlers/instrument_transfer_client.js"
+      ]
+    },
+    {
+      "id": "4-3-application",
+      "source": "example-local/fracto-admin-server",
+      "target": "example-local/fracto-tiles-server",
+      "kind": "application",
+      "protocol": "http",
+      "evidence": [
+        "servers/fracto-admin-server/handlers/mesh_sync.js"
+      ]
+    },
+    {
+      "id": "4-6-application",
+      "source": "example-local/fracto-admin-server",
+      "target": "example-local/fracto-ai-server",
+      "kind": "application",
+      "protocol": "http",
+      "evidence": [
+        "servers/fracto-admin-server/handlers/chat.js"
+      ]
+    },
+    {
+      "id": "5-1-application",
+      "source": "example-local/fracto-ui",
+      "target": "example-local/fracto-data-server",
+      "kind": "application",
+      "protocol": "http",
+      "evidence": [
+        "servers/fracto-ui/scripts/component_documents_proxy.js"
+      ]
+    },
+    {
+      "id": "5-2-application",
+      "source": "example-local/fracto-ui",
+      "target": "example-local/fracto-asset-server",
+      "kind": "application",
+      "protocol": "http",
+      "evidence": [
+        "servers/fracto-ui/scripts/environment_catalog_proxy.js"
+      ]
+    },
+    {
+      "id": "5-6-application",
+      "source": "example-local/fracto-ui",
+      "target": "example-local/fracto-ai-server",
+      "kind": "application",
+      "protocol": "http",
+      "evidence": [
+        "servers/fracto-ui/scripts/component_planner_proxy.js"
+      ]
+    },
+    {
+      "id": "6-1-application",
+      "source": "example-local/fracto-ai-server",
+      "target": "example-local/fracto-data-server",
+      "kind": "application",
+      "protocol": "http",
+      "evidence": [
+        "servers/fracto-ai-server/construction/client.js"
+      ]
+    },
+    {
+      "id": "6-2-application",
+      "source": "example-local/fracto-ai-server",
+      "target": "example-local/fracto-asset-server",
+      "kind": "application",
+      "protocol": "http",
+      "evidence": [
+        "servers/fracto-ai-server/construction/catalog.js"
+      ]
+    },
+    {
+      "id": "tile.lookup-tile.memory",
+      "source": "example-local/fracto-tiles-server/tile.lookup",
+      "target": "example-local/fracto-tiles-server/tile.memory",
+      "kind": "resource_flow",
+      "ownerNodeId": "example-local/fracto-tiles-server",
+      "evidence": [
+        "servers/fracto-tiles-server/terrain/",
+        "sdk/FractoTileCache.js"
+      ]
+    },
+    {
+      "id": "tile.lookup-tile.disk",
+      "source": "example-local/fracto-tiles-server/tile.lookup",
+      "target": "example-local/fracto-tiles-server/tile.disk",
+      "kind": "resource_flow",
+      "ownerNodeId": "example-local/fracto-tiles-server",
+      "evidence": [
+        "servers/fracto-tiles-server/terrain/",
+        "sdk/FractoTileCache.js"
+      ]
+    },
+    {
+      "id": "tile.lookup-tile.source",
+      "source": "example-local/fracto-tiles-server/tile.lookup",
+      "target": "example-local/fracto-tiles-server/tile.source",
+      "kind": "resource_flow",
+      "ownerNodeId": "example-local/fracto-tiles-server",
+      "evidence": [
+        "servers/fracto-tiles-server/terrain/",
+        "sdk/FractoTileCache.js"
+      ]
+    },
+    {
+      "id": "tile.lookup-tile.fetch",
+      "source": "example-local/fracto-tiles-server/tile.lookup",
+      "target": "example-local/fracto-tiles-server/tile.fetch",
+      "kind": "resource_flow",
+      "ownerNodeId": "example-local/fracto-tiles-server",
+      "evidence": [
+        "servers/fracto-tiles-server/terrain/",
+        "sdk/FractoTileCache.js"
+      ]
+    },
+    {
+      "id": "tile.fetch-tile.cache",
+      "source": "example-local/fracto-tiles-server/tile.fetch",
+      "target": "example-local/fracto-tiles-server/tile.cache",
+      "kind": "resource_flow",
+      "ownerNodeId": "example-local/fracto-tiles-server",
+      "evidence": [
+        "servers/fracto-tiles-server/terrain/",
+        "sdk/FractoTileCache.js"
+      ]
+    },
+    {
+      "id": "tile.lookup-mesh.build",
+      "source": "example-local/fracto-tiles-server/tile.lookup",
+      "target": "example-local/fracto-tiles-server/mesh.build",
+      "kind": "resource_flow",
+      "ownerNodeId": "example-local/fracto-tiles-server",
+      "evidence": [
+        "servers/fracto-tiles-server/terrain/",
+        "sdk/FractoTileCache.js"
+      ]
+    },
+    {
+      "id": "mesh.build-mesh.validate",
+      "source": "example-local/fracto-tiles-server/mesh.build",
+      "target": "example-local/fracto-tiles-server/mesh.validate",
+      "kind": "resource_flow",
+      "ownerNodeId": "example-local/fracto-tiles-server",
+      "evidence": [
+        "servers/fracto-tiles-server/terrain/",
+        "sdk/FractoTileCache.js"
+      ]
+    },
+    {
+      "id": "mesh.validate-mesh.publish",
+      "source": "example-local/fracto-tiles-server/mesh.validate",
+      "target": "example-local/fracto-tiles-server/mesh.publish",
+      "kind": "resource_flow",
+      "ownerNodeId": "example-local/fracto-tiles-server",
+      "evidence": [
+        "servers/fracto-tiles-server/terrain/",
+        "sdk/FractoTileCache.js"
+      ]
+    },
+    {
+      "id": "mesh.publish-mesh.commit",
+      "source": "example-local/fracto-tiles-server/mesh.publish",
+      "target": "example-local/fracto-tiles-server/mesh.commit",
+      "kind": "resource_flow",
+      "ownerNodeId": "example-local/fracto-tiles-server",
+      "evidence": [
+        "servers/fracto-tiles-server/terrain/",
+        "sdk/FractoTileCache.js"
+      ]
+    },
+    {
+      "id": "mesh.commit-mesh.share",
+      "source": "example-local/fracto-tiles-server/mesh.commit",
+      "target": "example-local/fracto-tiles-server/mesh.share",
+      "kind": "resource_flow",
+      "ownerNodeId": "example-local/fracto-tiles-server",
+      "evidence": [
+        "servers/fracto-tiles-server/terrain/",
+        "sdk/FractoTileCache.js"
+      ]
+    },
+    {
+      "id": "mesh.receive-mesh.validate",
+      "source": "example-local/fracto-tiles-server/mesh.receive",
+      "target": "example-local/fracto-tiles-server/mesh.validate",
+      "kind": "resource_flow",
+      "ownerNodeId": "example-local/fracto-tiles-server",
+      "evidence": [
+        "servers/fracto-tiles-server/terrain/",
+        "sdk/FractoTileCache.js"
+      ]
+    }
+  ],
+  "topologyVersion": "fb00e742a7306644980e180e4cd3e8ab7bc40a42ba12fb791b2b084444fd8d81"
+}

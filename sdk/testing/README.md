@@ -1,5 +1,17 @@
 # Endpoint-based service test support
 
+`TelemetryWalFixture.js --serve-fixture` is a private IPC executable for killing a producer after committed WAL writes but before checkpoint. `TelemetryAgedSpool.js` prepares an isolated acknowledged spool with reusable free pages for aged-load validation; cleanup compacts only fixture-owned stores after shutdown. Neither runs in normal service startup.
+
+`TelemetryFixture.js` is an executable loopback-only test service using shared
+telemetry/HTTP contracts. Root telemetry tests launch it under seven independent
+identities; it is not a production service and does not import consumer internals.
+
+`TelemetryLoadProfile.js` supports explicitly invoked benchmark executables only.
+With `FRACTO_TELEMETRY_LOAD_PROFILE=true`, it records separate main-thread and
+telemetry storage-worker CPU profiles and thread CPU usage where available.
+Profiling is never initialized by normal service startup; profiled measurements
+are diagnostic and excluded from performance acceptance.
+
 `ConstructionBuilds.js` defines synthetic calibrated catalog descriptors and
 representative component batches shared across owner tests: plain floor, wooded
 path, crossing-path meadow, refinement and remembered-direction comparisons.

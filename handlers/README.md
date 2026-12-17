@@ -1,5 +1,22 @@
 # Main server handlers
 
+`telemetry.js` owns private producer ingestion, authorized topology/snapshot/error/
+action/trace queries and collector lifecycle. `telemetry_stream.js` provides the
+bounded read-only WebSocket transport. They use SDK validation/durable workers;
+subscriber access follows existing administrator/explicit lab operator policy.
+See `docs/server-telemetry.md` in the root repository.
+
+Telemetry ingestion accepts legacy single batches and bounded batch groups with
+the same loopback/scoped-producer authorization. Group validation precedes an
+atomic FULL journal commit; only then are batch IDs acknowledged. Latest-only
+health/summary groups skip durable storage. Requests/batches/commit counters
+allow workload validation to measure the batching effect.
+The collector coalesces validated producer requests for up to 100 ms, flushing at
+eight requests and admitting at most 32 queued/in-flight requests. A single FULL
+transaction returns per-request receipts only after commit; overlapping retries
+cannot suppress publication of the first accepted records. Producers retain
+their durable spools throughout this wait. Shutdown drains the bounded queue.
+
 Public health/readiness responses use the SDK's public CORS profile: one `*`
 origin and no credential permission, including after credentialed middleware.
 Other main-service responses use the validated SDK `create_service_cors` policy.

@@ -1,5 +1,39 @@
 # Fracto scripts
 
+`generate_telemetry_topology.js` writes a validated seven-service topology from
+effective environment plus the reviewed call-site manifest. Set the stable
+`FRACTO_TELEMETRY_DEPLOYMENT_ID`; no service execution or host scan is performed.
+`simulate-telemetry.js` requires an explicit isolated simulation collector and
+private scoped credential. `benchmark_telemetry.js` writes a synthetic disabled/
+enabled/collector-down comparison under `logs/telemetry/benchmark/`.
+Its optional round count defaults to three; mode ordering rotates and each mode
+has a separate producer spool. Reports include CPU/request and RSS change as well
+as throughput, latency and loss/failure counters. These synthetic runs are not a
+substitute for representative workload acceptance.
+
+`benchmark_telemetry_representative.js [rounds=3] [tiles=32] [aged]` runs inside the local
+development container with its configured remote tile source and compiled index.
+It launches the admin/tiles services' explicit load-fixture executables, stores
+generated data under a unique `logs/telemetry/representative/` directory, and
+exercises cold downloads, disk/memory hits, actual Production workers, durable
+inventory/publication and protocol-3 sharing to an isolated local peer. Disabled,
+enabled and collector-down modes rotate. Reports include CPU/RSS, throughput,
+pair latency, hashes and durable error-to-origin recovery after transport resumes.
+No live mesh/cache directories or peer settings are edited. The command reports
+performance gates; it never enables telemetry itself. Optional `aged` seeds roughly
+206 MiB of acknowledged spool free pages for startup/reuse validation; source
+storage metrics report selected journal mode and reclaimed bytes.
+
+Set `FRACTO_TELEMETRY_LOAD_PROFILE=true` only for diagnostic runs. Owner fixtures
+and the collector then write separate main/storage CPU profiles. Run
+`summarize_telemetry_profiles.js <run-directory>` inside the same container for
+offline self/inclusive stack summaries and thread CPU usage. Inclusive span
+stacks include application work; SQLite stack sampling includes blocking time.
+These measurements are excluded from acceptance. `benchmark_telemetry_capture.js`
+compares prepared/generic capture with bounded fake storage;
+`benchmark_telemetry_storage.js` compares producer DELETE/PERSIST/WAL FULL transactions using
+isolated telemetry files. Neither diagnostic establishes end-to-end acceptance.
+
 Startup preflight invokes each service's optional declared `startup_check`
 command before checking tile storage or the root database connection. Services
 own these checks and their configuration; the root does not read their private
@@ -1219,7 +1253,6 @@ Application maintenance wrappers launch the owning service’s `fracto.commands`
 executable through `run_owned_task.js`, with its declared prerequisites and cwd.
 The root never imports the command implementation. `configure_environment.js`
 translates root-owned platform configuration into environment settings at launch.
-
 
 ## Windows localhost relay recovery
 

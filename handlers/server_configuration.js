@@ -1,3 +1,4 @@
+import { telemetry_fetch as fetch } from "@fracto/sdk/utils/TelemetryFetch.js";
 import express from "express";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { CONFIGURATION_DEFINITIONS, CONFIGURATION_MARKER, configuration_descriptor,

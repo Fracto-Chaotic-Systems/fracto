@@ -17,3 +17,6 @@ Read the records that affect the area you are about to change. Rules: `README.md
 | [0011](0011-expressions-as-catalog-weight-recipes.md) | Expressions are catalog records of ARKit weights | Accepted | 2026-12-07 | SDK expression, asset server, ui |
 | [0012](0012-asset-provenance-policy.md) | Asset provenance and licence: creators recorded for third-party sources; Fracto creations declared at import and licensed CC BY 4.0; gaps flagged before final publication | Accepted | 2026-12-09 | asset server import/catalog/scripts, ui import dialog |
 | [0013](0013-all-repositories-on-main.md) | All repositories work on `main`; no feature branches; track files per effort | Accepted | 2026-12-09 | all repos, guidelines, THREADS |
+| [0014](0014-single-installation-telemetry.md) | Single-installation telemetry; local resource flow and opaque external endpoints | Accepted | 2026-12-16 | telemetry plan, SDK contracts, service instrumentation |
+| [0015](0015-correlated-telemetry-lifecycle.md) | Separate correlated lifecycle records and retained error traces | Accepted | 2026-12-16 | telemetry contracts, SDK context, service instrumentation |
+| [0016](0016-telemetry-performance-budget.md) | Bounded telemetry work and measured performance budgets | Accepted | 2026-12-16 | SDK telemetry, collector, instrumentation, rollout |

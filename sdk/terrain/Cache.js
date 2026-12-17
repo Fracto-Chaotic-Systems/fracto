@@ -3,6 +3,7 @@ import { mesh_source_identity, stable_json } from "./Identity.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { pack_terrain_mesh } from "./Pack.js";
+import { trace_activity } from "../utils/TelemetryContext.js";
 import { createHash } from "node:crypto";
 import { durable_replace } from "./DurableFile.js";
 import { gzipSync, gunzipSync } from "node:zlib";
@@ -89,7 +90,7 @@ export async function cache_terrain_plan({
       else {
         const source = await read_tile(short_code);
         if (!source) throw new Error("Source tile unavailable");
-        const mesh = build_terrain_tile(source);
+        const mesh = trace_activity("mesh.build", () => build_terrain_tile(source));
         const encoded = encode_terrain_mesh(mesh, {
           short_code,
           namespace,
@@ -104,7 +105,7 @@ export async function cache_terrain_plan({
         decoded = { metadata: mesh, raw_bytes: encoded.raw_bytes };
         await assert_mesh_capacity(cache_root);
         await before_write(short_code);
-        await atomic_write(filename, compressed);
+        await trace_activity("mesh.publish", () => atomic_write(filename, compressed), {bytes: compressed.length});
         validated_sha256 = hash(compressed);
         created++;
       }

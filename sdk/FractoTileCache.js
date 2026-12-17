@@ -1,7 +1,8 @@
 import zlib from "zlib";
 import path from "path";
 import fs from "fs";
-import https from "https";
+import { telemetry_https as https } from "./utils/TelemetryNodeHttp.js";
+import { trace_activity, begin_activity, telemetry_context } from "./utils/TelemetryContext.js";
 import {
    TILE_DATA_DIRECTORY,
    TILE_SOURCE_DIRECTORY,
@@ -85,10 +86,13 @@ const dir_from_short_code = (short_code) => {
 const https_get = async (remote_filepath, localSavePath) => {
    const remoteGzUrl = await remote_tile_url(remote_filepath)
    return new Promise((resolve, reject) => {
+      const cache_span = begin_activity("tile.cache")
       const temporaryPath = `${localSavePath}.tmp-${process.pid}-${Date.now()}`
       const fileStream = fs.createWriteStream(temporaryPath, {flags: 'wx'});
       https.get(remoteGzUrl, {signal: AbortSignal.timeout(120000)}, (response) => {
          if (response.statusCode !== 200) {
+            cache_span.error(Error(), {code: "http_error",status: response.statusCode})
+            cache_span.end("failed")
             response.resume()
             fileStream.destroy()
             fs.rmSync(temporaryPath, {force: true})
@@ -102,18 +106,25 @@ const https_get = async (remote_filepath, localSavePath) => {
                const gzippedData = fs.readFileSync(temporaryPath)
                zlib.gunzipSync(gzippedData)
                fs.renameSync(temporaryPath, localSavePath)
+               cache_span.end("completed", {bytes: gzippedData.length})
                resolve()
             } catch (error) {
+               cache_span.error(error)
+               cache_span.end("failed")
                fs.rmSync(temporaryPath, {force: true})
                reject(error)
             }
          });
          fileStream.on('error', (err) => {
+            cache_span.error(err)
+            cache_span.end("failed")
             console.error('Error writing to file:', err);
             fs.rmSync(temporaryPath, {force: true})
             reject(err)
          });
       }).on('error', (err) => {
+         cache_span.error(err)
+         cache_span.end("failed")
          console.error('Error downloading file:', err);
          fileStream.destroy()
          fs.rmSync(temporaryPath, {force: true})
@@ -139,7 +150,7 @@ const https_load = async remote_filepath => {
    })
 }
 
-const store_tile = async (short_code, coded_dir) => {
+const store_tile = async (short_code, coded_dir) => trace_activity("tile.fetch", async span => {
    try {
       const download_started = Date.now()
       const level = short_code.length
@@ -165,16 +176,19 @@ const store_tile = async (short_code, coded_dir) => {
       console.log(`fetched: ${color_shortcode(short_code)}`);
       return JSON.parse(jsonString);
    } catch (e) {
+      span.error(e)
+      span.end("failed")
       CACHE_STATS.failures++
       console.error(`store_tile error ${color_shortcode(short_code)}`, e.message)
       return false;
    }
-}
+})
 
-const load_tile = async (short_code, coded_dir) => {
+const load_tile = async (short_code, coded_dir) => trace_activity("tile.disk", async span => {
    try {
       const localSavePath = `${coded_dir}${SEPARATOR}${short_code}.gz`
       if (!fs.existsSync(localSavePath)) {
+         span.end("skipped", {reason: "cache_miss"})
          return false
       }
       const gzippedData = fs.readFileSync(localSavePath);
@@ -184,36 +198,47 @@ const load_tile = async (short_code, coded_dir) => {
       console.log(`loaded: ${color_shortcode(short_code)}`);
       return JSON.parse(jsonString);
    } catch (e) {
+      span.error(e)
+      span.end("failed")
       CACHE_STATS.failures++
       console.error(`load_tile error ${color_shortcode(short_code)}`, e.message)
       return false;
    }
-}
+})
 
 export class FractoTileCache {
 
    static error_count = 0;
 
-   static get_tile = async (short_code) => {
+   static get_tile = short_code => trace_activity("tile.lookup", async span => {
+      const result = await FractoTileCache.get_tile_observed(short_code)
+      if (!result) {span.error(Error(), {code: "tile_unavailable"}); span.end("failed")}
+      return result
+   })
+
+   static get_tile_observed = async (short_code) => {
       CACHE_STATS.requests++
       const identity = cache_identity(short_code)
       if (CACHED_TILES[identity]) {
          CACHE_STATS.memory_hits++
          CACHED_TILES[identity].last_access = Date.now()
          CACHED_TILES[identity].access_count++
-         return CACHED_TILES[identity].uncompressed;
+         return trace_activity("tile.memory", () => CACHED_TILES[identity].uncompressed);
       }
       if (TILE_SOURCE_MODE !== 'local' && FractoTileCache.error_count > 100) {
          return null;
       }
       if (IN_FLIGHT_DOWNLOADS.has(identity)) {
          CACHE_STATS.coalesced_requests++
+         const link = begin_activity("tile.lookup.waiter")
+         link.link(IN_FLIGHT_DOWNLOADS.get(identity).telemetryContext)
+         IN_FLIGHT_DOWNLOADS.get(identity).then(result => link.end(result ? "completed" : "failed"), error => {link.error(error); link.end("failed")})
          return IN_FLIGHT_DOWNLOADS.get(identity)
       }
       const load_or_download = (async () => {
          if (TILE_SOURCE_MODE === 'local') {
             try {
-               const tile = read_source_tile(TILE_SOURCE_DIRECTORY, short_code)
+               const tile = trace_activity("tile.source", () => read_source_tile(TILE_SOURCE_DIRECTORY, short_code))
                CACHED_TILES[identity] = {
                   uncompressed: tile,
                   last_access: Date.now(),
@@ -264,6 +289,7 @@ export class FractoTileCache {
          }
       })()
       IN_FLIGHT_DOWNLOADS.set(identity, load_or_download)
+      load_or_download.telemetryContext = telemetry_context()
       try {
          return await load_or_download
       } finally {
@@ -277,6 +303,7 @@ export class FractoTileCache {
       if (!CACHED_TILES[identity]) return false
       delete CACHED_TILES[identity]
       CACHE_STATS.evictions++
+      trace_activity("tile.evict", () => undefined, {itemCount:1,reason:"memory_release"})
       return true
    }
 
@@ -297,6 +324,7 @@ export class FractoTileCache {
             delete CACHED_TILES[short_code]
          }
       })
+      if (delete_count) trace_activity("tile.evict", () => undefined, {itemCount:delete_count,reason:"memory_trim"})
       if (delete_count > 1) {
          console.log(`trim_cache deleted: ${delete_count} from ${short_codes.length}`)
       }

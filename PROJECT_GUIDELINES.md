@@ -273,6 +273,12 @@ in the README for that feature or service.
 
 ## Data, logging, and operations
 
+- Telemetry must preserve application algorithmic complexity and remain within a
+  measured small overhead budget. Instrument bounded metadata only; never await
+  telemetry I/O or recompute/clone application payloads for observation. Batch
+  persistence off the request thread, back off failed storage/transport, and
+  report capture gaps instead of slowing application work. See ADR-0016.
+
 - Treat the cloud tile source and database migration history as authoritative;
   local caches and packaged snapshots are operational conveniences.
 - Keep logs structured enough to identify their source, preserve useful ANSI

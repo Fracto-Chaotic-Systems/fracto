@@ -4,6 +4,8 @@ export const CONFIGURATION_MARKER = "@@FRACTO_CONFIG_RUNTIME ";
 export const MASKED_CONFIGURATION_VALUE = "<hidden>";
 const main = ["main"], tiles = ["fracto-tiles-server"], operators = ["fracto-admin-server", "fracto-tiles-server"];
 export const CONFIGURATION_DEFINITIONS = {
+  FRACTO_TELEMETRY_ENABLED: {type: "boolean", default: "false", description: "Emit local correlated lifecycle telemetry. Restart required."},
+  FRACTO_TELEMETRY_DEPLOYMENT_ID: {type: "string", max_length: 96, pattern: "^[a-zA-Z][a-zA-Z0-9_.:-]{0,95}$", description: "Stable non-personal installation ID for telemetry. Restart required."},
   FRACTO_SERVER_NAME: { type: "string", max_length: 160, owners: main, apply: "live", sensitive: false, description: "Public name reported by this server's health endpoint." },
   FRACTO_CONFIG_PEER_READ: { type: "boolean", default: "false", owners: main, apply: "live", description: "Allow verified mesh members to read redacted configuration outside lab mode. Lab mode permits these reads automatically. Editing remains local." },
   FRACTO_MESH_PRODUCTION: { type: "boolean", default: "false", owners: tiles, description: "Enable the server production engine. Application restart required." },

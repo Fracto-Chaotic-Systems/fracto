@@ -1,3 +1,7 @@
+import { telemetry_fetch as fetch } from "@fracto/sdk/utils/TelemetryFetch.js";
+import { start_service_telemetry } from "@fracto/sdk/utils/TelemetryRuntime.js";
+import { telemetry_middleware } from "@fracto/sdk/utils/TelemetryHttp.js";
+import { create_telemetry_collector } from "./handlers/telemetry.js";
 import { configuration_store, deployment_environment, configuration_boot_id } from "./scripts/load_server_configuration.js";
 import "./scripts/configure_environment.js";
 import { ServerConfiguration } from "./handlers/server_configuration.js";
@@ -72,6 +76,26 @@ let server;
 if (!process.env.FRACTO_INTERNAL_SERVICE_TOKEN) {
   process.env.FRACTO_INTERNAL_SERVICE_TOKEN = randomBytes(32).toString("hex");
 }
+// Telemetry credentials never enter browser configuration or public topology.
+let telemetry_collector = null;
+if (process.env.FRACTO_TELEMETRY_ENABLED === "true") {
+  process.env.FRACTO_TELEMETRY_DIRECTORY ||= path.join(import.meta.dirname, "logs", "telemetry");
+  process.env.FRACTO_TELEMETRY_CONTEXT_TOKEN ||= randomBytes(32).toString("hex");
+  process.env.FRACTO_TELEMETRY_TOKEN = randomBytes(32).toString("hex");
+  if (/^[a-zA-Z][a-zA-Z0-9_.:-]{0,95}$/.test(process.env.FRACTO_TELEMETRY_DEPLOYMENT_ID || "")) {
+    telemetry_collector = create_telemetry_collector({ availability: () => Object.fromEntries(service_states), authorize: async req => {
+      if (process.env.FRACTO_ADMIN_SYNC_LAB_BYPASS === "true" && process.env.FRACTO_AUTH_MODE === "none" && process.env.FRACTO_AUTH_REQUIRED !== "true") return true;
+      try {
+        const response = await fetch(`http://127.0.0.1:${process.env.FRACTO_SERVER_PORT || FRACTO_SERVER_PORT}/auth/session`, { headers: { cookie: req.headers.cookie || "" }, signal: AbortSignal.timeout(5000) });
+        if (!response.ok) return false;
+        const session = await response.json();
+        return session.authenticated && session.auth_state === "authenticated" && (session.user?.enabled === true || Number(session.user?.enabled) === 1) && session.user?.role === "admin";
+      } catch { return false; }
+    } });
+    telemetry_collector.register("fracto-root", process.env.FRACTO_TELEMETRY_TOKEN);
+  } else console.error("Telemetry disabled: stable FRACTO_TELEMETRY_DEPLOYMENT_ID required");
+}
+const root_telemetry = start_service_telemetry("fracto-root");
 const server_configuration = new ServerConfiguration({
   store: configuration_store, deployment: deployment_environment, boot_id: configuration_boot_id,
   administrator: async (req) => {
@@ -131,10 +155,15 @@ const shutdown = (signal) => {
 };
 
 const exit_after_shutdown = (exit_code) => {
-  if (server) {
-    server.close(() => process.exit(exit_code));
-  } else {
+  telemetry_collector?.stop_stream();
+  const finish = async () => {
+    await Promise.race([root_telemetry.close().then(() => telemetry_collector?.close()), new Promise(resolve=>setTimeout(resolve,250))]);
     process.exit(exit_code);
+  };
+  if (server) {
+    server.close(() => {void finish();});
+  } else {
+    void finish();
   }
 };
 
@@ -186,6 +215,11 @@ const start_service = async (service, show_output = false) => {
   );
   const log_stream = fs.createWriteStream(log_path, { flags: "a" });
   const service_env = { ...process.env };
+  if (telemetry_collector) {
+    service_env.FRACTO_TELEMETRY_TOKEN = randomBytes(32).toString("hex");
+    service_env.FRACTO_TELEMETRY_COLLECTOR_URL = `http://127.0.0.1:${process.env.FRACTO_SERVER_PORT || FRACTO_SERVER_PORT}`;
+    telemetry_collector.register(service.name, service_env.FRACTO_TELEMETRY_TOKEN);
+  }
   service_env.FRACTO_CONFIG_RUNTIME_TOKEN = randomBytes(32).toString("hex");
   service_env.FRACTO_CONFIG_SERVICE_ID = service.name;
   server_configuration.register_runtime(service.name, service_env.FRACTO_CONFIG_RUNTIME_TOKEN);
@@ -256,6 +290,7 @@ const start_service = async (service, show_output = false) => {
   });
   const health_state = await wait_for_health(service, child);
   child.once("exit", (code, signal) => {
+    void telemetry_collector?.interrupt(service.name);
     service_states.set(service.name, code === 0 ? "stopped" : "failed");
     if (!shutting_down) {
       const message = `${service.name} stopped unexpectedly (code=${code}, signal=${signal})`;
@@ -345,6 +380,8 @@ const discover_runtime_ports = async (admin_service) => {
 
 const create_main_server = () => {
   const app = express();
+  if (telemetry_collector) app.use(telemetry_collector.router);
+  app.use(telemetry_middleware);
   app.use("/server-config", server_configuration.router());
   app.use("/internal/server-config", server_configuration.internal_router(process.env.FRACTO_INTERNAL_SERVICE_TOKEN));
   app.use(create_service_cors());
@@ -360,11 +397,13 @@ const create_main_server = () => {
   app.get("/readyz", health_response);
   app.get("/status", require_enabled_user_if_configured, handle_tile);
   const port = Number(process.env.FRACTO_SERVER_PORT || FRACTO_SERVER_PORT);
-  return app.listen(port, () => {
+  const listener = app.listen(port, () => {
     const message = `Fracto main server is running on http://localhost:${port}`;
     root_log(message);
     console.log(chalk.green(message));
   });
+  telemetry_collector?.attach(listener);
+  return listener;
 };
 
 for (const signal of ["SIGINT", "SIGTERM"]) {

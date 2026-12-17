@@ -1,5 +1,14 @@
 # Cached terrain tiles
 
+Node terrain cache/worker paths emit opt-in mesh build/publication lifecycle records.
+Worker records return through the owning service spool with the queued causal
+context; no credentials or application identifiers are sent to the worker.
+See root `docs/server-telemetry.md` for contracts and observation limits.
+
+Worker records carry their capture timestamp through the owning service relay;
+time spent waiting for the parent event loop does not shift their observed stage
+timing. Correlation and owner instance sequence assignment remain in the service.
+
 `Plan.js` selects a native tile level for a display region and lists indexed
 short codes, mirrored instances and missing coverage. `Mesh.js` builds a
 normalized 257×257 mesh from a 256×256 numerical source tile. `Cache.js` stores
