@@ -9,7 +9,7 @@ export const CONFIGURATION_DEFINITIONS = {
   FRACTO_MESH_PRODUCTION: { type: "boolean", default: "false", owners: tiles, description: "Enable the server production engine. Application restart required." },
   FRACTO_MESH_LAB_BYPASS: { type: "boolean", default: "false", owners: tiles, apply: "live", description: "Permit anonymous lab workers when the other lab authorization checks also pass." },
   FRACTO_ADMIN_SYNC_LAB_BYPASS: { type: "boolean", default: "false", owners: ["main", ...operators], apply: "live", description: "Enable anonymous lab sync, operator and local configuration access when authentication is disabled." },
-  FRACTO_MESH_BROWSER_LIMIT: { type: "integer", min: 0, max: 8, default: "1", owners: tiles, description: "Concurrent browser-worker slots. Zero reserves work for the server worker." },
+  FRACTO_MESH_BROWSER_LIMIT: { type: "integer", min: 0, max: 8, default: "8", owners: tiles, description: "Maximum browser tiles in flight, not participating clients. Additional browsers queue fairly. Zero reserves work for the server worker." },
   FRACTO_MESH_BROWSER_PREFIX: { type: "string", pattern: "^(?:[0-3]{2,34})?$", default: "", owners: tiles, description: "Optional prefix restriction for browser claims." },
   FRACTO_AUTH_MODE: { type: "enum", choices: ["none", "oidc"], default: "oidc", description: "Authentication mode used at startup." },
   FRACTO_AUTH_REQUIRED: { type: "boolean", default: "false", description: "Require authenticated enabled users." },

@@ -8,7 +8,7 @@ Level assignments use the same authorization as mesh sync. In an isolated lab wi
 
 1. Pause discovery and let running jobs and sync finish on both servers. A paused job still counts as active.
 2. In Admin → Servers on A, select B. Under **Mesh production by tile level**, enter **12** for A and **13** for B. Check the displayed URLs and select **Save both assignments**.
-3. Confirm both lists. Check Mesh Transforms on each server and make sure manager targets include its assigned levels. Resume discovery. For four concurrent browsers per server, set FRACTO_MESH_BROWSER_LIMIT to 4 on each and use four separate tabs. Authenticated installations require a different approved account per worker. Production enablement, authentication and rollout prefix restrictions still apply.
+3. Confirm both lists. Check Mesh Transforms on each server and make sure manager targets include its assigned levels. Resume discovery. Browsers share a fair work queue; adding another browser requires no client-count setting. A positive FRACTO_MESH_BROWSER_LIMIT optionally tunes concurrent in-flight work, and additional clients wait their turn. Authenticated installations require a different approved account per worker. Production enablement, authentication and rollout prefix restrictions still apply.
 
 Before the first assignment, both servers are unrestricted. A saved list accepts comma-separated levels 2 through 34. Blank pauses that server. Unlisted levels stay idle. Coverage, reads, legacy maintenance and mesh sync remain independent. Production checks the assignment on manual submissions, discovery and claims. A level split prevents cross-server duplication but does not balance the number of tiles.
 
@@ -89,7 +89,7 @@ The Chrome integration check used the operator, manager and automation views wit
 
 ## Phase 5 rollout controls
 
-The [isolated canary report](mesh-production-phase5.md) records the release decision. Live activation remains off. Both Compose configurations pass through the production flag, operator allowlist, browser limit and optional prefix. The deployment entry point defaults to one browser lease. FRACTO_MESH_BROWSER_LIMIT accepts integers from 0 to 8. Zero prevents browser assignments. FRACTO_MESH_BROWSER_PREFIX accepts a canonical 2–34 digit base-four prefix. Quote it to preserve leading zeroes. An empty prefix allows all regions. With a prefix, automation can join existing jobs but cannot discover new batches. A manually submitted region can contain other codes. Only local workers can claim those codes.
+The [isolated canary report](mesh-production-phase5.md) records the release decision. Production remains opt-in. Both Compose configurations pass through the production flag, operator allowlist, browser limit and optional prefix. The deployment entry point defaults to eight in-flight browser tiles, within the existing eight-total-lease safety bound. FRACTO_MESH_BROWSER_LIMIT accepts integers from 0 to 8 and controls work capacity, not participating client count. Fair long-poll waits hand free capacity to queued browsers; all clients can share it without per-client configuration. Zero prevents browser assignments. FRACTO_MESH_BROWSER_PREFIX accepts a canonical 2–34 digit base-four prefix. Quote it to preserve leading zeroes. An empty prefix allows all regions. With a prefix, automation can join existing jobs but cannot discover new batches. A manually submitted region can contain other codes. Only local workers can claim those codes.
 
 POST /internal/mesh-production/drain using the private service authorization mechanism to stop browser claims in the current process. It fences late browser submissions, waits for any publication already inside the inventory owner, requeues remaining browser leases and makes local fallback immediately eligible. Job pauses still apply. A restart reloads configuration, so set the deployment limit to zero before restart to retain local-only service. Do not disable the entire scheduler mid-job. Let the inventory settle and verify the manifest first.
 
@@ -99,3 +99,9 @@ and peer configuration; it cannot acquire an offline peer's levels. New ownershi
 unfinished transitions and known conflicts remain gated. Mesh publication is local;
 failed peer delivery retries from the durable outbox, and synchronization can fill
 remote gaps later. A known overlap stays held across restart until reconciled.
+
+Client count and aggregate throughput are different: the server still validates
+and publishes every tile. Fair queuing removes starvation and empty-poll gaps;
+it does not make CPU, memory, network or disk capacity unlimited. Queued browsers
+are visible separately from active browser leases. Update the root/SDK, tiles and
+UI together and refresh generator tabs to use bounded long-poll admission.

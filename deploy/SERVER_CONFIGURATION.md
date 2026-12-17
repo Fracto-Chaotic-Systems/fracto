@@ -156,3 +156,5 @@ Run `npm run test:server-config` for the focused HTTP, UI, validation, persisten
 secret-masking, live-acknowledgment and mount checks. The default test command
 also includes the new configuration tests; `npm run check` enforces dependency
 boundaries, syntax and migration validation before the full suite.
+
+`FRACTO_MESH_BROWSER_LIMIT` is an in-flight work bound (default8), not a configured client count. Additional clients share a fair waiting queue. Existing explicit values and zero/server-only behavior are preserved; changing this capacity still requires an application restart.

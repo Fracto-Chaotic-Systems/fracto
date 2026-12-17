@@ -56,6 +56,9 @@ in the README for that feature or service.
 - Prefer incremental, reversible changes over broad rewrites.
 - Keep service boundaries clear and avoid introducing side effects into shared
   rendering or data paths without an explicit reason.
+- Browser generators share a fair work queue. Resource bounds control tiles in
+  flight, rather than the number of clients allowed to participate; adding a
+  client should not require changing a per-server client-count setting.
 - An unavailable mesh peer delays distribution and new ownership coordination,
   not production on already committed local levels. Restarts can recover unchanged
   durable ownership offline. Never take over an offline peer's assigned levels;
