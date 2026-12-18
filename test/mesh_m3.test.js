@@ -1,0 +1,349 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import os from "node:os";
+import { tile_bounds } from "@fracto/sdk/FractoTileGeometry.js";
+import { plan_mesh_transform } from "@fracto/sdk/terrain/TransformPlan.js";
+import {
+  labs,
+  web,
+  owner,
+  roots,
+  configure_mesh_launch,
+  verifyRoster,
+} from "../scripts/mesh_m3_launch.js";
+import {
+  parse,
+  checkInstall,
+  initArgs,
+  backupEvidence,
+  launchGate,
+  pair,
+  submitRoots,
+} from "../scripts/mesh_m3.mjs";
+import { sourceCheck } from "../scripts/mesh_m3_sources.mjs";
+
+const release = "a".repeat(64),
+  windows = "c".repeat(64);
+const stamp = {
+  first: 3,
+  last: 8,
+  source: "remote-default",
+  release,
+  layout: "shortcode",
+  namespace: "b".repeat(32),
+  coverage: release,
+  counts: { 3: 2, 4: 5, 5: 5, 6: 5, 7: 5, 8: 5 },
+  missing_roots: roots.slice(2),
+};
+const ids = [
+  "10000000-0000-4000-8000-000000000000",
+  "20000000-0000-4000-8000-000000000000",
+];
+const evidence = labs.map((host, n) => ({
+  host,
+  windows,
+  roots: roots.slice(0, 2),
+  audit: release,
+  receipt: { ...stamp, server: ids[n], paused: true },
+}));
+const roster = pair([...evidence].reverse(), release);
+const peer = web(labs[1]);
+const env = {
+  FRACTO_UI_ORIGIN: web(owner),
+  FRACTO_MESH_PRODUCTION: "true",
+  FRACTO_MESH_LAB_BYPASS: "true",
+  FRACTO_ADMIN_SYNC_LAB_BYPASS: "true",
+  FRACTO_AUTH_MODE: "none",
+  FRACTO_AUTH_REQUIRED: "false",
+  FRACTO_DATABASE_SYNC_PEERS: JSON.stringify({
+    [peer]: { token: "x".repeat(32), endpoint: peer + "/api/admin" },
+  }),
+};
+test("M3 commands require an explicit phase and matching opt-in", () => {
+  for (const args of [
+    [],
+    ["freeze", "tmp"],
+    ["arm", "a", "b"],
+    ["begin"],
+    ["assign", "--level-4"],
+    ["check", "--level-3"],
+    ["constructor"],
+  ])
+    assert.throws(() => parse(args));
+  assert.equal(parse(["check"]).action, "check");
+  assert.equal(parse(["begin", "--level-3"]).action, "begin");
+  assert.equal(
+    parse(["initialize", "d", "b", "--create-empty"]).action,
+    "initialize",
+  );
+});
+test("normal launch is unchanged, incomplete directives fail closed and only the tiles process receives v2 arguments", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "m3-launch-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const e = { ...env },
+    args = ["index.js"];
+  configure_mesh_launch(
+    "fracto-tiles-server",
+    e,
+    args,
+    path.join(dir, "missing"),
+  );
+  assert.deepEqual(e, env);
+  assert.deepEqual(args, ["index.js"]);
+  assert.throws(() =>
+    configure_mesh_launch("fracto-tiles-server", e, args, dir),
+  );
+  fs.writeFileSync(
+    path.join(dir, "launch.json"),
+    JSON.stringify({ mode: "fresh-level-3", release, host: owner, windows }),
+  );
+  fs.writeFileSync(path.join(dir, "roster.json"), JSON.stringify(roster));
+  configure_mesh_launch("fracto-admin-server", e, args, dir);
+  assert.equal(e.FRACTO_MESH_LEVEL_PEERS, JSON.stringify([peer]));
+  assert.equal(e.FRACTO_MESH_REPLICATION_PEERS, "[]");
+  assert.equal(e.FRACTO_DATABASE_SYNC_PEERS, env.FRACTO_DATABASE_SYNC_PEERS);
+  assert.deepEqual(args, ["index.js"]);
+  configure_mesh_launch("fracto-tiles-server", e, args, dir);
+  assert.deepEqual(args, [
+    "index.js",
+    "--mesh-v2=" + release + ":3:8",
+    "--mesh-roster=" + path.join(dir, "roster.json"),
+  ]);
+  assert.throws(() =>
+    configure_mesh_launch(
+      "fracto-tiles-server",
+      { ...env, FRACTO_DATABASE_SYNC_PEERS: "{}" },
+      [],
+      dir,
+    ),
+  );
+});
+test("peer evidence requires distinct local identities and the same bounded index, numerical inputs and release", () => {
+  assert.deepEqual(verifyRoster(roster, release), stamp);
+  for (const bad of [
+    { host: owner },
+    { windows: "d".repeat(64) },
+    { roots: [] },
+    { receipt: roster[0] },
+    ...[
+      { coverage: windows },
+      { paused: false },
+      { first: 2 },
+      { namespace: "d".repeat(32) },
+    ].map((change) => ({ receipt: { ...roster[1], ...change } })),
+  ])
+    assert.throws(() =>
+      pair([evidence[0], { ...evidence[1], ...bad }], release),
+    );
+});
+test("offline initialization pins the installed image and mounts only the two needed volumes", () => {
+  const info = {
+    host: owner,
+    image: "test",
+    id: "id",
+    minimum: 10,
+    volumes: { tiles: "data", index: "index", configuration: "secrets" },
+  };
+  const c = {
+    Id: "id",
+    Image: "test",
+    Config: { Env: Object.entries(env).map(([k, v]) => k + "=" + v) },
+    Mounts: [{ Destination: "/app/config", Type: "bind", RW: false }],
+  };
+  checkInstall(info, c);
+  assert.throws(() => checkInstall({ ...info, host: "10.0.0.194" }, c));
+  assert.throws(() => checkInstall(info, { ...c, Image: "other" }));
+  const args = initArgs(info, release, "generation");
+  assert.ok(args.includes("--network=none") && args.includes("--pull=never"));
+  assert.ok(args.includes("FRACTO_MESH_GROUP_ID=flight-" + release));
+  assert.match(
+    args.find((v) => v.includes("src=index")),
+    /readonly/,
+  );
+  assert.ok(!args.some((v) => v.includes("secrets")));
+  assert.equal(args.at(-1), "--init-mesh-v2=" + release + ":3:8");
+  const state = {
+    epoch: "e",
+    revision: 1,
+    generation: "g",
+    server: "server",
+    index_sha256: release,
+    targets: { paused: true },
+  };
+  const r = { info, state, audit_sha256: release },
+    b = { info, survey: release, mode: "metadata", sha256: windows };
+  const rehearsal = {
+    mode: b.mode,
+    restored: { ...state, integrity: ["ok"] },
+    sha256: windows,
+    volume: "fracto-mesh-rehearsal-" + ids[0],
+  };
+  backupEvidence(r, b, rehearsal);
+  assert.throws(() => backupEvidence(r, b, { ...rehearsal, sha256: release }));
+  assert.throws(() =>
+    backupEvidence(r, b, {
+      ...rehearsal,
+      restored: { ...rehearsal.restored, revision: 2 },
+    }),
+  );
+});
+test("read-only check never requests sources and the warm probe detects numerical drift", async () => {
+  let reads = 0,
+    sample = 1;
+  const get = async (route) => {
+    if (route.startsWith("tile_availability"))
+      return {
+        source_id: "id",
+        availability: Object.fromEntries(roots.map((c, i) => [c, i < 2])),
+      };
+    reads++;
+    return {
+      short_code: route.split("=").at(-1),
+      source_id: "id",
+      tile_data: Array.from({ length: 256 }, () =>
+        Array(256).fill([1, sample]),
+      ),
+    };
+  };
+  assert.deepEqual((await sourceCheck(get, false)).codes, ["000", "001"]);
+  assert.equal(reads, 0);
+  await assert.rejects(
+    sourceCheck(async (r) => ({ ...(await get(r)), source_id: null }), false),
+  );
+  const a = await sourceCheck(get, true);
+  assert.equal(reads, 2);
+  sample++;
+  assert.notEqual((await sourceCheck(get, true)).windows, a.windows);
+  await assert.rejects(
+    sourceCheck(async (r) => ({ ...(await get(r)), tile_data: null }), true),
+  );
+});
+const queue = {
+  paused: true,
+  revision: 4,
+  targets: [{ id: "flight", first: 3, last: 3, region: null }],
+};
+const p = {
+  enabled: true,
+  assigned_levels: [3],
+  workers: { active: 0, waiting: 0 },
+  fresh: stamp,
+  queue,
+};
+const member = {
+  group_id: "flight-" + release,
+  members: ids,
+  membership_revision: "rev",
+  id: ids[0],
+  levels: [3],
+  effective_levels: [3],
+};
+const state = {
+  p,
+  i: { namespace: stamp.namespace, total: 0, ready: 0, levels: [] },
+  policy: {
+    local: member,
+    members: [
+      {
+        ...member,
+        id: ids[1],
+        levels: [],
+        effective_levels: [],
+        reachable: true,
+      },
+    ],
+  },
+};
+test("single owner and matching frozen scope required before submission", () => {
+  assert.deepEqual(launchGate(owner, roster, release, state, true), stamp);
+  for (const other of [
+    { ...state, policy: { ...state.policy, issue: "offline" } },
+    {
+      ...state,
+      policy: { ...state.policy, local: { ...member, effective_levels: [] } },
+    },
+    {
+      ...state,
+      policy: {
+        ...state.policy,
+        members: [{ ...state.policy.members[0], busy: true }],
+      },
+    },
+    { ...state, i: { ...state.i, stale: 1 } },
+    ...[
+      { job: {} },
+      { assignment_pending: true },
+      { assigned_levels: [4] },
+      { queue: { ...queue, paused: false } },
+      { queue: { ...queue, targets: [] } },
+    ].map((x) => ({ ...state, p: { ...p, ...x } })),
+  ])
+    assert.throws(() => launchGate(owner, roster, release, other, true));
+  assert.throws(() => launchGate(labs[1], roster, release, state, true));
+});
+test("M3 selection covers the indexed northern roots and skips completed meshes on retry", async () => {
+  const indexed = roots.filter((c) => !/^(00|11|13)/.test(c));
+  assert.equal(indexed.length, 20);
+  const columns = indexed.map((short_code) => {
+    const { left, bottom } = tile_bounds(short_code);
+    return { left, tiles: [{ short_code, bottom }] };
+  });
+  for (const done of [0, 5]) {
+    const pending = indexed.slice(done);
+    await submitRoots(p, pending.length, async (route, body) => {
+      if (route === "mesh-work/targets")
+        return {
+          ...queue,
+          revision: body.revision + 1,
+          paused: body.action === "pause",
+        };
+      const plan = plan_mesh_transform(
+        body,
+        { columns },
+        {
+          has_ready: (code) => indexed.slice(0, done).includes(code),
+        },
+      );
+      assert.deepEqual(plan.tiles.map((t) => t.short_code).sort(), pending);
+      return {
+        job: {
+          id: "job",
+          namespace: stamp.namespace,
+          total: plan.tiles.length,
+          level: plan.level,
+        },
+      };
+    });
+  }
+});
+test("one whole-level job and a revision-checked pause even on submission error", async () => {
+  for (const fail of [false, true]) {
+    const calls = [];
+    const result = submitRoots(p, 2, async (url, body) => {
+      calls.push(body);
+      if (url === "mesh-work/targets")
+        return {
+          ...queue,
+          revision: body.revision + 1,
+          paused: body.action === "pause",
+        };
+      if (fail) throw Error("failed");
+      return {
+        job: { id: "job", namespace: stamp.namespace, total: 2, level: 3 },
+      };
+    });
+    if (fail) await assert.rejects(result, /failed/);
+    else assert.equal(await result, "job");
+    assert.deepEqual(calls, [
+      { revision: 4, action: "resume" },
+      {
+        level: 3,
+        count: 2,
+        region: { scope: 4, aspect_ratio: 1, focal_point: { x: 0, y: 0 } },
+      },
+      { revision: 5, action: "pause" },
+    ]);
+  }
+});

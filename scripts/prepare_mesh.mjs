@@ -59,6 +59,8 @@ function installation(offline) {
    return {host, id, image: c.Image, volumes, minimum: Number(env.FRACTO_TILE_MIN_FREE_BYTES || gib)}
 }
 
+export {installation, offline, loadSurvey, hashFile, live, survey}
+
 async function live(host) {
    const get = async (port, route) => {
       const response = await fetch('http://127.0.0.1:' + ((host === dev ? 3100 : 3000) + port) + '/' + route,

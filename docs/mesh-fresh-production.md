@@ -1,8 +1,8 @@
 # Fresh mesh production and monitoring
 
-**Staged only.** Normal startup still selects v1. The survey tool, a Git pull
-and a restart with the normal service arguments cannot select v2. No production
-launcher or Compose profile has been changed. The following describes the tiles
+**Staged only.** Normal startup still selects v1. Only the explicit
+[M3 launch directive](mesh-m3-lab.md) supplies the opt-in arguments through
+the lab supervisor. A survey or Git pull cannot arm it. The following describes the tiles
 service interface for an isolated rehearsal or a later approved M3 launch.
 Running it against the live volumes is outside M1 and M2.
 
@@ -58,7 +58,9 @@ Running it against the live volumes is outside M1 and M2.
    exposes membership controls but disables mesh sharing and the separate
    bailiwick queue. Controlled replication needs a later explicit enablement.
    Discovery requires automation claims. Starting the process alone creates no
-   jobs. Use Mesh Transforms to resume discovery and start an automation worker.
+   jobs. For M3 use the [single level-3 job](mesh-m3-lab.md#generate-only-level-3)
+   and leave browser automation closed. For later automated operation, use Mesh
+   Transforms to resume discovery and start an automation worker.
 
 ## Accept one level
 

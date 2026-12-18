@@ -4,6 +4,8 @@ For the current v1 lab, start with the [read-only migration survey](mesh-migrati
 Keep live profile selection unchanged during preparation.
 See [fresh production and monitoring](mesh-fresh-production.md) for the
 opt-in M1 launch protocol, per-level acceptance and M2 performance panel.
+The [M3 lab runbook](mesh-m3-lab.md) covers the two-host release check,
+later activation, a single level-3 job, acceptance and rollback.
 
 ## Cross-host qualification before cutover
 

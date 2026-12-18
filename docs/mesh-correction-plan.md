@@ -366,6 +366,8 @@ stale files. Those checks remain part of the operation plan.
 
 For the lab, follow the [migration preparation runbook](mesh-migration-preparation.md).
 Prefer a bounded fresh build from numerical tiles in an isolated v2 store.
+For the two lab servers, follow the [M3 level-3 runbook](mesh-m3-lab.md).
+Its read-only check is separate from freezing v1, arming v2 and submitting work.
 Existing generated meshes are replaceable. Keep the v1 store untouched for
 rollback while preparing and avoid duplicating its gzip files by default.
 The C6 in-place procedure below applies if existing files are carried forward.

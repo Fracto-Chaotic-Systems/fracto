@@ -2,6 +2,7 @@ import "./configure_environment.js";
 import fs from "node:fs";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
+import { configure_mesh_launch } from "./mesh_m3_launch.js";
 
 import {
   ALL_SERVICES,
@@ -67,6 +68,7 @@ const args = static_ui
 const managed_configuration = !!process.env.FRACTO_CONFIG_RUNTIME_TOKEN &&
   process.env.FRACTO_CONFIG_SERVICE_ID === service.name;
 const child_environment = { ...process.env };
+configure_mesh_launch(service.name, child_environment, args);
 if (!managed_configuration) {
   delete child_environment.FRACTO_CONFIG_RUNTIME_TOKEN;
   delete child_environment.FRACTO_CONFIG_SERVICE_ID;

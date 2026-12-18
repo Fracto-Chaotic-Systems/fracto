@@ -69,10 +69,9 @@ test("service launcher preserves the original failure and reports the child exit
   const service = path.join(root, "servers", "fixture-data-server");
   fs.mkdirSync(scripts);
   fs.mkdirSync(path.join(service, "node_modules"), { recursive: true });
-  fs.copyFileSync(
-    new URL("../scripts/launch_service.js", import.meta.url),
-    path.join(scripts, "launch_service.js"),
-  );
+  for (const file of ["launch_service.js", "mesh_m3_launch.js"]) {
+    fs.copyFileSync(new URL("../scripts/" + file, import.meta.url), path.join(scripts, file));
+  }
   fs.writeFileSync(path.join(scripts, "configure_environment.js"), "");
   fs.writeFileSync(
     path.join(root, "constants.js"),
