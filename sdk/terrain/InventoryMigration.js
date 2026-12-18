@@ -18,7 +18,10 @@ async function* values(file, field, array = false) {
   });
   const stream = chain([selected, array ? streamArray() : streamValues()]);
   for await (const item of stream) yield item.value;
-  if (!present && !["inventory.epoch", "validations"].includes(field))
+  if (
+    !present &&
+    !["inventory.epoch", "validations", "intents", "sources"].includes(field)
+  )
     throw Error(`Missing legacy field: ${field}`);
 }
 async function scalar(file, field) {
@@ -56,7 +59,13 @@ export async function migrate_inventory(journal, snapshot, log) {
     if (epoch) journal.meta.set("epoch", epoch);
     journal.meta.set("revision", revision);
     journal.meta.set("sequence", sequence);
-    for (const field of ["pending", "signatures", "validations"]) {
+    for (const field of [
+      "pending",
+      "signatures",
+      "validations",
+      "intents",
+      "sources",
+    ]) {
       for await (const item of values(snapshot, field, true)) {
         if (field === "pending") {
           journal.inventory.has(item);
@@ -64,8 +73,18 @@ export async function migrate_inventory(journal, snapshot, log) {
         } else {
           if (!Array.isArray(item) || item.length !== 2)
             throw Error("Invalid legacy inventory entry");
+          if (field === "sources") {
+            if (
+              !/^[a-f0-9]{32}\/[01][0-3]{1,33}$/.test(item[0]) ||
+              !(item[1] === null || /^[a-f0-9]{64}$/.test(item[1]))
+            )
+              throw Error("Invalid source digest");
+            journal.sources.set(...item);
+            continue;
+          }
           journal.inventory.has(item[0]);
-          if (field === "signatures") {
+          if (field === "intents") journal.intents.set(...item);
+          else if (field === "signatures") {
             if (typeof item[1] !== "string")
               throw Error("Invalid file signature");
             journal.signatures.set(...item);

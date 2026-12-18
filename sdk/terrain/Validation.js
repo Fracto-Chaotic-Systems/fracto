@@ -1,3 +1,8 @@
+import { inventory_profile } from "./Profile.js";
+import { gunzipSync } from "node:zlib";
+import { decode_terrain_bytes_v2, validate_mesh_source_v2 } from "./MeshV2.js";
+import { same_window, current_window } from "./Dependencies.js";
+import { create_window_reader } from "./Window.js";
 import { createHash } from "node:crypto";
 import {
   decode_terrain_mesh,
@@ -11,6 +16,8 @@ import FractoUtil from "../FractoUtil.js";
 const fail = (code) => Object.assign(new Error(code), { code, status: 409 });
 /** Structural and portable identity checks; no numerical tile read or rebuild. */
 export function validate_mesh_envelope(bytes, code, identity) {
+  if (inventory_profile(identity).version !== 1)
+    throw fail("mesh_profile_mismatch");
   let metadata;
   try {
     metadata = decode_terrain_mesh(bytes, false).metadata;
@@ -54,6 +61,8 @@ export function validate_mesh_source(
   identity,
   { allow_legacy = false } = {},
 ) {
+  if (inventory_profile(identity).version !== 1)
+    throw fail("mesh_profile_mismatch");
   const generation = identity?.source_generation;
   if (typeof code !== "string" || !/^[0-3]{2,34}$/.test(code))
     throw fail("invalid_mesh_file");
@@ -128,4 +137,51 @@ export function validate_mesh_source(
         }).compressed
       : bytes,
   };
+}
+
+// The caller verifies the transport SHA-256 and authenticates peer receipts.
+// Even trusted transfers must agree with the actual header and active coverage.
+export async function validate_window_mesh(
+  bytes,
+  code,
+  store,
+  { record, trusted = false, read_tile } = {},
+) {
+  const index = store.window_index;
+  let raw, metadata;
+  try {
+    raw = gunzipSync(bytes, { maxOutputLength: 16 * 1024 * 1024 });
+    ({ metadata } = await decode_terrain_bytes_v2(raw));
+  } catch {
+    throw fail("invalid_mesh_file");
+  }
+  if (
+    metadata.short_code !== code ||
+    metadata.namespace !== store.inventory.namespace ||
+    metadata.source_generation !== store.source_identity.source_generation ||
+    (record && !same_window(record, metadata))
+  )
+    throw fail("mesh_source_mismatch");
+  if (!current_window(index, code, metadata))
+    throw fail("mesh_window_mismatch");
+  if (!trusted) {
+    let window;
+    try {
+      const reader = create_window_reader({
+        source_generation: metadata.source_generation,
+        has: (c) => index.has(c),
+        read_tile,
+      });
+      window = await reader(code);
+    } catch {
+      throw fail("mesh_source_unavailable");
+    }
+    try {
+      await validate_mesh_source_v2(raw, window);
+    } catch {
+      throw fail("mesh_content_mismatch");
+    }
+  }
+  store.assert_window(code, metadata);
+  return { bytes, metadata, recovered: false };
 }

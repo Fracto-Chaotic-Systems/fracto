@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 
-export async function durable_replace(file, data) {
+export async function durable_replace(file, data, beforeRename) {
   const temporary = `${file}.${randomUUID()}.tmp`;
   let handle;
   try {
@@ -11,6 +11,7 @@ export async function durable_replace(file, data) {
     await handle.sync();
     await handle.close();
     handle = null;
+    if (beforeRename) await beforeRename();
     await fs.rename(temporary, file);
     let directory;
     try {

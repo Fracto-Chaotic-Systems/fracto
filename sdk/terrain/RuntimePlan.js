@@ -1,3 +1,4 @@
+import { TERRAIN_MESH_PROFILE } from "./Profile.js";
 import { terrain_level } from "./Plan.js";
 import { terrain_refinements } from "./Lod.js";
 
@@ -130,6 +131,6 @@ export function plan_runtime_terrain(inventory, query, count_tiles) {
     inventory_epoch: summary.inventory_epoch,
     inventory_revision: summary.revision,
     mesh_limit: MAX_RUNTIME_MESHES,
-    boundary_policy: "clamp-local-v1",
+    boundary_policy: (inventory.profile ?? TERRAIN_MESH_PROFILE).boundary_policy,
   };
 }

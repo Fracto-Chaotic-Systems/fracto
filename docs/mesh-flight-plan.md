@@ -1,9 +1,14 @@
 # Mesh terrain flight plan
 
-Status: decisions taken 2026-12-17 (thread `mesh-flight`, ADR-0020 and ADR-0021);
-implementation not started. Nothing here is built yet
-except the empty **feature tests** page (Games sidebar "test", between worlds
-and play). The game play page stays unchanged until this mode is ready.
+The feature-test harness renders a reference grid by default and accepts
+[staged v2 terrain selections](../sdk/terrain/README.md#staged-readers).
+The [acceptance audit](mesh-production-operations.md#staged-v2-acceptance)
+checks stored v2 edges and corners before rendering. Flight readers continue
+to reject incompatible meshes and use stored equal-level samples directly.
+Retiring recovery on a store does not enable gameplay streaming or change the
+production v1 profile.
+Automatic selection, streaming and collision response remain pending.
+The game play page stays unchanged until this mode is ready.
 
 ## Goal
 
@@ -183,8 +188,9 @@ Terrain elevation under the craft is `e(x, z) · h`, at most `k · h`.
   at every altitude. A collision is therefore a matter of horizontal position.
 
 Detection: every simulation step, sample the elevation under the craft and
-along the step's path from the finest loaded tile heights on the CPU (bilinear,
-no GPU readback), with a margin of a few percent of altitude.
+along the step's path from the finest drawn triangles on the CPU, with a
+margin of a few percent of altitude. Match the active stride, diagonal and
+validity mask. A point with no covering triangle has no contact.
 
 Recovery, most direct: stop at the contact point and move the craft out along
 the surface normal by the smallest distance that restores the margin. In
@@ -225,8 +231,10 @@ the plane closed (the flight tile cache already provides those).
   8,192 triangles per tile, under one million for 100 tiles, with per-pixel
   detail still coming from the 256×256 texture. Full resolution would be
   13 million.
-- Tiles with holes keep their own index buffer from the file.
-- Mirrored (southern) placements reuse the northern buffers with a flipped Z.
+- Tiles with holes derive indices from the stored validity mask at the same
+  stride, omitting triangles whose footprints include missing vertices.
+- Mirrored (southern) placements reuse northern heights and colors with
+  flipped Z and reversed winding.
 
 ### Recalculating the set
 

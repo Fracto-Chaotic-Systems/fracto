@@ -14,8 +14,13 @@ parentPort.on("message", (message) => {
   const request = waiting.get(response.id);
   if (!request) return;
   waiting.delete(response.id);
-  if (response.error) request.reject(new Error("Mesh inventory update failed"));
-  else request.resolve();
+  if (response.error)
+    request.reject(
+      Object.assign(new Error("Mesh inventory update failed"), {
+        code: response.code,
+      }),
+    );
+  else request.resolve(response.value);
 });
 const inventory_request = (action, short_code, evidence = {}) =>
   new Promise((resolve, reject) => {
@@ -53,14 +58,26 @@ try {
     () =>
       cache_terrain_plan({
         ...workerData,
-        read_tile: (short_code) => FractoTileCache.get_tile(short_code),
+        read_tile: async (short_code) => {
+          try {
+            return await FractoTileCache.get_tile(short_code);
+          } finally {
+            if (workerData.windowed) FractoTileCache.release_tile(short_code);
+          }
+        },
         on_progress: (progress) => parentPort.postMessage({ progress }),
-        ...(workerData.maintain_inventory
-          ? { before_write: (code) => inventory_request("begin", code) }
-          : {}),
+        ...(workerData.windowed
+          ? {
+              window_context: (code) => inventory_request("window", code),
+              commit_window: (code, evidence) =>
+                inventory_request("commit", code, evidence),
+            }
+          : workerData.maintain_inventory
+            ? { before_write: (code) => inventory_request("begin", code) }
+            : {}),
         after_tile: async (code, evidence) => {
-          FractoTileCache.release_tile(code);
-          if (workerData.maintain_inventory)
+          if (!workerData.windowed) FractoTileCache.release_tile(code);
+          if (workerData.maintain_inventory && !workerData.windowed)
             await inventory_request("observe", code, evidence);
         },
       }),

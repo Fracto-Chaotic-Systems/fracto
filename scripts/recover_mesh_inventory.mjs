@@ -21,6 +21,11 @@ const {
   namespace,
   meta: { epoch, revision },
 } = summary;
+if (
+  (summary.meta.schema ?? 1) !== 1 ||
+  (summary.identity?.terrain_profile?.version ?? 1) !== 1
+)
+  throw Error("Legacy recovery requires a v1 audit");
 if (records.length !== summary.total || !namespace || !epoch)
   throw Error("Incomplete inventory snapshot");
 const candidates = records

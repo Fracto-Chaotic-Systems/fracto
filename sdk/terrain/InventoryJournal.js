@@ -1,9 +1,13 @@
+import { same_window, window_fields } from "./Dependencies.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { durable_replace } from "./DurableFile.js";
 import { MeshInventory } from "./Inventory.js";
 
 export const MESH_VALIDATION_VERSION = 1;
+export const WINDOW_VALIDATION_VERSION = 2;
+export const validation_version = (record) =>
+  record?.window_sha256 ? WINDOW_VALIDATION_VERSION : MESH_VALIDATION_VERSION;
 
 /** One service-owned writer. A failed append poisons further writes until reopen. */
 export class InventoryJournal {
@@ -14,16 +18,34 @@ export class InventoryJournal {
     this.journal_file = path.join(root, "inventory.journal.ndjson");
     this.inventory = new MeshInventory(source_identity);
     this.pending = new Set();
+    this.intents = new Map();
+    this.sources = new Map();
     this.signatures = new Map();
     this.validations = new Map();
     this.sequence = 0;
   }
 
   apply(event) {
-    if (event.type === "begin") {
+    if (event.type === "sources") {
+      for (const [key, sha] of event.entries) this.sources.set(key, sha);
+    } else if (event.type === "coverage") {
+      for (const [code, dependency_current] of event.changes) {
+        const row = this.inventory.get(code);
+        this.inventory.upsert({ ...row, status: "ready", dependency_current });
+        this.validations.delete(code);
+      }
+    } else if (event.type === "begin") {
       // Validate through the same shortcode path contract without mutating presence.
       this.inventory.has(event.short_code);
       this.pending.add(event.short_code);
+      if (event.window_sha256)
+        this.intents.set(event.short_code, {
+          ...window_fields(event),
+          ...(event.target_sha256 && { target_sha256: event.target_sha256 }),
+          ...(event.previous_sha256 && {
+            previous_sha256: event.previous_sha256,
+          }),
+        });
       this.validations.delete(event.short_code);
       const current = this.inventory.get(event.short_code);
       if (current) this.inventory.upsert({ ...current, status: "invalid" });
@@ -33,7 +55,10 @@ export class InventoryJournal {
       if (event.signature)
         this.signatures.set(event.short_code, event.signature);
       else this.signatures.delete(event.short_code);
-      if (event.complete) this.pending.delete(event.short_code);
+      if (event.complete) {
+        this.pending.delete(event.short_code);
+        this.intents.delete(event.short_code);
+      }
       const receipt = this.validations.get(event.short_code);
       if (receipt && !this.matches_validation(event.short_code, receipt))
         this.validations.delete(event.short_code);
@@ -41,6 +66,7 @@ export class InventoryJournal {
       this.inventory.has(event.short_code);
       const receipt = {
         version: event.version,
+        ...window_fields(event),
         namespace: event.namespace,
         sha256: event.sha256,
       };
@@ -53,7 +79,8 @@ export class InventoryJournal {
   matches_validation(code, receipt) {
     const record = this.inventory.get(code);
     return (
-      receipt?.version === MESH_VALIDATION_VERSION &&
+      receipt?.version === validation_version(record) &&
+      same_window(receipt, record) &&
       record?.status === "ready" &&
       !this.pending.has(code) &&
       receipt.namespace === this.inventory.namespace &&
@@ -87,6 +114,8 @@ export class InventoryJournal {
       );
       this.sequence = snapshot.sequence;
       this.pending = new Set(snapshot.pending);
+      this.intents = new Map(snapshot.intents || []);
+      this.sources = new Map(snapshot.sources || []);
       for (const code of this.pending) this.inventory.has(code);
       this.signatures = new Map(snapshot.signatures);
       this.validations = new Map(snapshot.validations || []);
@@ -115,6 +144,7 @@ export class InventoryJournal {
       // Preserve any validated prefix as a baseline for monotonic revisions;
       // a forced disk reconciliation replaces every observation before serving.
       this.pending.clear();
+      this.intents.clear();
       this.signatures.clear();
       this.validations.clear();
       return false;
@@ -167,6 +197,8 @@ export class InventoryJournal {
         sequence: this.sequence,
         inventory: this.inventory.snapshot(),
         pending: [...this.pending],
+        intents: [...this.intents],
+        ...(this.sources.size && { sources: [...this.sources] }),
         signatures: [...this.signatures],
         validations: [...this.validations],
       }) + "\n",

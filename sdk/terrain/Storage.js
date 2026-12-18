@@ -1,3 +1,6 @@
+import { same_window } from "./Dependencies.js";
+import { decode_terrain_gzip_v2 } from "./MeshV2.js";
+import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { decode_terrain_mesh, terrain_namespace } from "./Cache.js";
@@ -11,13 +14,23 @@ export async function read_mesh_file(
     layout = MESH_LAYOUT,
     source_identity,
     include_attributes = true,
+    inventory,
   } = {},
 ) {
   const relative = mesh_relative_path(short_code, layout);
   const compressed = await fs.readFile(path.join(root, relative));
-  const decoded = decode_terrain_mesh(compressed, include_attributes);
+  const staged = inventory?.windowed;
+  const decoded = staged
+    ? await decode_terrain_gzip_v2(compressed)
+    : decode_terrain_mesh(compressed, include_attributes);
+  const record = staged ? inventory.get(short_code) : null;
   if (
     decoded.metadata.short_code !== short_code ||
+    (staged &&
+      (record?.status !== "ready" ||
+        !same_window(record, decoded.metadata) ||
+        record.sha256 !==
+          createHash("sha256").update(compressed).digest("hex"))) ||
     (source_identity &&
       decoded.metadata.namespace !== terrain_namespace(source_identity))
   ) {

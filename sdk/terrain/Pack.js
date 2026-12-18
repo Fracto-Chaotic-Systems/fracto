@@ -11,11 +11,15 @@ const TYPES = {
 };
 const align = (length) => Math.ceil(length / 8) * 8;
 export function pack_terrain_mesh(mesh, metadata) {
+  return pack_mesh_attributes(mesh, metadata, TERRAIN_MESH_PROFILE, TYPES);
+}
+
+export function pack_mesh_attributes(mesh, metadata, profile, types) {
   if (new Uint8Array(new Uint16Array([1]).buffer)[0] !== 1)
     throw new Error("Terrain binary encoding requires a little-endian host");
   let byte_length = 0;
   const attributes = {};
-  for (const [name, Type] of Object.entries(TYPES)) {
+  for (const [name, Type] of Object.entries(types)) {
     const array = mesh[name];
     if (!(array instanceof Type))
       throw new Error(`Invalid mesh attribute: ${name}`);
@@ -30,7 +34,7 @@ export function pack_terrain_mesh(mesh, metadata) {
     stable_json({
       ...metadata,
       magic: MAGIC,
-      profile: TERRAIN_MESH_PROFILE,
+      profile,
       vertex_count: mesh.vertex_count,
       triangle_count: mesh.triangle_count,
       maximum_height: mesh.maximum_height,
@@ -44,7 +48,7 @@ export function pack_terrain_mesh(mesh, metadata) {
   raw.set(encoder.encode(MAGIC));
   new DataView(raw.buffer).setUint32(8, header.length, true);
   raw.set(header, 16);
-  for (const name of Object.keys(TYPES)) {
+  for (const name of Object.keys(types)) {
     const array = mesh[name];
     raw.set(
       new Uint8Array(array.buffer, array.byteOffset, array.byteLength),

@@ -1,3 +1,12 @@
+import { create_window_reader } from "./Window.js";
+import { build_terrain_geometry_v2 } from "./GeometryV2.js";
+import {
+  pack_geometry_v2,
+  decode_terrain_bytes_v2,
+  validate_mesh_source_v2,
+} from "./MeshV2.js";
+import { window_fields, same_window } from "./Dependencies.js";
+import { inventory_profile } from "./Profile.js";
 import { decode_terrain_bytes } from "./Decode.js";
 import { mesh_source_identity, stable_json } from "./Identity.js";
 import fs from "node:fs/promises";
@@ -7,7 +16,7 @@ import { trace_activity } from "../utils/TelemetryContext.js";
 import { createHash } from "node:crypto";
 import { durable_replace } from "./DurableFile.js";
 import { gzipSync, gunzipSync } from "node:zlib";
-import { build_terrain_tile, TERRAIN_MESH_PROFILE } from "./Mesh.js";
+import { build_terrain_tile } from "./Mesh.js";
 import {
   MESH_DIRECTORY,
   MESH_LAYOUT,
@@ -21,13 +30,41 @@ export const terrain_namespace = (source_identity) =>
   hash(
     stable_json({
       source_identity: mesh_source_identity(source_identity),
-      profile: TERRAIN_MESH_PROFILE,
+      profile: inventory_profile(source_identity),
     }),
   ).slice(0, 32);
 
 export function encode_terrain_mesh(mesh, metadata) {
   const raw = pack_terrain_mesh(mesh, metadata);
   return { compressed: gzipSync(raw, { level: 6 }), raw_bytes: raw.length };
+}
+
+// Only the owner encoding is durable. Browser gzip is a transport wrapper.
+export function encode_window_mesh(window, submitted) {
+  const geometry = build_terrain_geometry_v2(window);
+  const raw = pack_geometry_v2(geometry, window.metadata);
+  if (
+    submitted &&
+    !gunzipSync(submitted, { maxOutputLength: raw.length }).equals(raw)
+  )
+    return false;
+  const compressed = gzipSync(raw, {
+    level: 6,
+    windowBits: 15,
+    memLevel: 8,
+    strategy: 0,
+  });
+  // RFC 1952 OS=unknown. Node otherwise writes different headers on Windows and Linux.
+  compressed[9] = 255;
+  const { source_sha256, vertex_count, triangle_count } = geometry;
+  return {
+    compressed,
+    raw_bytes: raw.length,
+    source_sha256,
+    vertex_count,
+    triangle_count,
+    ...window_fields(window.metadata),
+  };
 }
 
 export function decode_terrain_mesh(compressed, include_attributes = true) {
@@ -49,10 +86,26 @@ export async function cache_terrain_plan({
   mesh_layout = MESH_LAYOUT,
   source_identity,
   read_tile,
+  window_index,
+  window_context,
+  commit_window,
   on_progress = () => {},
   before_write = async () => {},
   after_tile = async () => {},
 }) {
+  const windowed = inventory_profile(source_identity).version === 2;
+  if (windowed && !window_index && !(window_context && commit_window))
+    throw Error("Windowed cache requires a numerical index");
+  if (!windowed && (window_index || window_context || commit_window))
+    throw Error("Windowed cache requires the staged profile");
+  let coverage = window_index;
+  const readWindow =
+    windowed &&
+    create_window_reader({
+      source_generation: source_identity.source_generation,
+      read_tile,
+      has: (code) => coverage.has(code),
+    });
   if (
     plan.kind !== "region" &&
     (!Number.isSafeInteger(plan.bailiwick_id) || plan.bailiwick_id <= 0)
@@ -73,11 +126,36 @@ export async function cache_terrain_plan({
     let validated_sha256 = null;
     try {
       let decoded, compressed;
+      const context =
+        windowed && window_context ? await window_context(short_code) : null;
+      if (context) coverage = new Set(context.codes);
+      // Managed hits require the exact ready file. Standalone builds compare
+      // the complete input identity before reusing an existing file.
+      const window = windowed && !context ? await readWindow(short_code) : null;
       try {
         if (tile.force_rebuild)
           throw new Error("Inventory rejected the existing mesh");
         compressed = await fs.readFile(filename);
-        decoded = decode_terrain_mesh(compressed, false);
+        if (windowed) {
+          const expected = context?.record ?? window?.metadata;
+          if (
+            !expected ||
+            (context &&
+              (expected.status !== "ready" ||
+                expected.sha256 !== hash(compressed)))
+          )
+            throw Error("Cache record is not ready");
+          const raw = gunzipSync(compressed, {
+            maxOutputLength: 16 * 1024 * 1024,
+          });
+          // Standalone caches lack a trusted inventory checksum. A matching
+          // header cannot prove the stored heights or tones are unchanged.
+          decoded = context
+            ? await decode_terrain_bytes_v2(raw)
+            : await validate_mesh_source_v2(raw, window);
+          if (!same_window(expected, decoded.metadata))
+            throw Error("Cache window changed");
+        } else decoded = decode_terrain_mesh(compressed, false);
         if (
           decoded.metadata.short_code !== short_code ||
           decoded.metadata.namespace !== namespace
@@ -86,11 +164,43 @@ export async function cache_terrain_plan({
       } catch {
         decoded = null;
       }
-      if (decoded) reused++;
-      else {
+      if (decoded) {
+        if (windowed && commit_window)
+          await commit_window(short_code, {
+            reuse: true,
+            sha256: hash(compressed),
+            ...window_fields(decoded.metadata),
+          });
+        reused++;
+      } else if (windowed) {
+        const sources = window ?? (await readWindow(short_code));
+        if (sources.metadata.namespace !== namespace)
+          throw Error("Cache namespace changed");
+        const encoded = trace_activity("mesh.build", () =>
+          encode_window_mesh(sources),
+        );
+        compressed = encoded.compressed;
+        decoded = { metadata: encoded, raw_bytes: encoded.raw_bytes };
+        await assert_mesh_capacity(cache_root, compressed.length);
+        if (commit_window)
+          await commit_window(short_code, {
+            compressed,
+            expected: context?.record?.sha256,
+            metadata: sources.metadata,
+            ...window_fields(encoded),
+          });
+        else {
+          await before_write(short_code, sources.metadata);
+          await atomic_write(filename, compressed);
+        }
+        validated_sha256 = hash(compressed);
+        created++;
+      } else {
         const source = await read_tile(short_code);
         if (!source) throw new Error("Source tile unavailable");
-        const mesh = trace_activity("mesh.build", () => build_terrain_tile(source));
+        const mesh = trace_activity("mesh.build", () =>
+          build_terrain_tile(source),
+        );
         const encoded = encode_terrain_mesh(mesh, {
           short_code,
           namespace,
@@ -105,7 +215,11 @@ export async function cache_terrain_plan({
         decoded = { metadata: mesh, raw_bytes: encoded.raw_bytes };
         await assert_mesh_capacity(cache_root);
         await before_write(short_code);
-        await trace_activity("mesh.publish", () => atomic_write(filename, compressed), {bytes: compressed.length});
+        await trace_activity(
+          "mesh.publish",
+          () => atomic_write(filename, compressed),
+          { bytes: compressed.length },
+        );
         validated_sha256 = hash(compressed);
         created++;
       }
@@ -117,6 +231,7 @@ export async function cache_terrain_plan({
         vertex_count: decoded.metadata.vertex_count,
         triangle_count: decoded.metadata.triangle_count,
         source_sha256: decoded.metadata.source_sha256,
+        ...(windowed ? window_fields(decoded.metadata) : {}),
         sha256: validated_sha256 || hash(compressed),
       });
     } catch (error) {
@@ -133,6 +248,10 @@ export async function cache_terrain_plan({
       failed: failed_tiles.length,
       short_code,
       mesh_ready: completed.at(-1)?.short_code === short_code,
+      ...(windowed &&
+        completed.at(-1)?.short_code === short_code && {
+          sha256: completed.at(-1).sha256,
+        }),
     });
   }
   return write_terrain_manifest({
@@ -174,7 +293,10 @@ export async function write_terrain_manifest({
     source_identity,
     namespace,
     mesh_layout,
-    profile: TERRAIN_MESH_PROFILE,
+    profile: inventory_profile(source_identity),
+    ...(inventory_profile(source_identity).version === 2
+      ? { boundary_policy: inventory_profile(source_identity).boundary_policy }
+      : {}),
     created_at: new Date().toISOString(),
     status,
     tiles: completed,

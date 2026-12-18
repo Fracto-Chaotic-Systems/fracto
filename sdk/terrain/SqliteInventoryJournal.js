@@ -1,3 +1,4 @@
+import { inventory_profile, TERRAIN_MESH_PROFILE_V2 } from "./Profile.js";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -21,6 +22,13 @@ export class SqliteInventoryJournal {
       CREATE TABLE IF NOT EXISTS mesh_counts(level INTEGER,namespace TEXT,status TEXT,total INTEGER,bytes INTEGER,
         PRIMARY KEY(level,namespace,status)) WITHOUT ROWID;`);
     this.meta = new SqliteCollection(this.db, "meta");
+    if (
+      this.meta.get("mesh_retirement") &&
+      inventory_profile(source_identity) !== TERRAIN_MESH_PROFILE_V2
+    ) {
+      this.db.close();
+      throw Error("Accepted mesh store requires the windowed profile");
+    }
     if (this.meta.get("schema") === undefined) {
       this.db.exec("BEGIN IMMEDIATE");
       try {
@@ -38,13 +46,31 @@ export class SqliteInventoryJournal {
         throw error;
       }
     }
-    if (this.meta.get("schema") !== 1)
+    if (
+      this.meta.get("schema") === 1 &&
+      inventory_profile(source_identity) === TERRAIN_MESH_PROFILE_V2
+    ) {
+      this.db.exec("BEGIN IMMEDIATE");
+      try {
+        this.db.exec(`ALTER TABLE meshes ADD COLUMN neighbor_mask INTEGER;
+          ALTER TABLE meshes ADD COLUMN window_sha256 TEXT;
+          ALTER TABLE meshes ADD COLUMN dependency_current INTEGER;`);
+        this.meta.set("schema", 2);
+        this.db.exec("COMMIT");
+      } catch (error) {
+        this.db.exec("ROLLBACK");
+        throw error;
+      }
+    }
+    if (![1, 2].includes(this.meta.get("schema")))
       throw Error("Unsupported SQLite inventory schema");
     this.inventory = new SqliteMeshInventory(
       this.db,
       source_identity,
       this.meta,
     );
+    this.sources = new SqliteCollection(this.db, "window-sources");
+    this.intents = new SqliteCollection(this.db, "intents");
     this.pending = new SqliteCollection(this.db, "pending");
     this.signatures = new SqliteCollection(this.db, "signatures");
     this.validations = new SqliteCollection(this.db, "validations");

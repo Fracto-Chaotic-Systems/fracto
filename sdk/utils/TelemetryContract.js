@@ -116,6 +116,7 @@ const modules = new Set([
   "Production.js",
   "Receive.js",
   "LegacyRecovery.js",
+  "Publication.js",
   "Cache.js",
   "TelemetryFetch.js",
   "mesh_sync_transport.js",

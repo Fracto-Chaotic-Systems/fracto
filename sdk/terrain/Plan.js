@@ -1,3 +1,4 @@
+import { TERRAIN_MESH_PROFILE } from "./Profile.js";
 import FractoUtil from "../FractoUtil.js";
 
 const parse = (value) =>
@@ -129,7 +130,7 @@ export function plan_terrain_tiles(
     sample_spacing: size / 256,
     tiles,
     missing_tiles,
-    boundary_policy: "clamp-local-v1",
+    boundary_policy: TERRAIN_MESH_PROFILE.boundary_policy,
     neighbor_stitching: "deferred",
   };
 }

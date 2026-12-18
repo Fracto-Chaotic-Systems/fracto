@@ -1,3 +1,4 @@
+import { dependency_fields } from "./Dependencies.js";
 import { MeshInventory } from "./Inventory.js";
 
 /** Indexed inventory. All large enumerations use keyset pages, never OFFSET/all(). */
@@ -7,7 +8,44 @@ export class SqliteMeshInventory {
     this.meta = meta;
     this.validator = new MeshInventory(identity);
     this.namespace = this.validator.namespace;
+    this.profile = this.validator.profile;
+    this.windowed = this.validator.windowed;
     this.statements = new Map();
+    this.hasDependencies = meta.get("schema") === 2;
+    // A repair is a stale observation of an existing window in this namespace.
+    // Older formats and invalid files need the separate migration audit.
+    if (this.hasDependencies) {
+      db.exec(`CREATE TABLE IF NOT EXISTS mesh_repairs(
+        ns TEXT, code TEXT, level INTEGER, attempts INTEGER DEFAULT 0,
+        retry_at INTEGER DEFAULT 0, reason TEXT,
+        PRIMARY KEY(ns,code)) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS repair_due ON mesh_repairs(ns,level,retry_at,code);`);
+      if (!meta.get("repairs_initialized")) {
+        db.exec(`INSERT OR IGNORE INTO mesh_repairs(ns,code,level)
+          SELECT namespace,code,level FROM meshes WHERE status='stale' AND dependency_current=0`);
+        meta.set("repairs_initialized", true);
+      }
+    }
+    const columns = [
+      "code",
+      "level",
+      "namespace",
+      "bytes",
+      "sha256",
+      "status",
+      "left_x",
+      "right_x",
+      "top_y",
+      "bottom_y",
+    ];
+    if (this.hasDependencies)
+      columns.push("neighbor_mask", "window_sha256", "dependency_current");
+    this.write = this.db.prepare(`INSERT INTO meshes(${columns.join(",")})
+      VALUES(${columns.map(() => "?").join(",")}) ON CONFLICT(code) DO UPDATE SET
+      ${columns
+        .slice(2)
+        .map((name) => name + "=excluded." + name)
+        .join(",")}`);
   }
   sql(text) {
     if (!this.statements.has(text))
@@ -28,10 +66,13 @@ export class SqliteMeshInventory {
       namespace: row.namespace,
       compressed_bytes: row.bytes,
       sha256: row.sha256,
+      ...dependency_fields(row),
       status:
         row.status === "invalid"
           ? "invalid"
-          : row.namespace === this.namespace
+          : row.status === "ready" &&
+              row.namespace === this.namespace &&
+              (!this.windowed || row.dependency_current === 1)
             ? "ready"
             : "stale",
       bounds: {
@@ -61,7 +102,11 @@ export class SqliteMeshInventory {
     ).run(
       record.level,
       record.namespace || "",
-      record.status === "invalid" ? "invalid" : "ready",
+      record.status === "invalid"
+        ? "invalid"
+        : record.dependency_current === false
+          ? "stale"
+          : "ready",
       direction,
       direction * record.compressed_bytes,
     );
@@ -75,27 +120,58 @@ export class SqliteMeshInventory {
       old &&
       old.namespace === next.namespace &&
       old.sha256 === next.sha256 &&
+      old.neighbor_mask === next.neighbor_mask &&
+      old.window_sha256 === next.window_sha256 &&
+      old.dependency_current === next.dependency_current &&
       old.compressed_bytes === next.compressed_bytes &&
       (old.status === "invalid") === (next.status === "invalid")
     )
       return false;
     this.adjust(old, -1);
-    this.sql(
-      `INSERT INTO meshes(code,level,namespace,bytes,sha256,status,left_x,right_x,top_y,bottom_y)
-      VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(code) DO UPDATE SET
-      namespace=excluded.namespace,bytes=excluded.bytes,sha256=excluded.sha256,status=excluded.status`,
-    ).run(
+    this.write.run(
       next.short_code,
       next.level,
       next.namespace,
       next.compressed_bytes,
       next.sha256,
-      next.status === "invalid" ? "invalid" : "ready",
+      next.status === "invalid"
+        ? "invalid"
+        : next.dependency_current === false
+          ? "stale"
+          : "ready",
       next.bounds.left,
       next.bounds.right,
       next.bounds.top,
       next.bounds.bottom,
+      ...(this.hasDependencies
+        ? [
+            next.neighbor_mask ?? null,
+            next.window_sha256 ?? null,
+            next.dependency_current == null
+              ? null
+              : Number(next.dependency_current),
+          ]
+        : []),
     );
+    // Commit queue changes in the inventory journal transaction, including
+    // index activation, peer writes and recovery of interrupted publications.
+    if (this.hasDependencies) {
+      if (
+        old &&
+        (old.namespace !== next.namespace ||
+          old.sha256 !== next.sha256 ||
+          next.status === "invalid" ||
+          next.dependency_current !== false)
+      )
+        this.sql("DELETE FROM mesh_repairs WHERE ns=? AND code=?").run(
+          old.namespace,
+          next.short_code,
+        );
+      if (next.dependency_current === false && next.status !== "invalid")
+        this.sql(
+          "INSERT OR IGNORE INTO mesh_repairs(ns,code,level) VALUES(?,?,?)",
+        ).run(next.namespace, next.short_code, next.level);
+    }
     this.adjust(next, 1);
     this.meta.set("revision", this.revision + 1);
     return true;
@@ -104,6 +180,11 @@ export class SqliteMeshInventory {
     const old = this.get(code);
     if (!old) return false;
     this.adjust(old, -1);
+    if (this.hasDependencies)
+      this.sql("DELETE FROM mesh_repairs WHERE ns=? AND code=?").run(
+        old.namespace,
+        code,
+      );
     this.sql("DELETE FROM meshes WHERE code=?").run(code);
     this.meta.set("revision", this.revision + 1);
     return true;
@@ -138,7 +219,15 @@ export class SqliteMeshInventory {
       epoch: this.epoch,
       revision: this.revision,
       records: [...this.entries()].map(
-        ({ short_code, namespace, compressed_bytes, sha256, status }) => ({
+        ({
+          short_code,
+          namespace,
+          compressed_bytes,
+          sha256,
+          status,
+          ...rest
+        }) => ({
+          ...dependency_fields(rest),
           short_code,
           namespace,
           compressed_bytes,
@@ -167,8 +256,8 @@ export class SqliteMeshInventory {
     for (const row of this.sql(
       `SELECT level,SUM(total) AS total,SUM(bytes) AS bytes,
       SUM(CASE WHEN status='invalid' THEN total ELSE 0 END) AS invalid,
-      SUM(CASE WHEN status!='invalid' AND namespace=? THEN total ELSE 0 END) AS ready,
-      SUM(CASE WHEN status!='invalid' AND namespace!=? THEN total ELSE 0 END) AS stale
+      SUM(CASE WHEN status='ready' AND namespace=? THEN total ELSE 0 END) AS ready,
+      SUM(CASE WHEN status!='invalid' AND (status!='ready' OR namespace!=?) THEN total ELSE 0 END) AS stale
       FROM mesh_counts WHERE total>0 GROUP BY level ORDER BY level`,
     ).all(this.namespace, this.namespace)) {
       const level = levels.get(row.level) || { level: row.level, ...empty() };

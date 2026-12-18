@@ -1,3 +1,14 @@
+import { window_layout } from "./Window.js";
+import { TERRAIN_MESH_PROFILE_V2 } from "./Profile.js";
+import {
+  coverage_changes,
+  current_window,
+  same_window,
+  window_fields,
+  dependency_fields,
+} from "./Dependencies.js";
+import { decode_terrain_gzip_v2 } from "./MeshV2.js";
+import { EventEmitter } from "node:events";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
@@ -8,10 +19,7 @@ import {
   MESH_LAYOUT,
   mesh_relative_path,
 } from "./Paths.js";
-import {
-  InventoryJournal,
-  MESH_VALIDATION_VERSION,
-} from "./InventoryJournal.js";
+import { InventoryJournal, validation_version } from "./InventoryJournal.js";
 
 const signature = (stat) =>
   [stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs]
@@ -19,18 +27,26 @@ const signature = (stat) =>
     .join(":");
 
 /** Single service owner serializes all persistence; readers use inventory directly. */
-export class MeshInventoryStore {
+export class MeshInventoryStore extends EventEmitter {
   constructor({
     root = MESH_DIRECTORY,
     layout = MESH_LAYOUT,
     source_identity,
     backend = "journal",
+    window_index,
   }) {
+    super();
     this.root = path.resolve(root);
     this.layout = layout;
     if (!["journal", "sqlite"].includes(backend))
       throw Error("Invalid inventory backend");
     this.backend = backend;
+    if (window_index)
+      source_identity = {
+        ...source_identity,
+        terrain_profile: TERRAIN_MESH_PROFILE_V2,
+      };
+    this.window_index = window_index;
     this.source_identity = source_identity;
     this.journal =
       backend === "journal"
@@ -40,6 +56,9 @@ export class MeshInventoryStore {
   }
   get inventory() {
     return this.journal.inventory;
+  }
+  get migration_retired() {
+    return Boolean(this.journal?.meta?.get("mesh_retirement"));
   }
   is_validated(code, sha256) {
     const receipt = this.journal.validations.get(code);
@@ -52,6 +71,7 @@ export class MeshInventoryStore {
   /** Caller must already hold the single-owner queue and have checked these bytes. */
   async confirm_validation_file(code, sha256) {
     const record = this.inventory.get(code);
+    if (record) this.assert_window(code, record);
     if (
       record?.status !== "ready" ||
       record.sha256 !== sha256 ||
@@ -62,7 +82,8 @@ export class MeshInventoryStore {
     await this.journal.append({
       type: "validated",
       short_code: code,
-      version: MESH_VALIDATION_VERSION,
+      version: validation_version(record),
+      ...window_fields(record),
       namespace: this.inventory.namespace,
       sha256,
     });
@@ -76,6 +97,7 @@ export class MeshInventoryStore {
     return result;
   }
   async close() {
+    this.emit("closing");
     await this.chain;
     this.journal?.close?.();
   }
@@ -89,15 +111,138 @@ export class MeshInventoryStore {
         this.source_identity,
       );
     }
-    if (await this.journal.load()) await this.recover_pending();
+    const loaded = await this.journal.load();
+    if (this.inventory.windowed) await this.activate_index(this.window_index);
+    if (loaded) await this.recover_pending();
     else await this.reconcile({ force: true });
     return this;
   }
-  begin(short_code) {
+  activate_index(index, delta) {
+    // Callers often reuse a mutable coverage set to prepare the next release.
+    // Capture this release before waiting behind any queued publication.
+    if (index instanceof Set) index = new Set(index);
+    if (delta != null) delta = [...delta];
+    return this.enqueue(async () => {
+      if (!this.inventory.windowed)
+        throw Error("Window activation requires v2");
+      if (this.sync_owner || this.paged_sync_owner)
+        throw Error("Mesh sync owns the inventory");
+      const changes = coverage_changes(this.inventory, index, delta);
+      if (changes.length)
+        await this.journal.append({ type: "coverage", changes });
+      this.window_index = index;
+      this.emit("coverage");
+      return changes.map(([code]) => code);
+    });
+  }
+  // Only trusted windows may establish source identity. A coverage change
+  // can change membership, never the digest of a tile in this namespace.
+  // Caller holds the inventory queue.
+  async pin_sources(metadata) {
+    const ns = this.inventory.namespace;
+    if (metadata.namespace !== ns) throw Error("Mesh namespace changed");
+    const entries = new Map(),
+      affected = new Set();
+    for (const { short_code, source_sha256 } of [
+      metadata,
+      ...metadata.slots.filter(Boolean),
+    ]) {
+      const key = ns + "/" + short_code,
+        known = this.journal.sources.get(key);
+      if (known === source_sha256) continue;
+      if (known === undefined) entries.set(key, source_sha256);
+      else {
+        entries.set(key, null);
+        affected.add(short_code);
+        for (const slot of window_layout(short_code).slots)
+          if (slot) affected.add(slot.short_code);
+      }
+    }
+    if (entries.size) {
+      const events = [{ type: "sources", entries: [...entries] }];
+      for (const code of affected) {
+        const row = this.inventory.get(code);
+        if (
+          row?.namespace === ns &&
+          row.window_sha256 &&
+          row.status !== "invalid"
+        )
+          events.push({
+            type: "observe",
+            short_code: code,
+            record: { ...row, status: "invalid" },
+          });
+      }
+      await this.journal.append_many(events);
+    }
+    if (affected.size)
+      throw Object.assign(Error("mesh_source_changed"), {
+        code: "mesh_source_changed",
+        status: 409,
+      });
+  }
+  sources_match(metadata) {
+    return [metadata, ...metadata.slots.filter(Boolean)].every(
+      ({ short_code, source_sha256 }) => {
+        const known = this.journal.sources.get(
+          metadata.namespace + "/" + short_code,
+        );
+        return known === undefined || known === source_sha256;
+      },
+    );
+  }
+  assert_window(code, record) {
+    if (
+      this.inventory.windowed &&
+      !current_window(this.window_index, code, record)
+    )
+      throw Object.assign(Error("mesh_window_mismatch"), {
+        code: "mesh_window_mismatch",
+        status: 409,
+      });
+  }
+  intent(short_code, record) {
+    this.assert_window(short_code, record);
+    const intent = {
+      type: "begin",
+      short_code,
+      ...window_fields(record ?? {}),
+    };
+    if (this.inventory.windowed) {
+      const prior = this.inventory.get(short_code);
+      if (record.sha256 !== undefined) {
+        if (
+          typeof record.sha256 !== "string" ||
+          !/^[a-f0-9]{64}$/.test(record.sha256)
+        )
+          throw Error("Invalid publication digest");
+        intent.target_sha256 = record.sha256;
+      }
+      // A crash before rename can leave the stale original in place. Preserve
+      // its eligibility for repair without trusting arbitrary replacement bytes.
+      if (
+        prior?.status === "stale" &&
+        prior.namespace === this.inventory.namespace &&
+        prior.window_sha256
+      )
+        intent.previous_sha256 = prior.sha256;
+    }
+    return intent;
+  }
+  begin(short_code, record) {
     mesh_relative_path(short_code, this.layout);
     return this.enqueue(async () => {
+      const intent = this.intent(short_code, record);
       if (!this.journal.pending.has(short_code))
-        await this.journal.append({ type: "begin", short_code });
+        await this.journal.append(intent);
+      else {
+        const active = this.journal.intents.get(short_code);
+        if (
+          !same_window(active, intent) ||
+          active?.target_sha256 !== intent.target_sha256
+        )
+          throw Error("Conflicting publication intent");
+      }
     });
   }
   observe(
@@ -123,6 +268,12 @@ export class MeshInventoryStore {
    * Used to commit a bounded publication group after all file writes settle.
    */
   async observation_event(short_code, complete = false, force = true) {
+    if (
+      this.inventory.windowed &&
+      !complete &&
+      this.journal.pending.has(short_code)
+    )
+      return;
     const filename = path.join(
       this.root,
       mesh_relative_path(short_code, this.layout),
@@ -158,7 +309,25 @@ export class MeshInventoryStore {
           status: "invalid",
         };
         try {
-          const { metadata } = decode_terrain_mesh(compressed, false);
+          let metadata;
+          if (this.inventory.windowed) {
+            try {
+              ({ metadata } = await decode_terrain_gzip_v2(compressed));
+            } catch (error) {
+              if (error.code !== "MESH_STALE" || this.migration_retired)
+                throw error;
+              // Keep structurally valid older files as stale observations.
+              ({ metadata } = decode_terrain_mesh(compressed, false));
+              if (metadata.namespace === this.inventory.namespace)
+                throw Error("Invalid legacy namespace");
+            }
+          } else ({ metadata } = decode_terrain_mesh(compressed, false));
+          if (
+            this.inventory.windowed &&
+            metadata.profile.version === 2 &&
+            !this.sources_match(metadata)
+          )
+            throw Error("Contradictory mesh source");
           if (
             metadata.short_code === short_code &&
             /^[a-f0-9]{32}$/.test(metadata.namespace || "")
@@ -167,6 +336,16 @@ export class MeshInventoryStore {
               ...record,
               namespace: metadata.namespace,
               status: "ready",
+              ...(this.inventory.windowed && metadata.profile.version === 2
+                ? {
+                    ...window_fields(metadata),
+                    dependency_current: current_window(
+                      this.window_index,
+                      short_code,
+                      metadata,
+                    ),
+                  }
+                : {}),
             };
         } catch {
           /* Corrupt/incompatible bytes stay invalid and cannot paint as ready. */
@@ -189,13 +368,34 @@ export class MeshInventoryStore {
         stamp = null;
       } else throw error;
     }
+    const intent = this.journal.intents.get(short_code);
+    if (
+      complete &&
+      intent &&
+      record &&
+      !(intent.previous_sha256 && record.sha256 === intent.previous_sha256) &&
+      (!same_window(record, intent) ||
+        (intent.target_sha256 && record.sha256 !== intent.target_sha256))
+    )
+      record.status = "invalid";
     const current = this.inventory.get(short_code);
+    // A structural rescan cannot reverse a failed numerical comparison.
+    // A pending intent also marks the old file invalid during replacement.
+    if (
+      this.inventory.windowed &&
+      current?.status === "invalid" &&
+      record?.sha256 &&
+      current.sha256 === record.sha256 &&
+      !this.journal.pending.has(short_code)
+    )
+      record.status = "invalid";
     const existing = current && {
       short_code,
       namespace: current.namespace,
       compressed_bytes: current.compressed_bytes,
       sha256: current.sha256,
       status: current.status === "invalid" ? "invalid" : "ready",
+      ...dependency_fields(current),
     };
     if (
       JSON.stringify(existing || null) === JSON.stringify(record) &&
@@ -218,6 +418,27 @@ export class MeshInventoryStore {
       await this.journal.checkpoint();
     });
   }
+  // Enumerate without reconciling. Migration must retain missing inventory rows.
+  async *disk_codes(directory = this.root) {
+    for await (const item of await fs.opendir(directory)) {
+      if (item.isSymbolicLink()) continue;
+      const filename = path.join(directory, item.name);
+      if (item.isDirectory()) {
+        if (
+          /^[0-3]{4}$/.test(item.name) ||
+          (directory === this.root && /^L\d{2}$/.test(item.name))
+        )
+          yield* this.disk_codes(filename);
+      } else if (item.isFile() && /^[0-3]{2,34}\.gz$/.test(item.name)) {
+        const code = item.name.slice(0, -3);
+        if (
+          filename ===
+          path.join(this.root, mesh_relative_path(code, this.layout))
+        )
+          yield code;
+      }
+    }
+  }
   reconcile({ force = false, on_progress = () => {} } = {}) {
     if (this.paged_sync_owner)
       throw Object.assign(Error("Mesh sync owns the inventory"), {
@@ -233,32 +454,13 @@ export class MeshInventoryStore {
       const seen = this.journal.begin_scan ? null : new Set();
       this.journal.begin_scan?.();
       let checked = 0;
-      const visit = async (directory) => {
-        for await (const item of await fs.opendir(directory)) {
-          if (item.isSymbolicLink()) continue;
-          const filename = path.join(directory, item.name);
-          if (item.isDirectory()) {
-            if (
-              /^[0-3]{4}$/.test(item.name) ||
-              (directory === this.root && /^L\d{2}$/.test(item.name))
-            )
-              await visit(filename);
-          } else if (item.isFile() && /^[0-3]{2,34}\.gz$/.test(item.name)) {
-            const code = item.name.slice(0, -3);
-            if (
-              filename !==
-              path.join(this.root, mesh_relative_path(code, this.layout))
-            )
-              continue;
-            seen?.add(code);
-            if (++checked % 64 === 0) on_progress({ files_checked: checked });
-            if (!this.journal.pending.has(code))
-              await this.observe_file(code, false, force);
-            this.journal.mark_seen?.(code);
-          }
-        }
-      };
-      await visit(this.root);
+      for await (const code of this.disk_codes()) {
+        seen?.add(code);
+        if (++checked % 64 === 0) on_progress({ files_checked: checked });
+        if (!this.journal.pending.has(code))
+          await this.observe_file(code, false, force);
+        this.journal.mark_seen?.(code);
+      }
       on_progress({ files_checked: checked });
       const missing = this.journal.unseen_codes
         ? this.journal.unseen_codes()

@@ -1,3 +1,4 @@
+import { TERRAIN_MESH_PROFILE } from "./Profile.js";
 import FractoUtil from "../FractoUtil.js";
 
 export const MAX_TRANSFORM_TILES = 200000;
@@ -109,6 +110,7 @@ export function plan_mesh_transform(selection, level_data, inventory) {
     sample_spacing: 2 ** (2 - level) / 256,
     tiles,
     missing_tiles: [],
-    boundary_policy: "clamp-local-v1",
+    boundary_policy: (inventory.profile ?? TERRAIN_MESH_PROFILE)
+      .boundary_policy,
   };
 }

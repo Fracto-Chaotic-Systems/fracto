@@ -1,5 +1,7 @@
+import { TERRAIN_MESH_PROFILE_V2 } from "./Profile.js";
 import { stable_json, valid_source_generation } from "./Identity.js";
 export const MESH_SYNC_VERSION = 3;
+export const WINDOW_SYNC_VERSION = 4;
 export const MESH_PAGE_SIZE = 1024;
 export const MESH_PAGE_BYTES = 2 * 1024 * 1024;
 export const MESH_BATCH_FILES = 8;
@@ -8,7 +10,12 @@ export const mesh_sync_error = (code, status = 409) =>
   Object.assign(Error(code), { code, status });
 export function check_mesh_identity(value) {
   if (
-    value?.version !== MESH_SYNC_VERSION ||
+    value?.version !==
+      (value?.profile?.version === 2
+        ? WINDOW_SYNC_VERSION
+        : MESH_SYNC_VERSION) ||
+    (value.version === WINDOW_SYNC_VERSION &&
+      stable_json(value.profile) !== stable_json(TERRAIN_MESH_PROFILE_V2)) ||
     !valid_source_generation(value.source_generation) ||
     !/^[a-f0-9]{32}$/.test(value.namespace || "") ||
     !value.profile ||
@@ -28,10 +35,24 @@ export function compatible_meshes(a, b) {
     throw mesh_sync_error("mesh_source_mismatch");
 }
 export const mesh_count = (value) => Number.isSafeInteger(value) && value >= 0;
-export function check_mesh_record(row) {
+export function check_mesh_record(row, version) {
+  const windowed =
+    version === WINDOW_SYNC_VERSION ||
+    (version === undefined && row && "window_sha256" in Object(row));
+  const hasWindow =
+    windowed && (row?.status === "ready" || row?.window_sha256 !== undefined);
   if (
     !row ||
-    Object.keys(row).sort().join() !== "bytes,sha256,short_code,status" ||
+    Object.keys(row).sort().join() !==
+      (hasWindow
+        ? "bytes,neighbor_mask,sha256,short_code,status,window_sha256"
+        : "bytes,sha256,short_code,status") ||
+    (hasWindow &&
+      (!Number.isInteger(row.neighbor_mask) ||
+        row.neighbor_mask < 0 ||
+        row.neighbor_mask > 255 ||
+        typeof row.window_sha256 !== "string" ||
+        !/^[0-9a-f]{64}$/.test(row.window_sha256))) ||
     !/^[0-3]{2,34}$/.test(row.short_code || "") ||
     !["ready", "invalid", "stale"].includes(row.status) ||
     !mesh_count(row.bytes) ||
@@ -41,7 +62,7 @@ export function check_mesh_record(row) {
   )
     throw mesh_sync_error("mesh_catalog_incompatible");
 }
-export function check_mesh_page(page, after, snapshot) {
+export function check_mesh_page(page, after, snapshot, version) {
   if (
     !page ||
     page.snapshot !== snapshot ||
@@ -52,7 +73,7 @@ export function check_mesh_page(page, after, snapshot) {
     throw mesh_sync_error("mesh_catalog_incompatible");
   let previous = after;
   for (const row of page.records) {
-    check_mesh_record(row);
+    check_mesh_record(row, version);
     if (row.short_code <= previous)
       throw mesh_sync_error("mesh_catalog_incompatible");
     previous = row.short_code;

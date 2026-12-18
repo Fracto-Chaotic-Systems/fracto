@@ -1,17 +1,12 @@
 const KERNEL = [1, 4, 6, 4, 1];
 
-/** Complete uploadable geometry plus original numerical attributes for palette assembly. */
-export function build_terrain_geometry(tile) {
+export function terrain_samples(tile) {
   if (
     !Array.isArray(tile) ||
     tile.length !== 256 ||
     tile.some((column) => !Array.isArray(column) || column.length !== 256)
   )
     throw new Error("Terrain source tile must be 256 by 256");
-  const edge = 257,
-    count = edge * edge;
-  const heights = new Float64Array(count),
-    valid = new Uint8Array(count);
   const patterns = new Int32Array(256 * 256),
     iterations = new Float64Array(256 * 256);
   patterns.fill(-2147483648);
@@ -33,6 +28,16 @@ export function build_terrain_geometry(tile) {
       patterns[index] = sample[0];
       iterations[index] = sample[1];
     }
+  return { patterns, iterations };
+}
+
+/** Complete uploadable geometry plus original numerical attributes for palette assembly. */
+export function build_terrain_geometry(tile) {
+  const edge = 257,
+    count = edge * edge;
+  const heights = new Float64Array(count),
+    valid = new Uint8Array(count);
+  const { patterns, iterations } = terrain_samples(tile);
   for (let y = 0; y < edge; y++)
     for (let x = 0; x < edge; x++) {
       const source = Math.min(y, 255) * 256 + Math.min(x, 255),

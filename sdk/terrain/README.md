@@ -1,5 +1,227 @@
 # Cached terrain tiles
 
+## Staged v2 meshes
+
+The production profile, namespace, manifests and gzip readers still use v1.
+Windowed stores reject v1 sharing and recovery. During migration, observation
+can still classify old files as stale. After explicit [local retirement](../../docs/mesh-production-operations.md#staged-v2-acceptance),
+old files are invalid and the SQLite inventory requires a windowed identity
+on reopen. The compiled index exposes `codes()` for full acceptance scans.
+Ordinary reads and repairs continue to require current window dependencies.
+
+The following C1/C2 example builds and verifies a compact mesh in memory.
+Use a complete immutable index snapshot and a reader for the same source
+generation. Create a new window reader when either changes.
+
+```js
+import { create_window_reader } from "@fracto/sdk/terrain/Window.js";
+import {
+  pack_terrain_mesh_v2,
+  validate_mesh_source_v2,
+} from "@fracto/sdk/terrain/MeshV2.js";
+import { derive_terrain_geometry_v2 } from "@fracto/sdk/terrain/GeometryV2.js";
+
+const readWindow = create_window_reader({
+  source_generation,
+  has: (code) => indexedCodes.has(code),
+  read_tile: (code, generation) => readNumericalTile(code, generation),
+});
+const sources = await readWindow(short_code);
+const raw = pack_terrain_mesh_v2(sources);
+const mesh = await validate_mesh_source_v2(raw, sources);
+const { positions, uvs, indices } = derive_terrain_geometry_v2(mesh);
+```
+
+The reader accepts canonical northern codes at levels 2–34. It coalesces
+concurrent reads, defaults to three active reads and caches 16 full tiles
+in row-major typed arrays. Treat returned tiles as read-only. A digest per
+code remains for the reader's lifetime to detect changed content on reread.
+Only an explicit false from the synchronous membership lookup means absent.
+Transient read errors reject the window and can be retried. A contradictory
+digest quarantines that code for the lifetime of the reader.
+
+`decode_terrain_bytes_v2` and `decode_terrain_gzip_v2` check structure and
+internal consistency. Use `validate_mesh_source_v2` with raw bytes and a
+trusted window for full verification. Hashing defaults to Web Crypto.
+An optional `digest(bytes)` callback returning SHA-256 bytes can be passed
+in reader options and as the final decoder or validator argument.
+Run `node --test test/mesh_v2.test.js` from the workspace root.
+
+### Staged inventory and sync
+
+Use a separate test root. Providing `window_index` to `MeshInventoryStore`
+selects the v2 namespace and upgrades that root's SQLite inventory to
+schema 2. With no opt-in, production stays on v1 and existing schema 1
+databases keep their schema. Numerical source generation must be immutable.
+
+```js
+const store = await new MeshInventoryStore({
+  root: testRoot,
+  backend: "sqlite",
+  source_identity: { source_generation },
+  window_index: indexedCodes,
+}).initialize();
+// Supply every added and removed code, or omit the second argument for a full scan.
+const affected = await store.activate_index(nextCodes, changedCodes);
+```
+
+Supply a complete, immutable snapshot with synchronous `has(code)`.
+`index_from_levels` in `Dependencies.js` adapts the compiled index after
+all packets have loaded. Startup always checks every persisted v2 window.
+Activation uses the owner queue, commits changed readiness and receipt
+invalidation together, then exposes the new snapshot. Await activation
+before using new coverage. The result lists changed inventory codes.
+The owner records trusted centre and neighbour hashes by namespace in
+the journal and SQLite. A contradictory hash quarantines the affected windows
+and invalidates their receipts. A new pass ID, restart or coverage reset does
+not clear a source conflict. Investigate the numerical input and use a new
+generation for a source replacement. For a staged store built before source
+tracking, rerun C6 before acceptance to populate the evidence.
+
+For a pending v2 write pass the verified window fields and compressed
+`sha256` to `store.begin(code, record)`. Recovery checks the exact target
+digest. If a repair stopped before rename and the previous stale file is
+intact, it returns to the repair queue. Publication must recheck `store.assert_window`
+inside the same owner operation as replacement. A direct SDK read needs
+`inventory: store.inventory` and `source_identity: store.source_identity`.
+
+V2 sync uses protocol 4 and validator 2. A configured peer's receipt must
+match the transferred bytes, window, namespace, generation and profile.
+Untrusted transfers require reconstruction from the local numerical reader.
+The production v1 writer cannot publish staged files. Run
+`node --test test/mesh_window_inventory.test.js` for both backends, recovery,
+direct reads, activation races, sync and replication.
+
+### Staged producers
+
+For a standalone v2 build, pass the staged store's `source_identity`, a
+`window_index` covering all available numerical tiles, and a `read_tile`
+function to `cache_terrain_plan` with a separate cache root. Managed workers
+ask the inventory owner for coverage and return their output to the owner
+for a final coverage check and publication.
+
+Browser generators advertise `work_version=2` on claim and automate requests.
+A staged owner requires this capability. The worker checks the full profile,
+reconstructs the slots from unique numerical tiles and verifies the leased
+window hash. The owner rebuilds the raw mesh, compares it with the inflated
+upload and applies the same gzip settings as local builds, including OS byte
+255. Retry the original upload unchanged. Receipts identify it by
+`submitted_sha256` and the replicated file by `sha256`.
+
+Run `node --test test/mesh_window_production.test.js` for the producer tests
+and eight-lease diagnostics. Run `node scripts/check_mesh_window_bytes.mjs`
+on each build host to check two in-memory fixtures against reference gzip
+hashes. It reports Node and zlib versions and exits nonzero on drift.
+
+### Staged repairs
+
+The SQLite inventory tracks stale windows in `mesh_repairs` by namespace and
+short code. Changes to the inventory and queue commit together. Restoring
+the original coverage can make a file current again without a rewrite.
+An index activation also discards cached target counts and scan cursors.
+
+With staged v2 production enabled, the tiles service checks for work every
+five seconds, even when no browser is connected. It selects up to 32 due
+repairs at one assigned level, independent of region targets. The local
+worker can start immediately. Interrupted jobs resume through the production
+journal. Queue pause stops dispatch, and outstanding intents or sync ownership
+block repair publication. A changed original must pass a fresh inventory
+check before replacement.
+
+Blocked repairs retry after 30 seconds, doubling up to one hour. The
+`/mesh-production` response includes `repairs` with totals, assignments,
+blocking state and up to 25 deferred codes with reasons and retry times.
+The production panel shows these in Details. Older profiles and invalid
+files remain visible in inventory for the migration audit. The producer
+test suite covers repairs, restarts, stale leases and cache invalidation.
+
+For an explicit maintenance pass, the staged service exposes
+`production.migration.run({id, level, codes, audit})` internally.
+`codes(after)` must yield a frozen set of assigned codes in ascending order
+strictly after the cursor. Use a new pass ID for a new input set.
+`audit(code, guard)` runs under the inventory owner and must be idempotent.
+Pass the guard into publication and avoid nesting another owner operation.
+The runner advances only after checking the validation receipt, window and
+on-disk digest. Resume an interrupted pass with the same ID. This cursor
+tracks scheduling progress. No pass starts automatically.
+
+### Staged correction passes
+
+Use the following internal API on isolated v2 stores with complete numerical
+index snapshots, immutable source generation and idle inventory owners.
+It writes files. Keep production on its existing store until cutover.
+
+```js
+const report = await production.migration.correct({ id: "pilot-01" });
+const checkpoint = production.migration.checkpoint("pilot-01", "02");
+```
+
+The default owner is the calling staged `Production` instance. For a local
+multi-store rehearsal, supply `owners` containing all participating instances
+in the same namespace. The runner merges inventory rows, canonical disk
+paths, earlier checkpoints and optional iterable `candidates` in SQLite.
+It checks for exactly one assigned owner per level before writing. A code
+found only on a replica is rebuilt on its owner and the replica is preserved.
+The API does not connect to remote hosts.
+
+Every pass rebuilds from numerical windows. The migration-only reader limits
+inflated originals to 4 MiB and headers to 64 KiB. It compares raw samples,
+including missing pairs, and the centre JSON digest separately. Per-level
+totals in `report.levels` distinguish these outcomes.
+
+- **Corrected** files had matching samples and source digest and needed new bytes.
+- **Regenerated** files were absent, undecodable or mismatched.
+- **Verified** files already matched the canonical owner encoding byte for byte.
+- **Held** files need source data, a safe read or conflict resolution.
+- **Failed** files encountered build or publication errors. Capacity failures
+  stop the pass and expose partial counts on `error.report`.
+
+Reuse the pass ID after journal replay. Checkpoints retain the original
+digest (null for absence), source and window identity, intended digest,
+outcome and published digest. Each retry checks current files and dependencies
+again. Replacement requires a verified digest-named backup for an existing
+file and a final original check before rename. A second pass with a new ID
+should report only verified files once all issues are resolved.
+
+Run `node --test test/mesh_correction.test.js` from the workspace root.
+
+### Staged readers
+
+Simulator plans and stored preview jobs select v2 with
+`boundary_policy: "neighbor-halo-v1"`. The decoder checks the full profile.
+The v2 simulator derives positions, UVs and triangles from stored heights
+and validity. It skips the legacy escape multiplier and equal-level welding.
+Mixed levels still use 2:1 transition overlays. Simulator textures, saved
+previews, browser build previews and flight use `terrain_pixels_v2` to
+convert stored tones and signed patterns to RGBA without a histogram.
+
+In the UI, `MeshFlightTerrain.js` exports `decode_flight_mesh(bytes, identity)`.
+Supply the manifest namespace, short code and compressed SHA-256. Pass the
+decoded mesh to the flight harness through its optional `terrain` prop or
+the runtime API. For example, with an axis tile and its southern reflection,
+
+```js
+const mesh = await decode_flight_mesh(bytes, { namespace, short_code, sha256 });
+runtime.set_terrain({
+  placements: [{ mesh, stride: 4 }, { mesh, stride: 4, mirror_y: true }],
+  side: "beneath",
+  peak: 0.8,
+});
+const elevation = runtime.height_at(re, im);
+```
+
+Each level has one stride from 1, 2, 4 or 8. Complete grids share indices.
+Sparse grids omit a triangle if any native vertex in its footprint is
+invalid. Sampling follows the rendered diagonal and returns elevation in
+flight altitudes, or null when no placement covers the point. Use
+`runtime.set_relief("topside", 0.8)` to change the common display transform
+and `runtime.set_terrain(null)` to restore the default reference grid.
+
+Run `node --test servers/fracto-ui/test/mesh_window_readers.test.js` from
+the workspace root for the staged reader and surface tests.
+
+## Production mesh cache
+
 Node terrain cache/worker paths emit opt-in mesh build/publication lifecycle records.
 Worker records return through the owning service spool with the queued causal
 context; no credentials or application identifiers are sent to the worker.

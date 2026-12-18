@@ -1,3 +1,5 @@
+import { inventory_profile, TERRAIN_MESH_PROFILE_V2 } from "./Profile.js";
+import { dependency_fields } from "./Dependencies.js";
 import FractoUtil from "../FractoUtil.js";
 import { randomUUID } from "node:crypto";
 import { terrain_namespace } from "./Cache.js";
@@ -34,6 +36,8 @@ export class MeshInventory {
       Array.isArray(source_identity)
     )
       throw new Error("Mesh inventory requires a source identity");
+    this.profile = inventory_profile(source_identity);
+    this.windowed = this.profile === TERRAIN_MESH_PROFILE_V2;
     this.#namespace = terrain_namespace(source_identity);
   }
 
@@ -58,6 +62,7 @@ export class MeshInventory {
         compressed_bytes: record.compressed_bytes,
         sha256: record.sha256,
         status: record.status,
+        ...dependency_fields(record),
       })),
     };
   }
@@ -93,7 +98,9 @@ export class MeshInventory {
   #status(record) {
     return record.status === "invalid"
       ? "invalid"
-      : record.namespace === this.#namespace
+      : record.namespace === this.#namespace &&
+          record.dependency_current !== false &&
+          (!this.windowed || record.dependency_current === true)
         ? "ready"
         : "stale";
   }
@@ -113,9 +120,14 @@ export class MeshInventory {
     compressed_bytes,
     sha256 = null,
     status = "ready",
+    ...extra
   }) {
     validate_code(short_code);
     if (
+      (this.windowed &&
+        namespace === this.namespace &&
+        status === "ready" &&
+        !extra.window_sha256) ||
       !["ready", "invalid"].includes(status) ||
       !Number.isSafeInteger(compressed_bytes) ||
       compressed_bytes < 0 ||
@@ -134,6 +146,7 @@ export class MeshInventory {
       compressed_bytes,
       sha256,
       status,
+      ...dependency_fields(extra),
       bounds: FractoUtil.bounds_from_short_code(short_code),
     };
     if (

@@ -1,5 +1,55 @@
 # Mesh recovery and distributed production
 
+## Cross-host qualification before cutover
+
+From the updated Fracto checkout root on each Windows lab server
+(`.98` and `.182`), run `node scripts/qualify-mesh.mjs`. This standalone
+runner needs host Node and the local Docker engine. It checks the running
+Fracto installation's image ID against the managed registration or Compose
+service, then runs the bundled SDK fixtures twice in disposable containers
+from that image. They have read-only filesystems, no network and no mesh
+mounts. There is no need to restart the service or change its profile.
+
+Collect `tmp/mesh-result-*.json` from each host. Require both runs on each
+host to pass for `003` and `023`, and compare the fixture, raw and gzip
+hashes across hosts. Retain the image IDs and Node and zlib versions.
+A failed check blocks cutover. On `.194`, `node scripts/qualify-mesh.mjs
+--reference` uses the locally cached Node 22 reference image. This baseline
+cannot replace either lab result. The installed image supplies the runtime.
+The bundled code tests the staged encoder before deployment.
+
+## Staged v2 acceptance
+
+Production still uses v1. The legacy recovery procedures below apply to v1 only.
+For an isolated v2 SQLite store, finish the C6 correction pass and drain jobs,
+sync and repairs. Use the inventory owner's existing `Production` object with
+the complete frozen numerical index and the same correction pass ID. Keep
+other writers stopped. The maintenance guard rejects paused or busy production.
+
+```js
+const report = await production.migration.acceptance({
+  id,
+  on_issue: (issue) => console.error(JSON.stringify(issue)),
+})
+```
+
+This reads each indexed file and compares raw height bits and validity at
+physical edges and diagonal contacts on both halves of the terrain. Coordinates
+are global grid vertices measured from the upper left at the reported level.
+Counts refer to pairs. Missing or undecodable files leave comparisons missing.
+The callback receives every issue synchronously. The report retains the first 32.
+Review the per-level file, inventory, receipt and checkpoint totals, previous
+originals, pending repairs, failures and conflicts. Resolve issues and rerun.
+A partial replica cannot pass against a full index.
+
+Only after [collection acceptance](mesh-correction-plan.md#operation-plan),
+including verification of deployed readers and zero stale serves, call
+`production.migration.acceptance({ id, retire: true })` on a complete store.
+It repeats the audit and persists a SQLite retirement marker only on success.
+Check `report.retired` on the returned report. Retirement disables migration
+and v1 observation on this store across restarts. It preserves checkpoints,
+backups and v2 repairs. There is no automatic retirement or profile switch.
+
 ## Divide production between two lab servers
 
 Install the updated admin, tiles, SDK and UI code on both servers. Each needs its own persistent SQLite mesh inventory, an internal service token and a trusted mesh sync connection to the other server. Only grant peer credentials to servers you trust to coordinate assignments.

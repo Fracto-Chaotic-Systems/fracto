@@ -11,6 +11,32 @@ const TYPES = {
 const align = (length) => Math.ceil(length / 8) * 8;
 /** Decode decompressed FTMESH01 bytes in Node or the browser. */
 export function decode_terrain_bytes(raw, include_attributes = true) {
+  const result = decode_mesh_attributes(
+    raw,
+    TERRAIN_MESH_PROFILE,
+    TYPES,
+    include_attributes,
+  );
+  const { metadata } = result;
+  if (
+    metadata.attributes.positions.length !== 257 * 257 * 3 ||
+    metadata.attributes.uvs.length !== 257 * 257 * 2 ||
+    metadata.attributes.patterns.length !== 256 * 256 ||
+    metadata.attributes.iterations.length !== 256 * 256 ||
+    metadata.attributes.indices.length % 3 !== 0 ||
+    metadata.vertex_count !== 257 * 257 ||
+    metadata.triangle_count !== metadata.attributes.indices.length / 3
+  )
+    throw new Error("Invalid terrain mesh dimensions");
+  return result;
+}
+
+export function decode_mesh_attributes(
+  raw,
+  profile,
+  types,
+  include_attributes = true,
+) {
   if (!(raw instanceof Uint8Array)) throw new Error("Invalid mesh bytes");
   const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
   if (raw.length < 16 || new TextDecoder().decode(raw.subarray(0, 8)) !== MAGIC)
@@ -24,14 +50,14 @@ export function decode_terrain_bytes(raw, include_attributes = true) {
   );
   if (metadata.magic !== MAGIC || metadata.byte_length !== raw.length - start)
     throw new Error("Invalid terrain mesh profile or size");
-  if (stable_json(metadata.profile) !== stable_json(TERRAIN_MESH_PROFILE)) {
+  if (stable_json(metadata.profile) !== stable_json(profile)) {
     const error = new Error("Mesh build profile requires rebuilding");
     error.code = "MESH_STALE";
     throw error;
   }
   const result = { metadata, raw_bytes: raw.length };
   let end = 0;
-  for (const [name, Type] of Object.entries(TYPES)) {
+  for (const [name, Type] of Object.entries(types)) {
     const attr = metadata.attributes?.[name];
     if (
       !attr ||
@@ -52,22 +78,17 @@ export function decode_terrain_bytes(raw, include_attributes = true) {
       result[name] = array;
     }
   }
-  if (
-    end !== metadata.byte_length ||
-    metadata.attributes.positions.length !== 257 * 257 * 3 ||
-    metadata.attributes.uvs.length !== 257 * 257 * 2 ||
-    metadata.attributes.patterns.length !== 256 * 256 ||
-    metadata.attributes.iterations.length !== 256 * 256 ||
-    metadata.attributes.indices.length % 3 !== 0 ||
-    metadata.vertex_count !== 257 * 257 ||
-    metadata.triangle_count !== metadata.attributes.indices.length / 3
-  )
+  if (end !== metadata.byte_length)
     throw new Error("Invalid terrain mesh dimensions");
   return result;
 }
 
 /** Bound decompression before parsing the shared, validated mesh format. */
 export async function decode_terrain_gzip(compressed) {
+  return decode_terrain_bytes(await decompress_terrain_gzip(compressed));
+}
+
+export async function decompress_terrain_gzip(compressed) {
   const reader = new Blob([compressed])
     .stream()
     .pipeThrough(new DecompressionStream("gzip"))
@@ -91,5 +112,5 @@ export async function decode_terrain_gzip(compressed) {
     raw.set(chunk, offset);
     offset += chunk.length;
   }
-  return decode_terrain_bytes(raw);
+  return raw;
 }

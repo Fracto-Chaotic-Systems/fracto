@@ -1,12 +1,18 @@
 # Mesh correction plan: stored meshes that match their neighbours
 
-Status: decisions taken 2026-12-17 (thread `mesh-flight`), implementation not
-started. Implements [ADR-0021](decisions/0021-mesh-edges-match-neighbours.md)
+C1–C7 are implemented for [staged v2 meshes](../sdk/terrain/README.md#staged-v2-meshes).
+C8 is staged for isolated stores. The [development pilot](mesh-correction-pilot.md)
+passed on two isolated stores. Production still uses v1. Lab host verification,
+live migration, collection acceptance and permanent v1 removal remain pending.
+This plan follows [ADR-0021](decisions/0021-mesh-edges-match-neighbours.md),
 [ADR-0022](decisions/0022-mesh-version-2-format-and-migration.md) and
 [ADR-0023](decisions/0023-mesh-tone-from-surrounding-tiles.md): every existing and
 future mesh matches its same-level neighbours exactly in the stored file, so no
-edge processing happens at render time. Nothing here is built yet. The flight
+equal-level edge processing happens at render time. The flight
 work is planned separately in [mesh-flight-plan.md](mesh-flight-plan.md).
+ADR-0022's maintenance window supersedes ADR-0021's dual-reader assumption.
+The pilot exercised sparse boundaries and validity on selected windows.
+The rollout checks below still apply to the full collection.
 
 ## The defect
 
@@ -40,23 +46,36 @@ in the same arithmetic order, so the stored 32-bit values are bit-identical,
 not merely close. Validity works the same way: a vertex is a hole when its
 sample is unknown, wherever that sample came from, so holes agree across edges.
 
-Special sides:
+### One rule for sparse edges and corners
 
-- **Real axis.** Only upper-half tiles are stored and no tile has a sample at
-  exactly im = 0. For a tile whose bottom edge is the axis, rows 257 and 258
-  are its own rows 255 and 254 (conjugate symmetry) and row 256 repeats row
-  255. The mirrored placement is the same file flipped, so it matches itself.
-- **No neighbour tile** (not in the numerical index, or beyond ±2): that side
-  clamps as in version 1. There is no neighbour mesh to match. If the tile is
-  indexed later, the adjoining meshes become stale (below).
-- **Different levels** are out of scope; those borders stay unstitched.
+Resolve each tap by **global integer sample coordinates** at the tile's level.
+Use arithmetic safe through level 34 (no 32-bit shifts). Decode shortcode
+digits east = digit % 2, south = floor(digit / 2). Include level 2 in storage
+tests even though flight starts at 3. Use one snapshot of the numerical index
+and source generation for the whole build, independent of mesh availability.
 
-Identity. The mesh header records which of the eight neighbours supplied a
-halo and a digest of the halo samples, beside the existing source digest.
-Validation rebuilds from tile plus halo. The header also gains
-`minimum_height` (flight statistics need it). The profile change alters the
-mesh namespace, so every version 1 file is recognised as stale by the existing
-rules without any relabelling.
+1. At the real axis, map local rows 256, 257, 258 to 255, 255, 254
+   respectively, including in the neighbouring columns. Mirror the resulting
+   mesh for the southern placement. Never wrap at the outer world limits.
+2. The owner is the tile containing the tap in its half-open sample grid.
+   If indexed, use its sample, including an unknown sample. A failed read of
+   an indexed tile blocks the build and is retried.
+3. If the owner is absent or outside the world, consider only indexed tiles
+   whose **closed** footprints contain the tap. Choose the first in global
+   row then column order and clamp into its 0..255 samples. If none qualifies,
+   omit that tap. This extends the last row or column at an exposed edge.
+   Never clamp independently to the tile being built. For example, when only
+   NW and SE exist at a corner, both must use SE's sample (0,0) and omit the
+   same missing NE and SW interior taps.
+4. Keep the v1 centre validity test (missing, pattern −1 or negative iteration
+   means invalid). Valid centres use capped log1p heights and the separable
+   [1,4,6,4,1] kernel, skipping invalid taps. Accumulate horizontal sums and
+   weights then vertical sums and weights in increasing coordinate order in
+   Float64, divide once and round to Float32. No intermediate quantization.
+
+This stays within the 3×3 window. Every incident mesh resolves the same
+coordinates even at a diagonal-only contact. Different levels are outside
+the equality guarantee.
 
 ## Stored tone (ADR-0023)
 
@@ -74,6 +93,14 @@ so tones are computed over a window of nine tiles:
   coloring is a lookup with no histogram work.
 - Adjacent tiles share six of their nine window tiles, so their tone maps are
   close but not equal. A faint line where the map changes is expected.
+
+Use `FractoCanvasBuffer.js` conventions. Skip missing samples (store tone
+zero), bin by absolute iteration separately for zero, negative and positive
+patterns, and count each mirrored placement even when its bytes are reused.
+Use GREY_BASE/GREY_RANGE for escaped grey and 15/40 for pattern tones.
+Render patterns with absolute pattern hue, 80% saturation and 100 − tone
+percent lightness. Keep color eligibility separate from geometry validity.
+Test empty and single-bin categories, signed inputs and missing samples.
 
 Consequences for the rest of this plan:
 
@@ -94,12 +121,36 @@ first.
 
 ## File format (version 2, compact)
 
-The file stores heights (257×257 Float32), patterns, iterations, tones
-(256×256 bytes, 64 KB) and the header. X/Z, UVs and triangle indices are no longer stored: they follow from
-the grid, and triangles from the validity rule, so one shared SDK function
-derives them for any reader that wants full geometry.
+Keep the `FTMESH01` gzip envelope, store marker (`Paths.js`), little-endian
+layout, stable JSON and 8-byte alignment. Dispatch by the full profile,
+including version 2, boundary and tone policies. Store in row-major order
+(input tiles are indexed [x][y]) with these attributes in order.
 
-Measured on two synthetic tiles with the real builder (Node gzip level 6):
+| Attribute | Type | Count |
+| --- | --- | ---: |
+| heights | Float32 | 66,049 |
+| validity | Uint8 bitset, low bit first, unused bits zero | 8,257 |
+| patterns | Int32 | 65,536 |
+| iterations | Float64 | 65,536 |
+| tones | Uint8 | 65,536 |
+
+The local raw arrays cannot recover validity on row/column 256. Write +0 for
+invalid heights and use the bitset to distinguish legitimate zeroes. Preserve
+the missing raw pair (INT32_MIN, canonical NaN). Record minimum and maximum
+over valid stored heights, vertex and triangle counts. Reject empty surfaces.
+Validate sizes, offsets, bounds, counts, finite normalized heights, extrema
+and mask consistency. Keep bounded decompression and strict profile checks.
+
+One SDK helper derives X/Z, texel-centred UVs and Uint32 triangles with the
+existing diagonal and winding (NW, SW, NE and NE, SW, SE). Emit each triangle
+only when all three vertices are valid. Flight must derive sparse indices
+even though the flight plan still assumes indices come from disk.
+
+Historical measurements on two synthetic tiles (Node gzip level 6). The
+compact column includes only heights, patterns and iterations. The proposed
+payload including tones and validity is 1,124,432 bytes with alignment,
+before the envelope and header. The [pilot measurements](mesh-correction-pilot.md#measurements)
+include the complete files.
 
 | | Version 1 | Compact |
 | --- | ---: | ---: |
@@ -108,109 +159,266 @@ Measured on two synthetic tiles with the real builder (Node gzip level 6):
 | Decompress | 7–9 ms | 1–1.4 ms |
 | Compress | 46–48 ms | 7–10 ms |
 
-This is the runtime reason for the change: less to transfer and decode per
-tile during flight, and 0.26 MB of heights per tile on the GPU with one shared
-grid. Compression was also the largest cost of building a mesh, so production
-and the migration get faster.
+The intended gains are smaller transfers and faster decode during flight,
+with 0.26 MB of heights per tile on the GPU plus texture and any sparse
+indices. Nine-tile reads and tone work may offset compression savings in builds.
 
 ## Code plan
 
-C1. **Geometry and profile (`sdk/terrain`).** `build_terrain_geometry(tile,
-    halo)` on the extended grid; `Profile.js` version 2; `Pack.js`/`Decode.js`
-    for the compact format and new header fields, plus the shared function
-    that derives X/Z, UVs and indices from a decoded mesh. Tests: bit equality along shared edges for tile pairs in
-    both directions, four tiles at a corner, sparse tiles with holes on the
-    edge, real-axis tiles, absent neighbours, and unchanged interior values
-    (only vertices within two of an edge may differ from version 1). Tone
-    tests: the nine-tile window, mirrored and absent neighbours, and agreement
-    with `get_greys_map` when the window is used as one 2D frame.
-C2. **Halo assembly.** One SDK function builds the halo for a short code from
-    a tile reader, used by every builder so the rule exists once. It reports
-    the neighbour mask and digest.
-C3. **Validation and identity.** `Validation.js` takes the halo;
-    `PeerValidation.js` and `SyncProtocol.js` carry the new identity. The
-    inventory record gains the neighbour mask so discovery can compare it with
-    the numerical index without opening files (SQLite schema step).
-C4. **Builders.** Tiles `Compute.js`, SDK `Cache.js`/`Worker.js` and the
-    browser worker (`BrowserMesh.js`, the `/mesh-work/:token/source` response,
-    `MeshGenerator.js` profile check) receive tile plus halo. The work
-    protocol version is raised and older browser workers are refused.
-C5. **Staleness from new neighbours.** When the numerical index gains a tile,
-    discovery queues the up to eight adjoining ready meshes whose recorded
-    mask lacks it.
-C6. **Audit-and-correct operation.** One operation for every existing mesh,
-    whatever its old status: read the file, check its raw pattern and
-    iteration arrays against the numerical tile where the tile is available,
-    then write version 2 from those arrays plus the halo. If the check fails
-    or the file is unreadable, regenerate the mesh from the numerical tile.
-    Publication goes through the inventory owner with the existing
-    pending-intent and atomic replace path. Halo samples come from the
-    neighbours' numerical tiles, or from the raw arrays inside the
-    neighbours' mesh files when a tile is not cached locally.
-C7. **Readers.** The assets simulator worker and mesh preview decode version 2,
-    derive the grid arrays and color from the stored tones instead of the
-    view-dependent palette (`Palette.js`); the simulator's equal-level welding is removed
-    once the collection is migrated (its 2:1 level stitching stays).
-C8. **Remove the legacy distinction.** After the migration audit, delete the
-    legacy recovery paths (`LegacyRecovery.js`, `allow_legacy` validation,
-    recovery scripts and their reporting).
+### C1. Build and decode in isolation
 
-C1 and C2 are self-contained and testable before anything else changes. The
-profile switch (C3 onward) is the point of no return for a server: from then
-on its version 1 meshes are stale.
+Stage the v2 profile behind explicit test entry points until all writers and
+readers are ready. Changing the exported profile in `Profile.js` immediately
+changes `terrain_namespace` in `Cache.js`. Update `Geometry.js`, `Mesh.js`,
+`Pack.js`, `Decode.js` and validation together. Source the policy from the
+profile in `Plan.js`, `RuntimePlan.js`, `TransformPlan.js` and the tiles
+server's `MeshTargets.js`. Regenerate affected manifests at cutover.
+
+Compare packed and decoded Float32 **bits** and validity for all 257 points
+in both directions. Exercise all incident-tile subsets at a corner, missing
+diagonals, real-axis endpoints, world limits, holes, zeroes and asymmetric
+gradients. Compare against an independent global-grid reference and check
+v1 parity on x,y = 2..253. Compare tones with a composite nine-placement
+frame. Include malformed files and Node/browser round trips.
+
+### C2. Assemble and identify the window
+
+One SDK routine takes the shortcode, index snapshot and numerical reader.
+Fetch each distinct indexed source once with bounded concurrency and cache
+by generation and code. Return the complete tiles and an ordered slot list
+(NW, N, NE, W, E, SW, S, SE). Set bit i of the presence mask for populated
+slot i starting at bit zero. Record null for absence or code, mirror flag and
+full source SHA-256 for each placement. Keep the centre's `source_sha256`
+(SHA-256 of UTF-8 JSON.stringify(tile)). Hash stable JSON of centre code and
+digest plus ordered slots as `window_sha256`. Include slots, mask and digest
+in the header. A halo-only hash misses changes to tones.
+
+Keep generation and profile as the shared namespace. Coverage varies per
+tile. A source replacement requires a generation change under the existing
+immutability contract. Quarantine contradictory source hashes within a
+generation. Never infer absence from a cache miss, network error or partial
+index load. Fetch uncached numerical tiles through the configured reader.
+
+### C3. Make readiness depend on the window
+
+The staged store opts in with `window_index`. It uses SQLite schema 2,
+validator 2 and sync protocol 4. V1 keeps its existing schema, receipts
+and peer protocol. The simulator already keys caches by namespace, code
+and file digest. Its revision checks run for windowed plans only. Actual
+v2 rendering and the transition changes remain in C7.
+
+- Extend both inventory implementations, SQLite schema and migration,
+  journal replay, snapshots, pending intents and receipts with the mask and
+  window digest. Bump the validator version. Retain old observations as stale.
+  Add a separate persisted dependency check since namespace equality alone
+  currently determines staleness for otherwise valid records.
+- On index activation, including restart, reconcile added **and removed**
+  codes and their eight neighbours, including mirrored aliases. Fall back
+  to a full mask comparison if there is no reliable delta. Gate affected
+  levels until checked. Mark mismatches stale before exposing the new
+  coverage, bump inventory revision and invalidate receipts. A removed
+  centre cannot be ready. Recheck the captured dependencies under the
+  inventory owner before publication, including retries and recovery.
+- Apply this predicate to discovery, cache reuse, observation, reconciliation,
+  availability, runtime plans, direct reads, replication and sync. In
+  `Access.js` recheck readiness and the exact file digest after observation
+  before sending bytes. Use the compressed SHA-256 for ETags. Key decoded,
+  GPU and texture caches by namespace, code and file digest. Refresh plans
+  on revision changes even while stationary, discard late responses and
+  retire incompatible neighbours together before swapping in replacements.
+- Extend `Validation.js` to rebuild all fields from trusted sources.
+  Version `PeerValidation.js` and bump `SyncProtocol.js` from 3 if extending
+  its strict record shape. Carry dependency identity through both catalog
+  paths and replication. Match peer claims to actual bytes, header, active
+  generation, profile and local index mask. Reject incompatible coverage,
+  fall back to full validation for untrusted claims and retain conflict
+  handling for different ready digests.
+
+### C4. Update every producer
+
+Pass the same window through SDK cache and worker builds, server
+`Production.js` and `Compute.js`, and browser claims, source route,
+`BrowserMesh.js`, worker and generator UI. Version the work contract,
+reject old workers and check the full profile. Bind leases to window identity,
+send unique tiles plus slots, and verify the returned raw bytes against a
+server rebuild. Measure source response size, lease preparation, memory at
+eight leases, timeouts and local fallback. Test stale claims and retries.
+
+Browser CompressionStream and Node gzip can encode identical raw bytes
+differently. Have the owner gzip verified raw bytes with the same pinned
+Node/zlib settings as local builds. Track submitted and stored digests
+separately for idempotent retries in `Production.submit`. Test identical
+stored bytes across lab hosts. Replicate the owner's exact bytes.
+
+The [staged producer checks](../sdk/terrain/README.md#staged-producers)
+cover these paths. On Windows with Node 22.19, eight concurrent synthetic
+leases with nine distinct source codes each took 56–262 ms to prepare and
+returned 4,577,984–4,577,989 bytes per source response. Process RSS increased
+by about 113 MiB between samples. This measures in-memory fixtures and
+excludes peak usage and live tile I/O. Tests simulate expiry and local fallback.
+The stored hashes matched on local Windows and a Linux Node 22.23 container.
+Run the portability check on each lab host before switching profiles.
+
+### C5. Schedule repairs explicitly
+
+Persist a deduplicated repair queue by namespace and code for affected
+existing meshes, including those outside current region targets. Respect
+level ownership, pauses, pending intents and publication conflicts. Retry
+blocked sources with backoff and visible reasons. Reset cached discovery
+scans when coverage changes. Exercise add, remove, restart and an in-flight
+build crossing an index change. Verify that a neighbour-only change updates
+the ETag, tones and cached view even if its halo samples stayed identical.
+
+Ordinary discovery runs on automation claims. V2 count, scan, enqueue,
+claim and publication use the [staged repair queue](../sdk/terrain/README.md#staged-repairs).
+The repair runner dispatches independently of browsers. A separate explicit
+maintenance runner checkpoints migration progress by namespace, pass and
+level. C6 supplies candidate discovery and per-file checkpoints. V1 retains
+the legacy recovery gate. Keep general stale/invalid reporting after legacy cleanup.
+
+### C6. Audit and correct existing files
+
+The [staged correction entry point](../sdk/terrain/README.md#staged-correction-passes)
+is explicit. It runs inside the inventory owners and has no public route.
+The isolated tests cover both storage layouts and process exits on either
+side of rename. The isolated pilot passed its local acceptance audit.
+Collection-wide acceptance remains outstanding.
+
+Enumerate the union of inventory and on-disk files, including missing,
+unindexed, invalid and stale entries. Route each code to its assigned owner.
+Use a bounded migration-only v1 reader since the production decoder rejects
+other profiles. Compare raw patterns and iterations including missing values
+against the authoritative centre. Rebuild v2 from the verified window in
+all cases. Classify unreadable or mismatched originals as regenerations.
+Raw mesh arrays alone cannot prove the original tile JSON digest. Hold
+unverifiable inputs for retry and preserve the original.
+
+Checkpoint code, original digest or absence, namespace, window identity,
+outcome and published digest. Compare the original again before replacement.
+Use the single inventory owner's capacity check, verified original backup,
+pending intent, durable atomic replace, read-back validation and receipt.
+Resume after replay by verifying the actual bytes and current dependencies
+before skipping any file. Test interruptions before and after rename, disk
+exhaustion, corrupt input, changed originals and a second pass with zero
+rewrites. Report corrected, regenerated, verified, held and failed by level.
+
+### C7. Integrate readers before cutover
+
+The [staged readers](../sdk/terrain/README.md#staged-readers) use the
+windowed boundary policy on simulator plans and preview jobs. The flight
+harness accepts an explicit decoded selection. Automatic tile selection,
+streaming and collision response belong to the separate flight plan.
+
+Update simulator workers, `SimulatorMeshTextures.js`, previews including
+browser build previews, and flight consumers. Use stored tones directly.
+Replace equal-level averaging in `SimulatorTerrainTransitions.js` with
+initialization from unchanged edges so simulator 2:1 transitions still work.
+Test the simulator surface sampler too. Flight needs no transition patches.
+
+For flight use shared stride buffers only on complete tiles. For sparse
+tiles derive indices at the same level stride and omit coarse triangles
+covering holes. Test strides 1, 2, 4 and 8, mirrored winding, shared world
+positions at deep zoom and one common height transform across placements.
+Use the drawn triangle diagonal, stride and validity for collision sampling.
+Bilinear interpolation can disagree with the surface. Test a nonplanar
+cell and ensure holes trigger the agreed fallback or no contact. Keep the
+stored heights independent of relief direction and altitude.
+
+### C8. Retire legacy recovery after acceptance
+
+Shared publication, hashing and rejection now live in `Publication.js`.
+Only v1 production registers the recovery routes and reports legacy counts.
+The [local acceptance audit](mesh-production-operations.md#staged-v2-acceptance)
+can retire migration on an isolated v2 store. Tests cover both lifecycle states,
+including a restart. This does not certify other stores or deployed readers.
+
+After the collection passes step 7 and production has switched, delete
+`MigrationInput.js`, the v1 observation fallback, `allow_legacy`, the recovery
+worker operation, `LegacyRecovery.js`, recovery scripts and routes, and legacy
+reporting. Coordinate removal of the required `recovered` sync count with
+the admin client. Retain the acceptance evidence and backups. Update SDK,
+operator and flight docs and remove obsolete v1 contract tests at that time.
+
+## Implementation audit, 2026-12-17
+
+The following checks run on isolated fixtures with production still on v1.
+Run `npm run test:terrain-cache` from the repository root for the staged
+contracts and `npm run test:mesh-sync` for peer and owner integration.
+
+| Step | What the regression tests check |
+| --- | --- |
+| C1 | Global-grid parity, masks, sparse contacts, stored tones, malformed files and signed zero across JSON transport |
+| C2 | Full source hashes, mirrored aliases, bounded reads and quarantine across restarts and pass IDs |
+| C3 | Activation snapshots, exact publication digests, pending ownership and conflicts in single and grouped transfers |
+| C4 | Standalone cache content, worker and browser byte agreement, stored previews and conflicting upload retries |
+| C5 | Repair eligibility after interruption, pause before rename, changed coverage, backoff and ownership |
+| C6 | Original preservation, both layouts, replay across process exits and repeated corrections |
+| C7 | Preview namespace and checksum, full flight profile, direct tones, stride-specific holes, winding and sampling |
+| C8 | Independent seam comparisons, agreement of shared numerical sources, checkpoint evidence and explicit retirement |
+
+Local acceptance requires source evidence from the current implementation.
+Rerun C6 on older staged copies before auditing them. The local report cannot
+establish cross-host convergence or prove that deployed readers served zero
+stale files. Those checks remain part of the operation plan.
 
 ## Operation plan
 
-Facts from the 2026-12-12 baseline (`mesh-production-baseline.md`): 131,088
+The [2026-12-12 baseline](mesh-production-baseline.md) recorded 131,088
 indexed meshes, 113.6 GB compressed, 14,635 ready and 116,453 stale on the
-development volume. Benchmarks in `browser-mesh-workers.md` give about 12 ms to
-build and 50–95 ms to pack and gzip one mesh. Reading, neighbour lookups and
-durable writes come on top, so expect very roughly 0.15–0.25 s per mesh on one
-CPU lane: 5 to 9 hours for the whole collection, less with several lanes, and less
-again with the compact format's cheaper compression. This is an estimate from
-those benchmarks, not a measurement.
+development volume. The old 5–9 hour estimate assumed 0.15–0.25 seconds
+per mesh on one lane. Schedule from measured end-to-end pilot throughput,
+including cold reads, validation, replication and audit. The current server
+serializes compute through one worker.
 
-O1. **Inventory first.** Read current counts per level and status from each
-    lab server's `/mesh_inventory`, and free disk space. I could not reach the
-    running services from this session.
-O2. **Backup.** A restorable snapshot of the mesh store (or at least of one
-    pilot level) before any server switches profile.
-O3. **Pilot.** On the development server, with production paused: deploy the
-    version 2 code, upgrade one small level, then check (a) bit equality of
-    every shared edge at that level with a read-only audit script, (b) the
-    simulator with welding disabled, (c) measured seconds per mesh and peak
-    disk use.
-O4. **Migration.** Every server keeps its per-level duties: it runs the
-    audit-and-correct pass over the levels it is assigned, resumably, skipping
-    files already at version 2, and reports corrected / regenerated / failed
-    counts. Formerly stale meshes go through the same pass.
-O5. **Order across the lab.** Pause mesh sync, update all three servers to the
-    version 2 code inside the maintenance window, run O4 on each, then resume
-    sync. Levels 3-10 are backfilled by the lab admin through the mesh
-    configuration interface.
-O6. **Resume production** on version 2, with browser workers updated.
-O7. **Audit.** Run the edge audit over the whole collection and record the
-    result; then remove the simulator welding (C7) and the legacy paths (C8).
+1. **Inventory and freeze.** Capture each server's `/mesh_inventory`, disk
+   audit, free space, generation, index snapshot, assignments, targets and
+   pause settings. Resolve ownership conflicts and list unique copies on
+   non-owners. Pause sync and outbox delivery before the first switch.
+   Stop new jobs, drain browser and local work and settle pending intents.
+   Freeze coverage for the window. A running job in a different namespace
+   fails on restart and targets default to levels 2–34 in a new namespace.
+   Restore intended targets in paused state before permitting claims.
+2. **Rehearse restore.** Snapshot files, marker, configuration and consistent
+   SQLite state using an offline or SQLite-aware backup. Test restore with
+   the previous build. Per-level backups are sufficient only with a tested
+   way to restore the matching inventory and every changed level. Budget
+   retained originals, temporary files, source cache growth and free-space
+   reserve. Stop on insufficient space or failed restore.
+3. **Pilot on an isolated development copy.** Include a small complete level
+   and sparse, axis and deep-level samples. Run C6 twice, exercise restart,
+   run the step 7 audit on the pilot, preview and fly across a seam with
+   welding disabled. Record
+   sizes, throughput, peak memory and disk, fetch/decode/upload times and
+   frame stalls on a repeatable flight. Test peer receipt, conflict and
+   cache refresh paths on two isolated stores before touching live files.
+4. **Cut over together.** Deploy SDK, tiles services, readers and workers
+   to all members in maintenance mode. Reject old peers and workers.
+   Expect gaps until v2 files validate. Run C6 by assigned level, prioritizing
+   flight roots. The lab admin backfills levels 3–10 through mesh configuration.
+   Verify all 32 canonical level-3 roots or explicitly report coverage gaps.
+5. **Reconcile replicas.** Preserve and quarantine conflicting old replicas
+   through the owner before transfer. Existing receive paths can refuse
+   different bytes at an occupied path. Account for unique originals before
+   clearing any path. Reconcile old outbox entries and sync sessions against
+   current receipts, then run controlled sync and compare per-code digests.
+   Hold unexpected conflicts for investigation.
+6. **Resume under observation.** After the initial step 7 audit, restore target
+   settings, sync and production with updated workers. Exercise a new build
+   and a coverage change, verify convergence and repeat the affected audits.
+   On a failed integrity gate stop publication and sync, preserve diagnostics,
+   restore the matching snapshot and software across affected members and
+   verify pre-window digests before reopening.
+7. **Acceptance audit.** Independently enumerate expected pairs from the
+   index and compare decoded files without welding. Report expected,
+   compared, missing and mismatched edges and corners per level, including
+   diagonal-only contacts and axis mirrors. Log codes, coordinate, validity
+   and height bits on failure. Reconcile inventory, files, receipts and
+   checkpoint totals. Require zero bit or validity mismatches, zero stale
+   files served, no unresolved intents or conflicts and no unaccounted
+   originals. Report missing coverage separately so skipped comparisons
+   cannot pass as complete. Resolve holds and failures before declaring the
+   collection migrated, removing equal-level welding permanently and C8.
 
-During the window a server's not-yet-corrected meshes are unavailable, so the
-simulator and mesh previews show gaps for those levels until they are done.
-
-## Decisions (2026-12-17, ADR-0022)
-
-1. Version 2 is compact, because it is a runtime gain (figures above).
-2. Maintenance window; version 1 is not kept readable.
-3. Servers keep their existing per-level duties; the lab admin backfills
-   levels 3-10 through the mesh configuration interface.
-4. Stale meshes get the same treatment as all others: audit for correctness,
-   regenerate if necessary. The "legacy" distinction goes away afterwards.
-
-Still open: whether a full backup of the 113 GB store is practical before the
-window, or a per-level backup is enough (O2).
-
-## Not verified yet
-
-- How `Production.js`, `MeshTargets.js` and the sync handlers react to a
-  profile change in detail; C3–C5 need a full read of those before estimates.
-- Whether gzip output for the same mesh is identical on every server (sync
-  compares compressed digests).
-- Current inventory numbers; all figures above are from 2026-12-12.
+Current inventories, backup capacity, cross-host byte equality and full v2
+performance remain to be measured. See the [production operations
+guide](mesh-production-operations.md) for existing drain and owner controls.

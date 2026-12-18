@@ -7,6 +7,11 @@ self.onmessage = async ({ data: { id, tile, metadata, preview } }) => {
     if (result.geometry) {
       const { positions, uvs, indices } = result.geometry;
       transfer.push(positions.buffer, uvs.buffer, indices.buffer);
+      if (result.geometry.tones)
+        transfer.push(
+          result.geometry.tones.buffer,
+          result.geometry.patterns.buffer,
+        );
     }
     self.postMessage({ id, ...result }, transfer);
   } catch (error) {
