@@ -73,12 +73,9 @@ FROM dependencies AS build
 ARG VITE_FRACTO_PROD_URL=https://fracto.mikehallstudio.com
 ENV VITE_FRACTO_PROD_URL=$VITE_FRACTO_PROD_URL
 COPY . .
-RUN npm run check
-RUN npm --prefix servers/fracto-asset-server run test:environment
-RUN npm --prefix servers/fracto-data-server run test:environment
-RUN npm --prefix servers/fracto-data-server run test:startup
-RUN npm --prefix servers/fracto-ai-server run check
-RUN npm --prefix servers/fracto-ui run lint
+# Only the deployment helper sets this after matching the checked Git revisions.
+ARG FRACTO_PRECHECKED=0
+RUN if [ "$FRACTO_PRECHECKED" != 1 ]; then npm run check:push; fi
 RUN npm --prefix servers/fracto-ui run build
 RUN npm prune --omit=dev \
     && npm prune --omit=dev --prefix servers/fracto-admin-server \

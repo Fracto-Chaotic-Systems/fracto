@@ -2,6 +2,7 @@ name: Validate
 
 on:
   push:
+    tags-ignore: ["fracto-checked/**"]
   pull_request:
 
 permissions:

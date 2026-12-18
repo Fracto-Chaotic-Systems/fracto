@@ -114,6 +114,25 @@ test('Compose settings preserve image names, build arguments and development tar
    assert.throws(() => image_build_plan(configuration(root), root, 'invalid'), /Expected/)
 })
 
+test('only a checked build skips Docker tests and limits the context to selected source', async t => {
+   const {root, write} = fixture(t)
+   write('ignored-local-file', 'not tracked')
+   for (const checked of [false, true]) {
+      await build_windows_image({
+         root, mode: 'prod', log() {},
+         checked_files: checked ? new Set(['Dockerfile']) : undefined,
+         run_sync: () => ({status: 0, stdout: JSON.stringify(configuration(root))}),
+         run_build: async (args, archive) => {
+            assert.equal(args.includes('FRACTO_PRECHECKED=1'), checked)
+            assert.equal(args.at(-1), '-')
+            assert.equal(unpack(archive).has('ignored-local-file'), !checked)
+         },
+      })
+   }
+   const source = fs.readFileSync(new URL('../Dockerfile', import.meta.url), 'utf8')
+   assert.match(source, /ARG FRACTO_PRECHECKED=0\s+RUN if .*FRACTO_PRECHECKED.*then npm run check:push; fi\s+RUN npm --prefix servers\/fracto-ui run build/)
+})
+
 test('development builds reuse one fresh archive, and success/failure remove only their own temporary context', async t => {
    const {root} = fixture(t)
    let archives = []

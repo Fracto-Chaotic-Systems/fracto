@@ -3,10 +3,11 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
-import {createHash, randomUUID} from 'node:crypto'
-import {execFileSync, spawnSync} from 'node:child_process'
+import {spawnSync} from 'node:child_process'
 import {git, install_hooks} from '../scripts/push_check.js'
-import {build_release, import_release, ready} from '../scripts/production_release.js'
+import {build_local, compare_hosts, verify_main, verify_tag, ready} from '../scripts/production_release.js'
+
+import {coordinated_push} from '../scripts/push_repositories.js'
 
 function workspace(t) {
    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'fracto release '))
@@ -20,18 +21,32 @@ function workspace(t) {
    fs.writeFileSync(path.join(root, '.gitignore'), 'servers/\nbuild-info.json\nprivate\n')
    fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({
       type: 'module', fracto: {serviceRepositories: ['fracto-demo']},
-      scripts: {check: 'node check.cjs'},
+      scripts: {'check:push': 'node check.cjs'},
    }))
    fs.writeFileSync(path.join(root, 'check.cjs'),
       "require('fs').appendFileSync('private', 'checked'); if (process.env.FAIL_FIXTURE) process.exit(3)")
    fs.writeFileSync(path.join(service, 'app.js'), 'export default 1')
    for (const cwd of [root, service]) {
-      git(cwd, 'init', '-q')
+      git(cwd, 'init', '-q', '-b', 'main')
       git(cwd, 'add', '.')
       git(cwd, '-c', 'user.email=test@example.invalid', '-c', 'user.name=Fixture', 'commit', '-qm', 'initial')
    }
    return {root, service, output: path.join(temp, 'release'), remote: path.join(temp, 'remote')}
 }
+
+test('lab comparison identifies stale, missing and dirty running revisions', async () => {
+   const commits = {fracto: 'aaa', service: 'bbb'}
+   const request = async url => {
+      assert.equal(url.pathname, '/api/main/healthz')
+      const repositories = url.hostname === 'current'
+         ? {fracto: {revision: 'aaa'}, service: {revision: 'bbb'}}
+         : {service: {revision: 'old', dirty: true}}
+      return {ok: true, json: async () => ({status: 'ready', build_info: {repositories}})}
+   }
+   await compare_hosts(commits, ['http://current'], request)
+   await assert.rejects(compare_hosts(commits, ['http://current', 'http://stale'], request),
+      /stale fracto: running unknown.*\n.*stale service: running old \(dirty\)/)
+})
 
 test('real Git pushes run the root gate for each repository and propagate failure', t => {
    const {root, service, remote} = workspace(t)
@@ -55,95 +70,69 @@ test('real Git pushes run the root gate for each repository and propagate failur
    assert.throws(() => install_hooks(root), /Preserving existing hook/)
 })
 
-test('failed image build cannot publish a release and missing host credentials fail closed', async t => {
-   const {root, output} = workspace(t)
-   const unexpected = () => assert.fail('Unexpected Docker operation')
-   await assert.rejects(build_release(root, output, unexpected, async () => {
-      throw new Error('Docker check failed')
-   }), /Docker check failed/)
-   assert.equal(fs.existsSync(path.join(output, 'release.json')), false)
-   await assert.rejects(import_release(root, output, undefined, unexpected), /FRACTO_RELEASE_SHA256/)
-})
-
-test('one checked snapshot supplies two hosts and rejects incorrect releases before activation', async t => {
-   const {root, service, output} = workspace(t)
-   fs.writeFileSync(path.join(root, 'private'), 'secret')
-   const image = 'sha256:' + 'a'.repeat(64)
-   let builds = 0, loads = 0, tags = 0, wrong = false, url = 'fixture'
-   const run = args => {
-      switch (args.slice(0, 2).join(' ')) {
-         case 'compose -f': return JSON.stringify({services: {fracto: {
-            image: 'fracto:local', build: {context: root, args: {URL: url}},
-         }}})
-         case 'image inspect': return wrong ? 'wrong' : image
-         case 'image save': assert.equal(args[4], image); return fs.writeFileSync(args[3], 'archive')
-         case 'image load': loads++; return
-         case 'run --rm': assert.equal(args.at(-2), image); return
-         case 'image tag': tags++; assert.deepEqual(args.slice(2), [image, 'fracto:local']); return
-         case 'compose ps': return 'f'.repeat(64)
-         case 'container inspect': return image + ' true'
-         default: assert.fail(args.join(' '))
-      }
+function paired(t) {
+   const fixture = workspace(t)
+   const {root, service, remote} = fixture
+   for (const cwd of [root, service]) {
+      const target = remote + path.basename(cwd)
+      git(cwd, 'init', '--bare', target)
+      git(cwd, 'remote', 'add', 'origin', target)
+      git(cwd, 'push', '-u', 'origin', 'main')
+      git(cwd, '-c', 'user.email=test@example.invalid', '-c', 'user.name=Fixture', 'commit', '--allow-empty', '-qm', 'change')
    }
-   await build_release(root, output, run, async ({source, release_tag}) => {
+   install_hooks(root)
+   return fixture
+}
+
+test('one host gate covers coordinated branch and tag pushes, then local builds verify the set', async t => {
+   const {root, service} = paired(t)
+   git(service, 'tag', 'milestone/old', 'HEAD~1')
+   assert.throws(() => verify_main(root), /coordinated push|remote main/)
+   coordinated_push(root)
+   coordinated_push(root) // Already published, no new tests or writes.
+   const checks = () => fs.readFileSync(path.join(root, 'private'), 'utf8')
+   assert.equal(checks(), 'checked')
+   let builds = 0, url = 'a', image = 'sha256:' + 'a'.repeat(64)
+   const run = args => {
+      if (args[0] === 'compose' && args.includes('config'))
+         return JSON.stringify({services: {fracto: {image: 'fracto:local', build: {context: root, args: {URL: url}}}}})
+      if (args[0] === 'image') return image
+      if (args[0] === 'compose') return 'f'.repeat(64)
+      if (args[0] === 'container') return image + ' true'
+      assert.fail(args.join(' '))
+   }
+   const build = async ({checked_files}) => {
+      assert.ok(checked_files.has('servers/fracto-demo/app.js'))
+      assert.ok(checked_files.has('build-info.json'))
+      assert.ok(!checked_files.has('private'))
       builds++
-      assert.ok(!fs.existsSync(path.join(source, 'private')))
-      assert.ok(fs.existsSync(path.join(source, 'servers/fracto-demo/app.js')))
-      assert.ok(fs.existsSync(path.join(source, 'build-info.json')))
-      return [{args: ['build', '--tag', release_tag, '--build-arg', 'URL=fixture', '-']}]
-   })
-   const digest = createHash('sha256').update(fs.readFileSync(path.join(output, 'release.json'))).digest('hex')
-   const deploy = () => import_release(root, output, digest, run)
-   await assert.rejects(import_release(root, output, '0'.repeat(64), run), /manifest checksum/)
-   url = 'other'
-   await assert.rejects(deploy(), /build options/)
-   url = 'fixture'
-   fs.writeFileSync(path.join(service, 'dirty'), 'unverified')
-   await assert.rejects(deploy(), /fracto-demo/)
-   fs.unlinkSync(path.join(service, 'dirty'))
-   assert.equal(loads, 0)
-   wrong = true
-   await assert.rejects(deploy(), /identity/)
-   assert.equal(tags, 0)
-   wrong = false
-   for (let host = 0; host < 2; host++) {
-      await deploy()
-      await ready(root, output, digest, run, async () => ({ok: true}))
    }
+   await build_local(root, run, build)
+   await build_local(root, run, build)
    assert.equal(builds, 1)
-   assert.equal(tags, 2)
-   await assert.rejects(ready(root, output, digest, () => 'a'.repeat(64),
-      () => assert.fail('Readiness should not be requested for the wrong image')), /not running/)
-   fs.appendFileSync(path.join(output, 'image.tar'), 'corrupt')
-   await assert.rejects(deploy(), /archive checksum/)
-   assert.equal(loads, 3)
-   git(service, '-c', 'user.email=test@example.invalid', '-c', 'user.name=Fixture', 'commit', '--allow-empty', '-qm', 'other')
-   await assert.rejects(deploy(), /revisions differ/)
+   await ready(root, run, async () => ({ok: true}))
+   url = 'b'
+   await build_local(root, run, build)
+   assert.equal(builds, 2)
+   image = 'sha256:' + 'b'.repeat(64)
+   assert.throws(() => verify_tag(root, run), /tag changed/)
+   assert.equal(checks(), 'checked')
+   fs.writeFileSync(path.join(service, 'dirty'), 'changed')
+   assert.throws(() => verify_main(root), /fracto-demo/)
+   fs.unlinkSync(path.join(service, 'dirty'))
+   git(service, '-c', 'user.email=test@example.invalid', '-c', 'user.name=Fixture', 'commit', '--allow-empty', '-qm', 'partial')
+   assert.throws(() => verify_main(root), /coordinated push|remote main/)
+   git(service, 'push', 'origin', 'main')
+   await assert.rejects(build_local(root, run, build), /coordinated push/)
+   assert.equal(builds, 2)
 })
 
-test('Docker release round trip with disposable tags', {
-   skip: process.env.FRACTO_RELEASE_SMOKE !== '1',
-}, async t => {
-   const {root, output} = workspace(t)
-   const name = 'fracto:test-' + randomUUID()
-   fs.writeFileSync(path.join(root, 'compose.yaml'), 'services:\n  fracto:\n    image: fracto:local\n    build: .\n')
-   fs.writeFileSync(path.join(root, '.dockerignore'), '**/.git\n')
-   fs.writeFileSync(path.join(root, 'Dockerfile'),
-      'FROM node:22-bookworm-slim\nWORKDIR /app\nCOPY . .\nRUN npm run check\n')
-   git(root, 'add', '.')
-   git(root, '-c', 'user.email=test@example.invalid', '-c', 'user.name=Fixture', 'commit', '-qm', 'build fixture')
-   const run = args => {
-      const cmd = args.map(arg => arg === 'fracto:local' ? name : arg)
-      return execFileSync('docker', cmd, {cwd: root, encoding: 'utf8'}).trim()
-   }
-   let tag
-   await build_release(root, output, args => {
-      if (args.at(-1).startsWith('fracto:release-')) tag = args.at(-1)
-      return run(args)
-   })
-   assert.match(tag, /^fracto:release-[a-f0-9-]+$/)
-   run(['image', 'rm', tag])
-   const digest = createHash('sha256').update(fs.readFileSync(path.join(output, 'release.json'))).digest('hex')
-   await import_release(root, output, digest, run)
-   run(['image', 'rm', name])
+test('failed coordinated gate leaves every remote unchanged', t => {
+   const {root, service} = paired(t)
+   fs.writeFileSync(path.join(root, 'check.cjs'), 'process.exit(1)')
+   git(root, '-c', 'user.email=test@example.invalid', '-c', 'user.name=Fixture', 'commit', '-qam', 'break checks')
+   const remote_heads = () => [root, service].map(cwd => git(cwd, 'ls-remote', 'origin', 'refs/heads/main'))
+   const before = remote_heads()
+   assert.throws(() => coordinated_push(root), /check:push/)
+   assert.deepEqual(remote_heads(), before)
 })

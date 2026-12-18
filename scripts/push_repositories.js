@@ -1,21 +1,17 @@
-// Pushes every Fracto repository in turn: the current branch to its upstream,
-// then any local tags the remote does not have yet. Runs without prompts and
-// stops at the first error. Before each push it prints what will be sent
-// (commits ahead of the upstream, new tags, uncommitted files), so changed and
-// unchanged repositories can be checked by eye as the script runs.
+// Plan every push before spending time on checks or changing a remote.
 //   node scripts/push_repositories.js        (npm run push:repos)
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { repository_inventory } from "./repository_inventory.js";
+import { checked_ref, check_workspace, confirm_main, main_remote, revisions, verify_sources } from "./push_check.js";
 
 const color = process.stdout.isTTY;
 const paint = (code, text) => (color ? `\x1b[${code}m${text}\x1b[0m` : text);
 const heading = (text) => paint("1;36", text);
-const note = (text) => paint("33", text);
 const quiet = (text) => paint("2", text);
 
 /** git with captured output; throws with git's message on failure. */
-export function git(directory, args, { show = false } = {}) {
+export function git(directory, args, { show = false, env } = {}) {
   const result = spawnSync(
     "git",
     [
@@ -24,7 +20,7 @@ export function git(directory, args, { show = false } = {}) {
       ...(show && color ? ["-c", "color.ui=always"] : []),
       ...args,
     ],
-    show ? { stdio: "inherit" } : { encoding: "utf8" },
+    show ? { stdio: "inherit", env } : { encoding: "utf8" },
   );
   if (result.error) throw result.error;
   if (result.status !== 0)
@@ -47,12 +43,12 @@ export function tags_missing_on_remote(local_tags, remote_listing) {
       .filter((ref) => ref.startsWith("refs/tags/"))
       .map((ref) => ref.slice(10).replace(/\^\{\}$/, "")),
   );
-  return local_tags.filter((tag) => !remote.has(tag));
+  return local_tags.filter((tag) => !tag.startsWith("fracto-checked/") && !remote.has(tag));
 }
 
 const lines = (text) => text.split(/\r?\n/).filter(Boolean);
 
-function push_repository({ name, directory }, index, count) {
+function plan_push({ name, directory }, index, count) {
   console.log("");
   console.log(
     heading(`[${index}/${count}] ${name}`) +
@@ -78,45 +74,43 @@ function push_repository({ name, directory }, index, count) {
     lines(git(directory, ["tag", "--list"])),
     git(directory, ["ls-remote", "--tags", remote]),
   );
-  const dirty = lines(git(directory, ["status", "--porcelain"]));
   console.log(
     `  ${branch} -> ${upstream}  head ${git(directory, ["rev-parse", "--short", "HEAD"])}`,
   );
   if (behind.length)
-    console.log(
-      note(
-        `  ${behind.length} upstream commit(s) not merged here; the push will be refused`,
-      ),
-    );
-  if (dirty.length)
-    console.log(
-      note(`  ${dirty.length} uncommitted file(s) stay local (not pushed)`),
-    );
+    throw new Error(`${name} is behind ${upstream}. Update before pushing.`);
+  if (git(directory, ["status", "--porcelain"]))
+    throw new Error(`${name} has uncommitted files`);
   if (!ahead.length && !tags.length) {
     console.log(quiet("  unchanged: nothing to push"));
-    return { name, commits: 0, tags: 0 };
   }
+  return { name, directory, remote, branch, ahead, tags };
+}
+
+function push_repository({ name, directory, remote, branch, ahead, tags }, env) {
   if (ahead.length) {
     console.log(`  ${ahead.length} commit(s) to push:`);
     ahead.forEach((line) => console.log(`    ${line}`));
     git(directory, ["push", remote, `HEAD:refs/heads/${branch}`], {
-      show: true,
+      show: true, env,
     });
   }
   if (tags.length) {
     console.log(`  ${tags.length} new tag(s): ${tags.join(", ")}`);
     git(directory, ["push", remote, ...tags.map((tag) => `refs/tags/${tag}`)], {
-      show: true,
+      show: true, env,
     });
   }
   return { name, commits: ahead.length, tags: tags.length };
 }
 
-export function push_repositories(repositories = repository_inventory()) {
+export function push_repositories(repositories, before_push = () => undefined) {
+  const plans = repositories.map((repo, i) => plan_push(repo, i + 1, repositories.length));
+  const env = before_push(plans);
   const results = [];
-  repositories.forEach((repository, i) => {
+  plans.forEach((repository) => {
     try {
-      results.push(push_repository(repository, i + 1, repositories.length));
+      results.push(push_repository(repository, env));
     } catch (error) {
       console.error(
         paint("1;31", `\nStopped at ${repository.name}: ${error.message}`),
@@ -141,13 +135,43 @@ export function push_repositories(repositories = repository_inventory()) {
   return results;
 }
 
-if (
-  import.meta.url === `file://${process.argv[1]}` ||
-  process.argv[1]?.endsWith("push_repositories.js")
-) {
+export function coordinated_push(root) {
+  const repositories = repository_inventory(root);
+  const commits = revisions(root);
+  const main = repositories.every(({directory}) => git(directory, ["branch", "--show-current"]) === "main");
+  if (main) repositories.forEach(main_remote);
+  else if (repositories.some(({directory}) => git(directory, ["branch", "--show-current"]) === "main"))
+    throw new Error("Mixed main and feature branches. Align the checkouts before pushing.");
+  // Only child Git processes receive the checked set. Standalone pushes run their own gate.
+  const marker = checked_ref(commits);
+  const env = {...process.env, FRACTO_PUSH_SET: marker};
+  // Publish the root last so its CI run can see the updated services.
+  const order = [...repositories.slice(1), repositories[0]];
+  let checked = false;
+  const results = push_repositories(order, plans => {
+    if (plans.every(plan => !plan.ahead.length && !plan.tags.length)) {
+      if (!main || git(root, ["ls-remote", "--refs", main_remote(repositories[0]), marker]) === commits.fracto + "\t" + marker)
+        return;
+    }
+    verify_sources(root, commits);
+    check_workspace(root, commits);
+    checked = true;
+    return env;
+  });
+  if (main && checked) {
+    verify_sources(root, commits);
+    confirm_main(root, commits, false);
+    git(root, ["push", main_remote(repositories[0]), commits.fracto + ":" + marker], {show: true, env});
+    console.log("Verified main revisions published at " + marker);
+  }
+  return results;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   try {
-    push_repositories();
-  } catch {
+    coordinated_push(path.resolve(import.meta.dirname, ".."));
+  } catch (error) {
+    console.error(error.message);
     process.exit(1);
   }
 }

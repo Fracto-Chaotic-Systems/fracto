@@ -6,7 +6,7 @@ Docker ports. The lab profile disables application authentication to support
 shared feature development. It is not a public deployment profile; keep the
 production EC2 configuration and its required OIDC authentication separate.
 
-Before any production update, [select the verified release](RELEASE.md) on each server.
+Before any production update, [push the checked revisions together](RELEASE.md) from the development machine.
 
 ## Request layout
 

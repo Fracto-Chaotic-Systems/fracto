@@ -16,8 +16,8 @@ if not exist "servers\fracto-tiles-server\package.json" goto missing_services
 if not exist "servers\fracto-ui\package.json" goto missing_services
 node scripts\cold_boot_preflight.js prod
 if errorlevel 1 goto failed
-echo Importing the verified production image...
-node scripts\production_release.js import
+echo Checking revisions and building production locally...
+node scripts\production_release.js build
 if errorlevel 1 goto failed
 
 :initialize_database

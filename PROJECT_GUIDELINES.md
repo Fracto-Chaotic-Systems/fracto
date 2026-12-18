@@ -299,6 +299,12 @@ in the README for that feature or service.
   branches, and deploy the matching `main` revisions together. Include the recent
   application additions in the release inventory, rather than independently
   selecting a subset of changes for production.
+- For internal lab testing, use `npm run push:repos` from the root after committing
+  the relevant changes on `main`. This is the standard release command for all
+  seven repositories. It checks the workspace once on the development host and
+  publishes the checked Git tag after confirming the remote revisions. Verify
+  the release with `npm run lab:verify`. Image builds and server updates are
+  separate steps. See [Lab releases](deploy/RELEASE.md).
 - If existing authorization does not cover committing and pushing the complete
   release scope, present that scope and ask the user for permission before doing
   so. Resolve release scope with the user instead of silently excluding work.

@@ -309,10 +309,10 @@ Verify the host and port injected into the production container with:
 
 Both production and development require a completed tile index in the shared
 `fracto-tile-index` volume. Before launching either service for the first time,
-select the [verified release](deploy/RELEASE.md) and create the initial index generation.
+build the [checked revisions](deploy/RELEASE.md) locally and create the initial index generation.
 
 ```powershell
-node scripts/production_release.js import
+node scripts/production_release.js build
 docker compose run --rm database-init
 docker compose run --rm index-refresh
 ```
@@ -364,11 +364,11 @@ when the index volume is new or has been deliberately deleted.
 
 ### Push checks and production images
 
-Run `npm run hooks:install` once in each development workspace. See the [release procedure](deploy/RELEASE.md) for the seven-repository push gate and single Docker build.
+Run `npm run hooks:install` once in each development workspace. See the [release procedure](deploy/RELEASE.md) for the coordinated `npm run push:repos` gate and local server builds.
 
 ### Cold boot after a computer restart
 
-Set the two [verified release variables](deploy/RELEASE.md) before production cold boot, first-run or a production launcher. After a normally operating Docker host is restarted, run
+After a normally operating Docker host is restarted, run
 
 ```powershell
 .\scripts\cold_boot.bat
@@ -410,7 +410,7 @@ shut down WSL or change Windows networking settings. See
 This first runs `git pull --ff-only` for the root checkout and reloads the updated
 batch file, then runs the coordinated root/service repository updater. Root pull
 failures stop the workflow before loading the updater or starting a build.
-It then verifies and imports the shared production image,
+It then checks the seven revisions and builds or reuses the local production image,
 optionally refreshes the cloud-backed tile index, and finally runs `docker compose
 up -d fracto`. The script asks `Refresh the compiled tile index now? [y/N]`; Enter
 or any answer other than `Y` skips the refresh. Before starting the application,
@@ -433,7 +433,7 @@ can be performed with:
 .\scripts\first-run.bat
 ```
 
-This imports the verified production image, bootstraps an empty MySQL database (or applies
+This builds the verified production image locally, bootstraps an empty MySQL database (or applies
 pending migrations), refreshes the tile index, and starts production. It is safe to
 rerun after a failed step; existing tables are preserved. Once this finishes,
 development can be started with the development launcher below.
@@ -505,7 +505,7 @@ The automatic refresh interval is controlled by
 `FRACTO_SOCIAL_SYNC_TTL_MS` in the root `.env`, in milliseconds. It defaults to
 24 hours (`86400000`).
 
-After the initial index exists, [select the release](deploy/RELEASE.md) and launch production from any
+After the initial index exists, [verify the coordinated push](deploy/RELEASE.md) and launch production from any
 working directory with:
 
 ```sh
@@ -570,11 +570,11 @@ On Windows, the standalone wrapper is also available:
 .\scripts\backup-tiles.bat
 ```
 
-The maintenance form runs in the foreground and may take a long time. Import a
-release containing the backup script before using it.
+The maintenance form runs in the foreground and may take a long time. Build a
+local image containing the backup script before using it.
 
 ```powershell
-node scripts/production_release.js import
+node scripts/production_release.js build
 ```
 
 Run this action only against production. Development mounts the shared tile cache

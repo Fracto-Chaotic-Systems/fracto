@@ -38,8 +38,8 @@ node scripts\cold_boot_preflight.js %cold_boot_mode%
 if errorlevel 1 goto failed
 
 if /I "%cold_boot_mode%"=="dev" goto build_dev
-echo [2/5] Verifying and importing the production release...
-node scripts\production_release.js import
+echo [2/5] Checking revisions and building production locally...
+node scripts\production_release.js build
 if errorlevel 1 goto failed
 goto image_ready
 

@@ -90,12 +90,12 @@ const header_for = (relative, stat) => {
    return header
 }
 
-export const create_context_archive = async (root, destination) => {
+export const create_context_archive = async (root, destination, checked_files) => {
    root = path.resolve(root)
    const relative_destination = path.relative(root, path.resolve(destination))
    if (!relative_destination.startsWith(`..${path.sep}`) && !path.isAbsolute(relative_destination))
       throw new Error('Build context archive must be outside the source checkout')
-   const files = context_files(root)
+   const files = context_files(root).filter(file => !checked_files || checked_files.has(file))
    async function* contents() {
       for (const relative of files) {
          const filename = path.join(root, relative)

@@ -5,7 +5,7 @@ set -eu
 repository_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$repository_dir"
 node scripts/cold_boot_preflight.js prod
-node scripts/production_release.js import
+node scripts/production_release.js build
 scripts/ensure_exclusive.sh prod
 
 node scripts/windows_host_startup.js --port 3001

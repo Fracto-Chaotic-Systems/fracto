@@ -17,7 +17,7 @@ const commit_summary = record => {
    const [hash, date, author, message, decorations = ''] = lines.shift().split('\x1f')
    const tags = decorations.split(',')
       .map(value => value.trim())
-      .filter(value => value.startsWith('tag: '))
+      .filter(value => value.startsWith('tag: ') && !value.startsWith('tag: fracto-checked/'))
       .map(value => value.slice(5))
    const summary = {files_changed: 0, insertions: 0, deletions: 0, files_created: 0, files_removed: 0}
    lines.forEach(stat => {
@@ -49,7 +49,7 @@ const tag_records = (repository, directory) => {
       '--format=%(refname:strip=2)%09%(objectname)%09%(*objectname)%09%(objecttype)%09%(creatordate:iso-strict)',
    ])
    if (!output) return []
-   return output.split(/\r?\n/).filter(Boolean).map(line => {
+   return output.split(/\r?\n/).filter(line => line && !line.startsWith('fracto-checked/')).map(line => {
       const [name, object_hash, peeled_hash, object_type, created_at] = line.split('\t')
       return {
          repository,

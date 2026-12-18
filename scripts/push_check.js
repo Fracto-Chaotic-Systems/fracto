@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {execFileSync} from 'node:child_process'
 import {isDeepStrictEqual} from 'node:util'
+import {createHash} from 'node:crypto'
 import {repository_inventory} from './repository_inventory.js'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
@@ -25,6 +26,41 @@ export function verify_sources(root, expected) {
       throw new Error('Repository revisions differ from the verified set')
 }
 
+export function checked_ref(commits) {
+   const pairs = Object.keys(commits).sort().map(name => [name, commits[name]])
+   return 'refs/tags/fracto-checked/' + createHash('sha256').update(JSON.stringify(pairs)).digest('hex')
+}
+
+export function main_remote({directory, name}) {
+   const upstream = git(directory, 'rev-parse', '--abbrev-ref', '@{upstream}')
+   if (git(directory, 'branch', '--show-current') !== 'main' || !upstream.endsWith('/main'))
+      throw new Error(name + ': expected main tracking remote main, found ' + upstream)
+   return upstream.slice(0, -5)
+}
+
+export function confirm_main(root, commits, require_marker = true) {
+   const marker = checked_ref(commits)
+   let marked = false
+   for (const repo of repository_inventory(root)) {
+      const {directory, name} = repo
+      const refs = ['refs/heads/main']
+      if (name === 'fracto' && require_marker) refs.push(marker)
+      const listing = git(directory, 'ls-remote', '--refs', main_remote(repo), ...refs)
+      const tips = new Map(listing.split(/\r?\n/).map(line => line.split('\t').reverse()))
+      if (tips.get(refs[0]) !== commits[name])
+         throw new Error(`${name}: local ${commits[name]} differs from remote main ${tips.get(refs[0]) || 'missing'}`)
+      if (name === 'fracto') marked = tips.get(marker) === commits.fracto
+   }
+   if (require_marker && !marked)
+      throw new Error('No successful coordinated push for these revisions. Finish npm run push:repos and update again. ' +
+         JSON.stringify(commits))
+}
+
+export function check_workspace(root, before) {
+   execFileSync('npm', ['run', 'check:push'], {cwd: root, stdio: 'inherit', shell: process.platform === 'win32'})
+   verify_sources(root, before)
+}
+
 export function install_hooks(root) {
    const hooks = repository_inventory(root).map(({directory, name}) => {
       if (!fs.existsSync(path.join(directory, '.git'))) throw new Error('Missing checkout for ' + name)
@@ -46,16 +82,29 @@ export function install_hooks(root) {
 }
 
 export function check_push(root, cwd, input) {
+   if (!input.trim()) return
    const before = revisions(root)
    const head = git(cwd, 'rev-parse', 'HEAD')
    for (const line of input.trim().split(/\r?\n/).filter(Boolean)) {
-      const [, oid] = line.split(' ')
+      const [, oid, destination] = line.split(' ')
       if (!/^[a-f0-9]{40,64}$/.test(oid)) throw new Error('Invalid push input')
-      if (!/^0+$/.test(oid) && git(cwd, 'rev-parse', oid + '^{commit}') !== head)
-         throw new Error('Check out the commit being pushed so npm run check tests that commit')
+      if (/^0+$/.test(oid)) continue
+      const commit = git(cwd, 'rev-parse', oid + '^{commit}')
+      if (destination.startsWith('refs/tags/fracto-checked/') &&
+          (destination !== checked_ref(before) || oid !== before.fracto))
+         throw new Error('Incorrect coordinated push marker')
+      if (commit !== head) {
+         if (!destination.startsWith('refs/tags/'))
+            throw new Error('Check out the commit being pushed so npm run check tests that commit')
+         git(cwd, 'merge-base', '--is-ancestor', commit, head)
+      }
    }
-   execFileSync('npm', ['run', 'check'], {cwd: root, stdio: 'inherit', shell: process.platform === 'win32'})
-   verify_sources(root, before)
+   if (process.env.FRACTO_PUSH_SET) {
+      if (process.env.FRACTO_PUSH_SET !== checked_ref(before))
+         throw new Error('Workspace changed during coordinated push')
+      return
+   }
+   check_workspace(root, before)
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {

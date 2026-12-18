@@ -562,9 +562,10 @@ the first error (naming the repository and what was already pushed):
 npm run push:repos
 ```
 
-For each repository it fetches, then prints the branch and upstream, the commits
-ahead of the upstream, local tags the remote lacks, and warnings for uncommitted files
-(which stay local) or upstream commits not merged here (the push would be refused).
+The [coordinated push](../deploy/RELEASE.md) checks the clean workspace once on the host.
+For each repository it fetches and prints the branch, upstream, pending commits
+and missing tags. After confirming all remote main revisions it publishes a
+root tag identifying the complete tested set.
 Unchanged repositories say so. It then pushes the branch to its upstream and the
 missing tags by name, with Git's own output, and ends with a per-repository summary.
 It never force-pushes. Like `update_repositories.js` it uses only Node built-ins and
@@ -649,7 +650,7 @@ static mode. Both Vite and static mode run from the UI service directory.
 
 ### Platform launchers
 
-- `launch-production.bat` / `launch-production.sh`: import and start the [verified production release](../deploy/RELEASE.md).
+- `launch-production.bat` / `launch-production.sh`: build locally and start the [checked production revisions](../deploy/RELEASE.md).
 - `launch-development.bat` / `launch-development.sh`: start the Vite-based
   development stack on ports 3101–3107. Before starting, they build the dev
   image and apply pending database migrations (root and service-owned, read from
@@ -667,7 +668,7 @@ static mode. Both Vite and static mode run from the UI service directory.
 - `shutdown.bat` / `shutdown.sh`: detect running production/development
   containers, ask for confirmation, and gracefully stop either selected mode or
   both when no parameter is supplied.
-- `first-run.bat`: Windows first-run workflow; imports the release, bootstraps or
+- `first-run.bat`: Windows first-run workflow; builds locally, bootstraps or
   migrates the database,
   refreshes the index, and starts production. It is safe to rerun after
   correcting an error. For the separately controlled first administrator
@@ -684,9 +685,9 @@ static mode. Both Vite and static mode run from the UI service directory.
 
   EC2 passes `--require-main`: every checkout must be on `main` tracking its
   remote's `main`, and the updated revision must have been pushed. An older
-  production branch is rejected before importing or stopping services. The
+  production branch is rejected before building or stopping services. The
   script never changes branches automatically. It verifies the updated revisions
-  against the release manifest before importing the image.
+  against the Git marker before building the image.
 
   Before changing repositories or containers, the script validates Compose,
   requires OIDC with secure cookies and HTTPS public URLs, checks `.env` and
@@ -709,7 +710,7 @@ static mode. Both Vite and static mode run from the UI service directory.
   the existing index/source pairing instead of refreshing the index.
 
   Updates require the existing pairing manifest, fast-forward repositories,
-  import the verified image, stop the running supervisor before applying database
+  build the local image, stop the running supervisor before applying database
   migrations, run the same full-stack preflight, and start the complete stack.
   They do not refresh or replace the tile index. To intentionally change the
   local corpus/index pairing, use the documented tile release preparation
@@ -975,7 +976,7 @@ diagnostics; if no recognizable error is found, the launcher says so. Successful
 operations and the normal `is-running` false result stay quiet, and reporting
 does not change the controller's exit status or production resources.
 
-Production cold boot imports the [verified release](../deploy/RELEASE.md). Development runs `node scripts/build_windows_image.js dev`. Both optionally run
+Production cold boot builds the [checked revisions](../deploy/RELEASE.md). Development runs `node scripts/build_windows_image.js dev`. Both optionally run
 `docker compose run --rm index-refresh`, then check exclusivity and
 stop the selected application stack (via the controller for managed production).
 It runs `docker compose run --rm --no-deps database-init` with the prepared
@@ -1013,10 +1014,10 @@ its temporary archive for local inspection; no existing cache or volume is reset
 
 The helper reads `docker compose config --format json` to preserve the resolved
 image names, Dockerfile, target and build arguments, including `.env` overrides.
-The release builder uses a unique tag. The importer verifies the image before tagging it `fracto:local`. Development builds both the production image
+The local production build uses `fracto:local`. Development builds both the production image
 (used by the optional index refresh) and `fracto:dev` from the same snapshot.
 Cold boot starts the selected image with `--no-build`, preventing an implicit
-return to live-directory transfer. Production launchers require the same release variables.
+return to live-directory transfer.
 
 `docker_build_context.js` streams USTAR/gzip with bounded memory and detects source
 files changing during packaging. It applies the current `.dockerignore` exclusions
@@ -1029,7 +1030,7 @@ extending the matcher before changing `.dockerignore`. USTAR path/size limits
 also fail explicitly. Unsupported Compose build features such as secret mounts
 require updating the helper rather than being silently dropped.
 
-For deployment, use `npm run release:build -- <output-directory>` on the builder.
+Run `npm run lab:verify` to check revisions independently of the build.
 
 For managed production, image retention checks both the registered immutable
 image ID and the container name before rebuilding. This matches the installed
@@ -1105,7 +1106,7 @@ not use it, preventing duplicate log entries.
 ### Build identity and launch scripts
 
 `write_build_info.js` records the root and service repository revisions in the
-Git-ignored `build-info.json` file. The release builder and development launchers run
+Git-ignored `build-info.json` file. The local builder and development launchers run
 it before building, so the root `/healthz` response and Admin Status page can show
 which revisions are running. This is a deployment-consistency check; it does not
 contact GitHub or determine whether a revision is current upstream.

@@ -94,8 +94,8 @@ if [[ "$MODE" == "update" && ! -f "$SOURCE_DIRECTORY/fracto-tile-release.json" ]
   exit 1
 fi
 
-echo "Verifying the production release..."
-node scripts/production_release.js import
+echo "Checking revisions and building production locally..."
+node scripts/production_release.js build
 
 echo "Ensuring production is the only active Compose mode before database work..."
 bash scripts/ensure_exclusive.sh prod

@@ -203,10 +203,10 @@ for (const options of [
       const start = steps.findIndex((step) =>
         /\bup\b|managed upgrade/.test(step),
       );
-      assert.ok(steps.indexOf(options.mode === "prod" ? "release import" : "build dev") < stop);
+      assert.ok(steps.indexOf(options.mode === "prod" ? "release build" : "build dev") < stop);
       assert.ok(
         steps.indexOf(`preflight ${options.mode}`) <
-          steps.indexOf(options.mode === "prod" ? "release import" : "build dev"),
+          steps.indexOf(options.mode === "prod" ? "release build" : "build dev"),
       );
       assert.ok(
         stop >= 0 && migration > stop && start > migration,
@@ -219,7 +219,7 @@ for (const options of [
       assert.ok(steps.findIndex((step) => step.startsWith("relay ")) > start);
       if (options.mode === "prod") {
         const verified = steps.indexOf("release verify-tag");
-        assert.ok(verified > steps.indexOf("release import") && verified < stop);
+        assert.ok(verified > steps.indexOf("release build") && verified < stop);
         assert.ok(steps.indexOf("release ready") > start);
         assert.ok(!steps.some(step => step.startsWith("build ")));
       }
