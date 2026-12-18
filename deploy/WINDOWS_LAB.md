@@ -8,6 +8,41 @@ production EC2 configuration and its required OIDC authentication separate.
 
 Before any production update, [push the checked revisions together](RELEASE.md) from the development machine.
 
+## Configure deployment-only checkouts
+
+Run this once per lab host from the Fracto root with Node 22 and current Git for Windows. Use it only on deployment machines. Keep the development workspace writable.
+
+```powershell
+npm run lab:configure
+```
+
+If the checkout predates the command, copy [configure_lab.mjs](../scripts/configure_lab.mjs)
+to the host's temporary directory, outside the checkout. From the Fracto root run
+`node "$env:TEMP\configure_lab.mjs"`. The standalone copy reads the existing
+`scripts/repository_inventory.js` from that checkout.
+
+The script checks all seven repositories before installing settings. Each must
+be an independent clean checkout on `main` tracking a remote `main`. It fetches
+the remote tips. A checkout that is only behind stays at its current revision
+until cold boot. If there are local commits, review the reported repositories.
+To preserve those commits and realign the affected branches, run
+
+```powershell
+npm run lab:configure -- --backup-local
+```
+
+For the standalone copy, append `--backup-local` to the Node command.
+This creates and verifies local `backup/lab-main-<full-commit-id>` branches
+before running `git reset --keep` on affected checkouts. Resolve uncommitted
+changes separately. The script never pushes or starts a deployment.
+
+Setup disables pull rebasing, sets pulls and merges to fast-forward only, and
+disables pushes without an explicit refspec. Its local Git `reference-transaction`
+hook allows `main` to advance only to the fetched upstream tip. A rejected commit
+can leave edits staged. Custom hook paths and existing unrelated transaction hooks
+stop setup. Repeating setup is safe. These local safeguards prevent mistakes.
+Use read-only remote credentials to enforce push restrictions on the server.
+
 ## Request layout
 
 Lab browsers open `http://<lab-host-ip>:3000/`. Nginx serves as the single LAN
