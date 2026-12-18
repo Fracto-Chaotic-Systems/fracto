@@ -186,8 +186,8 @@ review. Recheck the pre-window inventories and permissions before resuming.
 
 ## Later cutover gates
 
-A future coordinated release must support an isolated empty v2 mesh store,
-fresh inventory and deliberate membership/target initialization. Keep writers,
+The [staged M1 and M2 implementation](mesh-fresh-production.md) supports an
+isolated empty v2 store and explicit membership and target initialization. Keep writers,
 sharing and readers closed until assignment, namespace and source checks pass.
 Preserve the original v1 mount unchanged for rollback. Do not copy the v1
 inventory, level identity, job queue or outbox into a new store. Validate the

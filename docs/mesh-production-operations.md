@@ -2,6 +2,8 @@
 
 For the current v1 lab, start with the [read-only migration survey](mesh-migration-preparation.md).
 Keep live profile selection unchanged during preparation.
+See [fresh production and monitoring](mesh-fresh-production.md) for the
+opt-in M1 launch protocol, per-level acceptance and M2 performance panel.
 
 ## Cross-host qualification before cutover
 

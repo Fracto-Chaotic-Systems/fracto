@@ -150,7 +150,7 @@ const https_load = async remote_filepath => {
    })
 }
 
-const store_tile = async (short_code, coded_dir) => trace_activity("tile.fetch", async span => {
+const store_tile = async (short_code, coded_dir, measure) => trace_activity("tile.fetch", async span => {
    try {
       const download_started = Date.now()
       const level = short_code.length
@@ -167,6 +167,8 @@ const store_tile = async (short_code, coded_dir) => trace_activity("tile.fetch",
          await https_get(remote_filepath, localSavePath)
          gzippedData = fs.readFileSync(localSavePath)
       }
+      measure?.("fetch_ms", Date.now() - download_started)
+      const decodeStarted = performance.now()
       const decompressedData = zlib.gunzipSync(gzippedData);
       const jsonString = decompressedData.toString('utf8');
       CACHE_STATS.downloads++
@@ -174,7 +176,9 @@ const store_tile = async (short_code, coded_dir) => trace_activity("tile.fetch",
       CACHE_STATS.download_duration_ms += Date.now() - download_started
       CACHE_STATS.last_download_at = new Date().toISOString()
       console.log(`fetched: ${color_shortcode(short_code)}`);
-      return JSON.parse(jsonString);
+      const decoded = JSON.parse(jsonString)
+      measure?.("decode_ms", performance.now() - decodeStarted)
+      return decoded
    } catch (e) {
       span.error(e)
       span.end("failed")
@@ -184,19 +188,24 @@ const store_tile = async (short_code, coded_dir) => trace_activity("tile.fetch",
    }
 })
 
-const load_tile = async (short_code, coded_dir) => trace_activity("tile.disk", async span => {
+const load_tile = async (short_code, coded_dir, measure) => trace_activity("tile.disk", async span => {
    try {
       const localSavePath = `${coded_dir}${SEPARATOR}${short_code}.gz`
       if (!fs.existsSync(localSavePath)) {
          span.end("skipped", {reason: "cache_miss"})
          return false
       }
+      const readStarted = performance.now()
       const gzippedData = fs.readFileSync(localSavePath);
+      const decodeStarted = performance.now()
+      measure?.("disk_read_ms", decodeStarted - readStarted)
       const decompressedData = zlib.gunzipSync(gzippedData);
       const jsonString = decompressedData.toString('utf8');
       CACHE_STATS.disk_hits++
       console.log(`loaded: ${color_shortcode(short_code)}`);
-      return JSON.parse(jsonString);
+      const decoded = JSON.parse(jsonString)
+      measure?.("decode_ms", performance.now() - decodeStarted)
+      return decoded
    } catch (e) {
       span.error(e)
       span.end("failed")
@@ -210,13 +219,13 @@ export class FractoTileCache {
 
    static error_count = 0;
 
-   static get_tile = short_code => trace_activity("tile.lookup", async span => {
-      const result = await FractoTileCache.get_tile_observed(short_code)
+   static get_tile = (short_code, measure) => trace_activity("tile.lookup", async span => {
+      const result = await FractoTileCache.get_tile_observed(short_code, typeof measure === "function" ? measure : undefined)
       if (!result) {span.error(Error(), {code: "tile_unavailable"}); span.end("failed")}
       return result
    })
 
-   static get_tile_observed = async (short_code) => {
+   static get_tile_observed = async (short_code, measure) => {
       CACHE_STATS.requests++
       const identity = cache_identity(short_code)
       if (CACHED_TILES[identity]) {
@@ -261,7 +270,7 @@ export class FractoTileCache {
          }
          const coded_dir = dir_from_short_code(short_code)
          try {
-            let tile = await load_tile(short_code, coded_dir)
+            let tile = await load_tile(short_code, coded_dir, measure)
             if (tile) {
                CACHED_TILES[identity] = {
                   uncompressed: tile,
@@ -271,7 +280,7 @@ export class FractoTileCache {
                // console.log('loaded tile length', tile.length);
                return tile
             }
-            tile = await store_tile(short_code, coded_dir)
+            tile = await store_tile(short_code, coded_dir, measure)
             if (tile) {
                CACHED_TILES[identity] = {
                   uncompressed: tile,

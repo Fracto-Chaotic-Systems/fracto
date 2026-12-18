@@ -40,7 +40,8 @@ export function encode_terrain_mesh(mesh, metadata) {
 }
 
 // Only the owner encoding is durable. Browser gzip is a transport wrapper.
-export function encode_window_mesh(window, submitted) {
+export function encode_window_mesh(window, submitted, timing) {
+  const started = timing && performance.now();
   const geometry = build_terrain_geometry_v2(window);
   const raw = pack_geometry_v2(geometry, window.metadata);
   if (
@@ -48,12 +49,17 @@ export function encode_window_mesh(window, submitted) {
     !gunzipSync(submitted, { maxOutputLength: raw.length }).equals(raw)
   )
     return false;
+  const packing = timing && performance.now();
   const compressed = gzipSync(raw, {
     level: 6,
     windowBits: 15,
     memLevel: 8,
     strategy: 0,
   });
+  if (timing) {
+    timing.geometry_pack_ms = packing - started;
+    timing.gzip_ms = performance.now() - packing;
+  }
   // RFC 1952 OS=unknown. Node otherwise writes different headers on Windows and Linux.
   compressed[9] = 255;
   const { source_sha256, vertex_count, triangle_count } = geometry;
