@@ -89,7 +89,7 @@ V2 sync uses protocol 4 and validator 2. A configured peer's receipt must
 match the transferred bytes, window, namespace, generation and profile.
 Untrusted transfers require reconstruction from the local numerical reader.
 The production v1 writer cannot publish staged files. Run
-`node --test test/mesh_window_inventory.test.js` for both backends, recovery,
+`node --test servers/fracto-tiles-server/test/mesh_window_inventory.test.js` for both backends, recovery,
 direct reads, activation races, sync and replication.
 
 ### Staged producers
@@ -108,7 +108,7 @@ upload and applies the same gzip settings as local builds, including OS byte
 255. Retry the original upload unchanged. Receipts identify it by
 `submitted_sha256` and the replicated file by `sha256`.
 
-Run `node --test test/mesh_window_production.test.js` for the producer tests
+Run `node --test servers/fracto-tiles-server/test/mesh_window_production.test.js` for the producer tests
 and eight-lease diagnostics. Run `node scripts/check_mesh_window_bytes.mjs`
 on each build host to check two in-memory fixtures against reference gzip
 hashes. It reports Node and zlib versions and exits nonzero on drift.
@@ -183,7 +183,7 @@ again. Replacement requires a verified digest-named backup for an existing
 file and a final original check before rename. A second pass with a new ID
 should report only verified files once all issues are resolved.
 
-Run `node --test test/mesh_correction.test.js` from the workspace root.
+Run `node --test servers/fracto-tiles-server/test/mesh_correction.test.js` from the workspace root.
 
 ### Staged readers
 

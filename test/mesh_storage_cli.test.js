@@ -154,3 +154,26 @@ test("initialization rejects denied writes and mesh capacity enforces the volume
     );
     assert.equal(result.status, 0, result.stderr);
   }));
+
+test("C8 keeps v2 snapshots out of the v1 recovery CLI", async () =>
+  with_store(async (root) => {
+    const file = path.join(root, "snapshot.json");
+    await fs.writeFile(
+      file,
+      JSON.stringify({
+        summary: {
+          namespace: "v2",
+          meta: { epoch: "audit", schema: 2 },
+          total: 0,
+        },
+        records: [],
+      }),
+    );
+    const run = spawnSync(
+      process.execPath,
+      ["scripts/recover_mesh_inventory.mjs", file, "plan", file + ".out"],
+      { encoding: "utf8" },
+    );
+    assert.notEqual(run.status, 0);
+    assert.match(run.stderr, /requires a v1 audit/);
+  }));
