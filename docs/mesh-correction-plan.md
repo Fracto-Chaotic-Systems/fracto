@@ -2,7 +2,8 @@
 
 C1–C7 are implemented for [staged v2 meshes](../sdk/terrain/README.md#staged-v2-meshes).
 C8 is staged for isolated stores. The [development pilot](mesh-correction-pilot.md)
-passed on two isolated stores. Production still uses v1. Lab host verification,
+passed on two isolated stores. Production still uses v1. Both lab hosts reported
+PASS on the portability fixture. Matching result files, offline rehearsals,
 live migration, collection acceptance and permanent v1 removal remain pending.
 This plan follows [ADR-0021](decisions/0021-mesh-edges-match-neighbours.md),
 [ADR-0022](decisions/0022-mesh-version-2-format-and-migration.md) and
@@ -363,6 +364,13 @@ stale files. Those checks remain part of the operation plan.
 
 ## Operation plan
 
+For the lab, follow the [migration preparation runbook](mesh-migration-preparation.md).
+Prefer a bounded fresh build from numerical tiles in an isolated v2 store.
+Existing generated meshes are replaceable. Keep the v1 store untouched for
+rollback while preparing and avoid duplicating its gzip files by default.
+The C6 in-place procedure below applies if existing files are carried forward.
+Neither approach permits copying old outbox entries into the new namespace.
+
 The [2026-12-12 baseline](mesh-production-baseline.md) recorded 131,088
 indexed meshes, 113.6 GB compressed, 14,635 ready and 116,453 stale on the
 development volume. The old 5–9 hour estimate assumed 0.15–0.25 seconds
@@ -378,7 +386,9 @@ serializes compute through one worker.
    Freeze coverage for the window. A running job in a different namespace
    fails on restart and targets default to levels 2–34 in a new namespace.
    Restore intended targets in paused state before permitting claims.
-2. **Rehearse restore.** Snapshot files, marker, configuration and consistent
+2. **Rehearse restore.** Preserve the original files in place for a fresh build,
+   or snapshot them for in-place correction. Back up the marker, index,
+   configuration and consistent
    SQLite state using an offline or SQLite-aware backup. Test restore with
    the previous build. Per-level backups are sufficient only with a tested
    way to restore the matching inventory and every changed level. Budget
@@ -393,7 +403,8 @@ serializes compute through one worker.
    cache refresh paths on two isolated stores before touching live files.
 4. **Cut over together.** Deploy SDK, tiles services, readers and workers
    to all members in maintenance mode. Reject old peers and workers.
-   Expect gaps until v2 files validate. Run C6 by assigned level, prioritizing
+   Expect gaps until v2 files validate. Generate fresh meshes or run C6 on
+   retained inputs by assigned level, prioritizing
    flight roots. The lab admin backfills levels 3–10 through mesh configuration.
    Verify all 32 canonical level-3 roots or explicitly report coverage gaps.
 5. **Reconcile replicas.** Preserve and quarantine conflicting old replicas
@@ -419,6 +430,7 @@ serializes compute through one worker.
    cannot pass as complete. Resolve holds and failures before declaring the
    collection migrated, removing equal-level welding permanently and C8.
 
-Current inventories, backup capacity, cross-host byte equality and full v2
-performance remain to be measured. See the [production operations
+The [initial inventory and budget](mesh-migration-preparation.md) need frozen
+confirmation on each member. Full v2 performance remains to be measured.
+See the [production operations
 guide](mesh-production-operations.md) for existing drain and owner controls.

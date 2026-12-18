@@ -1,5 +1,8 @@
 # Mesh recovery and distributed production
 
+For the current v1 lab, start with the [read-only migration survey](mesh-migration-preparation.md).
+Keep live profile selection unchanged during preparation.
+
 ## Cross-host qualification before cutover
 
 From the updated Fracto checkout root on each Windows lab server
