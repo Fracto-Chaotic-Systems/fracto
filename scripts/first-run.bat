@@ -14,22 +14,26 @@ if not exist "servers\fracto-asset-server\package.json" goto missing_services
 if not exist "servers\fracto-data-server\package.json" goto missing_services
 if not exist "servers\fracto-tiles-server\package.json" goto missing_services
 if not exist "servers\fracto-ui\package.json" goto missing_services
-echo Building the production image...
-docker compose build fracto
+node scripts\cold_boot_preflight.js prod
+if errorlevel 1 goto failed
+echo Importing the verified production image...
+node scripts\production_release.js import
 if errorlevel 1 goto failed
 
 :initialize_database
 echo Initializing the database from backup\*.sql or applying pending migrations...
-docker compose run --build --rm database-init
+docker compose run --rm database-init
 if errorlevel 1 goto failed
 
 echo Building the initial tile index...
-docker compose run --build --rm index-refresh
+docker compose run --rm index-refresh
 if errorlevel 1 goto failed
 
 echo Starting production...
 node scripts\windows_host_startup.js --port 3001
-docker compose up -d fracto
+docker compose up -d --no-build fracto
+if errorlevel 1 goto failed
+node scripts\production_release.js ready
 if errorlevel 1 goto failed
 
 echo First-run setup complete. Production is running on http://localhost:3006.

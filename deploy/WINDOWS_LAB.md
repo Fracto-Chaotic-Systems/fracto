@@ -6,6 +6,8 @@ Docker ports. The lab profile disables application authentication to support
 shared feature development. It is not a public deployment profile; keep the
 production EC2 configuration and its required OIDC authentication separate.
 
+Before any production update, [select the verified release](RELEASE.md) on each server.
+
 ## Request layout
 
 Lab browsers open `http://<lab-host-ip>:3000/`. Nginx serves as the single LAN

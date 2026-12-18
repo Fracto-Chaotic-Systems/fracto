@@ -95,6 +95,7 @@ process.exit(stage === process.env.FRACTO_BOOT_FAIL ? 41 : 0);
   for (const [name, label] of [
     ["write_build_info", "build-info"],
     ["build_windows_image", "build"],
+    ["production_release", "release"],
     ["cold_boot_preflight", "preflight"],
     ["windows_host_startup", "observer"],
     ["managed_production", "managed"],
@@ -137,7 +138,7 @@ process.exit(stage === process.env.FRACTO_BOOT_FAIL ? 41 : 0);
   };
 }
 
-test("cold boot uses the rebuilt Docker maintenance image for migration detection", () => {
+test("cold boot uses the prepared Docker maintenance image for migration detection", () => {
   assert.match(
     source,
     /docker compose run --rm --no-deps database-init\r?\nif errorlevel 1 goto failed/,
@@ -202,10 +203,10 @@ for (const options of [
       const start = steps.findIndex((step) =>
         /\bup\b|managed upgrade/.test(step),
       );
-      assert.ok(steps.indexOf(`build ${options.mode}`) < stop);
+      assert.ok(steps.indexOf(options.mode === "prod" ? "release import" : "build dev") < stop);
       assert.ok(
         steps.indexOf(`preflight ${options.mode}`) <
-          steps.indexOf(`build ${options.mode}`),
+          steps.indexOf(options.mode === "prod" ? "release import" : "build dev"),
       );
       assert.ok(
         stop >= 0 && migration > stop && start > migration,
@@ -216,6 +217,12 @@ for (const options of [
         1,
       );
       assert.ok(steps.findIndex((step) => step.startsWith("relay ")) > start);
+      if (options.mode === "prod") {
+        const verified = steps.indexOf("release verify-tag");
+        assert.ok(verified > steps.indexOf("release import") && verified < stop);
+        assert.ok(steps.indexOf("release ready") > start);
+        assert.ok(!steps.some(step => step.startsWith("build ")));
+      }
       if (options.managed) assert.equal(steps[stop], "managed stop");
       else
         assert.equal(
@@ -242,7 +249,7 @@ for (const options of [
   );
 }
 
-for (const fail of ["preflight", "build", "stop"]) {
+for (const fail of ["preflight", "release", "stop"]) {
   test(
     `${fail} failure prevents migration execution and application start`,
     { skip: process.platform !== "win32" },
@@ -255,7 +262,7 @@ for (const fail of ["preflight", "build", "stop"]) {
       if (fail === "preflight")
         assert.ok(
           !result.steps.some((step) =>
-            /^(build |exclusive |managed stop)/.test(step),
+            /^(release |build |exclusive |managed stop)/.test(step),
           ),
         );
     },

@@ -94,9 +94,8 @@ if [[ "$MODE" == "update" && ! -f "$SOURCE_DIRECTORY/fracto-tile-release.json" ]
   exit 1
 fi
 
-echo "Building the complete Fracto production image..."
-node scripts/write_build_info.js
-"${COMPOSE[@]}" build fracto
+echo "Verifying the production release..."
+node scripts/production_release.js import
 
 echo "Ensuring production is the only active Compose mode before database work..."
 bash scripts/ensure_exclusive.sh prod
@@ -120,6 +119,7 @@ echo "Running full-stack startup preflight, including local tile pairing and MyS
 "${COMPOSE[@]}" run --rm --no-deps --entrypoint node fracto scripts/startup_preflight.js
 
 echo "Starting the complete supervised stack..."
-"${COMPOSE[@]}" up -d --wait --wait-timeout 300 fracto
+"${COMPOSE[@]}" up -d --no-build --wait --wait-timeout 300 fracto
+node scripts/production_release.js ready
 
 echo "EC2 $MODE workflow completed. The fracto container supervises all six services."

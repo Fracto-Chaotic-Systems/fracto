@@ -33,16 +33,24 @@ echo [1/5] Refreshing the root and service repositories...
 call npm run update:repos
 if errorlevel 1 goto failed
 
-echo [1/5] Checking deployment configuration and managed recovery before rebuilding...
+echo [1/5] Checking deployment configuration and managed recovery before image preparation...
 node scripts\cold_boot_preflight.js %cold_boot_mode%
 if errorlevel 1 goto failed
 
-echo [2/5] Rebuilding the production image (this may take several minutes)...
+if /I "%cold_boot_mode%"=="dev" goto build_dev
+echo [2/5] Verifying and importing the production release...
+node scripts\production_release.js import
+if errorlevel 1 goto failed
+goto image_ready
+
+:build_dev
+echo [2/5] Building development and maintenance images...
 node scripts\write_build_info.js
 if errorlevel 1 goto failed
 node scripts\build_windows_image.js %cold_boot_mode%
 if errorlevel 1 goto failed
 
+:image_ready
 echo [3/5] Tile-index refresh is optional and can take about an hour.
 set "refresh_tiles="
 set /p "refresh_tiles=Refresh the compiled tile index now? [y/N] "
@@ -53,6 +61,8 @@ docker compose run --rm index-refresh
 if errorlevel 1 goto failed
 
 :start_production
+if /I "%cold_boot_mode%"=="prod" node scripts\production_release.js verify-tag
+if errorlevel 1 goto failed
 echo [4/5] Stopping the application before checking database migrations...
 call scripts\ensure_exclusive.bat %cold_boot_mode%
 if errorlevel 1 goto failed
@@ -72,7 +82,7 @@ node scripts\managed_production.js stop
 if errorlevel 1 goto failed
 
 :migrate_database
-echo Detecting and applying pending database migrations from the rebuilt image...
+echo Detecting and applying pending database migrations from the prepared image...
 docker compose run --rm --no-deps database-init
 if errorlevel 1 goto failed
 
@@ -91,6 +101,8 @@ node scripts\managed_production.js upgrade
 if errorlevel 1 goto failed
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\clear_stale_wsl_relays.ps1 -Mode %cold_boot_mode%
 if errorlevel 1 goto failed
+node scripts\production_release.js ready
+if errorlevel 1 goto failed
 echo Managed production is running; prior containers and backups are retained.
 node scripts\managed_production.js logs
 popd
@@ -106,6 +118,8 @@ set "cold_boot_log_compose=docker compose -f compose.yaml -f compose.dev.yaml"
 :stream_logs
 echo Checking Fracto localhost routing for stale WSL relays...
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\clear_stale_wsl_relays.ps1 -Mode %cold_boot_mode%
+if errorlevel 1 goto failed
+if /I "%cold_boot_mode%"=="prod" node scripts\production_release.js ready
 if errorlevel 1 goto failed
 if /I "%cold_boot_mode%"=="dev" (set "cold_boot_url=http://localhost:3106") else (set "cold_boot_url=http://localhost:3006")
 echo Cold boot complete. %cold_boot_mode% is running on %cold_boot_url%.

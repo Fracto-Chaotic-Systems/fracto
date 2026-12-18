@@ -309,10 +309,10 @@ Verify the host and port injected into the production container with:
 
 Both production and development require a completed tile index in the shared
 `fracto-tile-index` volume. Before launching either service for the first time,
-build the production image and create the initial index generation:
+select the [verified release](deploy/RELEASE.md) and create the initial index generation.
 
 ```powershell
-docker compose build fracto
+node scripts/production_release.js import
 docker compose run --rm database-init
 docker compose run --rm index-refresh
 ```
@@ -362,9 +362,13 @@ successfully before launching production or development. Otherwise startup stops
 with `No completed tile index generation is installed.` This setup is required only
 when the index volume is new or has been deliberately deleted.
 
+### Push checks and production images
+
+Run `npm run hooks:install` once in each development workspace. See the [release procedure](deploy/RELEASE.md) for the seven-repository push gate and single Docker build.
+
 ### Cold boot after a computer restart
 
-After a normally operating Docker host is restarted, run:
+Set the two [verified release variables](deploy/RELEASE.md) before production cold boot, first-run or a production launcher. After a normally operating Docker host is restarted, run
 
 ```powershell
 .\scripts\cold_boot.bat
@@ -384,7 +388,7 @@ host `node_modules`. For a Docker installation, run the migration in the built
 image instead:
 
 ```powershell
-docker compose run --build --rm database-init
+docker compose run --rm database-init
 ```
 
 This applies pending migrations to the configured database; it is not required
@@ -406,11 +410,11 @@ shut down WSL or change Windows networking settings. See
 This first runs `git pull --ff-only` for the root checkout and reloads the updated
 batch file, then runs the coordinated root/service repository updater. Root pull
 failures stop the workflow before loading the updater or starting a build.
-It then rebuilds the production image,
+It then verifies and imports the shared production image,
 optionally refreshes the cloud-backed tile index, and finally runs `docker compose
 up -d fracto`. The script asks `Refresh the compiled tile index now? [y/N]`; Enter
 or any answer other than `Y` skips the refresh. Before starting the application,
-it stops the selected stack and runs the rebuilt Docker database-init maintenance
+it stops the selected stack and runs the verified Docker database-init maintenance
 service to detect and apply pending migrations. Applied checksums are verified;
 an up-to-date database is unchanged. Migration failure prevents startup. Empty
 databases use the existing bootstrap path; named volumes are preserved. The index refresh can take
@@ -429,14 +433,14 @@ can be performed with:
 .\scripts\first-run.bat
 ```
 
-This builds the production image, bootstraps an empty MySQL database (or applies
+This imports the verified production image, bootstraps an empty MySQL database (or applies
 pending migrations), refreshes the tile index, and starts production. It is safe to
 rerun after a failed step; existing tables are preserved. Once this finishes,
 development can be started with the development launcher below.
 
 #### Rerunning after an error
 
-The first-run script can be rerun after correcting an error. An image-build failure,
+The first-run script can be rerun after correcting an error. An image verification failure,
 MySQL connection failure, migration failure, index-refresh failure, or startup
 failure can be retried directly. An interrupted index refresh is safe to retry because
 incomplete generations are never published. The workflow does not delete the tile
@@ -501,13 +505,7 @@ The automatic refresh interval is controlled by
 `FRACTO_SOCIAL_SYNC_TTL_MS` in the root `.env`, in milliseconds. It defaults to
 24 hours (`86400000`).
 
-Start production directly with Compose:
-
-```sh
-docker compose up --build -d fracto
-```
-
-After the initial index exists, production can also be built and launched from any
+After the initial index exists, [select the release](deploy/RELEASE.md) and launch production from any
 working directory with:
 
 ```sh
@@ -572,11 +570,11 @@ On Windows, the standalone wrapper is also available:
 .\scripts\backup-tiles.bat
 ```
 
-The maintenance form runs in the foreground and may take a long time. Rebuild the
-production image first if the latest backup script is not yet included:
+The maintenance form runs in the foreground and may take a long time. Import a
+release containing the backup script before using it.
 
 ```powershell
-docker compose build fracto
+node scripts/production_release.js import
 ```
 
 Run this action only against production. Development mounts the shared tile cache

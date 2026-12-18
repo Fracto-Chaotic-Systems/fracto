@@ -649,7 +649,7 @@ static mode. Both Vite and static mode run from the UI service directory.
 
 ### Platform launchers
 
-- `launch-production.bat` / `launch-production.sh`: build and start production.
+- `launch-production.bat` / `launch-production.sh`: import and start the [verified production release](../deploy/RELEASE.md).
 - `launch-development.bat` / `launch-development.sh`: start the Vite-based
   development stack on ports 3101–3107. Before starting, they build the dev
   image and apply pending database migrations (root and service-owned, read from
@@ -659,7 +659,7 @@ static mode. Both Vite and static mode run from the UI service directory.
   read-only at `/app/backup`; provision its SQL files before launching. Backups
   are excluded from the image, and an empty directory does not satisfy the
   migration runner's SQL backup requirement.
-- `cold_boot.bat`: after a host restart, refreshes Git, rebuilds the image,
+- `cold_boot.bat`: after a host restart, refreshes Git, verifies the production image,
   optionally refreshes the tile index, and starts production with Compose.
 - `ensure_exclusive.bat` / `ensure_exclusive.sh`: check for the other Docker
   mode before launch and, after confirmation, gracefully stop it with
@@ -667,7 +667,7 @@ static mode. Both Vite and static mode run from the UI service directory.
 - `shutdown.bat` / `shutdown.sh`: detect running production/development
   containers, ask for confirmation, and gracefully stop either selected mode or
   both when no parameter is supplied.
-- `first-run.bat`: Windows first-run workflow; builds the image, bootstraps or
+- `first-run.bat`: Windows first-run workflow; imports the release, bootstraps or
   migrates the database,
   refreshes the index, and starts production. It is safe to rerun after
   correcting an error. For the separately controlled first administrator
@@ -684,9 +684,9 @@ static mode. Both Vite and static mode run from the UI service directory.
 
   EC2 passes `--require-main`: every checkout must be on `main` tracking its
   remote's `main`, and the updated revision must have been pushed. An older
-  production branch is rejected before building or stopping services. The
-  script never changes branches automatically. It refreshes `build-info.json`
-  after the repository update so the image records the actual release hashes.
+  production branch is rejected before importing or stopping services. The
+  script never changes branches automatically. It verifies the updated revisions
+  against the release manifest before importing the image.
 
   Before changing repositories or containers, the script validates Compose,
   requires OIDC with secure cookies and HTTPS public URLs, checks `.env` and
@@ -709,7 +709,7 @@ static mode. Both Vite and static mode run from the UI service directory.
   the existing index/source pairing instead of refreshing the index.
 
   Updates require the existing pairing manifest, fast-forward repositories,
-  build the image, stop the running supervisor before applying database
+  import the verified image, stop the running supervisor before applying database
   migrations, run the same full-stack preflight, and start the complete stack.
   They do not refresh or replace the tile index. To intentionally change the
   local corpus/index pairing, use the documented tile release preparation
@@ -888,7 +888,7 @@ itself; the selected mode and child exit code are preserved. The root is pulled
 once, and any pull failure stops before service updates or image builds. Normal
 repository refresh remains fail-safe; divergence recovery requires the explicit
 updater option described above.
-Before rebuilding, `cold_boot_preflight.js` invokes service-owned startup checks
+Before preparing images, `cold_boot_preflight.js` invokes service-owned startup checks
 on the host and validates read-only Compose bind sources. Missing or invalid
 private configuration stops the boot before Docker recovery, builds or service
 stops; credentials are never guessed or printed. Services retain ownership of
@@ -975,11 +975,11 @@ diagnostics; if no recognizable error is found, the launcher says so. Successful
 operations and the normal `is-running` false result stay quiet, and reporting
 does not change the controller's exit status or production resources.
 
-Next cold boot runs `node scripts/build_windows_image.js prod` (or `dev`),
-optionally `docker compose run --rm index-refresh`, then checks exclusivity and
-stops the selected application stack (via the controller for managed production).
-It runs `docker compose run --rm --no-deps database-init` with the newly
-built production image before starting or upgrading the application. It
+Production cold boot imports the [verified release](../deploy/RELEASE.md). Development runs `node scripts/build_windows_image.js dev`. Both optionally run
+`docker compose run --rm index-refresh`, then check exclusivity and
+stop the selected application stack (via the controller for managed production).
+It runs `docker compose run --rm --no-deps database-init` with the prepared
+production image before starting or upgrading the application. It
 uses only flags supported by `compose run`; `--no-build` belongs on `compose up`.
 The `database-init` service has only an image reference and no build target.
 Git checks out `cold_boot.bat` with CRLF endings so Windows batch failure labels
@@ -1013,11 +1013,10 @@ its temporary archive for local inspection; no existing cache or volume is reset
 
 The helper reads `docker compose config --format json` to preserve the resolved
 image names, Dockerfile, target and build arguments, including `.env` overrides.
-Production builds `fracto:local`. Development builds both the production image
+The release builder uses a unique tag. The importer verifies the image before tagging it `fracto:local`. Development builds both the production image
 (used by the optional index refresh) and `fracto:dev` from the same snapshot.
 Cold boot starts the selected image with `--no-build`, preventing an implicit
-return to live-directory transfer. Other Windows launchers keep their existing
-build behavior; this change is scoped to cold boot and the explicit helper.
+return to live-directory transfer. Production launchers require the same release variables.
 
 `docker_build_context.js` streams USTAR/gzip with bounded memory and detects source
 files changing during packaging. It applies the current `.dockerignore` exclusions
@@ -1030,7 +1029,7 @@ extending the matcher before changing `.dockerignore`. USTAR path/size limits
 also fail explicitly. Unsupported Compose build features such as secret mounts
 require updating the helper rather than being silently dropped.
 
-Run manually with `node scripts/build_windows_image.js prod` or `dev`.
+For deployment, use `npm run release:build -- <output-directory>` on the builder.
 
 For managed production, image retention checks both the registered immutable
 image ID and the container name before rebuilding. This matches the installed
@@ -1106,7 +1105,7 @@ not use it, preventing duplicate log entries.
 ### Build identity and launch scripts
 
 `write_build_info.js` records the root and service repository revisions in the
-Git-ignored `build-info.json` file. The production and development launchers run
+Git-ignored `build-info.json` file. The release builder and development launchers run
 it before building, so the root `/healthz` response and Admin Status page can show
 which revisions are running. This is a deployment-consistency check; it does not
 contact GitHub or determine whether a revision is current upstream.

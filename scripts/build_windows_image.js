@@ -73,7 +73,7 @@ const run_docker_build = (args, archive, root) => new Promise((resolve, reject) 
 
 export const build_windows_image = async ({
    root = ROOT, mode = 'prod', run_sync = spawnSync, run_build = run_docker_build,
-   log = console.log,
+   log = console.log, source = root, release_tag,
 } = {}) => {
    if (!['prod', 'dev'].includes(mode)) throw new Error('Usage: node scripts/build_windows_image.js [prod|dev]')
    const compose = ['compose', '-f', 'compose.yaml']
@@ -83,17 +83,22 @@ export const build_windows_image = async ({
    if (result.error || result.status !== 0)
       throw new Error('Could not resolve Compose build settings; run docker compose config to diagnose')
    const plan = image_build_plan(JSON.parse(result.stdout), root, mode)
-   retain_managed_image({root, run_sync, log})
+   if (release_tag) {
+      if (mode !== 'prod') throw new Error('Only production images can be released')
+      const args = plan[0].args
+      args[args.indexOf('--tag') + 1] = release_tag
+   } else retain_managed_image({root, run_sync, log})
    const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'fracto-build-context-'))
    const archive = path.join(temporary, 'context.tar.gz')
    try {
       log('Packaging current source using .dockerignore exclusions...')
-      const context = await create_context_archive(root, archive)
+      const context = await create_context_archive(source, archive)
       log(`Packaged ${context.files} files (${(context.bytes / 1024 ** 2).toFixed(1)} MiB compressed).`)
       for (const image of plan) {
          log(`Building ${image.name} from the source archive...`)
          await run_build(image.args, archive, root)
       }
+      return plan
    } finally {
       // Delete only this invocation's verified, newly created temporary directory.
       if (path.dirname(temporary) !== path.resolve(os.tmpdir()) || !path.basename(temporary).startsWith('fracto-build-context-'))

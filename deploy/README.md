@@ -161,7 +161,8 @@ leave the numerical tile directories and their permissions unchanged. The
 tiles service initializes its mesh storage marker on startup. Deployment
 validation checks that the bind directory exists before stopping production.
 
-On first install, the workflow builds the production image and runs the
+[Select the verified production release](RELEASE.md) before first install or update.
+On first install, the workflow imports the production image and runs the
 non-destructive database bootstrap/migration command. The index refresh reads
 trusted short-code listings directly from
 `$FRACTO_TILE_SOURCE_HOST_DIR/manifest/`. The deployment preflight requires
@@ -191,7 +192,7 @@ npm run deploy:ec2:update
 ```
 
 Update fast-forwards the repositories, validates the existing release
-manifest, rebuilds the image, gracefully stops the supervisor before applying
+manifest, verifies and imports the image, gracefully stops the supervisor before applying
 pending database migrations, runs the full-stack preflight, and starts
 `fracto`. It never refreshes the tile index. The `fracto` container launches
 the main server and supervises the six dependent services; the workflow does
@@ -199,17 +200,17 @@ not run the standalone tile-server launcher. Existing named volumes are
 preserved.
 
 All seven checkouts must be on `main`, tracking their remote's `main`, with
-no unpublished commits. The workflow stops before building or stopping services
+no unpublished commits. The workflow stops before importing or stopping services
 if a checkout still tracks an older release branch; it never switches branches
 or discards commits automatically. The general `update:repos` command follows
 each current upstream, while EC2 adds `--require-main` to enforce release scope.
-Fresh `build-info.json` is generated after updating and included in the image,
+Fresh `build-info.json` is generated centrally and included in the image,
 so `/api/main/healthz` reports the revisions used for this build.
 
 All committed model-library files come from `fracto-asset-server/main`, including
 models, textures, media, originals and catalog metadata under `models/`. After
 updating repositories, both installation and update verify every tracked model
-file against that release before building or stopping the existing stack. Missing
+file against that release before importing or stopping the existing stack. Missing
 files (including sparse-checkout omissions) and differing bytes stop deployment;
 restore a complete checkout or commit authored changes, then retry. Verification
 never overwrites local edits. The resolved production Compose configuration must
@@ -237,7 +238,7 @@ root must have the normal `LNN/<short-code>.gz` layout and be writable by the
 container's node user only while its release manifest is created. Make it
 read-only after that step.
 
-Before building, record the current `FRACTO_TILE_SOURCE_HOST_DIR`,
+Before deploying, record the current `FRACTO_TILE_SOURCE_HOST_DIR`,
 `FRACTO_TILE_SOURCE_GENERATION`, and the selected index generation. Read the
 index generation without printing other container environment values:
 
