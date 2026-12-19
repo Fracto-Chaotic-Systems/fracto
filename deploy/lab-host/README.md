@@ -17,7 +17,8 @@ disabled until H3 and H3a field acceptance. No changes on frozen hosts.
 For a fresh managed installation on spares, follow the
 [H3a bootstrap and recovery guide](LISTENER.md) **before** Initialize or
 Request. Supply the signed bundle and independent public pins at enrollment.
-Bundle 1.4.0 retains catalog 1.2.0. Omit the pins for the unmanaged pilot.
+Bundle 1.5.0 retains catalog 1.2.0. Omit the pins for the unmanaged pilot.
+For new read-only hosts use [one-command enrollment](#read-only-device-pairing-e1e4).
 See [graduated approvals](AUTOMATION.md#graduated-approvals) for optional
 post-push deployments and interactive patch and reboot confirmation.
 
@@ -128,7 +129,118 @@ registration is unavailable, use `.\install.ps1 Start -Foreground` in a
 dedicated terminal and leave it running. No unattended service is required
 for initial validation.
 
-## 2. Request enrollment on each lab machine
+## Read-only device pairing (E1–E4)
+
+Use this path for **new read-only agents** on a held coordinator. Existing
+1.4.0 coordinators with catalog 1.2.0 can run the 1.5.0 pairing tools alongside
+the running task. Leave the installed coordinator, enrollment CA, checked
+application, deployment policies and mesh freeze intact. On a brand-new
+read-only coordinator only, add `-ReadOnly` to Initialize to create HOLD.
+Use the file exchange in sections 2–4 for recovery, managed installations
+or explicit certificate replacement. Automatic rotation is outside E1–E4.
+
+### Prepare once on the coordinator
+
+From the verified 1.5.0 distribution in a normal PowerShell terminal, create
+one public enrollment package for the roster. Use an unused ZIP name.
+
+```powershell
+$zip = "$env:USERPROFILE\Downloads\Fracto-Pair-1.5.0.zip"
+.\install.ps1 PairPackage -OutputFile $zip
+```
+
+The default roster contains lab98 and lab182. To add future agents supply
+the intended roster, for example `-Members @{lab203='10.0.0.203'}` for a
+new machine. The names lab98 and lab182 and their addresses are reserved.
+The ZIP carries public coordinator and server certificate information,
+the release identifier, the roster and the installation tools. It contains
+no issuer, server or agent private key. Protect the ZIP as lab configuration.
+Verify its printed SHA-256 independently on every receiving host before
+extraction. A checksum distributed only alongside the ZIP cannot authenticate
+the trust information. Regenerate after changes to server certificate,
+authority, address, roster, catalog or bundle. The signed tools archive and
+the site-specific pairing information have different trust sources.
+
+On the coordinator only, review the inbound rules from an elevated
+PowerShell session. The existing management rule covers TCP 9443. Enable
+TCP 9444 only on the private management address for the permitted peers.
+
+```powershell
+.\firewall.ps1 -Address 10.0.0.194 -Pairing -WhatIf
+.\firewall.ps1 -Address 10.0.0.194 -Pairing
+```
+
+The rule persists without a listening process. Use `-Pairing -Remove` to
+retire it. For a different roster, scope both rules to the approved addresses
+using `-Peers` on creation. Review and update existing rules locally before
+adding an address. Keep 9443 available to already enrolled hosts. Do not
+open an agent port or expose either service through nginx.
+
+### Pair
+
+Extract the verified ZIP outside Git on both the coordinator and the new
+machines. In the extracted directory on the coordinator run this under
+the original coordinator account. Supply the existing private issuer path.
+
+```powershell
+.\install.ps1 Pair -Issuer "$env:LOCALAPPDATA\FractoLabIssuer-RO140"
+```
+
+On each new machine run **one command** in the extracted directory as
+the user who operates the local Docker context.
+
+```powershell
+.\install.ps1 Enroll
+```
+
+Discovery requires a unique roster match and one fixed drive with a
+`\mediaplex\fracto\.git` directory. Specify `-Address` or `-Checkout`
+for ambiguous or nonstandard installations. Optionally pass the verified
+`-Survey` directory name for later read-only freeze evidence. No survey is
+selected implicitly. The installer checks Node and the existing local
+image without installing a runtime, pulling, rebuilding or restarting it.
+
+Compare the **eight digits**, hostname, assigned ID and address with the
+intended machine. Confirm with **Y** on the coordinator only when they
+match. Press Enter or N for any unexpected request. Hostname and runtime
+are self-reported. The code is bound to the TLS session and the signed
+invitation. Never use a code sent by an unknown requester. No code entry
+or request and grant file transfers are needed.
+
+The first authenticated heartbeat confirms enrollment. It does not certify
+application readiness. The window closes when all eligible members check in
+or after five minutes. Allow up to 30 additional seconds for a final
+heartbeat. Inspect the local audit log and use the following commands
+to check status and deployment drift.
+
+```powershell
+$ctl = "$env:LOCALAPPDATA\FractoLabH1\labctl.ps1"
+& $ctl hosts --observer --json
+& $ctl run host.inspect --group lab --wait --json
+```
+
+### Failure and recovery
+
+* The temporary TLS process has a separate restricted Node permission set
+  and accepts at most five connections per approved address per window.
+  The operator process alone checks and signs the grant. Both run under
+  the coordinator account. Protect that account and keep the issuer private.
+  No server is authorized to manage another server.
+* The coordinator records decisions and heartbeat outcomes in
+  `%LOCALAPPDATA%\FractoLabH1\pairing-audit.jsonl` without codes or keys.
+  After refusal or timeout before issuance, retry Enroll with the same
+  package in a new window. An existing identity, even revoked, blocks
+  automatic replacement. Never delete the registry to force a retry.
+* If approval succeeded but startup failed, inspect the agent credentials,
+  task and coordinator registry. With valid credentials and no registered
+  task use `.\install.ps1 Start`. If a grant was lost, revoke it locally
+  before following the supervised recovery procedure. An interrupted
+  exchange never justifies automatic certificate replacement.
+* The agent retains HOLD. Enrollment never grants deployment, runtime,
+  reboot or mesh maintenance authority. A read-only catalog may differ from
+  the application running during a freeze. Record drift without repairing it.
+
+## 2. Request enrollment on each lab machine (manual fallback)
 
 Run from the extracted folder, using the account that owns the working
 Docker context. The installer detects the two lab IPs, IDs and drives.

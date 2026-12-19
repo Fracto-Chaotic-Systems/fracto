@@ -121,6 +121,25 @@ authenticated notification integration would be needed for unsolicited
 messages after a session ends. Do not expose the coordinator to the internet
 to make chat delivery work.
 
+## Interactive enrollment in bundle 1.5.0
+
+The [read-only pairing guide](../deploy/lab-host/README.md#read-only-device-pairing-e1e4)
+describes the preferred new-agent path. Retain offline file exchange for
+recovery. Windows field validation is pending. Do not change the M3 freeze.
+
+| Phase | Implementation | Acceptance |
+|---|---|---|
+| E1 | Time-limited TLS 1.3 listener on private TCP 9444 in a restricted child process. Pin the CA and server leaf. Limit each listed IP to five connections per five-minute window. | Reject other sources, wrong pins, malformed frames, replay and expired requests. Close on parent disconnect. Keep the issuer out of the listener. |
+| E2 | One verified site ZIP. Enroll discovers address, ID, checkout, Node and Docker context. Generate the private key locally. | Fail closed on ambiguity, conflicting tasks or existing identities. Never update the deployment. |
+| E3 | Display the same TLS-bound comparison code at both ends. A local interactive operator confirms one request at a time. Revalidate roster, release, expiry and registration before signing. | No certificate on rejection, wrong key, loss of hold, changed identity or timeout. Never allow network-driven replacement. |
+| E4 | Verify and install the signed grant, probe mutual TLS, register a limited task, start it and observe an authenticated heartbeat. | Report missing heartbeat separately from refused authorization. Keep the hold and check release drift separately. |
+
+The operator must authenticate the pairing ZIP through a trusted channel.
+The comparison code is never a password. The short-lived listener accepts
+only a bounded enrollment handshake. Keep the job channel on mutual TLS
+and retain independent approval requirements. E5 renewal and replacement
+remain separate.
+
 ## Trust and installation
 
 1. **One-time enrollment.** Provide a versioned installer, a dry run and an

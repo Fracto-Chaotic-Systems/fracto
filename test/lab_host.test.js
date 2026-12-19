@@ -5,6 +5,9 @@ import path from "node:path";
 import os from "node:os";
 import { once } from "node:events";
 import https from "node:https";
+import tls from "node:tls";
+import { promisify } from "node:util";
+import { execFile } from "node:child_process";
 import { execFileSync } from "node:child_process";
 import { randomUUID, generateKeyPairSync, sign } from "node:crypto";
 import {
@@ -13,7 +16,11 @@ import {
   approve,
   accept,
   revoke,
+  openPairing,
+  pairingProfile,
+  pairAgent,
 } from "../deploy/lab-host/enroll.mjs";
+import { bundleVersion } from "../deploy/lab-host/listener.mjs";
 import {
   hash,
   version,
@@ -867,3 +874,394 @@ function Get-ScheduledTask {
     assert.deepEqual(fs.readdirSync(checkout), [".git"]);
   },
 );
+
+async function pairingFixture(t, host = "127.0.0.1", ip = "127.0.0.2") {
+  const root = fixture(t);
+  const [home, issuer, node, other] = [
+    "coordinator",
+    "issuer",
+    "agent",
+    "other",
+  ].map((name) => {
+    const dir = path.join(root, name);
+    fs.mkdirSync(dir);
+    return dir;
+  });
+  const id = "spare";
+  const tmp = https.createServer();
+  tmp.listen(0, host);
+  await once(tmp, "listening");
+  const port = tmp.address().port;
+  await new Promise((resolve) => tmp.close(resolve));
+  initialize(home, issuer, host, port, catalog);
+  for (const dir of [home, node, other])
+    fs.writeFileSync(path.join(dir, "HOLD"), "");
+  const profile = pairingProfile(home, { [id]: ip }, bundleVersion);
+  let pairing, server;
+  t.cleanup = async () => {
+    if (pairing) {
+      pairing.close();
+      await pairing.done;
+    }
+    if (server) await new Promise((resolve) => server.close(resolve));
+  };
+  const open = async (confirm, opts = {}) =>
+    (pairing = await openPairing(home, issuer, profile, confirm, {
+      port: 0,
+      ...opts,
+    }));
+  const start = async () => {
+    server = coordinator(home);
+    server.listen(port, host);
+    await once(server, "listening");
+  };
+  const join = (display = () => {}, dir = node, trust = profile) =>
+    pairAgent(dir, trust, id, ip, display, pairing.port);
+  return {
+    root,
+    home,
+    node,
+    other,
+    issuer,
+    ip,
+    id,
+    profile,
+    open,
+    join,
+    start,
+  };
+}
+test("E1-E4 pairing uses one matching code, no copied secrets, a real authenticated heartbeat and no replacement", async (t) => {
+  const f = await pairingFixture(t);
+  await f.start();
+  let code,
+    approvals = 0;
+  const w = await f.open((d) => {
+    approvals++;
+    return d.code === code && d.id === f.id && d.ip === f.ip;
+  });
+  await f.join((d) => {
+    code = d.code;
+  });
+  assert.match(code, /^\d{4}-\d{4}$/);
+  assert.equal(fs.existsSync(path.join(f.node, "ca.key")), false);
+  assert.equal(policy(f.node).catalog.release, release);
+  const send = client(f.node, "agent");
+  assert.equal((await send("probe", { version, release })).authenticated, true);
+  await send("poll", heartbeat);
+  const status = await client(f.home, "observer")("hosts");
+  assert.equal(status.hold, "read-only");
+  assert.ok(status.hosts.find((h) => h.id === f.id).online);
+  await assert.rejects(f.join());
+  await assert.rejects(f.join(() => {}, f.other));
+  revoke(f.home, f.id);
+  await assert.rejects(f.join(() => {}, f.other));
+  assert.equal(approvals, 1);
+  w.close();
+  assert.deepEqual(await w.done, [f.id]);
+  await assert.rejects(f.join(() => {}, f.other));
+  assert.ok(
+    !fs
+      .readFileSync(path.join(f.home, "pairing-audit.jsonl"), "utf8")
+      .includes(code),
+  );
+});
+
+test("E1 rejects mismatched pins, non-members, stale profiles and expired consent", async (t) => {
+  const f = await pairingFixture(t);
+  assert.throws(() => pairingProfile(f.home, { lab98: f.ip }, bundleVersion));
+  assert.throws(() =>
+    pairingProfile(f.home, { spare: f.ip, other: f.ip }, bundleVersion),
+  );
+  await assert.rejects(
+    openPairing(
+      f.home,
+      f.issuer,
+      { ...f.profile, server: hash("stale") },
+      () => true,
+    ),
+  );
+  let prompted = false,
+    aborted = false;
+  const w = await f.open(
+    async (_, signal) => {
+      prompted = true;
+      await once(signal, "abort");
+      aborted = true;
+      return true;
+    },
+    { duration: 1800 },
+  );
+  await assert.rejects(
+    f.join(assert.fail, f.node, { ...f.profile, server: hash("wrong") }),
+    /wrong-coordinator/,
+  );
+  await assert.rejects(
+    pairAgent(f.node, f.profile, f.id, "127.0.0.3", assert.fail, w.port),
+    /host-not-allowed/,
+  );
+  assert.equal(prompted, false);
+  await assert.rejects(f.join());
+  assert.deepEqual(await w.done, []);
+  assert.ok(prompted && aborted, JSON.stringify({ prompted, aborted }));
+  assert.deepEqual(jsonFile(f.home, "registry").agents, {});
+  assert.deepEqual(fs.readdirSync(f.node), ["HOLD"]);
+});
+test("E1 denies a TLS client outside the roster and stops after five attempts without leaking credentials", async (t) => {
+  const f = await pairingFixture(t);
+  const log = [];
+  let prompts = 0;
+  const w = await f.open(
+    () => {
+      prompts++;
+      return false;
+    },
+    { log: (e) => log.push(e.action) },
+  );
+  const wrong = { ...f.profile, members: { other: "127.0.0.3" } };
+  await assert.rejects(
+    pairAgent(f.node, wrong, "other", "127.0.0.3", assert.fail, w.port),
+  );
+  const codes = [];
+  for (let i = 0; i < 6; i++)
+    await assert.rejects(f.join((d) => codes.push(d.code)));
+  assert.equal(prompts, 5);
+  assert.equal(codes.length, 5);
+  w.close();
+  await w.done;
+  assert.ok(
+    log.includes("quota-exhausted") && log.includes("outside-roster"),
+    JSON.stringify(log),
+  );
+  assert.deepEqual(jsonFile(f.home, "registry").agents, {});
+  assert.deepEqual(fs.readdirSync(f.node), ["HOLD"]);
+});
+test("E1 network input cannot issue arbitrary commands or introduce another identity during review", async (t) => {
+  const f = await pairingFixture(t);
+  let count = 0;
+  const w = await f.open(() => {
+    count++;
+    const file = path.join(f.home, "registry.json");
+    const r = read(file);
+    r.agents[f.id] = { enabled: false, ip: f.ip, cert: hash("previous") };
+    write(file, r);
+    return true;
+  });
+  for (const raw of [
+    JSON.stringify({ action: "approve", id: "spare" }),
+    "x".repeat(2049),
+  ]) {
+    const s = tls.connect({
+      host: f.profile.endpoint.ip,
+      port: w.port,
+      localAddress: f.ip,
+      ca: f.profile.ca,
+    });
+    await once(s, "data");
+    s.write(raw + "\n");
+    await once(s, "close").catch((e) => assert.equal(e.code, "ECONNRESET"));
+  }
+  assert.equal(count, 0);
+  await assert.rejects(f.join());
+  assert.equal(count, 1);
+  assert.equal(jsonFile(f.home, "registry").agents[f.id].enabled, false);
+  assert.deepEqual(fs.readdirSync(f.issuer).sort(), ["ca.crt", "ca.key"]);
+});
+test(
+  "E2-E4 Windows package creation, automatic identity, agent sign-in and limited task startup in a disposable profile",
+  { skip: process.platform !== "win32" },
+  async (t) => {
+    const f = await pairingFixture(t, "127.0.0.2", "127.0.0.1");
+    await f.start();
+    const w = await f.open((d) => d.id === "spare" && d.ip === f.ip);
+    const tools = path.join(f.root, "source tools"),
+      pkg = path.join(f.root, "extracted");
+    fs.cpSync(path.resolve("deploy/lab-host"), tools, { recursive: true });
+    write(path.join(tools, "catalog.json"), catalog);
+    fs.writeFileSync(path.join(tools, "forbidden.key"), "never include");
+    const script = path.join(f.root, "install-test.ps1");
+    fs.writeFileSync(
+      script,
+      String.raw`
+$ErrorActionPreference='Stop'
+$env:PSModulePath="$PSHOME\Modules"
+$root=$PSScriptRoot
+$env:LOCALAPPDATA="$root\operator"
+New-Item -ItemType Directory -Path $env:LOCALAPPDATA | Out-Null
+$ctl="$env:LOCALAPPDATA\FractoLabH1"
+New-Item -ItemType Directory -Path $ctl | Out-Null
+foreach($name in 'HOLD','policy.json','registry.json','server.crt'){ Copy-Item "$root\coordinator\$name" $ctl }
+& "$root\source tools\install.ps1" PairPackage -Members @{spare='127.0.0.1'} -OutputFile "$root\pair.zip"
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[IO.Compression.ZipFile]::ExtractToDirectory("$root\pair.zip","$root\extracted")
+if(Test-Path "$root\extracted\*.key"){throw 'Key leaked'}
+`,
+    );
+    const ps = promisify(execFile);
+    const run = () =>
+      ps("powershell.exe", ["-NoProfile", "-NonInteractive", "-File", script], {
+        windowsHide: true,
+        timeout: 25000,
+      });
+    await run();
+    assert.deepEqual(jsonFile(pkg, "pairing"), f.profile);
+    // Never bind the lab port, inspect Docker or register a real per-user task.
+    const file = path.join(pkg, "enroll.mjs");
+    fs.writeFileSync(
+      file,
+      fs
+        .readFileSync(file, "utf8")
+        .replace(
+          "const pairingPort = 9444;",
+          "const pairingPort = " + w.port + ";",
+        ),
+    );
+    fs.writeFileSync(
+      path.join(pkg, "sync-node.ps1"),
+      "param($Checkout)\nif (!$Checkout){throw 'Missing checkout'}",
+    );
+    fs.writeFileSync(
+      script,
+      String.raw`
+$ErrorActionPreference='Stop'
+$env:PSModulePath="$PSHOME\Modules"
+$env:LOCALAPPDATA="$PSScriptRoot\agent user"
+New-Item -ItemType Directory -Path "$env:LOCALAPPDATA\checkout\.git" -Force | Out-Null
+$global:started=$false
+function Get-ScheduledTask {if($global:started){[pscustomobject]@{Actions=$global:action;State='Running'}}}
+function New-ScheduledTaskAction {param($Execute,$Argument,$WorkingDirectory) @{Execute=$Execute;Arguments=$Argument}}
+function New-ScheduledTaskPrincipal {param($RunLevel) if($RunLevel -ne 'Limited'){throw 'Expected limited'}; 'limited'}
+function New-ScheduledTaskTrigger {'logon'}
+function New-ScheduledTaskSettingsSet {'limits'}
+function Register-ScheduledTask {param($Action) if($Action.Arguments -notmatch ' agent$'){throw 'Wrong role'};$global:action=$Action}
+function Start-ScheduledTask {$global:started=$true}
+function Start-Sleep {}
+& "$PSScriptRoot\extracted\install.ps1" Enroll -Checkout "$env:LOCALAPPDATA\checkout" -Context fixture
+if (!$global:started){throw 'Agent was not started'}
+`,
+    );
+    for (const target of [script, path.join(pkg, "install.ps1")]) {
+      const mock = fs
+        .readFileSync(target, "utf8")
+        .replace(
+          /(Get|Start|Register|New)-ScheduledTask/g,
+          "$1-FixtureScheduledTask",
+        );
+      fs.writeFileSync(target, mock);
+    }
+    const { stdout } = await run();
+    assert.match(stdout, /Pairing code \d{4}-\d{4}/);
+    assert.match(stdout, /Running agent/);
+    const agentDir = path.join(f.root, "agent user", "FractoLabH1");
+    assert.equal(jsonFile(agentDir, "identity").id, "spare");
+    assert.ok(fs.existsSync(path.join(agentDir, "HOLD")));
+    assert.equal(fs.existsSync(path.join(agentDir, "maintenance.json")), false);
+    await assert.rejects(run(), /existing-enrollment/);
+  },
+);
+
+test("E3 simultaneous agents receive only their own decision, with one prompt at a time", async (t) => {
+  const f = await pairingFixture(t);
+  f.profile.members.second = "127.0.0.3";
+  const displays = new Map(),
+    seen = [];
+  let active = 0,
+    maxActive = 0;
+  const w = await f.open(async (d) => {
+    maxActive = Math.max(maxActive, ++active);
+    seen.push([d.id, d.code]);
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    active--;
+    return d.id === "second" && d.code === displays.get(d.id);
+  });
+  const display = (d) => displays.set(d.id, d.code);
+  const results = await Promise.allSettled([
+    f.join(display),
+    pairAgent(
+      f.other,
+      f.profile,
+      "second",
+      f.profile.members.second,
+      display,
+      w.port,
+    ),
+  ]);
+  assert.deepEqual(
+    results.map((r) => r.status),
+    ["rejected", "fulfilled"],
+  );
+  assert.equal(maxActive, 1);
+  assert.equal(seen.length, 2);
+  for (const [id, code] of seen) assert.equal(displays.get(id), code);
+  assert.deepEqual(Object.keys(jsonFile(f.home, "registry").agents), [
+    "second",
+  ]);
+  assert.deepEqual(fs.readdirSync(f.node), ["HOLD"]);
+  assert.equal(jsonFile(f.other, "identity").id, "second");
+});
+
+test("E3 rechecks the local hold before issuance and rejects a consent after disconnection", async (t) => {
+  const f = await pairingFixture(t);
+  const hold = path.join(f.home, "HOLD");
+  let attempts = 0;
+  const w = await f.open(async () => {
+    if (++attempts === 1) fs.unlinkSync(hold);
+    else w.close();
+    return true;
+  });
+  await assert.rejects(f.join());
+  fs.writeFileSync(hold, "");
+  await assert.rejects(f.join());
+  assert.deepEqual(await w.done, []);
+  assert.equal(attempts, 2);
+  assert.deepEqual(jsonFile(f.home, "registry").agents, {});
+});
+
+test("E1 replaying a signed request on a new TLS session cannot trigger another prompt", async (t) => {
+  const f = await pairingFixture(t);
+  let calls = 0;
+  const w = await f.open(() => {
+    calls++;
+    return false;
+  });
+  const { privateKey, publicKey } = generateKeyPairSync("ec", {
+    namedCurve: "prime256v1",
+  });
+  let packet;
+  for (let i = 0; i < 2; i++) {
+    const s = tls.connect({
+      host: f.profile.endpoint.ip,
+      port: w.port,
+      localAddress: f.ip,
+      ca: f.profile.ca,
+    });
+    const [hello] = await once(s, "data");
+    const { challenge, until } = JSON.parse(hello);
+    if (!packet) {
+      const invite = {
+        id: f.id,
+        ip: f.ip,
+        nonce: randomUUID(),
+        expires: until,
+        challenge,
+        pub: publicKey.export({ type: "spki", format: "pem" }),
+        host: "test-spare",
+        node: process.versions.node,
+        bundle: bundleVersion,
+        release,
+      };
+      packet = {
+        invite,
+        signature: sign(
+          "sha256",
+          Buffer.from(JSON.stringify(invite)),
+          privateKey,
+        ).toString("base64"),
+      };
+    }
+    s.write(JSON.stringify(packet) + "\n");
+    await once(s, "close").catch((e) => assert.equal(e.code, "ECONNRESET"));
+  }
+  assert.equal(calls, 1);
+  assert.deepEqual(jsonFile(f.home, "registry").agents, {});
+});

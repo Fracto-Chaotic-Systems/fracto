@@ -2,12 +2,13 @@
 [CmdletBinding()]
 param(
  [Parameter(Mandatory=$true,Position=0)]
- [ValidateSet('DryRun','Initialize','ApprovalKeys','Request','Approve','Accept','Revoke','Doctor','Start','Stop','Uninstall','Purge')]
+ [ValidateSet('DryRun','Initialize','ApprovalKeys','Request','Approve','Accept','Revoke','Doctor','Start','Stop','Uninstall','Purge','PairPackage','Pair','Enroll')]
  [string]$Mode,
  [string]$Address, [int]$Port=9443, [string]$Id, [string]$Checkout,
  [string]$Survey, [string]$BackupRoot, [string]$Context,
  [string]$Issuer, [string]$InputFile, [string]$OutputFile, [string]$Fingerprint,
- [string]$ListenerKeys, [string]$DeploymentPolicy, [switch]$Foreground
+ [string]$ListenerKeys, [string]$DeploymentPolicy, [switch]$Foreground,
+ [hashtable]$Members=@{lab98='10.0.0.98';lab182='10.0.0.182'},[switch]$ReadOnly
 )
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
@@ -75,6 +76,64 @@ function Get-LabTask {
 function Require-ExchangePath([string]$File) {
  if (!$File -or $File -notmatch '^[a-zA-Z]:\\' -or (Test-Path -LiteralPath $File)) {throw 'Supply a new absolute -OutputFile'}
  Assert-LabPath (Split-Path -Parent $File)
+}
+if($Mode -in 'PairPackage','Pair','Enroll'){
+ if($ListenerKeys -or $DeploymentPolicy -or $Foreground){throw 'Pairing is read-only and requires scheduled agents'}
+ $pairTool=Join-Path $PSScriptRoot 'enroll.mjs'
+ $nodeVersion=& $node -p 'process.versions.node'
+ if($nodeVersion -notmatch '^22\.' -or [version]$nodeVersion -lt [version]'22.16.0'){throw 'Use Node 22.16+ within 22.x'}
+ if($Mode -ne 'Enroll'){
+   Assert-LabPath $base
+   if(!(Test-Path "$base\registry.json") -or !(Test-Path "$base\HOLD")){throw 'Use a held read-only coordinator'}
+ }
+ if($Mode -eq 'PairPackage'){
+   Require-ExchangePath $OutputFile
+   if([IO.Path]::GetExtension($OutputFile) -ine '.zip'){throw 'Use a new ZIP filename'}
+   $stage=Join-Path $env:TEMP ('FractoPair-'+[guid]::NewGuid().ToString('N'))
+   New-LabPrivateDirectory $stage
+   try {
+     $roster=Join-Path $stage 'members.json'
+     [IO.File]::WriteAllText($roster,($Members|ConvertTo-Json -Compress),$utf8)
+     & $node $pairTool profile $base $stage $roster
+     if($LASTEXITCODE){throw 'Pairing package validation failed'}
+     Remove-Item -LiteralPath $roster
+     Add-Type -AssemblyName System.IO.Compression.FileSystem
+     [IO.Compression.ZipFile]::CreateFromDirectory($stage,$OutputFile)
+     $sha=[Security.Cryptography.SHA256]::Create()
+     try { Write-Host "ZIP SHA256 $([BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($OutputFile))).Replace('-',''))" }
+     finally {$sha.Dispose()}
+   } finally {
+     Get-ChildItem -LiteralPath $stage -File | ForEach-Object {Remove-Item -LiteralPath $_.FullName}
+     Remove-Item -LiteralPath $stage
+   }
+   return
+ }
+ if($Mode -eq 'Pair'){
+   Assert-LabPath $Issuer
+   & $node $pairTool pair $base $Issuer
+   if($LASTEXITCODE){throw 'Pairing window ended without verified enrollment. Check hosts and pairing-audit.jsonl'}
+   return
+ }
+ $profilePath=Join-Path $PSScriptRoot 'pairing.json'
+ $pairPolicy=Get-Content -Raw -LiteralPath $profilePath | ConvertFrom-Json
+ $localIps=@([Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() | ForEach-Object {$_.GetIPProperties().UnicastAddresses} | ForEach-Object {$_.Address.IPAddressToString})
+ $matchesHere=@($pairPolicy.members.psobject.Properties | Where-Object {$localIps -contains $_.Value -and (!$Address -or $Address -ceq $_.Value)})
+ if($matchesHere.Count -ne 1 -or ($Id -and $Id -cne $matchesHere[0].Name)){throw 'Expected one assigned lab identity. Check the pairing roster and local address'}
+ $Id=$matchesHere[0].Name
+ $Address=$matchesHere[0].Value
+ if(Get-LabTask){throw 'Existing task. Inspect before enrolling'}
+ if(!$Checkout -and !(Test-Path -LiteralPath $base)){
+   $roots=@([IO.DriveInfo]::GetDrives() | Where-Object {$_.DriveType -eq 'Fixed' -and $_.IsReady} | ForEach-Object {Join-Path $_.RootDirectory.FullName 'mediaplex\fracto'} | Where-Object {Test-Path -LiteralPath "$_\.git" -PathType Container})
+   if($roots.Count -ne 1){throw 'Specify -Checkout with the absolute lab checkout'}
+   $Checkout=$roots[0]
+ }
+ if(Test-Path -LiteralPath $base){
+   Assert-LabPath $base
+   if(!(Test-Path "$base\pairing.json") -or !(Test-Path "$base\HOLD") -or
+       [IO.File]::ReadAllText("$base\pairing.json") -cne [IO.File]::ReadAllText($profilePath)){
+     throw 'Existing installation. Preserve it and inspect its enrollment.'
+   }
+ }
 }
 if ($Mode -eq 'ApprovalKeys') {
  # One-time, coordinator only. Never generate or import an offline approval key.
@@ -145,17 +204,19 @@ if ($Mode -in 'DryRun','Request','Initialize') {
  }
 }
 if ($Mode -eq 'Initialize') {
+ if($ReadOnly -and ($ListenerKeys -or $DeploymentPolicy)){throw 'Read-only bootstrap does not enable management policies'}
  $ip=Get-LabAddress
  if (!(Test-Path "$env:ProgramFiles\Git\usr\bin\openssl.exe")) {throw 'Coordinator requires Git for Windows with OpenSSL 3'}
  if (Test-Path -LiteralPath $base) {throw 'Already installed'}
  New-LabPrivateDirectory $Issuer
  Install-LabFiles
+ if($ReadOnly){New-Item -ItemType File -Path "$base\HOLD" | Out-Null}
  Invoke-LabTool admin init $Issuer $ip $Port
  return
 }
-if ($Mode -eq 'Request') {
+if ($Mode -in 'Request','Enroll') {
  if ($DeploymentPolicy -and !$BackupRoot -and !(Test-Path -LiteralPath $base)){throw 'H4 requires a verified private backup root'}
- Require-ExchangePath $OutputFile
+ if($Mode -eq 'Request'){Require-ExchangePath $OutputFile}
  $ip=Get-LabAddress
  if (!$Id) {
    if ($ip -eq '10.0.0.98') {$Id='lab98'}
@@ -175,6 +236,10 @@ if ($Mode -eq 'Request') {
    if ($BackupRoot) {Assert-LabPath $BackupRoot}
    if (!$Context) {$Context=(& docker.exe context show); if ($LASTEXITCODE -ne 0) {throw 'Cannot determine Docker context'}}
    Install-LabFiles
+   if($Mode -eq 'Enroll'){
+     New-Item -ItemType File -Path "$base\HOLD" | Out-Null
+     Copy-Item -LiteralPath $profilePath -Destination "$base\pairing.json"
+   }
    $machine=@{root=$root;context=$Context;survey=$Survey;backup=$BackupRoot}
    $controller=Join-Path $root '.fracto-managed\manage-production.mjs'
    if (Test-Path -LiteralPath $controller -PathType Leaf) {
@@ -183,8 +248,13 @@ if ($Mode -eq 'Request') {
    [IO.File]::WriteAllText((Join-Path $base 'machine.json'),($machine | ConvertTo-Json -Compress),$utf8)
  }
  if (!(Test-Path (Join-Path $base 'machine.json'))) {throw 'This is not an agent installation'}
- Invoke-LabTool admin request $Id $ip $OutputFile
- return
+ if($Mode -eq 'Request'){
+   Invoke-LabTool admin request $Id $ip $OutputFile
+   return
+ }
+ & $node "$base\enroll.mjs" join $base $Id $ip
+ if($LASTEXITCODE){throw 'Enrollment failed. Check the pairing window and registry before retrying'}
+ $Mode='Start'
 }
 Assert-LabPath $base
 if ($Mode -in 'Doctor','Start' -and (Test-Path -LiteralPath "$base\machine.json")) {

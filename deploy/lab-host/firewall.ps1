@@ -3,10 +3,15 @@
 param(
   [Parameter(Mandatory=$true)][string]$Address,
   [ValidateRange(1025,65535)][int]$Port=9443,
+  [switch]$Pairing,
   [string[]]$Peers=@('10.0.0.98','10.0.0.182'),
   [switch]$Remove
 )
 $ErrorActionPreference='Stop'
+if($Pairing){
+  if($PSBoundParameters.ContainsKey('Port')){throw 'The pairing port is fixed at 9444'}
+  $Port=9444
+}
 $name="FractoLabH1-$Port"
 if ($Port -eq 3000 -or $Peers.Count -eq 0) {throw 'Use a dedicated management listener and explicit peers'}
 foreach ($ip in @($Address)+$Peers) {

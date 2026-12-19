@@ -112,7 +112,7 @@ test("signed tool publication reuses application-only pushes and retries immutab
     );
   const info = {
     contract,
-    version: "1.3.0",
+    version: "1.4.0",
     session: randomUUID(),
     digest: hash("prior"),
   };
@@ -149,15 +149,15 @@ async function lab(t) {
   const oldArchive = {
     ...archive,
     "listener.mjs": archive["listener.mjs"]
-      .replace(/1\.3\.0/g, "1.2.0")
-      .replace(/1\.4\.0/g, "1.3.0"),
+      .replace(/1\.4\.0/g, "1.3.0")
+      .replace(/1\.5\.0/g, "1.4.0"),
   };
   const prior = buildArtifact(oldArchive, commits, pub.key);
   prior.packet = seal(
     {
       ...unseal(prior.packet, pub.pub),
-      version: "1.3.0",
-      predecessors: ["1.2.0"],
+      version: "1.4.0",
+      predecessors: ["1.3.0"],
     },
     pub.key,
   );
