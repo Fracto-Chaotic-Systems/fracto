@@ -44,7 +44,25 @@ const statuses = [
   "not-configured",
 ];
 export function validate(result) {
+  const failure = Object.hasOwn(result, "imageFailure");
+  if (failure)
+    check(
+      result.image === "mismatch" &&
+        [
+          "build-record",
+          "managed-registry",
+          "compose-selection",
+          "container-inspect",
+          "container-state",
+          "managed-identity",
+          "record-image",
+          "image-node",
+          "record-commits",
+          "image-tag",
+        ].includes(result.imageFailure),
+    );
   exact(result, [
+    ...(failure ? ["imageFailure"] : []),
     "runtime",
     "local",
     "remote",

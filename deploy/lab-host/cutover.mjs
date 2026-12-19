@@ -20,7 +20,12 @@ import {
 import { current, ensurePath, installed } from "./listener.mjs";
 import { liveCheck } from "./listener-fleet.mjs";
 import { supportedWindows, runtimeHome } from "./runtime.mjs";
-import { empty, repositories, matchesImageNode } from "./inspect.mjs";
+import {
+  empty,
+  repositories,
+  matchesImageNode,
+  managedContainer,
+} from "./inspect.mjs";
 import {
   checkPrepared,
   hashOf,
@@ -199,7 +204,7 @@ export async function cutover(
   };
   const actual = (expected, running = true) => {
     const container = managed
-      ? bounded(localPath(root, ".fracto-production.json")).current.container_id
+      ? managedContainer(root).container_id
       : compose("ps", "-a", "-q", "--no-trunc", "fracto");
     check(
       digest(container) &&

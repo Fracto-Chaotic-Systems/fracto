@@ -17,7 +17,7 @@ disabled until H3 and H3a field acceptance. No changes on frozen hosts.
 For a fresh managed installation on spares, follow the
 [H3a bootstrap and recovery guide](LISTENER.md) **before** Initialize or
 Request. Supply the signed bundle and independent public pins at enrollment.
-Bundle 1.5.1 retains catalog 1.2.0. Omit the pins for the unmanaged pilot.
+Bundle 1.5.2 retains catalog 1.2.0. Omit the pins for the unmanaged pilot.
 For new read-only hosts use [one-command enrollment](#read-only-device-pairing-e1e4).
 See [graduated approvals](AUTOMATION.md#graduated-approvals) for optional
 post-push deployments and interactive patch and reboot confirmation.
@@ -133,7 +133,7 @@ for initial validation.
 
 Use this path for **new read-only agents** on a held coordinator. Existing
 1.5.0 coordinators can retain catalog 1.2.0. Upgrade the coordinator tools
-to 1.5.1 before enrolling Node 24 agents so inspections recognize them.
+to 1.5.2 before enrolling Node 24 agents so inspections recognize them.
 Regenerate the pairing ZIP with the same version and verify its new hash.
 Preserve the enrollment CA, checked application, deployment policies and
 mesh freeze. On a brand-new
@@ -143,11 +143,11 @@ or explicit certificate replacement. Automatic rotation is outside E1–E4.
 
 ### Prepare once on the coordinator
 
-From the verified 1.5.1 distribution in a normal PowerShell terminal, create
+From the verified 1.5.2 distribution in a normal PowerShell terminal, create
 one public enrollment package for the roster. Use an unused ZIP name.
 
 ```powershell
-$zip = "$env:USERPROFILE\Downloads\Fracto-Pair-1.5.1.zip"
+$zip = "$env:USERPROFILE\Downloads\Fracto-Pair-1.5.2.zip"
 .\install.ps1 PairPackage -OutputFile $zip
 ```
 
@@ -343,6 +343,20 @@ and is never automatically reassigned.
   actual and expected commits and whether the difference is local, remote
   or running. The lab group always includes both flight hosts plus all other
   enrolled agents, including revoked machines shown as blocked.
+* In 1.5.2, add `--checkout D:\mediaplex\fracto` **last** on Fracto-4 to
+  compare management-only releases using trusted local Git history. Use
+  `& $ctl run host.inspect --group lab --wait --json --checkout D:\mediaplex\fracto`
+  or `& $ctl results $runId --observer --json --checkout D:\mediaplex\fracto`.
+  This local option requires a complete report and never sends a checkout
+  path to an agent. `classification` is `exact`, `management-only` or
+  `unverified`. Only verified root drift moves to `warnings`. The original
+  `strictState` and `strictOk`, journal, mesh and maintenance gates stay
+  unchanged. A successful comparison does not authorize operations.
+* Upgrade the coordinator before agents for the optional `imageFailure`
+  stage code. A managed registry may be up to 4 MiB. A failure reading it
+  blocks verification without falling back to Compose. Check the reported
+  stage before considering any rebuild. No raw registry or Docker output
+  is returned.
 * `mesh.check` is restricted to both original flight hosts. It checks the
   approved M3 import graph and runs only the literal local
   `node scripts/mesh_m3.mjs check`. It reads sharing state through local

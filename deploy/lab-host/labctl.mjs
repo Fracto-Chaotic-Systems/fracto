@@ -3,6 +3,7 @@ import { check, policy, read, write } from "./common.mjs";
 import { coordinator, cli } from "./network.mjs";
 import { serveAgent, worker } from "./agent.mjs";
 import { admin } from "./enroll.mjs";
+import { inspectionSummary, checkedManagementOnly } from "./inspect.mjs";
 import { drift } from "./jobs.mjs";
 import { activeApplication } from "./release.mjs";
 
@@ -46,6 +47,26 @@ async function main() {
     const result = await client(home, "agent")("probe", { version, release });
     check(result.id === id && result.authenticated === true);
     return result;
+  }
+  // This flag never crosses the network or grants permission to operate.
+  const index = args.indexOf("--checkout");
+  if (index !== -1) {
+    check(
+      (mode === "results" ||
+        (mode === "run" &&
+          args[0] === "host.inspect" &&
+          args.includes("--wait"))) &&
+        !args.includes("--host") &&
+        index === args.length - 2 &&
+        path.isAbsolute(args[index + 1]),
+      "inspection-checkout-required",
+    );
+    const root = args[index + 1];
+    const report = await cli(home, [mode, ...args.slice(0, index)]);
+    const catalog = activeApplication(home, policy(home).catalog);
+    return inspectionSummary(report, catalog, (...sets) =>
+      checkedManagementOnly(root, ...sets),
+    );
   }
   return cli(home, [mode, ...args]);
 }

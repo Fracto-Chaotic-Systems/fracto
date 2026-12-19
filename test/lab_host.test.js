@@ -35,6 +35,7 @@ import {
   jsonFile,
   policy,
   localPath,
+  bounded,
   pin,
   address,
   identity,
@@ -57,6 +58,9 @@ import {
   checkoutInstallation,
   runtimeIdle,
   matchesImageNode,
+  inspectImage,
+  inspectionSummary,
+  checkedManagementOnly,
   parseCheck,
   evidence,
   tree,
@@ -268,6 +272,210 @@ test("both flight hosts pass, partial results expire and running work is never r
     "cancelled",
   );
 });
+test("managed image inspection accepts a large registry and verifies container, name, record, tag, commits and Node", (t) => {
+  const root = fixture(t),
+    file = path.join(root, ".fracto-production.json");
+  fs.mkdirSync(path.join(root, ".git"));
+  const image = "sha256:" + hash("image"),
+    id = hash("container");
+  const current = { container_id: id, image_id: image, name: "fracto" };
+  // Match lab98's measured registration size without retaining any host data.
+  const registry = { schema_version: 1, current, history: [""] };
+  registry.history[0] = "x".repeat(
+    97423 - Buffer.byteLength(JSON.stringify(registry) + "\n"),
+  );
+  write(file, registry);
+  assert.equal(fs.statSync(file).size, 97423);
+  assert.throws(() => bounded(file));
+  const record = path.join(root, ".git", "fracto-build.json");
+  write(record, { commits, image });
+  const run = (overrides = {}) => {
+    const r = { ...empty("ok"), local: commits };
+    const docker = (...args) => {
+      if (args[0] === "compose") return id;
+      if (args[0] === "container") {
+        if (overrides.error) throw Error("private docker diagnostic");
+        assert.equal(args.at(-1), id);
+        return overrides.container ?? [id, image, "true", "/fracto"].join(" ");
+      }
+      if (args.at(-1) === "fracto:local") return overrides.tag ?? image;
+      return JSON.stringify(["NODE_VERSION=" + (overrides.node ?? "22.24.0")]);
+    };
+    inspectImage(r, root, docker);
+    return validate(r);
+  };
+  const ok = run();
+  assert.equal(ok.image, "ok");
+  assert.equal(ok.mode, "managed");
+  assert.equal(ok.runtime.running, image);
+  assert.equal(ok.runtime.imageNode, "22.24.0");
+  for (const [patch, code] of [
+    [{ error: true }, "container-inspect"],
+    [
+      { container: hash("other") + " " + image + " true /fracto" },
+      "container-inspect",
+    ],
+    [{ container: id + " " + image + " false /fracto" }, "container-state"],
+    [{ container: id + " " + image + " true /other" }, "managed-identity"],
+    [
+      { container: id + " sha256:" + hash("other") + " true /fracto" },
+      "managed-identity",
+    ],
+    [{ tag: "wrong" }, "image-tag"],
+    [{ node: "24.18.0" }, "image-node"],
+  ]) {
+    const failed = run(patch);
+    assert.equal(failed.imageFailure, code);
+    assert.equal(failed.image, "mismatch");
+    assert.doesNotMatch(JSON.stringify(failed), /private docker diagnostic/);
+  }
+  assert.throws(() => validate({ ...ok, imageFailure: "image-tag" }));
+  assert.throws(() =>
+    validate({ ...ok, image: "mismatch", imageFailure: "secret" }),
+  );
+  write(record, { commits, image: "sha256:" + hash("other") });
+  assert.equal(run().imageFailure, "record-image");
+  write(record, { commits: {}, image });
+  assert.equal(run().imageFailure, "record-commits");
+  write(record, { commits, image });
+  for (const malformed of [
+    { schema_version: 2 },
+    { current: { ...current, container_id: "bad" } },
+    { history: ["x".repeat(4 * 1024 * 1024)] },
+  ]) {
+    write(file, { ...registry, ...malformed });
+    assert.equal(run().imageFailure, "managed-registry");
+  }
+  fs.unlinkSync(file);
+  assert.equal(run().mode, "compose");
+  assert.equal(run().image, "ok");
+});
+
+test("only checked management history can explain aligned root drift on a read-only report", (t) => {
+  const root = fixture(t);
+  const git = (...args) =>
+    execFileSync("git", ["-C", root, ...args], {
+      encoding: "utf8",
+      windowsHide: true,
+    }).trim();
+  git("init", "-q", "-b", "main");
+  git("config", "user.name", "Lab fixture");
+  git("config", "user.email", "fixture@example.invalid");
+  git("config", "commit.gpgsign", "false");
+  const commit = (name, text) => {
+    const file = path.join(root, name);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+    git("add", "--", name);
+    git("commit", "-qm", "fixture");
+    return { ...commits, fracto: git("rev-parse", "HEAD") };
+  };
+  const local = commit("Dockerfile", "initial"),
+    expected = commit("deploy/lab-host/jobs.mjs", "listener"),
+    remote = commit("docs/lab-host-automation-plan.md", "docs");
+  const c = { ...catalog, commits: expected, release: marker(expected) };
+  const listing = [
+    remote.fracto + "\trefs/heads/main",
+    ...[local, expected, remote].map((x) => x.fracto + "\t" + checked_ref(x)),
+  ];
+  const verify = (...sets) =>
+    checkedManagementOnly(root, ...sets, () => listing.join("\n"));
+  const result = { ...pass(), local, remote, running: local };
+  const report = {
+    done: true,
+    operation: "host.inspect",
+    ok: false,
+    applicationRelease: c.release,
+    issues: [],
+    hosts: ["lab98", "lab182"].map((id) => ({
+      id,
+      state: "blocked",
+      issues: drift(result, c, "host.inspect"),
+      result: structuredClone(result),
+    })),
+  };
+  const exactReport = structuredClone(report);
+  for (const host of exactReport.hosts) {
+    host.result.local = host.result.remote = host.result.running = expected;
+    host.issues = [];
+    host.state = "succeeded";
+  }
+  exactReport.ok = true;
+  assert.equal(
+    inspectionSummary(exactReport, c, assert.fail).classification,
+    "exact",
+  );
+  const summary = inspectionSummary(report, c, verify);
+  assert.equal(summary.ok, true);
+  assert.equal(summary.classification, "management-only");
+  assert.equal(summary.strictOk, false);
+  assert.equal(summary.hosts[0].warnings.length, 3);
+  assert.equal(report.hosts[0].issues.length, 3);
+  assert.equal(drift(result, c, "mesh.check").length, 3);
+  assert.throws(() =>
+    inspectionSummary({ ...report, operation: "mesh.check" }, c, verify),
+  );
+  assert.throws(() =>
+    inspectionSummary(
+      { ...report, applicationRelease: hash("stale") },
+      c,
+      verify,
+    ),
+  );
+  for (const change of [
+    { running: expected },
+    { remote: expected },
+    { marker: "mismatch" },
+    { clean: "mismatch" },
+    { git: "unavailable" },
+  ]) {
+    const split = structuredClone(report);
+    Object.assign(split.hosts[1].result, change);
+    assert.equal(inspectionSummary(split, c, verify).ok, false);
+  }
+  const failed = structuredClone(report);
+  failed.hosts[0].issues.push("image");
+  const blocked = inspectionSummary(failed, c, verify);
+  assert.equal(blocked.ok, false);
+  assert.deepEqual(blocked.hosts[0].issues, ["image"]);
+  assert.equal(blocked.hosts[1].state, "succeeded");
+  assert.equal(
+    verify(local, expected, {
+      ...remote,
+      "fracto-ui": hash("service").slice(0, 40),
+    }),
+    false,
+  );
+  for (let i = 0; i < listing.length; i++)
+    assert.equal(
+      checkedManagementOnly(root, local, expected, remote, () =>
+        listing.filter((_, j) => i !== j).join("\n"),
+      ),
+      false,
+    );
+  assert.equal(
+    inspectionSummary(report, c, () => {
+      throw Error("offline");
+    }).ok,
+    false,
+  );
+  for (const name of [
+    "scripts/push_check.js",
+    "scripts/mesh_m3.mjs",
+    "Dockerfile",
+    "sdk/math.js",
+  ]) {
+    const next = commit(name, "application");
+    assert.equal(
+      checkedManagementOnly(root, local, expected, next, () =>
+        assert.fail("unexpected lookup"),
+      ),
+      false,
+    );
+    git("revert", "--no-edit", "HEAD");
+  }
+});
+
 test("Windows Node can differ from Docker while the agent must use the selected installation", () => {
   const r = pass();
   r.runtime.imageNode = "22.24.0";

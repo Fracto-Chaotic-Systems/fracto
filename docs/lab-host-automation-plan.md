@@ -232,6 +232,14 @@ Preserve [the coordinated release workflow](../deploy/RELEASE.md).
 full gate once on the development host. No Docker build on the controller,
 image distribution or duplicate server test suite.
 
+* From 1.5.2 the operator can add `--checkout` to a completed local host
+  inspection or its results. Compare the deployed and expected roots with
+  remote main using Git ancestry, a narrow path list and remote checked
+  tags for all three seven-repository sets. Require aligned clean hosts,
+  identical service revisions and matching local and running revisions.
+  Only the reviewed publisher environment edit in `push_check.js` qualifies
+  among the M3 script pins. Keep all operational checks exact. A local
+  comparison never updates the journal, catalog, build record or freeze.
 * **Observe** can always report drift. **Operate** requires a clean,
   deployment-only checkout and the exact expected seven revisions on every
   required server. Compare remote tips, checked tag, local commits, installed

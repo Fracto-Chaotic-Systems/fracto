@@ -144,6 +144,170 @@ export function repositories(r, root, catalog) {
     }
   }
 }
+// Only the local reporting CLI can supply a trusted Git checkout. Never run Git
+// from the coordinator's request handler or accept an agent's classification.
+function managementDiff(root, from, to) {
+  const run = (...args) => git(root, "--no-replace-objects", ...args);
+  run("merge-base", "--is-ancestor", from, to);
+  const names = run(
+    "diff",
+    "--no-ext-diff",
+    "--no-textconv",
+    "--no-renames",
+    "--raw",
+    "--no-abbrev",
+    "-z",
+    from,
+    to,
+    "--",
+  );
+  if (!names) return true;
+  const fields = names.split("\0");
+  check(fields.pop() === "" && fields.length % 2 === 0);
+  return fields.every((name, index) => {
+    if (index % 2 === 0)
+      return /^:(000000|100644|100755) (000000|100644|100755) /.test(name);
+    if (
+      /^deploy\/lab-host\/[^/]+\.(mjs|md|ps1)$/.test(name) ||
+      /^test\/(lab_[a-z_]+\.test\.js|fixtures\/lab_[a-z_]+\.ps1)$/.test(name) ||
+      [
+        "docs/lab-host-automation-plan.md",
+        "test/production_release.test.js",
+        "scripts/push_repositories.js",
+      ].includes(name)
+    )
+      return true;
+    // push_check.js is also imported by M3. Recognize only the reviewed
+    // publisher environment cleanup, never arbitrary changes to that file.
+    if (name !== "scripts/push_check.js") return false;
+    const [, , before, after, status] = fields[index - 1].split(" ");
+    return (
+      status === "M" &&
+      before === "4cf78e9496bb558e7879b1dc99a9289c9531d9e8" &&
+      after === "726f2141600c75bd9f0ca621592cbf62edbc498d"
+    );
+  });
+}
+
+function readCheckedRefs(root, refs) {
+  check(
+    /^https:\/\/github\.com\/Fracto-Chaotic-Systems\/fracto(\.git)?$/i.test(
+      git(root, "remote", "get-url", "origin"),
+    ),
+  );
+  return git(root, "ls-remote", "--refs", "origin", "refs/heads/main", ...refs);
+}
+
+export function checkedManagementOnly(
+  root,
+  deployed,
+  expected,
+  remote,
+  readRefs = readCheckedRefs,
+) {
+  const sets = [deployed, expected, remote];
+  const refs = sets.map((set) => "refs/tags/fracto-checked/" + marker(set));
+  if (
+    !sets.every((set) =>
+      repos.every((n) => n === "fracto" || set[n] === expected[n]),
+    )
+  )
+    return false;
+  if (
+    !managementDiff(root, deployed.fracto, remote.fracto) ||
+    !managementDiff(root, expected.fracto, remote.fracto)
+  )
+    return false;
+  const listing = readRefs(root, [...new Set(refs)]);
+  const tips = new Map(
+    listing.split(/\r?\n/).map((line) => line.split("\t").reverse()),
+  );
+  return (
+    tips.get("refs/heads/main") === remote.fracto &&
+    refs.every((ref, i) => tips.get(ref) === sets[i].fracto)
+  );
+}
+
+export function inspectionSummary(report, catalog, verify) {
+  check(
+    report.operation === "host.inspect" &&
+      report.done &&
+      report.applicationRelease === catalog.release,
+    "inspection-required",
+  );
+  const first = report.hosts[0]?.result;
+  const aligned =
+    first &&
+    report.hosts.every(
+      ({ result: r }) =>
+        r &&
+        r.clean === "ok" &&
+        r.git === "ok" &&
+        r.marker === "ok" &&
+        same(r.local, r.running) &&
+        same(r.local, first.local) &&
+        same(r.remote, first.remote),
+    );
+  let classification = "unverified";
+  if (aligned) {
+    if (
+      same(first.local, catalog.commits) &&
+      same(first.remote, catalog.commits)
+    )
+      classification = "exact";
+    else
+      try {
+        if (verify(first.local, catalog.commits, first.remote))
+          classification = "management-only";
+      } catch {
+        /* Missing history, refs or network access retain strict drift. */
+      }
+  }
+  const hosts = report.hosts.map((h) => {
+    const warnings = [],
+      issues = [];
+    for (const issue of h.issues) {
+      if (
+        classification === "management-only" &&
+        issue.name === "fracto" &&
+        ["local", "running", "remote"].includes(issue.kind)
+      )
+        warnings.push(issue);
+      else issues.push(issue);
+    }
+    return {
+      ...h,
+      issues,
+      warnings,
+      strictState: h.state,
+      state:
+        h.state === "blocked" && warnings.length && !issues.length
+          ? "succeeded"
+          : h.state,
+    };
+  });
+  const issues = [...report.issues];
+  if (
+    first &&
+    report.hosts.some(
+      (h) =>
+        h.result &&
+        (!same(h.result.local, first.local) ||
+          !same(h.result.running, first.running) ||
+          !same(h.result.remote, first.remote)),
+    )
+  )
+    issues.push("group-revision-mismatch");
+  return {
+    ...report,
+    hosts,
+    issues,
+    classification,
+    strictOk: report.ok,
+    ok: !issues.length && hosts.every((h) => h.state === "succeeded"),
+  };
+}
+
 export async function api(port, route, ip, body) {
   const response = await fetch("http://127.0.0.1:" + port + "/" + route, {
     method: body ? "POST" : "GET",
@@ -258,6 +422,93 @@ export function checkoutInstallation(root, tools) {
     process.chdir(previous);
   }
 }
+// Managed registrations can exceed the default 64 KiB metadata limit.
+// Keep the larger limit specific to that registry, never to network requests.
+export function managedContainer(root) {
+  const registry = bounded(
+    localPath(root, ".fracto-production.json"),
+    4 * 1024 * 1024,
+  );
+  const c = registry.current;
+  check(
+    registry.schema_version === 1 &&
+      digest(c?.container_id) &&
+      typeof c.image_id === "string" &&
+      /^sha256:[a-f0-9]{64}$/.test(c.image_id) &&
+      typeof c.name === "string" &&
+      /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,220}$/.test(c.name),
+  );
+  return c;
+}
+
+// Return only a bounded stage code. Never forward command output, registry
+// contents or Docker errors to the coordinator.
+export function inspectImage(r, root, docker) {
+  const runtime = r.runtime;
+  let stage = "build-record";
+  try {
+    const record = bounded(localPath(root, ".git", "fracto-build.json"));
+    if (digest(record.manifest)) runtime.manifest = record.manifest;
+    check(
+      typeof record.image === "string" &&
+        /^sha256:[a-f0-9]{64}$/.test(record.image),
+    );
+    runtime.record = record.image;
+    const managed = fs.existsSync(path.join(root, ".fracto-production.json"));
+    r.mode = managed ? "managed" : "compose";
+    stage = managed ? "managed-registry" : "compose-selection";
+    const current = managed ? managedContainer(root) : null;
+    const container = current
+      ? current.container_id
+      : docker(
+          "compose",
+          "-f",
+          "compose.yaml",
+          "ps",
+          "-q",
+          "--no-trunc",
+          "fracto",
+        );
+    check(digest(container));
+    stage = "container-inspect";
+    const [id, actual, state, name] = docker(
+      "container",
+      "inspect",
+      "--format",
+      "{{.Id}} {{.Image}} {{.State.Running}} {{.Name}}",
+      container,
+    ).split(" ");
+    check(id === container && /^sha256:[a-f0-9]{64}$/.test(actual));
+    runtime.running = actual;
+    stage = "container-state";
+    check(state === "true");
+    if (current) {
+      stage = "managed-identity";
+      check(name === "/" + current.name && actual === current.image_id);
+    }
+    stage = "record-image";
+    check(actual === record.image);
+    stage = "image-node";
+    const env = JSON.parse(
+      docker("image", "inspect", "--format", "{{json .Config.Env}}", actual),
+    );
+    const v = env.find((s) => s.startsWith("NODE_VERSION="))?.slice(13);
+    check(nodeVersion(v) && matchesImageNode(env, v));
+    runtime.imageNode = v;
+    stage = "record-commits";
+    check(same(record.commits, r.local));
+    stage = "image-tag";
+    check(
+      docker("image", "inspect", "--format", "{{.Id}}", "fracto:local") ===
+        actual,
+    );
+    r.image = "ok";
+  } catch {
+    r.image = "mismatch";
+    r.imageFailure = stage;
+  }
+}
+
 export async function inspect(home, operation) {
   check(operations.includes(operation));
   const { catalog } = policy(home),
@@ -334,47 +585,7 @@ export async function inspect(home, operation) {
     r.context = "ok";
     check(docker("info", "--format", "{{.OSType}}") === "linux");
     r.engine = "ok";
-    const record = bounded(localPath(root, ".git", "fracto-build.json"));
-    if (digest(record.manifest)) runtime.manifest = record.manifest;
-    if (/^sha256:[a-f0-9]{64}$/.test(record.image))
-      runtime.record = record.image;
-    const managed = fs.existsSync(path.join(root, ".fracto-production.json"));
-    r.mode = managed ? "managed" : "compose";
-    const container = managed
-      ? bounded(localPath(root, ".fracto-production.json")).current.container_id
-      : docker(
-          "compose",
-          "-f",
-          "compose.yaml",
-          "ps",
-          "-q",
-          "--no-trunc",
-          "fracto",
-        );
-    check(digest(container));
-    const [actual, state] = docker(
-      "container",
-      "inspect",
-      "--format",
-      "{{.Image}} {{.State.Running}}",
-      container,
-    ).split(" ");
-    check(/^sha256:[a-f0-9]{64}$/.test(actual) && state === "true");
-    runtime.running = actual;
-    const env = JSON.parse(
-      docker("image", "inspect", "--format", "{{json .Config.Env}}", actual),
-    );
-    const v = env.find((s) => s.startsWith("NODE_VERSION="))?.slice(13);
-    if (nodeVersion(v) && matchesImageNode(env, v)) runtime.imageNode = v;
-    check(
-      same(record.commits, r.local) &&
-        /^sha256:[a-f0-9]{64}$/.test(record.image) &&
-        docker("image", "inspect", "--format", "{{.Id}}", "fracto:local") ===
-          record.image &&
-        actual === record.image &&
-        runtime.imageNode,
-    );
-    r.image = "ok";
+    inspectImage(r, root, docker);
   } catch {
     if (r.engine !== "ok") r.engine = "unavailable";
     r.image = "mismatch";
