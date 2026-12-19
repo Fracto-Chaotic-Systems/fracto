@@ -35,6 +35,10 @@ import { api } from "./inspect.mjs";
 export function verifyReboot(ticket, trust, now = Date.now()) {
   const w = trust.automation;
   check(
+    !w?.routine || ![w.approver?.n, w.dispatch?.n].includes(w.routine.n),
+    "separate-reboot-keys-required",
+  );
+  check(
     !trust.nodeApprover ||
       ![w?.approver?.n, w?.dispatch?.n].includes(trust.nodeApprover.n),
     "separate-reboot-keys-required",

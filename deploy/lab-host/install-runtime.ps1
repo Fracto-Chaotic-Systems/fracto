@@ -17,7 +17,13 @@ Assert-Runtime ($PSVersionTable.PSEdition -eq 'Desktop' -and [Environment]::Is64
 Assert-Runtime ($trust.host -cmatch '^[a-z][a-z0-9-]{1,31}$' -and $trust.cert -cmatch '^[a-f0-9]{64}$' -and $trust.release -cmatch '^[a-f0-9]{64}$')
 Assert-Runtime ($trust.publisher.n -cne $trust.approver.n -and $trust.freeze -is [bool])
 Assert-Runtime ($trust.dispatch.n -cne $trust.publisher.n -and $trust.dispatch.n -cne $trust.approver.n)
-foreach($key in $trust.publisher,$trust.approver,$trust.dispatch){
+$keys=@($trust.publisher,$trust.approver,$trust.dispatch)
+if($trust.psobject.Properties['patchApprover']){
+    Assert-Runtime ($trust.patchApprover.n -cnotin $keys.n)
+    $keys+=$trust.patchApprover
+}
+foreach($key in $keys){
+    Assert-Runtime (@($key.psobject.Properties).Count -eq 3)
     Assert-Runtime ($key.kty -ceq 'RSA' -and $key.n -cmatch '^[A-Za-z0-9_-]{512}$' -and $key.e -ceq 'AQAB')
 }
 Assert-Runtime ($task.Principal.RunLevel -eq 'Limited' -and $task.Principal.LogonType -eq 'Interactive' -and @($task.Actions).Count -eq 1)

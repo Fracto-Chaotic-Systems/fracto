@@ -13,6 +13,25 @@ can be enabled independently on spare hosts. Installation
 stays separate from the frozen checkout.
 Keep the [manual M3 runbook](mesh-m3-lab.md) available throughout the rollout.
 
+### Graduated approvals in bundle 1.4.0
+
+Use the [installation and policy guide](../deploy/lab-host/AUTOMATION.md#graduated-approvals).
+Existing installations stay supervised. Never enable these options on a
+frozen host. Qualify them on isolated spares after the H3 through H4 gates.
+
+| Authority | Permitted operations |
+|---|---|
+| Authenticated read access | Diagnostics, inspection and reports under existing role checks |
+| Opt-in routine key | Newly checked coordinated application release, verified recovery, full roster, open window and no pending migrations at cutover |
+| Interactive operator on Fracto-4 | Confirm a reviewed standalone Windows Node patch or serial reboot with separate keys |
+| Independent approver | Listener changes, migrations, recovery reconciliation, coupled runtime changes, minor or major runtime changes and destructive mesh work |
+
+Keep incompatible major versions blocked pending qualification. No push can
+enable automation, release a hold or authorize a reboot. A local confirmation
+protects against mistakes but shares the coordinator account's trust boundary.
+Rehearse refusal of key reuse, stale inspections, pending SQL, wrong digests,
+expired windows and loss of the coordinator before field activation.
+
 ### Audit and rollout status
 
 The automated checks cover disposable installations, loopback mutual TLS,
@@ -456,7 +475,8 @@ there. Unknown hold status blocks maintenance.
    every push or retry a reboot because the connection dropped.
 2. Queue a signed, prepared H4 cutover with `--scheduled`. Revalidate
    before dispatch and keep the maintenance lock across coordinator restarts.
-3. Provision the isolated helper separately. Require offline approval and
+3. Provision the isolated helper separately. Require signed approval from
+   the pinned offline or explicitly provisioned local reboot authority and
    a one-use coordinator permit bound to a local challenge. Stop on
    uncertainty. Follow the [recovery procedure](../deploy/lab-host/AUTOMATION.md)
    to close a failed run after expiry and fresh inspection.

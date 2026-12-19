@@ -2,9 +2,94 @@
 
 **Spare machines only until field acceptance. Leave the frozen M3 hosts alone.**
 Use a separate coordinator and test identities. Keep the manual deployment
-and console recovery path available. Neither action runs on a push.
+and console recovery path available. Scheduled cutovers and reboots never run on a push.
 The scheduler releases one reviewed H4 cutover when the agents poll during
 the signed window. Windows restart needs a separate approval and helper.
+
+## Graduated approvals
+
+Bundle 1.4.0 adds three optional local keys. Existing policies keep their
+supervised behavior. Enable these options only on qualified installations.
+An operator prompt prevents accidental submission. Anyone controlling the
+coordinator account can also use its local keys. Keep the independent
+listener, deployment, mesh and full runtime approval keys off the coordinator.
+
+1. On a fresh managed coordinator, initialize with the [H4 policy](DEPLOYMENT.md)
+   frozen and automation omitted. From the extracted verified 1.4.0 package
+   run `.\install.ps1 ApprovalKeys` once as the coordinator user. Keep the
+   private files in the protected coordinator home. The command prints the
+   public file paths and fingerprints, refuses replacement and sets no policy.
+   If interrupted, preserve any generated keys and use the verified
+   `runtime-sign.mjs keygen` command only for missing pairs.
+2. Independently verify and copy **only public JWK objects** into the policies
+   for the options you use. Never reuse a publisher, dispatcher or approval
+   key for another role. Keep the automatic key pinned while a running
+   application receipt references it, even when automatic deployment is off.
+
+| Public file | Policy field | Scope |
+|---|---|---|
+| `routine.key.pub.json` | `deployment.json` → `automation.routine` | Routine preparation and cutover |
+| `patch.key.pub.json` | `runtime-trust.json` → `patchApprover` | Standalone Windows Node patch |
+| `reboot.key.pub.json` | `deployment.json` → `automation.approver` and `reboot-trust.json` → `approver` | Serial restart |
+
+3. Use the same pins on the coordinator and affected hosts, including the
+   administrator-protected helper policies. The reboot pin replaces the
+   offline reboot pin only if you choose local confirmation. Retain the
+   independent runtime approver for all other runtime changes. New helpers
+   use the 1.4.0 installation package. A listener update alone does not replace
+   fixed helpers, bootstrap files or the watchdog. Qualify these separately
+   on spares before enabling the new modes. Never overwrite a live task.
+
+### Routine deployment after a coordinated push
+
+Complete the H4 rehearsal, H5 roster and windows below. Set
+`automation.automatic` to true alongside `automation.routine` in the
+coordinator and all host policies. This needs no scheduled or reboot grant.
+Keep the [verified recovery record](DEPLOYMENT.md#publish-and-prepare) for
+the exact previous and target releases available before pushing. An absent
+record stops deployment. Never fabricate recovery evidence. On the
+coordinator enable the following for the intended publishing session only.
+
+~~~powershell
+$homeDir = Join-Path $env:LOCALAPPDATA 'FractoLabH1'
+$env:FRACTO_LISTENER_INBOX = $homeDir
+$env:FRACTO_RUNTIME_INBOX = Join-Path $homeDir 'releases'
+$env:FRACTO_AUTO_DEPLOY = '1'
+try { npm run push:repos } finally { Remove-Item Env:FRACTO_AUTO_DEPLOY }
+~~~
+
+Only a freshly checked coordinated main push with successful publication
+invokes the installed CLI. No feature branch, individual push, unchanged
+retry or incoming network request invokes the local signer. The CLI waits
+for inspection, preparation and verification. It prints the run IDs.
+The previous application must match across the lab and every remote tip
+must match the signed target. A newer event, stale evidence, hold, missing
+member or closed window stops advancement. A failed deployment does not
+undo publication. Inspect `hosts` and `status` before taking further action.
+If inspection or planning stopped before preparation and the release is
+still current, use `& $ctl routine $release` after correcting the blocker.
+If a preparation completed, use its ID for the supervised H4 path.
+
+Pending SQL leaves the group prepared and locked. Review it independently
+before cutover or follow H4 recovery. No automatic reconciliation, Windows
+Node change, listener replacement, reboot or mesh operation is authorized.
+
+### Operator confirmation
+
+Use the existing runtime or reboot planning command first. In an interactive
+coordinator terminal choose the corresponding command below. Check the full
+plan, target, ordered hosts and digest against the planning output. Enter
+the reviewed digest when prompted. The CLI signs locally and submits once.
+
+~~~powershell
+& $ctl run runtime.update --group lab --confirm $runtimePlan --wait --json
+& $ctl run host.reboot --group lab --confirm $rebootPlan --wait --json
+~~~
+
+Use absolute plan paths. Redirection and observer mode cannot confirm.
+The existing signed ticket interface remains available for the configured
+authority. A Windows Node patch may only advance the patch number within
+the same major and minor. Compatible newer installations stay unchanged.
 
 ## Opt in
 
@@ -18,6 +103,7 @@ offline review copy. The example disables both actions.
 {
   "h4": false,
   "automation": {
+    "automatic": false,
     "group": "lab",
     "hosts": ["lab98", "lab182"],
     "start": 0,
@@ -63,7 +149,8 @@ stops further dispatch and cannot undo a migration already in progress.
 ## Provision the optional Windows helper
 
 1. Generate two distinct keys using `node runtime-sign.mjs keygen $key`
-   with fresh absolute paths. Keep the approval key offline. Generate
+   with fresh absolute paths for offline mode. Keep that approval key
+   offline. For local mode use the reboot key above instead. Generate
    reboot-dispatch.key in the private coordinator home only. Insert the
    two public .pub.json objects as automation.approver and
    automation.dispatch respectively. Keep these separate from release

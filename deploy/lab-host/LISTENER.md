@@ -7,7 +7,7 @@ tools are committed. Automatic installation on push is disabled.
 
 ## What is versioned
 
-Bundle 1.3.0 includes the coordinator, outbound agent and CLI. Protocol 1
+Bundle 1.4.0 includes the coordinator, outbound agent and CLI. Protocol 1
 uses the existing signed catalog 1.2.0. Its operations, workflows, checked
 application commits, script hashes, runtime helper and stored schema stay
 pinned. The signed bundle names one adjacent predecessor. The same schema

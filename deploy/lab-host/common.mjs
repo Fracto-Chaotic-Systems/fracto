@@ -213,6 +213,11 @@ export function persistRun(db, table, run) {
     const step = run.steps?.[run.index];
     const action = [
       run.plan?.operation ?? run.operation ?? "listener.update",
+      run.ticket?.routine === true
+        ? "routine"
+        : run.ticket?.patch === true
+          ? "patch"
+          : undefined,
       run.state,
       run.stage,
       run.index,

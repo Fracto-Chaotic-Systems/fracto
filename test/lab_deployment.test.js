@@ -32,6 +32,11 @@ import {
 } from "../deploy/lab-host/release.mjs";
 import { bundleVersion, contract } from "../deploy/lab-host/listener.mjs";
 import {
+  routineDeployment,
+  confirmOperation,
+} from "../deploy/lab-host/network.mjs";
+import { deploy_after_push } from "../scripts/push_repositories.js";
+import {
   verifyCheckout,
   verifyImage,
   cutover,
@@ -62,7 +67,10 @@ const spec = {
   msi: { arch: "x64", publisher: "OpenJS Foundation", sha256: hash("msi") },
 };
 const event = releaseEvent(commits, spec, pub.key, node);
-function fixture(t, { unchanged = false, mode = "coupled" } = {}) {
+function fixture(
+  t,
+  { unchanged = false, mode = "coupled", migration = true } = {},
+) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "h4-"));
   const db = new DatabaseSync(":memory:");
   t.after(() => {
@@ -147,7 +155,7 @@ function fixture(t, { unchanged = false, mode = "coupled" } = {}) {
       id: hash(mode === "coupled" ? "shared" : id),
       schema: hash("schema"),
       review: hash("review"),
-      pending: unchanged ? [] : ["010_test.sql"],
+      pending: unchanged || !migration ? [] : ["010_test.sql"],
     },
   });
   const history = [];
@@ -732,6 +740,182 @@ import {
 import { execFileSync } from "node:child_process";
 const dispatch = keys(),
   rebootKey = keys();
+test("post-push rollout requires opt-in, signed event and the installed inbox", () => {
+  const tag = "refs/tags/fracto-checked/" + release;
+  const home = path.join(os.tmpdir(), "FractoLabH1");
+  const env = {
+    LOCALAPPDATA: os.tmpdir(),
+    FRACTO_RUNTIME_INBOX: path.join(home, "releases"),
+  };
+  const calls = [];
+  const run = (...args) => {
+    calls.push(args);
+    return { status: 0 };
+  };
+  deploy_after_push(tag, true, env, run);
+  env.FRACTO_AUTO_DEPLOY = "1";
+  assert.throws(() => deploy_after_push(tag, false, env, run));
+  assert.throws(() =>
+    deploy_after_push(
+      tag,
+      true,
+      { ...env, FRACTO_RUNTIME_INBOX: "other" },
+      run,
+    ),
+  );
+  assert.equal(calls.length, 0);
+  deploy_after_push(tag, true, env, run);
+  assert.deepEqual(calls[0][1], [
+    path.join(home, "labctl.mjs"),
+    home,
+    "routine",
+    release,
+  ]);
+  assert.throws(
+    () => deploy_after_push(tag, true, env, () => ({ status: 1 })),
+    /Published/,
+  );
+});
+function routineLab(t, migration = false) {
+  const f = fixture(t, { migration });
+  const w = {
+    group: "lab",
+    hosts: Object.keys(flight),
+    automatic: true,
+    routine: dispatch.pub,
+    start: Date.now() - 1000,
+    end: Date.now() + 600000,
+  };
+  Object.assign(f.trust, { h4: true, automation: w });
+  const save = () => write(path.join(f.home, "deployment.json"), f.trust);
+  save();
+  fs.writeFileSync(path.join(f.home, "routine.key"), dispatch.key);
+  const notice = { release, manifest: manifestId(event) };
+  write(path.join(f.home, "releases", "latest.json"), notice);
+  const hosts = w.hosts.map((id) => ({
+    id,
+    deployment: { commits: old },
+    result: { backup: "ok", marker: "ok", remote: commits },
+    issues: [{ kind: "remote" }],
+  }));
+  const catalog = { release: marker(old), commits: old };
+  const send = (action, b) => {
+    switch (action) {
+      case "hosts":
+        return {
+          availableRelease: notice,
+          applicationRelease: catalog.release,
+        };
+      case "plan":
+        return { ok: true, release: catalog.release };
+      case "run":
+        return { done: true, id: b.id, hosts };
+      case "releaseplan":
+        return f.journal.plan(f.registry, f.host, b);
+      case "releasestart":
+        return f.journal.start(f.registry, f.host, b.ticket);
+      case "status": {
+        const state = f.finish();
+        return { id: b.id, done: true, ok: true, state };
+      }
+      default:
+        assert.fail(action);
+    }
+  };
+  return {
+    ...f,
+    w,
+    hosts,
+    save,
+    catalog,
+    run: () =>
+      routineDeployment(f.home, catalog, release, send, async () => {}),
+  };
+}
+test("routine rollout inspects, prepares and verifies the group, retaining a readable receipt after the window", async (t) => {
+  const f = routineLab(t);
+  assert.equal((await f.run()).state, "succeeded");
+  assert.equal(f.journal.get().ticket.routine, true);
+  assert.ok(f.history.includes("verify-lab182"));
+  assert.ok(!f.history.some((s) => /migrate|handoff|reboot/.test(s)));
+  f.w.automatic = false;
+  f.save();
+  assert.equal(activeApplication(f.home, f.catalog).release, release);
+  assert.throws(() => verifyRelease(f.journal.get().ticket, f.trust));
+});
+test("pending SQL keeps a routine preparation locked for independent cutover review", async (t) => {
+  const f = routineLab(t, true);
+  await assert.rejects(f.run(), /independent-review-required/);
+  const r = f.journal.get();
+  assert.equal(r.state, "prepared");
+  const draft = f.draft(r.plan.id);
+  assert.throws(() =>
+    verifyRelease(
+      {
+        ...f.sign(draft),
+        routine: true,
+        approval: seal(draft.plan, dispatch.key),
+      },
+      f.trust,
+    ),
+  );
+  f.start(draft);
+  assert.equal(f.finish(), "succeeded");
+});
+test("routine authority cannot reconcile, upgrade Node, bypass holds or substitute a signer", async (t) => {
+  const f = routineLab(t);
+  const d = f.draft();
+  d.plan.expires = f.w.end;
+  const ticket = signRelease(d, f.trust, dispatch.key, undefined, true);
+  for (const patch of [
+    { reconciles: randomUUID() },
+    { upgradeNode: true },
+    { expires: f.w.end + 1 },
+  ])
+    assert.throws(() =>
+      verifyRelease(
+        { ...ticket, approval: seal({ ...d.plan, ...patch }, dispatch.key) },
+        f.trust,
+      ),
+    );
+  for (const patch of [
+    { automatic: false },
+    { routine: app.pub },
+    { end: Date.now() - 1 },
+    { hosts: ["lab98"] },
+  ]) {
+    assert.throws(() =>
+      verifyRelease(ticket, { ...f.trust, automation: { ...f.w, ...patch } }),
+    );
+  }
+  assert.throws(() =>
+    verifyRelease({ ...ticket, approval: seal(d.plan, app.key) }, f.trust),
+  );
+  f.hosts[0].result.remote = old;
+  await assert.rejects(f.run(), /inspection-failed/);
+  f.trust.freeze = true;
+  f.save();
+  await assert.rejects(f.run(), /deployment-held/);
+  assert.equal(f.journal.get(), undefined);
+});
+test("local reboot confirmation binds the displayed plan and honors the freeze", async (t) => {
+  const f = rebootLab(t);
+  const catalog = { release: marker(old) };
+  fs.writeFileSync(path.join(f.home, "reboot.key"), rebootKey.key);
+  const run = (confirm) =>
+    confirmOperation(f.home, "host.reboot", f.plan, confirm, catalog);
+  await assert.rejects(
+    run(() => ""),
+    /confirmation-required/,
+  );
+  assert.deepEqual(await run(({ review }) => review), f.ticket);
+  f.trust.freeze = true;
+  write(path.join(f.home, "deployment.json"), f.trust);
+  await assert.rejects(
+    run(({ review }) => review),
+    /deployment-held/,
+  );
+});
 function rebootLab(t) {
   const f = fixture(t, { unchanged: true });
   f.start(f.draft(f.prepare()));

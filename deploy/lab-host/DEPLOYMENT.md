@@ -1,7 +1,8 @@
 # H4 supervised production updates and cold boot
 
 After supervised acceptance see [H5](AUTOMATION.md) for optional
-scheduled cutovers and separately authorized Windows restarts.
+routine post-push deployments, scheduled cutovers and separately authorized
+Windows restarts. The instructions below cover the independent approval path.
 
 **Use isolated spare installations only.** H3 and H3a field acceptance is
 still outstanding. Leave the two frozen M3 hosts, their installed programs,

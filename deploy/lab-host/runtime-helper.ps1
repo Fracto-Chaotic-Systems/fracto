@@ -45,7 +45,16 @@ function Test-RuntimeVersion($Value) {
 }
 function Confirm-RuntimeTicket($Request,$Policy,$Now) {
     $event=Read-RuntimeSignature $Request.ticket.event $Policy.publisher
-    $plan=Read-RuntimeSignature $Request.ticket.approval $Policy.approver
+    $patch=$null -ne $Request.ticket.psobject.Properties['patch']
+    $signer=$Policy.approver
+    if($Policy.psobject.Properties['patchApprover']){
+        Assert-Runtime ($Policy.patchApprover.n -cnotin @($Policy.approver.n,$Policy.publisher.n,$Policy.dispatch.n))
+    }
+    if($patch){
+        Assert-Runtime ($Request.ticket.patch -is [bool] -and $Request.ticket.patch)
+        $signer=$Policy.patchApprover
+    }
+    $plan=Read-RuntimeSignature $Request.ticket.approval $signer
     $manifest=Get-RuntimeHash ([Convert]::FromBase64String($Request.ticket.event.body))
     $spec=$event.spec
     $permit=Read-RuntimeSignature $Request.permit $Policy.dispatch
@@ -68,6 +77,15 @@ function Confirm-RuntimeTicket($Request,$Policy,$Now) {
     $rows=@($plan.hosts | Where-Object { $_.host -ceq $Policy.host })
     Assert-Runtime ($rows.Count -eq 1 -and $rows[0].cert -ceq $Policy.cert -and (Test-RuntimeVersion $rows[0].before))
     $row=$rows[0]
+    if($patch){
+        Assert-Runtime (!$coupled)
+        foreach($member in $plan.hosts){
+            Assert-Runtime (Test-RuntimeVersion $member.before)
+            if([version]$member.before -lt [version]$spec.node){
+                Assert-Runtime (([version]$member.before).ToString(2) -ceq ([version]$spec.node).ToString(2))
+            }
+        }
+    }
     Assert-Runtime ([version]$row.before -lt [version]$spec.node)
     $pairs=@($Policy.pairs | Where-Object {
         $_.before -ceq $row.before -and $_.target -ceq $spec.node -and $_.tested -eq $true -and

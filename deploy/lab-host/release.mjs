@@ -42,7 +42,7 @@ export function maintenanceWindow(t, action, hosts, now = Date.now()) {
       t.h3 === true &&
       t.h3a === true &&
       t.h4 === true &&
-      ["schedule", "reboot"].includes(action) &&
+      ["schedule", "reboot", "automatic"].includes(action) &&
       w?.[action] === true &&
       w.group === "lab" &&
       same(w.hosts, hosts) &&
@@ -235,15 +235,65 @@ export function nodePlan(plan, event) {
     rollback: true,
   };
 }
+// The ticket selects a verifier, never a key supplied over the wire.
+// Historical receipts remain readable after a maintenance window closes.
+function releaseApproval(ticket, t) {
+  const routine = ticket.routine === true;
+  if (!routine) return unseal(ticket.approval, t.approver);
+  const w = t.automation;
+  check(
+    w?.routine?.n &&
+      ![
+        t.publisher.n,
+        t.approver.n,
+        t.nodeApprover?.n,
+        w.approver?.n,
+        w.dispatch?.n,
+      ].includes(w.routine.n),
+    "separate-routine-key-required",
+  );
+  const plan = unseal(ticket.approval, w.routine);
+  check(
+    plan.upgradeNode === false &&
+      ticket.nodeApproval === null &&
+      !Object.hasOwn(plan, "window") &&
+      plan.reconciles === null &&
+      plan.hosts.every((h) =>
+        plan.operation === "release.prepare"
+          ? h.prepared === null
+          : h.prepared.db.pending.length === 0,
+      ),
+    "independent-review-required",
+  );
+  return plan;
+}
 export function verifyRelease(ticket, t) {
-  exact(ticket, ["event", "approval", "nodeApproval"]);
+  exact(ticket, [
+    "event",
+    "approval",
+    "nodeApproval",
+    ...(ticket.routine === true ? ["routine"] : []),
+  ]);
   const event = eventFor(ticket.event, t);
   const plan = validateRelease(
-    unseal(ticket.approval, t.approver),
+    releaseApproval(ticket, t),
     event,
     t,
     manifestId(ticket.event),
   );
+  if (ticket.routine) {
+    const window = maintenanceWindow(
+      t,
+      "automatic",
+      plan.hosts.map((h) => h.id),
+    );
+    check(
+      window.start <= Date.now() &&
+        plan.expires <= window.end &&
+        event.release !== marker(plan.previous),
+      "outside-automatic-window",
+    );
+  }
   const runtime = nodePlan(plan, event);
   if (runtime)
     check(
@@ -255,13 +305,14 @@ export function verifyRelease(ticket, t) {
   else check(ticket.nodeApproval === null);
   return { plan, event };
 }
-export function signRelease(draft, t, key, nodeKey) {
+export function signRelease(draft, t, key, nodeKey, routine = false) {
   const { plan, event } = draft;
   const target = eventFor(event, t);
   validateRelease(plan, target, t, manifestId(event));
   const node = nodePlan(plan, target);
   const ticket = {
     event,
+    ...(routine ? { routine: true } : {}),
     approval: seal(plan, key),
     nodeApproval: node ? seal(node, nodeKey) : null,
   };
@@ -313,6 +364,7 @@ export const isNodePhase = (phase) =>
   ["stage", "handoff", "ack"].includes(phase);
 const view = (r) => ({
   id: r.plan.id,
+  authority: r.ticket.routine === true ? "routine" : "independent",
   release: r.plan.release,
   operation: r.plan.operation,
   state: r.state,
@@ -704,7 +756,7 @@ export function activeApplication(home, original) {
   const t = bounded(localPath(home, "deployment.json"));
   const ticket = bounded(localPath(home, "applied-release.json"));
   const event = eventFor(ticket.event, t),
-    plan = unseal(ticket.approval, t.approver);
+    plan = releaseApproval(ticket, t);
   check(
     plan.operation === "release.update" &&
       plan.release === event.release &&

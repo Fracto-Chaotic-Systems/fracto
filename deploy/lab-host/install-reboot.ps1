@@ -22,7 +22,10 @@ $runtime=Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) 'Frac
 Assert-Runtime ((Get-Acl -LiteralPath $runtime).AreAccessRulesProtected -and !((Get-Item -LiteralPath $runtime).Attributes -band [IO.FileAttributes]::ReparsePoint))
 $helper=Read-RuntimeFile "$runtime\helper.json"
 Assert-Runtime ($helper.host -ceq $trust.host -and $helper.task -ceq $taskName -and $helper.taskHash -ceq (Get-RuntimeTaskHash $taskName))
-foreach($key in $trust.dispatch,$trust.approver){Assert-Runtime ($key.kty -ceq 'RSA' -and $key.n -cmatch '^[A-Za-z0-9_-]{512}$' -and $key.e -ceq 'AQAB')}
+foreach($key in $trust.dispatch,$trust.approver){
+    Assert-Runtime (@($key.psobject.Properties).Count -eq 3 -and $key.kty -ceq 'RSA' -and $key.n -cmatch '^[A-Za-z0-9_-]{512}$' -and $key.e -ceq 'AQAB')
+    if($trust.psobject.Properties['routine']){Assert-Runtime ($key.n -cne $trust.routine.n)}
+}
 Assert-Runtime ($trust.freeze -or $trust.h4)
 Assert-Runtime ($task.Principal.RunLevel -eq 'Limited' -and $task.Principal.LogonType -eq 'Interactive' -and @($task.Actions).Count -eq 1)
 $user=$task.Principal.UserId

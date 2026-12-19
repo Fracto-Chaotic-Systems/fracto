@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
  [Parameter(Mandatory=$true,Position=0)]
- [ValidateSet('DryRun','Initialize','Request','Approve','Accept','Revoke','Doctor','Start','Stop','Uninstall','Purge')]
+ [ValidateSet('DryRun','Initialize','ApprovalKeys','Request','Approve','Accept','Revoke','Doctor','Start','Stop','Uninstall','Purge')]
  [string]$Mode,
  [string]$Address, [int]$Port=9443, [string]$Id, [string]$Checkout,
  [string]$Survey, [string]$BackupRoot, [string]$Context,
@@ -76,6 +76,30 @@ function Require-ExchangePath([string]$File) {
  if (!$File -or $File -notmatch '^[a-zA-Z]:\\' -or (Test-Path -LiteralPath $File)) {throw 'Supply a new absolute -OutputFile'}
  Assert-LabPath (Split-Path -Parent $File)
 }
+if ($Mode -eq 'ApprovalKeys') {
+ # One-time, coordinator only. Never generate or import an offline approval key.
+ Import-Module "$PSHOME\Modules\Microsoft.PowerShell.Security\Microsoft.PowerShell.Security.psd1" -ErrorAction Stop
+ Assert-LabPath $base
+ foreach($name in 'registry.json','listener-keys.json','deployment.json'){
+   if(!(Test-Path -LiteralPath "$base\$name" -PathType Leaf)){throw 'Managed deployment coordinator required'}
+ }
+ if(!(Get-Acl -LiteralPath $base).AreAccessRulesProtected){throw 'Private coordinator directory required'}
+ & $node "$PSScriptRoot\listener-launch.mjs" validate $PSScriptRoot "$base\listener-keys.json"
+ if($LASTEXITCODE -ne 0){throw 'Use the verified installation package'}
+ $roles=@('routine','patch','reboot')
+ foreach($role in $roles){
+   if((Test-Path -LiteralPath "$base\$role.key") -or (Test-Path -LiteralPath "$base\$role.key.pub.json")){throw 'Key already exists. Preserve existing keys.'}
+ }
+ foreach($role in $roles){
+   & $node "$PSScriptRoot\runtime-sign.mjs" keygen "$base\$role.key"
+   if($LASTEXITCODE -ne 0){throw 'Key generation failed'}
+   $file="$base\$role.key.pub.json"
+   $sha=[Security.Cryptography.SHA256]::Create()
+   try { [pscustomobject]@{Path=$file;SHA256=[BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($file))).Replace('-','')} }
+   finally { $sha.Dispose() }
+ }
+ return
+}
 if ($Mode -in 'DryRun','Request','Initialize') {
  if($DeploymentPolicy){
    if(!$ListenerKeys){throw 'H4 requires managed listener enrollment'}
@@ -86,7 +110,22 @@ if ($Mode -in 'DryRun','Request','Initialize') {
    if($deployment.psobject.Properties['automation']){
       $auto=$deployment.automation
       if($deployment.h4 -isnot [bool] -or $auto.group -cne 'lab' -or $auto.schedule -isnot [bool] -or $auto.reboot -isnot [bool]){throw 'Invalid H5 automation policy'}
-      if($auto.schedule -or $auto.reboot){
+      $automatic=$false
+      if($auto.psobject.Properties['automatic']){
+         if($auto.automatic -isnot [bool]){throw 'Expected boolean automatic policy'}
+         $automatic=$auto.automatic
+      }
+      if($automatic -or $auto.psobject.Properties['routine']){
+         $key=$auto.routine
+         $pins=Get-Content -Raw -LiteralPath $ListenerKeys | ConvertFrom-Json
+         $other=@($deployment.publisher.n,$deployment.approver.n,$pins.publisher.n,$pins.approver.n)
+         if($deployment.psobject.Properties['nodeApprover']){$other+=$deployment.nodeApprover.n}
+         foreach($role in 'approver','dispatch'){
+           if($auto.psobject.Properties[$role]){$other+=$auto.$role.n}
+         }
+         if(@($key.psobject.Properties).Count -ne 3 -or $key.kty -cne 'RSA' -or $key.e -cne 'AQAB' -or $key.n -cnotmatch '^[A-Za-z0-9_-]{512}$' -or $key.n -cin $other){throw 'Separate public routine key required'}
+      }
+      if($auto.schedule -or $auto.reboot -or $automatic){
          if(!$deployment.h4 -or $auto.end -le $auto.start -or $auto.end -gt $deployment.until -or $auto.hosts -cnotcontains 'lab98' -or $auto.hosts -cnotcontains 'lab182'){throw 'H4 acceptance and explicit lab window required'}
          if($auto.reboot -and $auto.dispatch.n -ceq $auto.approver.n){throw 'Separate reboot keys required'}
       }

@@ -154,6 +154,66 @@ test("H3 enrolled agent hands off once and forwards the acknowledgement only aft
   await fresh({ ticket, action: "ack" });
   assert.equal(reports.at(-1).evidence.state, "complete");
 });
+import { confirmOperation } from "../deploy/lab-host/network.mjs";
+const patchSigner = keys();
+test("interactive patch confirmation is bound to the release and cannot authorize a minor change", async (t) => {
+  const f = setup(t);
+  const gate = {
+    ...f.gate,
+    patchApprover: patchSigner.pub,
+    dispatch: dispatch.pub,
+  };
+  write(path.join(f.home, "runtime-trust.json"), gate);
+  fs.writeFileSync(path.join(f.home, "patch.key"), patchSigner.key);
+  const target = "22.24.1";
+  const packet = releaseEvent(
+    commits,
+    {
+      ...spec,
+      node: target,
+      build: spec.build.replace(node, target),
+      runtime: spec.runtime.replace(node, target),
+    },
+    pub.key,
+    target,
+  );
+  const plan = {
+    ...f.plan,
+    manifest: manifestId(packet),
+    hosts: f.plan.hosts.map((h) => ({ ...h, before: node })),
+  };
+  const run = (confirm) =>
+    confirmOperation(
+      f.home,
+      "runtime.update",
+      { plan, event: packet },
+      confirm,
+      { release, commits },
+    );
+  await assert.rejects(
+    run(() => ""),
+    /confirmation-required/,
+  );
+  const ticket = await run((details) => {
+    assert.equal(details.target, target);
+    return details.review;
+  });
+  const verify = (b, policy = gate) =>
+    validateApproval(b, policy, commits, Date.now());
+  assert.deepEqual(verify(ticket).plan, plan);
+  assert.throws(() => verify(ticket, { ...gate, patchApprover: dispatch.pub }));
+  assert.throws(() => verify(ticket, { ...gate, freeze: true }));
+  assert.throws(() => verify({ ...ticket, patch: false }));
+  assert.throws(
+    () =>
+      verify({
+        ...ticket,
+        approval: seal({ ...plan, hosts: f.plan.hosts }, patchSigner.key),
+      }),
+    /patch-only/,
+  );
+  assert.throws(() => verify({ ...ticket, approval: seal(plan, app.key) }));
+});
 function setup(t, change = () => {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "fracto-runtime-"));
   let now = Date.now();
@@ -455,7 +515,28 @@ test(
   (t) => {
     const f = setup(t);
     const file = (n) => path.join(f.home, n);
-    write(file("runtime-trust.json"), { ...f.gate, dispatch: dispatch.pub });
+    const patchBefore = "22.23.9",
+      patchTarget = "22.23.10";
+    const patchEvent = releaseEvent(
+      commits,
+      {
+        ...spec,
+        node: patchTarget,
+        build: spec.build.replace(node, patchTarget),
+        runtime: spec.runtime.replace(node, patchTarget),
+      },
+      pub.key,
+      patchTarget,
+    );
+    write(file("runtime-trust.json"), {
+      ...f.gate,
+      dispatch: dispatch.pub,
+      patchApprover: patchSigner.pub,
+      pairs: [
+        ...f.gate.pairs,
+        { ...f.gate.pairs[0], before: patchBefore, target: patchTarget },
+      ],
+    });
     fs.writeFileSync(file("approval.key"), app.key);
     write(file("plan.json"), { plan: f.plan, event });
     const sign = (d) =>
@@ -501,6 +582,37 @@ test(
       pid: 1,
       permit: grant("stage"),
     });
+    for (const [name, packet, plan] of [
+      ["minor", event, f.plan],
+      [
+        "patch",
+        patchEvent,
+        {
+          ...f.plan,
+          manifest: manifestId(patchEvent),
+          hosts: f.plan.hosts.map((h) => ({ ...h, before: patchBefore })),
+        },
+      ],
+    ]) {
+      const ticket = {
+        event: packet,
+        patch: true,
+        approval: seal(plan, patchSigner.key),
+      };
+      write(file(name + ".json"), {
+        id: plan.id,
+        phase: "stage",
+        session,
+        ticket,
+        permit: dispatchPermit(
+          { ticket, action: "stage" },
+          "lab98",
+          session,
+          dispatch.key,
+          time,
+        ),
+      });
+    }
     const coupled = {
       event,
       approval: seal(

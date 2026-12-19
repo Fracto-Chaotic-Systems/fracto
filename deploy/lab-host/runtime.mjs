@@ -227,9 +227,19 @@ export function inventoryIssues(x, target, id) {
   return issues;
 }
 export function validateApproval(ticket, t, commits, now) {
-  exact(ticket, ["event", "approval"]);
+  const patch = ticket.patch === true;
+  exact(ticket, ["event", "approval", ...(patch ? ["patch"] : [])]);
   const event = verifiedEvent(ticket.event, t.publisher, commits, now);
-  const p = unseal(ticket.approval, t.approver);
+  if (patch || Object.hasOwn(t, "patchApprover"))
+    check(
+      t.patchApprover?.n &&
+        t.dispatch?.n &&
+        ![t.approver.n, t.publisher.n, t.dispatch.n].includes(
+          t.patchApprover.n,
+        ),
+      "separate-patch-key-required",
+    );
+  const p = unseal(ticket.approval, patch ? t.patchApprover : t.approver);
   exact(p, [
     "operation",
     "id",
@@ -271,6 +281,19 @@ export function validateApproval(ticket, t, commits, now) {
     );
   }
   check(new Set(p.hosts.map((h) => h.host)).size === p.hosts.length);
+  if (patch) {
+    const target = event.spec.node;
+    const changes = p.hosts.filter((h) => needsUpgrade(h.before, target));
+    check(
+      changes.length &&
+        changes.every(
+          (h) =>
+            h.before.split(".").slice(0, 2).join(".") ===
+            target.split(".").slice(0, 2).join("."),
+        ),
+      "patch-only",
+    );
+  }
   return { plan: p, event };
 }
 export function makePlan(packet, release, hosts, until, now) {

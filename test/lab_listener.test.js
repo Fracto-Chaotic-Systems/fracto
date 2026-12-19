@@ -112,7 +112,7 @@ test("signed tool publication reuses application-only pushes and retries immutab
     );
   const info = {
     contract,
-    version: "1.2.0",
+    version: "1.3.0",
     session: randomUUID(),
     digest: hash("prior"),
   };
@@ -149,15 +149,15 @@ async function lab(t) {
   const oldArchive = {
     ...archive,
     "listener.mjs": archive["listener.mjs"]
-      .replace(/1\.2\.0/g, "1.1.0")
-      .replace(/1\.3\.0/g, "1.2.0"),
+      .replace(/1\.3\.0/g, "1.2.0")
+      .replace(/1\.4\.0/g, "1.3.0"),
   };
   const prior = buildArtifact(oldArchive, commits, pub.key);
   prior.packet = seal(
     {
       ...unseal(prior.packet, pub.pub),
-      version: "1.2.0",
-      predecessors: ["1.1.0"],
+      version: "1.3.0",
+      predecessors: ["1.2.0"],
     },
     pub.key,
   );
@@ -513,6 +513,27 @@ test(
       release,
     );
     const home = path.join(base, "FractoLabH1");
+    run("ApprovalKeys");
+    const publicKeys = ["routine", "reboot", "patch"].map((role) =>
+      read(path.join(home, role + ".key.pub.json")),
+    );
+    assert.equal(new Set(publicKeys.map((k) => k.n)).size, 3);
+    assert.throws(() => run("ApprovalKeys"), /Key already exists/);
+    const automatic = {
+      ...autoPolicy,
+      h4: true,
+      automation: {
+        ...autoPolicy.automation,
+        schedule: false,
+        automatic: true,
+        routine: publicKeys[0],
+      },
+    };
+    write(deployFile, automatic);
+    assert.match(dry(), /1\.2\.0/);
+    automatic.automation.routine = pins.publisher;
+    write(deployFile, automatic);
+    assert.throws(dry, /Separate public routine key/);
     assert.equal(current(home), manifestId(artifact.packet));
     assert.equal(read(path.join(home, "deployment.json")).freeze, true);
     assert.ok(report(home, randomUUID()).info.digest);

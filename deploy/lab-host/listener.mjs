@@ -17,8 +17,8 @@ import {
 import { seal, unseal, manifestId, supported } from "./runtime.mjs";
 
 // Bundle SemVer is independent of the signed application catalog.
-export const bundleVersion = "1.3.0";
-export const predecessors = ["1.2.0"];
+export const bundleVersion = "1.4.0";
+export const predecessors = ["1.3.0"];
 export const contract = {
   protocol: 1,
   catalog: version,

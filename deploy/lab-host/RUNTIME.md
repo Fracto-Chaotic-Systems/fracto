@@ -132,6 +132,14 @@ trust file next to `labctl.ps1`. Use absolute, fresh output filenames.
 & $ctl plan runtime.update --group lab --inspection $inspectionId --event $event --out $plan
 ```
 
+For a standalone forward patch within one major and minor, the optional
+[local confirmation](AUTOMATION.md#operator-confirmation) path accepts the
+plan above as `$runtimePlan`. Provision `patchApprover` separately on the
+coordinator and in each protected helper policy. For example, 22.24.0 to
+22.24.1 qualifies. Moving from 22.19 to 22.24 requires independent approval.
+Major versions outside the supported range remain blocked even with a
+signature. Coupled Node changes continue to require independent H3 approval.
+
 Use the inspection run ID within ten minutes. Review every host, session,
 release, digest, exact version pair, rollback authority and expiry. Only
 supported Windows version differences are allowed. Review the event independently on the

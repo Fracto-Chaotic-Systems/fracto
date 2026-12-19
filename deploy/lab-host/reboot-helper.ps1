@@ -3,6 +3,9 @@ function Confirm-RebootRequest($Root,$Request,$Now){
     $keys=Read-RuntimeFile "$Root\reboot-trust.json"
     Assert-Runtime ($keys.h4 -is [bool] -and $keys.h4 -and $keys.freeze -is [bool] -and !$keys.freeze -and $keys.until -gt $Now)
     Assert-Runtime ($keys.dispatch.n -cne $keys.approver.n -and !(Test-Path -LiteralPath "$Root\HOLD"))
+    if($keys.psobject.Properties['routine']){
+        Assert-Runtime ($keys.routine.n -cnotin @($keys.dispatch.n,$keys.approver.n))
+    }
     $plan=Read-RuntimeSignature $Request.ticket $keys.approver
     Assert-Runtime ($plan.operation -ceq 'host.reboot' -and $plan.id -cmatch '^[a-f0-9-]{36}$' -and $plan.manifest -cmatch '^[a-f0-9]{64}$')
     Assert-Runtime ($keys.group -ceq 'lab' -and $keys.reboot -is [bool] -and $keys.reboot)

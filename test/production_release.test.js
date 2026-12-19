@@ -9,6 +9,10 @@ import {build_local, compare_hosts, verify_main, verify_tag, ready} from '../scr
 
 import {coordinated_push} from '../scripts/push_repositories.js'
 
+// Direct test runs may inherit the real publisher settings from a lab account.
+for (const name of Object.keys(process.env))
+   if (/^FRACTO_((RUNTIME|LISTENER)_|AUTO_DEPLOY$)/i.test(name)) delete process.env[name]
+
 function workspace(t) {
    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'fracto release '))
    t.after(() => fs.rmSync(temp, {recursive: true, force: true, maxRetries: 5}))
@@ -24,7 +28,7 @@ function workspace(t) {
       scripts: {'check:push': 'node check.cjs'},
    }))
    fs.writeFileSync(path.join(root, 'check.cjs'),
-      "require('fs').appendFileSync('private', 'checked'); if (process.env.FAIL_FIXTURE) process.exit(3)")
+      "require('fs').appendFileSync('private', 'checked'); if (process.env.FAIL_FIXTURE || process.env.FRACTO_AUTO_DEPLOY) process.exit(3)")
    fs.writeFileSync(path.join(service, 'app.js'), 'export default 1')
    for (const cwd of [root, service]) {
       git(cwd, 'init', '-q', '-b', 'main')
@@ -54,7 +58,7 @@ test('real Git pushes run the root gate for each repository and propagate failur
    install_hooks(root)
    git(root, 'init', '--bare', remote)
    const push = (cwd, fail) => spawnSync('git', ['push', remote, 'HEAD:refs/heads/' + path.basename(cwd)], {
-      cwd, encoding: 'utf8', env: {...process.env, FAIL_FIXTURE: fail ? '1' : ''},
+      cwd, encoding: 'utf8', env: {...process.env, FRACTO_AUTO_DEPLOY: '1', FAIL_FIXTURE: fail ? '1' : ''},
    })
    for (const cwd of [root, service]) {
       assert.notEqual(push(cwd, true).status, 0)

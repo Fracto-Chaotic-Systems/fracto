@@ -20,6 +20,12 @@ Assert-MeshIdle $mesh
 $mesh.queue.counting=$true
 Expect-Block {Assert-MeshIdle $mesh}
 $policy=Read-RuntimeFile "$Root\runtime-trust.json"
+$patch=Read-RuntimeFile "$Root\patch.json"
+$minor=Read-RuntimeFile "$Root\minor.json"
+Assert-Runtime ((Confirm-RuntimeTicket $patch $policy (Get-RuntimeTime)).target -ceq '22.23.10')
+Expect-Block {Confirm-RuntimeTicket $minor $policy (Get-RuntimeTime)}
+$patch.ticket.patch=$false
+Expect-Block {Confirm-RuntimeTicket $patch $policy (Get-RuntimeTime)}
 $coupled=Read-RuntimeFile "$Root\deployment-request.json"
 Expect-Block {Confirm-RuntimeTicket $coupled $policy (Get-RuntimeTime)}
 $policy | Add-Member -MemberType NoteProperty -Name allowDeployment -Value $true

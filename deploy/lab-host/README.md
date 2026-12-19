@@ -17,7 +17,9 @@ disabled until H3 and H3a field acceptance. No changes on frozen hosts.
 For a fresh managed installation on spares, follow the
 [H3a bootstrap and recovery guide](LISTENER.md) **before** Initialize or
 Request. Supply the signed bundle and independent public pins at enrollment.
-Bundle 1.3.0 retains catalog 1.2.0. Omit the pins for the unmanaged pilot.
+Bundle 1.4.0 retains catalog 1.2.0. Omit the pins for the unmanaged pilot.
+See [graduated approvals](AUTOMATION.md#graduated-approvals) for optional
+post-push deployments and interactive patch and reboot confirmation.
 
 The installation defaults to read-only. Extract the same verified bundle
 outside all Git checkouts on Fracto-4 and the lab hosts. Do **not** pull,

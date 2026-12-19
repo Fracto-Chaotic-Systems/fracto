@@ -153,6 +153,19 @@ export function publish_checked_updates(event, listener, checked) {
   if (failures.length) throw new Error(failures.join("\n"));
 }
 
+export function deploy_after_push(marker, signed, env=process.env, spawn=spawnSync) {
+  if (env.FRACTO_AUTO_DEPLOY !== "1") return;
+  const home = path.join(env.LOCALAPPDATA, "FractoLabH1");
+  const release = marker.split("/").at(-1);
+  if (!signed || !/^refs\/tags\/fracto-checked\/[0-9a-f]{64}$/.test(marker) ||
+      !path.isAbsolute(home) || env.FRACTO_RUNTIME_INBOX !== path.join(home,"releases"))
+    throw new Error("Automatic deployment requires the signed coordinator inbox");
+  const result = spawn(process.execPath,[path.join(home,"labctl.mjs"),home,"routine",release],
+    {stdio:"inherit",windowsHide:true});
+  if (result.error || result.status !== 0)
+    throw new Error("Published. Automatic deployment incomplete. Inspect coordinator status before recovery.");
+}
+
 export function coordinated_push(root) {
   const repositories = repository_inventory(root);
   const commits = revisions(root);
@@ -185,6 +198,7 @@ export function coordinated_push(root) {
     console.log("Verified main revisions published at " + marker);
   }
   publish_checked_updates(event, listener, checked);
+  if (main && checked) deploy_after_push(marker, !!event);
   return results;
 }
 

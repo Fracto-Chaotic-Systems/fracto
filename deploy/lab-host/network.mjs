@@ -1,14 +1,18 @@
 import { ListenerFleet } from "./listener-fleet.mjs";
-import { Reboots, signPermit } from "./reboot.mjs";
+import { Reboots, signPermit, verifyReboot } from "./reboot.mjs";
+import { createInterface } from "node:readline/promises";
 import {
   ReleaseJournal,
   eventFor,
   isNodePhase,
   activeApplication,
+  maintenanceWindow,
+  releaseTrust,
+  signRelease,
 } from "./release.mjs";
 import https from "node:https";
 import fs from "node:fs";
-import { bounded } from "./common.mjs";
+import { bounded, digest, localPath, marker } from "./common.mjs";
 import { maintenance, stages } from "./workflow.mjs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -21,6 +25,8 @@ import {
   verifiedEvent,
   manifestId,
   dispatchPermit,
+  seal,
+  validateApproval,
 } from "./runtime.mjs";
 
 async function body(req) {
@@ -239,12 +245,189 @@ export function client(home, role = "operator") {
       req.end(data);
     });
 }
+// Local CLI only. No HTTP route can request a signature or supply a key path.
+export async function routineDeployment(
+  home,
+  catalog,
+  release,
+  send,
+  pause = wait,
+) {
+  check(digest(release));
+  const gate = () => {
+    const t = releaseTrust(home, catalog);
+    const w = maintenanceWindow(t, "automatic", t.automation?.hosts);
+    check(w.start <= Date.now(), "automatic-window-closed");
+    const latest = bounded(localPath(home, "releases", "latest.json"));
+    check(
+      latest.release === release && digest(latest.manifest),
+      "release-superseded",
+    );
+    return { t, w, latest };
+  };
+  const { latest } = gate();
+  const status = await send("hosts");
+  check(
+    status.availableRelease?.release === release &&
+      status.availableRelease.manifest === latest.manifest,
+    "unverified-release",
+  );
+  if (status.applicationRelease === release)
+    return { ok: true, state: "unchanged", release };
+  async function finish(result, id, expires) {
+    while (!result.done) {
+      check(Date.now() < expires + 30000, "deployment-timeout");
+      await pause(3000);
+      result = await send("status", { id });
+    }
+    check(result.id === id);
+    return result;
+  }
+  const spec = { operation: "host.inspect", group: "lab" };
+  const inspection = await send("plan", spec);
+  check(inspection.ok, "offline-member");
+  const id = randomUUID();
+  const report = await finish(
+    await send("run", { ...spec, id, release: inspection.release }),
+    id,
+    Date.now() + 300000,
+  );
+  // A new origin/main is expected. Require exactly the published target there.
+  check(
+    report.hosts.length > 0 &&
+      report.hosts.every(
+        (h) =>
+          h.deployment &&
+          h.result.backup === "ok" &&
+          h.result.marker === "ok" &&
+          marker(h.result.remote) === release &&
+          marker(h.deployment.commits) === status.applicationRelease &&
+          h.issues.every((issue) => issue.kind === "remote"),
+      ),
+    "inspection-failed",
+  );
+  let preparation = null;
+  for (const operation of ["release.prepare", "release.update"]) {
+    const draft = await send("releaseplan", {
+      release,
+      preparation,
+      upgradeNode: false,
+      scheduled: false,
+    });
+    const { t, w, latest: current } = gate();
+    const { plan, event } = draft;
+    if (
+      operation === "release.update" &&
+      plan.hosts.some((h) => h.prepared.db.pending.length)
+    )
+      throw Error("independent-review-required");
+    check(
+      plan.operation === operation &&
+        plan.preparation === preparation &&
+        plan.release === release &&
+        marker(plan.previous) === status.applicationRelease &&
+        manifestId(event) === latest.manifest &&
+        current.manifest === latest.manifest &&
+        plan.hosts.length === report.hosts.length &&
+        plan.hosts.every((h) => report.hosts.some((x) => x.id === h.id)),
+      "stale-plan",
+    );
+    const ticket = signRelease(
+      { event, plan: { ...plan, expires: Math.min(plan.expires, w.end) } },
+      t,
+      fs.readFileSync(localPath(home, "routine.key")),
+      undefined,
+      true,
+    );
+    console.error(operation + " run ID " + plan.id);
+    const result = await finish(
+      await send("releasestart", { ticket }),
+      plan.id,
+      Math.min(plan.expires, w.end),
+    );
+    check(
+      result.ok && result.state === (preparation ? "succeeded" : "prepared"),
+      "deployment-blocked",
+    );
+    if (preparation) return result;
+    preparation = plan.id;
+  }
+}
+
+export async function confirmOperation(
+  home,
+  operation,
+  draft,
+  confirm,
+  catalog = policy(home).catalog,
+) {
+  const patch = operation === "runtime.update";
+  check(patch || operation === "host.reboot");
+  const plan = patch ? draft.plan : draft;
+  check(plan.operation === operation && uuid(plan.id));
+  const review = hash(JSON.stringify(plan));
+  const target = patch
+    ? verifiedEvent(
+        draft.event,
+        bounded(localPath(home, "runtime-trust.json")).publisher,
+        activeApplication(home, catalog).commits,
+      ).spec.node
+    : undefined;
+  check(
+    (await confirm({ plan, target, review })) === review,
+    "confirmation-required",
+  );
+  const key = fs.readFileSync(
+    localPath(home, patch ? "patch.key" : "reboot.key"),
+  );
+  const approval = seal(plan, key);
+  if (!patch) {
+    verifyReboot(approval, releaseTrust(home, catalog));
+    return approval;
+  }
+  const ticket = { event: draft.event, approval, patch: true };
+  const active = activeApplication(home, catalog);
+  validateApproval(
+    ticket,
+    trust(home, active.release, Date.now()),
+    active.commits,
+    Date.now(),
+  );
+  return ticket;
+}
+async function promptOperator(details) {
+  check(
+    process.stdin.isTTY && process.stderr.isTTY,
+    "interactive-console-required",
+  );
+  console.error(JSON.stringify(details, null, 2));
+  const prompt = createInterface({
+    input: process.stdin,
+    output: process.stderr,
+  });
+  try {
+    return await prompt.question(
+      "Enter the reviewed digest to authorize this operation > ",
+    );
+  } finally {
+    prompt.close();
+  }
+}
 export async function cli(home, args) {
   const observer = args.includes("--observer");
   const [action, value, ...flags] = args.filter(
     (a) => !["--observer", "--json"].includes(a),
   );
   const send = client(home, observer ? "observer" : "operator");
+  if (action === "routine") {
+    check(!observer && !flags.length);
+    return routineDeployment(home, policy(home).catalog, value, send);
+  }
+  const operatorTicket = async () => {
+    if (flags[2] === "--approval") return bounded(flags[3]);
+    check(!observer && flags[2] === "--confirm" && path.isAbsolute(flags[3]));
+    return confirmOperation(home, value, bounded(flags[3]), promptOperator);
+  };
   if (action === "events") {
     check(
       uuid(value) &&
@@ -297,10 +480,10 @@ export async function cli(home, args) {
       return result;
     }
     check(
-      flags[2] === "--approval" &&
+      ["--approval", "--confirm"].includes(flags[2]) &&
         (flags.length === 4 || (flags.length === 5 && flags[4] === "--wait")),
     );
-    const ticket = bounded(flags[3]);
+    const ticket = await operatorTicket();
     const { operation, id, expires } = JSON.parse(
       Buffer.from(ticket.body, "base64"),
     );
@@ -424,10 +607,10 @@ export async function cli(home, args) {
       return r;
     }
     check(
-      flags[2] === "--approval" &&
+      ["--approval", "--confirm"].includes(flags[2]) &&
         (flags.length === 4 || (flags.length === 5 && flags[4] === "--wait")),
     );
-    const ticket = bounded(flags[3]);
+    const ticket = await operatorTicket();
     const { id, inspection } = JSON.parse(
       Buffer.from(ticket.approval.body, "base64"),
     );
