@@ -1,6 +1,11 @@
 import { validateListener } from "./listener-fleet.mjs";
 import { DatabaseSync } from "node:sqlite";
-import { validateInventory, nodeVersion, supported } from "./runtime.mjs";
+import {
+  validateInventory,
+  nodeVersion,
+  supportedImage,
+  supportedWindows,
+} from "./runtime.mjs";
 import { RuntimeJournal, runtimeView } from "./runtime-journal.mjs";
 import { Workflows, stages, view, fingerprint } from "./workflow.mjs";
 import { randomUUID } from "node:crypto";
@@ -147,8 +152,8 @@ export function drift(r, catalog, op) {
   if (!["ok", "not-configured"].includes(r.backup)) issues.push("backup-root");
   if (
     r.runtime.imageNode &&
-    (!supported(r.runtime.imageNode) ||
-      !supported(r.runtime.windowsNode) ||
+    (!supportedImage(r.runtime.imageNode) ||
+      !supportedWindows(r.runtime.windowsNode) ||
       r.runtime.agentNode !== r.runtime.windowsNode)
   )
     issues.push("runtime-drift");

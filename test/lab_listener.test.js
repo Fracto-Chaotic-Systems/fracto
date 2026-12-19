@@ -92,6 +92,16 @@ test("signed tool publication reuses application-only pushes and retries immutab
   fs.writeFileSync(path.join(dir, "listener.key"), pub.key);
   const first = prepareBundle(dir, archive, commits);
   assert.equal(first.publish(home), "available");
+  assert.equal(first.meta.version, "1.5.1");
+  assert.equal(first.meta.windowsNode, ">=22.16.0 <23 || >=24.12.0 <25");
+  const changed = seal(
+    { ...unseal(first.artifact.packet, pub.pub), windowsNode: ">=22" },
+    pub.key,
+  );
+  assert.throws(
+    () => verifyArtifact({ ...first.artifact, packet: changed }, pub.pub),
+    /incompatible-manifest/,
+  );
   const next = prepareBundle(dir, archive, {
     ...commits,
     fracto: "a".repeat(40),
@@ -112,7 +122,7 @@ test("signed tool publication reuses application-only pushes and retries immutab
     );
   const info = {
     contract,
-    version: "1.4.0",
+    version: "1.5.0",
     session: randomUUID(),
     digest: hash("prior"),
   };
@@ -149,15 +159,16 @@ async function lab(t) {
   const oldArchive = {
     ...archive,
     "listener.mjs": archive["listener.mjs"]
-      .replace(/1\.4\.0/g, "1.3.0")
-      .replace(/1\.5\.0/g, "1.4.0"),
+      .replace('predecessors = ["1.5.0"]', 'predecessors = ["1.4.0"]')
+      .replace('bundleVersion = "1.5.1"', 'bundleVersion = "1.5.0"'),
   };
   const prior = buildArtifact(oldArchive, commits, pub.key);
   prior.packet = seal(
     {
       ...unseal(prior.packet, pub.pub),
-      version: "1.4.0",
-      predecessors: ["1.3.0"],
+      version: "1.5.0",
+      predecessors: ["1.4.0"],
+      windowsNode: undefined,
     },
     pub.key,
   );

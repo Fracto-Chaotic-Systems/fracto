@@ -309,7 +309,12 @@ has its own maintenance lifecycle and stays available during agent updates.
    Compare the checked release, local build record, running image ID and
    image Node version on every target. For standalone `runtime.update`,
    require the signed target to match the running Fracto image exactly.
-   Allow Windows Node 22.x from 22.16.0 onward on each host independently.
+   Listener 1.5.1 accepts Windows Node 22.x from 22.16.0 and 24.x from
+   24.12.0 on each host independently. Qualify both lab versions against
+   a Node 22 coordinator and check enrollment, TLS, SQLite and mesh probes.
+   Keep the release gate, image and managed MSI targets pinned to Node 22.
+   Skip Node 24 peers in repair and coupled upgrade dispatch. Require
+   separate qualification and independent approval for major changes.
    Require the agent to agree with its local installation. A supported
    version difference from Docker does not block ordinary operations.
    Explicit maintenance upgrades older hosts only. Equal or newer hosts

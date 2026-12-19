@@ -77,11 +77,15 @@ function Require-ExchangePath([string]$File) {
  if (!$File -or $File -notmatch '^[a-zA-Z]:\\' -or (Test-Path -LiteralPath $File)) {throw 'Supply a new absolute -OutputFile'}
  Assert-LabPath (Split-Path -Parent $File)
 }
+if($Mode -in 'PairPackage','Pair','Enroll','DryRun','Request','Initialize','Start','Doctor'){
+ $nodeVersion=& $node -p 'process.versions.node'
+ if($LASTEXITCODE -ne 0 -or $nodeVersion -isnot [string] -or $nodeVersion -cnotmatch '^(22\.(1[6-9]|[2-9]\d|[1-9]\d{2})|24\.(1[2-9]|[2-9]\d|[1-9]\d{2}))\.(0|[1-9]\d{0,2})\z'){
+   throw "Found Node $nodeVersion at $node. Use Windows Node 22.x from 22.16.0 or 24.x from 24.12.0."
+ }
+}
 if($Mode -in 'PairPackage','Pair','Enroll'){
  if($ListenerKeys -or $DeploymentPolicy -or $Foreground){throw 'Pairing is read-only and requires scheduled agents'}
  $pairTool=Join-Path $PSScriptRoot 'enroll.mjs'
- $nodeVersion=& $node -p 'process.versions.node'
- if($nodeVersion -notmatch '^22\.' -or [version]$nodeVersion -lt [version]'22.16.0'){throw 'Use Node 22.16+ within 22.x'}
  if($Mode -ne 'Enroll'){
    Assert-LabPath $base
    if(!(Test-Path "$base\registry.json") -or !(Test-Path "$base\HOLD")){throw 'Use a held read-only coordinator'}
@@ -190,8 +194,6 @@ if ($Mode -in 'DryRun','Request','Initialize') {
       }
    }
  }
- $version=& $node -p "process.versions.node"
- if ($version -notmatch '^22\.' -or [version]$version -lt [version]'22.16.0') {throw "Found Node $version at $node. Use Node 22.16+ within 22.x. On lab agents run .\sync-node.ps1 -Install."}
  $manifest=Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'catalog.json') | ConvertFrom-Json
  if ($manifest.version -ne '1.2.0') {throw 'Unexpected catalog version'}
  if($ListenerKeys){
@@ -199,7 +201,7 @@ if ($Mode -in 'DryRun','Request','Initialize') {
     if($LASTEXITCODE -ne 0){throw 'Verify the signed listener bundle and its independent public keys'}
  }
  if ($Mode -eq 'DryRun') {
-   [pscustomobject]@{Computer=$env:COMPUTERNAME;User=[Environment]::UserName;Version=$manifest.version;Node=$version;Release=$manifest.release;Destination=$base;Installed=(Test-Path -LiteralPath $base);Git=(Get-Command git.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source);Docker=(Get-Command docker.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source);OpenSSL=(Test-Path "$env:ProgramFiles\Git\usr\bin\openssl.exe");ScheduledTasks=[bool](Get-Command Register-ScheduledTask -ErrorAction SilentlyContinue)}
+   [pscustomobject]@{Computer=$env:COMPUTERNAME;User=[Environment]::UserName;Version=$manifest.version;Node=$nodeVersion;Release=$manifest.release;Destination=$base;Installed=(Test-Path -LiteralPath $base);Git=(Get-Command git.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source);Docker=(Get-Command docker.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source);OpenSSL=(Test-Path "$env:ProgramFiles\Git\usr\bin\openssl.exe");ScheduledTasks=[bool](Get-Command Register-ScheduledTask -ErrorAction SilentlyContinue)}
    return
  }
 }

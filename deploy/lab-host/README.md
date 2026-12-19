@@ -17,7 +17,7 @@ disabled until H3 and H3a field acceptance. No changes on frozen hosts.
 For a fresh managed installation on spares, follow the
 [H3a bootstrap and recovery guide](LISTENER.md) **before** Initialize or
 Request. Supply the signed bundle and independent public pins at enrollment.
-Bundle 1.5.0 retains catalog 1.2.0. Omit the pins for the unmanaged pilot.
+Bundle 1.5.1 retains catalog 1.2.0. Omit the pins for the unmanaged pilot.
 For new read-only hosts use [one-command enrollment](#read-only-device-pairing-e1e4).
 See [graduated approvals](AUTOMATION.md#graduated-approvals) for optional
 post-push deployments and interactive patch and reboot confirmation.
@@ -40,8 +40,8 @@ on spare machines first. This guide does not authorize changes to the lab.
 | lab182 (10.0.0.182) | Outbound agent | D:\mediaplex\fracto |
 
 Use a non-administrator account with working read-only Git access and the
-existing local Docker Desktop context. Install Node 22.16+ within the Node
-22 line, Git for Windows and PowerShell 5.1 or 7. The coordinator uses the
+existing local Docker Desktop context. Use Node 22.x from 22.16.0 or
+24.x from 24.12.0, Git for Windows and PowerShell 5.1 or 7. The coordinator uses the
 OpenSSL 3 executable included in Git for Windows at its standard location.
 The worker looks for the default system or per-user Docker Desktop install.
 Check for clock drift. No npm install is required.
@@ -61,11 +61,11 @@ The [H3 operator guide](RUNTIME.md) covers signed releases, independent
 Windows maintenance and rollback. H3 is opt-in and requires spare-host
 validation. Never use the manual bootstrap concurrently with an H3 job.
 
-Windows agents can use any Node 22.x from 22.16.0 onward, even when
-the image or another agent uses a different minor or patch version.
-The active agent must use the version selected on that host. Review a major change with
-the Dockerfile, native dependencies, SQLite and mesh qualification before
-changing that guard. Fracto-4 does not follow an agent's Docker installation.
+The coordinator and agents can independently use Windows Node 22.x from
+22.16.0 or 24.x from 24.12.0. Keep the installed 24.12.0 and 24.18.0
+runtimes on the lab servers. The agent must use its local system Node.
+The Docker image and signed MSI target remain pinned to the Node 22 stack.
+Qualify other major versions separately before changing this policy.
 
 Run from the extracted tools folder in normal 64-bit Windows PowerShell
 before enrollment and after changing the deployed image.
@@ -76,15 +76,15 @@ before enrollment and after changing the deployed image.
 ```
 
 The first command checks compatibility only. Use the second to install
-missing Node or explicitly upgrade an older version to the image target.
-It skips a newer supported version. On new hosts
+missing Node or explicitly upgrade an older 22.x to the image target.
+It skips supported Node 24 and newer 22.x installations, even with
+`-Install`. Other majors require separate review. No MSI runs for them. On new hosts
 pass `-Checkout` with the absolute Fracto checkout. The helper checks the
 build record, running container and image tag, reads NODE_VERSION from the
 image and verifies the official x64 MSI checksum and publisher before
 invoking Windows Installer with restart disabled. Approve the Windows prompt
-if required. If a newer MSI blocks installation, remove the conflicting
-Windows Node version through Installed Apps during maintenance and retry.
-For a version manager, select the reported target in that manager instead.
+if required. If installation fails, check the selected executable with
+`Get-Command node.exe -All` and review the MSI log before retrying.
 Reopen PowerShell and check again. Stop an existing agent before replacing
 Node and start it afterward. Keep the node.exe path stable for the scheduled
 task. No automatic uninstall, Docker restart or runtime installation occurs
@@ -132,20 +132,22 @@ for initial validation.
 ## Read-only device pairing (E1–E4)
 
 Use this path for **new read-only agents** on a held coordinator. Existing
-1.4.0 coordinators with catalog 1.2.0 can run the 1.5.0 pairing tools alongside
-the running task. Leave the installed coordinator, enrollment CA, checked
-application, deployment policies and mesh freeze intact. On a brand-new
+1.5.0 coordinators can retain catalog 1.2.0. Upgrade the coordinator tools
+to 1.5.1 before enrolling Node 24 agents so inspections recognize them.
+Regenerate the pairing ZIP with the same version and verify its new hash.
+Preserve the enrollment CA, checked application, deployment policies and
+mesh freeze. On a brand-new
 read-only coordinator only, add `-ReadOnly` to Initialize to create HOLD.
 Use the file exchange in sections 2–4 for recovery, managed installations
 or explicit certificate replacement. Automatic rotation is outside E1–E4.
 
 ### Prepare once on the coordinator
 
-From the verified 1.5.0 distribution in a normal PowerShell terminal, create
+From the verified 1.5.1 distribution in a normal PowerShell terminal, create
 one public enrollment package for the roster. Use an unused ZIP name.
 
 ```powershell
-$zip = "$env:USERPROFILE\Downloads\Fracto-Pair-1.5.0.zip"
+$zip = "$env:USERPROFILE\Downloads\Fracto-Pair-1.5.1.zip"
 .\install.ps1 PairPackage -OutputFile $zip
 ```
 

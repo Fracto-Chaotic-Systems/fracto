@@ -66,6 +66,7 @@ import { checked_ref } from "../scripts/push_check.js";
 test("mesh accepts supported image versions and enforces an explicit image pin", () => {
   const v = "NODE_VERSION=22.24.0";
   assert.ok(matchesImageNode([v]));
+  assert.equal(matchesImageNode(["NODE_VERSION=24.18.0"], "24.18.0"), false);
   assert.equal(matchesImageNode(["NODE_VERSION=22.15.0"]), false);
   assert.ok(matchesImageNode(["OTHER=value", v], "22.24.0"));
   for (const env of [
@@ -270,16 +271,31 @@ test("both flight hosts pass, partial results expire and running work is never r
 test("Windows Node can differ from Docker while the agent must use the selected installation", () => {
   const r = pass();
   r.runtime.imageNode = "22.24.0";
-  for (const v of ["22.16.0", "22.23.1", "22.24.1", "22.25.0"]) {
+  for (const v of [
+    "22.16.0",
+    "22.23.1",
+    "22.24.1",
+    "22.25.0",
+    "24.12.0",
+    "24.18.0",
+  ]) {
     r.runtime.windowsNode = r.runtime.agentNode = v;
     assert.deepEqual(drift(r, catalog, "mesh.check"), []);
   }
-  for (const v of ["22.15.9", "24.0.0", null]) {
+  for (const v of [
+    "22.15.9",
+    "23.0.0",
+    "24.11.9",
+    "24.012.0",
+    "24.12.0-rc.1",
+    "25.0.0",
+    null,
+  ]) {
     r.runtime.windowsNode = r.runtime.agentNode = v;
     assert.deepEqual(drift(r, catalog, "host.inspect"), ["runtime-drift"]);
   }
   r.runtime.windowsNode = "22.24.0";
-  r.runtime.agentNode = "22.23.0";
+  r.runtime.agentNode = "24.12.0";
   assert.deepEqual(drift(r, catalog, "mesh.check"), ["runtime-drift"]);
 });
 test("only bounded results leave the host and stale service commits identify the exact repo", () => {
@@ -1073,7 +1089,15 @@ test(
   async (t) => {
     const f = await pairingFixture(t, "127.0.0.2", "127.0.0.1");
     await f.start();
-    const w = await f.open((d) => d.id === "spare" && d.ip === f.ip);
+    // PowerShell resolves the agent from PATH independently of the coordinator.
+    const agentVersion = execFileSync(
+      "node.exe",
+      ["-p", "process.versions.node"],
+      { encoding: "utf8" },
+    ).trim();
+    const w = await f.open(
+      (d) => d.id === "spare" && d.ip === f.ip && d.node === agentVersion,
+    );
     const tools = path.join(f.root, "source tools"),
       pkg = path.join(f.root, "extracted");
     fs.cpSync(path.resolve("deploy/lab-host"), tools, { recursive: true });

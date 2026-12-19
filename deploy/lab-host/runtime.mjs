@@ -9,6 +9,9 @@ import { isDeepStrictEqual as same } from "node:util";
 import path from "node:path";
 import fs from "node:fs";
 import {
+  nodeVersion,
+  supportedImage,
+  supportedWindows,
   bounded,
   check,
   digest,
@@ -21,10 +24,12 @@ import {
 } from "./common.mjs";
 
 export const helperVersion = "1.0.0";
-export const nodeVersion = (v) =>
-  typeof v === "string" && /^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(v);
-export const supported = (v) =>
-  nodeVersion(v) && /^22\.(1[6-9]|[2-9]\d|\d{3})\.\d+$/.test(v);
+export {
+  nodeVersion,
+  supportedImage,
+  supportedImage as supported,
+  supportedWindows,
+};
 const imageId = (x) => typeof x === "string" && /^sha256:[a-f0-9]{64}$/.test(x);
 export const origins = Object.fromEntries(
   repos.map((n) => [n, "https://github.com/Fracto-Chaotic-Systems/" + n]),
@@ -32,7 +37,7 @@ export const origins = Object.fromEntries(
 export function pins(spec) {
   exact(spec, ["node", "build", "runtime", "msi", "agent", "helper"]);
   check(
-    supported(spec.node) &&
+    supportedImage(spec.node) &&
       spec.agent === version &&
       spec.helper === helperVersion,
     "unsupported-runtime",
@@ -207,14 +212,18 @@ export function validateInventory(x) {
   );
 }
 export const needsUpgrade = (current, target) =>
-  supported(current) &&
-  supported(target) &&
+  supportedImage(current) &&
+  supportedImage(target) &&
   current.localeCompare(target, "en", { numeric: true }) < 0;
 export function inventoryIssues(x, target, id) {
   validateInventory(x);
   const issues = [];
   if (x.hold) issues.push("freeze-or-work-active");
-  if (!x.session || !supported(x.agentNode) || x.agentNode !== x.windowsNode)
+  if (
+    !x.session ||
+    !supportedWindows(x.agentNode) ||
+    x.agentNode !== x.windowsNode
+  )
     issues.push("unsupported-agent-or-path");
   if (
     !x.record ||
@@ -276,7 +285,7 @@ export function validateApproval(ticket, t, commits, now) {
         /^[a-z][a-z0-9-]{1,31}$/.test(h.host) &&
         digest(h.cert) &&
         uuid(h.session) &&
-        supported(h.before) &&
+        supportedWindows(h.before) &&
         imageId(h.image),
     );
   }

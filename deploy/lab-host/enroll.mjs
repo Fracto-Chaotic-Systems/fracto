@@ -19,6 +19,7 @@ import {
   X509Certificate,
 } from "node:crypto";
 import {
+  supportedWindows,
   address,
   identity,
   check,
@@ -305,8 +306,7 @@ export function admin(home, [action, ...args]) {
 const windowMs = 5 * 60_000;
 const pairingPort = 9444;
 const authorityFile = "pairing.json";
-const nodeSupported = (v) =>
-  typeof v === "string" && /^22\.(1[6-9]|[2-9]\d|\d{3})\.\d{1,3}$/.test(v);
+
 function checkProfile(p) {
   exact(p, ["ca", "endpoint", "server", "members", "release", "bundle"]);
   exact(p.endpoint, ["ip", "port"]);
@@ -445,7 +445,7 @@ function checkPair(packet, profile, ip, challenge, until) {
       i.bundle === profile.bundle &&
       typeof i.host === "string" &&
       /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,62}$/.test(i.host) &&
-      nodeSupported(i.node) &&
+      supportedWindows(i.node) &&
       typeof i.pub === "string" &&
       i.pub.length < 512 &&
       typeof packet.signature === "string" &&

@@ -25,7 +25,8 @@ import {
   inventory,
   nodeVersion,
   runtimeHome,
-  supported,
+  supportedImage,
+  supportedWindows,
   trust,
 } from "./runtime.mjs";
 
@@ -55,9 +56,9 @@ export function matchesImageNode(env, version) {
   const image = entries[0]?.slice(13);
   return (
     entries.length === 1 &&
-    supported(image) &&
+    supportedImage(image) &&
     (version === undefined
-      ? supported(process.versions.node)
+      ? supportedWindows(process.versions.node)
       : image === version)
   );
 }

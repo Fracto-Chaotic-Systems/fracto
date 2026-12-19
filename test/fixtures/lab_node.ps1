@@ -55,6 +55,17 @@ try {
     Assert-Failure 'Node mismatch'
     $global:hostNode='22.25.0'
     & $sync -Checkout $root -Install
+    $env:PROCESSOR_ARCHITECTURE='x86'
+    foreach($v in '24.12.0','24.18.0'){
+        $global:hostNode=$v
+        & $sync -Checkout $root
+        & $sync -Checkout $root -Install
+    }
+    foreach($v in '23.1.0','24.11.9','25.0.0','24.18.0-rc.1','24.012.0'){
+        $global:hostNode=$v
+        Assert-Failure 'No automatic major-version change' -apply
+    }
+    $env:PROCESSOR_ARCHITECTURE='AMD64'
     $global:hostNode='22.19.0'
     & $sync -Checkout $root
     $checksum='a'*64

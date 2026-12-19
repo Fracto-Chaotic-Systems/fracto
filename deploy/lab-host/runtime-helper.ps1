@@ -80,7 +80,8 @@ function Confirm-RuntimeTicket($Request,$Policy,$Now) {
     if($patch){
         Assert-Runtime (!$coupled)
         foreach($member in $plan.hosts){
-            Assert-Runtime (Test-RuntimeVersion $member.before)
+            # A compatible 24.x peer is never the local MSI target.
+            Assert-Runtime ($member.before -is [string] -and $member.before -cmatch '^(22\.(1[6-9]|[2-9]\d|[1-9]\d{2})|24\.(1[2-9]|[2-9]\d|[1-9]\d{2}))\.(0|[1-9]\d{0,2})\z')
             if([version]$member.before -lt [version]$spec.node){
                 Assert-Runtime (([version]$member.before).ToString(2) -ceq ([version]$spec.node).ToString(2))
             }

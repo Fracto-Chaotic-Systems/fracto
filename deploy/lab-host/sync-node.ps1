@@ -51,8 +51,11 @@ function Get-LabNodeVersion {
 }
 $current = Get-LabNodeVersion
 Write-Host "Fracto image Node $target, Windows Node $current"
-if ($current -cmatch '^22\.\d+\.\d+$' -and [version]$current -ge [version]'22.16.0') {
+if ($current -is [string] -and $current -cmatch '^(22\.(1[6-9]|[2-9]\d|[1-9]\d{2})|24\.(1[2-9]|[2-9]\d|[1-9]\d{2}))\.(0|[1-9]\d{0,2})\z') {
+    # A compatible newer Windows runtime never needs the Docker MSI.
     if (!$Install -or [version]$current -ge [version]$target) {return}
+} elseif ($current -ne 'missing' -and ($current -isnot [string] -or $current -cnotmatch '^22\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})\z')) {
+    throw "Unsupported Windows Node $current. Use 22.x from 22.16.0 or 24.x from 24.12.0. No automatic major-version change."
 }
 if (!$Install) {throw 'Node mismatch. Run .\sync-node.ps1 -Install from the extracted tools folder.'}
 if ($env:PROCESSOR_ARCHITECTURE -ne 'AMD64') {throw 'Use 64-bit PowerShell on Windows x64'}

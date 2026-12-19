@@ -112,7 +112,7 @@ function fixture(
   for (const id of Object.keys(flight)) {
     registry.agents[id] = { cert: hash(id), enabled: true };
     const session = randomUUID(),
-      windows = id === "lab98" ? "22.19.0" : "22.25.0";
+      windows = id === "lab98" ? "22.19.0" : "24.18.0";
     rows[id] = {
       session,
       online: true,

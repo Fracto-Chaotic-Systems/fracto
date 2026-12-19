@@ -412,6 +412,26 @@ test("H3 manifest binds exact gate, origins, commits, pinned bases and MSI", (t)
   );
   assert.deepEqual(buildPins(commits, f.home), { spec, manifest });
 });
+test("H3 leaves a Windows 24 peer alone while staging only the older 22 agent", (t) => {
+  const f = setup(t, (r, id) => {
+    if (id === "lab182")
+      Object.assign(r.runtime, {
+        agentNode: "24.18.0",
+        windowsNode: "24.18.0",
+      });
+  });
+  const result = f.start();
+  assert.equal(
+    result.hosts.find((h) => h.host === "lab182").state,
+    "compatible",
+  );
+  assert.deepEqual(f.poll("lab182"), {});
+  assert.throws(
+    () =>
+      releaseEvent(commits, { ...spec, node: "24.18.0" }, pub.key, "24.18.0"),
+    /unsupported-runtime/,
+  );
+});
 test("H3 skips newer compatible Windows Node without a downgrade", (t) => {
   const f = setup(t, (r) =>
     Object.assign(r.runtime, { agentNode: "22.24.1", windowsNode: "22.24.1" }),
@@ -590,7 +610,10 @@ test(
         {
           ...f.plan,
           manifest: manifestId(patchEvent),
-          hosts: f.plan.hosts.map((h) => ({ ...h, before: patchBefore })),
+          hosts: f.plan.hosts.map((h) => ({
+            ...h,
+            before: h.host === "lab98" ? patchBefore : "24.12.0",
+          })),
         },
       ],
     ]) {

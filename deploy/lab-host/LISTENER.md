@@ -7,7 +7,7 @@ tools are committed. Automatic installation on push is disabled.
 
 ## What is versioned
 
-Bundle 1.5.0 includes the coordinator, outbound agent and CLI. Protocol 1
+Bundle 1.5.1 includes the coordinator, outbound agent and CLI. Protocol 1
 uses the existing signed catalog 1.2.0. Its operations, workflows, checked
 application commits, script hashes, runtime helper and stored schema stay
 pinned. The signed bundle names one adjacent predecessor. The same schema
@@ -16,6 +16,12 @@ increase `bundleVersion`, set `predecessors` in `listener.mjs` and update
 the adjacent-version tests. A contract, bootstrap or watchdog change needs
 separate local qualification. Existing unmanaged installations cannot
 receive a remote bootstrap.
+
+The 1.5.1 signed manifest records Windows support in `windowsNode`.
+The shared `contract.node` remains the Node 22 baseline for rollback to
+1.5.0. Complete any adjacent managed upgrade and rollback checks on
+Node 22 before adopting Node 24. A 1.5.0 installation cannot qualify a
+Node 24 host. Use the 1.5.1 installer for fresh Node 24 installations.
 
 ## Prepare a release
 

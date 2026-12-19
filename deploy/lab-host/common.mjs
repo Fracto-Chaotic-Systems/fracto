@@ -3,6 +3,16 @@ import path from "node:path";
 import { isIPv4 } from "node:net";
 import { createHash, randomUUID, X509Certificate, verify } from "node:crypto";
 import { isDeepStrictEqual as same } from "node:util";
+export const nodeVersion = (v) =>
+  typeof v === "string" && /^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(v);
+// Image pins and managed MSI targets remain on the qualified stack.
+export const supportedImage = (v) =>
+  nodeVersion(v) &&
+  /^22\.(1[6-9]|[2-9]\d|[1-9]\d{2})\.(0|[1-9]\d{0,2})$/.test(v);
+export const supportedWindows = (v) =>
+  supportedImage(v) ||
+  (nodeVersion(v) &&
+    /^24\.(1[2-9]|[2-9]\d|[1-9]\d{2})\.(0|[1-9]\d{0,2})$/.test(v));
 export const version = "1.2.0",
   operations = ["host.inspect", "mesh.check"];
 export const workflows = [

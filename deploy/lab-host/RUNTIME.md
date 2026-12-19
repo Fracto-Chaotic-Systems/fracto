@@ -1,14 +1,14 @@
 # H3 supervised Node repair
 
 **Spare Windows hosts only until field qualification.** Keep the current M3
-freeze and installed H1/H2 tools unchanged. Use the 1.2.0 bundle on an
+freeze and installed H1/H2 tools unchanged. Use the 1.5.1 bundle on an
 isolated roster. The Fracto-4 coordinator is outside the update group.
 No update follows a push automatically. H3 repairs the Windows runtime of
 an already deployed signed release. Coupled image and Node changes await H4.
 
 Routine checks and mesh operations accept Windows Node 22.x from 22.16.0
-onward. The agent must agree with the local installation. Different hosts
-can run different supported minor and patch versions. An approved
+or 24.x from 24.12.0. The agent must agree with the local installation.
+Different hosts can use either supported line. An approved
 `runtime.update` upgrades older hosts to the signed image version and skips
 equal or newer hosts. Exact versions still identify the release gate,
 image, approved installer pair and post-install result.
@@ -74,7 +74,10 @@ to retrofit evidence.
 
 Use the usual dedicated Windows x64 agent account with the system Node MSI
 in `C:\Program Files\nodejs`. Version managers, custom locations, downgrades
-as a forward update, and Node majors outside 22 are blocked. Major changes
+as a forward update, and MSI targets outside 22 are blocked. A 24.x host
+can participate as a compatible peer. No MSI is dispatched to that host.
+Use the updated helper on a 22.x host before processing a mixed patch plan.
+Major changes
 require separate approval, compatibility and mesh qualification, and a new
 reviewed policy and catalog. Keep the deployment user signed in for its
 limited interactive agent task. Validate restart under that identity first.

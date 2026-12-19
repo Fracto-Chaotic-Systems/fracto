@@ -19,7 +19,7 @@ import {
 } from "./common.mjs";
 import { current, ensurePath, installed } from "./listener.mjs";
 import { liveCheck } from "./listener-fleet.mjs";
-import { supported, runtimeHome } from "./runtime.mjs";
+import { supportedWindows, runtimeHome } from "./runtime.mjs";
 import { empty, repositories, matchesImageNode } from "./inspect.mjs";
 import {
   checkPrepared,
@@ -141,7 +141,7 @@ export async function cutover(
       ? event.spec.node
       : h.windows;
   check(
-    supported(windows) &&
+    supportedWindows(windows) &&
       windows === expectedWindows &&
       run(root, path.join(programFiles, "nodejs", "node.exe"), [
         "-p",

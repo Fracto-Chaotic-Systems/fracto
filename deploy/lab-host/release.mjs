@@ -19,7 +19,8 @@ import {
   manifestId,
   needsUpgrade,
   seal,
-  supported,
+  supportedImage,
+  supportedWindows,
   unseal,
   verifiedEvent,
 } from "./runtime.mjs";
@@ -192,8 +193,8 @@ export function validateRelease(plan, event, t, manifest, now = Date.now()) {
         uuid(h.session) &&
         digest(h.bundle) &&
         image(h.before) &&
-        supported(h.windows) &&
-        supported(h.node) &&
+        supportedWindows(h.windows) &&
+        supportedImage(h.node) &&
         ["compose", "managed"].includes(h.mode),
     );
     if (prepare) {

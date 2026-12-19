@@ -14,8 +14,8 @@ rebooting, changing mesh settings or rolling out on push.
 1. Use [managed enrollment](LISTENER.md) with the same reviewed H4-capable
    bundle on the coordinator and all agents. Keep Git deployment-only on
    all seven checkouts and use the existing local Windows Docker context.
-   Require Windows Node 22.16 or later within 22.x. Windows patches may
-   differ. The image Node version must equal the signed release target.
+   Use Windows Node 22.x from 22.16.0 or 24.x from 24.12.0. The agent
+   must match the local system installation. The image Node version must equal the signed release target.
 2. Give the coordinator and agents a private JSON policy containing the
    actual public JWK objects in the example below. The publisher key is
    the [runtime release publisher](RUNTIME.md). Generate a separate offline

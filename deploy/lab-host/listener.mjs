@@ -14,19 +14,21 @@ import {
   version,
   marker,
 } from "./common.mjs";
-import { seal, unseal, manifestId, supported } from "./runtime.mjs";
+import { seal, unseal, manifestId, supportedWindows } from "./runtime.mjs";
 
 // Bundle SemVer is independent of the signed application catalog.
-export const bundleVersion = "1.5.0";
-export const predecessors = ["1.4.0"];
+export const bundleVersion = "1.5.1";
+export const predecessors = ["1.5.0"];
 export const contract = {
   protocol: 1,
   catalog: version,
   state: 1,
   watchdog: 1,
+  // Shared rollback baseline for the 1.5.0 bootstrap and watchdog.
   node: "22.16.0 <= v < 23",
   helper: "1.0.0",
 };
+export const windowsNode = ">=22.16.0 <23 || >=24.12.0 <25";
 export const shared = [
   "common.mjs",
   "labctl.mjs",
@@ -82,6 +84,7 @@ export function buildArtifact(archive, commits, key, issued = Date.now()) {
     kind: "fracto.listener.v1",
     version: bundleVersion,
     predecessors,
+    windowsNode,
     contract,
     roles,
     source: commits.fracto,
@@ -104,6 +107,9 @@ export function verifyArtifact(
       Array.isArray(m.predecessors) &&
       m.predecessors.length === 1 &&
       m.predecessors.every((v) => semver(v) && newer(m.version, v)) &&
+      (newer(m.version, "1.5.0")
+        ? m.windowsNode === windowsNode
+        : m.windowsNode === undefined) &&
       same(m.contract, contract) &&
       same(m.roles, roles) &&
       revision(m.source) &&
@@ -191,7 +197,7 @@ export function maintenanceOpen(home, release, now = Date.now()) {
       window.release === release &&
       Number.isSafeInteger(window.until) &&
       window.until > now &&
-      supported(process.versions.node) &&
+      supportedWindows(process.versions.node) &&
       !["HOLD", "maintenance.json"].some((n) =>
         fs.existsSync(path.join(home, n)),
       ),
