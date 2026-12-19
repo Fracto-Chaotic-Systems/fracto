@@ -240,6 +240,13 @@ image distribution or duplicate server test suite.
   Only the reviewed publisher environment edit in `push_check.js` qualifies
   among the M3 script pins. Keep all operational checks exact. A local
   comparison never updates the journal, catalog, build record or freeze.
+* From 1.5.3 the same local comparison supports `mesh.check --group flight`
+  with both original agents. A checked root mismatch permits diagnostic
+  reads of the installed container and level-3 index with pinned tools.
+  Require both hosts to agree on deployed and remote revisions, coverage
+  and any configured frozen windows. Missing surveys cannot prove a freeze.
+  Only the operator's local report may downgrade verified root drift.
+  The journal and all workflow steps including `mesh.report` remain strict.
 * **Observe** can always report drift. **Operate** requires a clean,
   deployment-only checkout and the exact expected seven revisions on every
   required server. Compare remote tips, checked tag, local commits, installed
@@ -278,7 +285,7 @@ image distribution or duplicate server test suite.
 | Operation | Execution and success condition |
 |---|---|
 | `host.inspect` | Read-only host capability, Git, installed and running release report. Useful even on a mismatched host. |
-| `mesh.check` | Run the existing [M3 check](../scripts/mesh_m3.mjs) locally on both hosts. Require v1, idle workers, no holds and matching indexed roots. Report gaps and sharing separately. A passing check does not prove window equality. |
+| `mesh.check` | Run the [M3 check](../scripts/mesh_m3.mjs) or its read-only diagnostics on both hosts. Require v1, idle workers, no holds and matching indexed roots. Report gaps and sharing separately. A passing check does not prove window equality. |
 | `mesh.report` | Validate each configured frozen survey, source summary, audit checksum, release, installation, qualification, idle pause and sharing state. Compare root codes and windows. Keep the inventories separate. No new freeze or cache warming. |
 | `mesh.freeze` | After maintenance approval, run on both while both stay up. Use fresh absolute host-local survey paths. Compare actual window digests, codes, release, qualification, inventory and holds. No automatic stop. If one fails, leave discovery paused and report each result. |
 | `mesh.rehearse` | Separate outage approval. Verify matching freeze evidence, storage, private backup roots and installation identities. Stop both, confirm both offline, run [metadata rehearsal](../scripts/prepare_mesh.mjs) locally and verify restore evidence. Never transfer the archives. |

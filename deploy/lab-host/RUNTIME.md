@@ -1,7 +1,7 @@
 # H3 supervised Node repair
 
 **Spare Windows hosts only until field qualification.** Keep the current M3
-freeze and installed H1/H2 tools unchanged. Use the 1.5.2 bundle on an
+freeze and installed H1/H2 tools unchanged. Use the 1.5.3 bundle on an
 isolated roster. The Fracto-4 coordinator is outside the update group.
 No update follows a push automatically. H3 repairs the Windows runtime of
 an already deployed signed release. Coupled image and Node changes await H4.

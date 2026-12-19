@@ -54,7 +54,7 @@ async function main() {
     check(
       (mode === "results" ||
         (mode === "run" &&
-          args[0] === "host.inspect" &&
+          ["host.inspect", "mesh.check"].includes(args[0]) &&
           args.includes("--wait"))) &&
         !args.includes("--host") &&
         index === args.length - 2 &&

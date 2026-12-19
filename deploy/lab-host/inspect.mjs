@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { randomUUID } from "node:crypto";
 import path from "node:path";
 import os from "node:os";
 import { execFileSync } from "node:child_process";
@@ -19,7 +20,7 @@ import {
   policy,
   jsonFile,
 } from "./common.mjs";
-import { drift, validate } from "./jobs.mjs";
+import { drift, validate, roots } from "./jobs.mjs";
 import { activeApplication } from "./release.mjs";
 import {
   inventory,
@@ -80,11 +81,29 @@ function git(dir, ...args) {
   );
 }
 export function tree(root, catalog) {
-  for (const name of scripts)
+  verifyScripts(root, catalog, false);
+}
+export function approvedInspectionScript(name, actual, expected) {
+  return (
+    actual === expected ||
+    (name === "push_check.js" &&
+      actual ===
+        "6eb535568f8820c8afdb90bdab6fa906c482e0663c206fc119f14cfceea136aa" &&
+      expected ===
+        "85c054f886b86462b75840299b646287573ab31e9a055f68ae5e397edb0e0145")
+  );
+}
+function verifyScripts(root, catalog, diagnostic) {
+  for (const name of scripts) {
+    const actual = codeHash(localPath(root, "scripts", name));
+    const expected = catalog.scripts[name];
     check(
-      codeHash(localPath(root, "scripts", name)) === catalog.scripts[name],
+      diagnostic
+        ? approvedInspectionScript(name, actual, expected)
+        : actual === expected,
       "unapproved-script",
     );
+  }
 }
 export function repositories(r, root, catalog) {
   r.clean = r.deployment = r.git = "ok";
@@ -205,6 +224,23 @@ export function checkedManagementOnly(
   remote,
   readRefs = readCheckedRefs,
 ) {
+  return checkedSets(
+    deployed,
+    expected,
+    remote,
+    (refs) => readRefs(root, refs),
+    () =>
+      managementDiff(root, deployed.fracto, remote.fracto) &&
+      managementDiff(root, expected.fracto, remote.fracto),
+  );
+}
+function checkedSets(
+  deployed,
+  expected,
+  remote,
+  readRefs,
+  verifyHistory = () => true,
+) {
   const sets = [deployed, expected, remote];
   const refs = sets.map((set) => "refs/tags/fracto-checked/" + marker(set));
   if (
@@ -213,12 +249,8 @@ export function checkedManagementOnly(
     )
   )
     return false;
-  if (
-    !managementDiff(root, deployed.fracto, remote.fracto) ||
-    !managementDiff(root, expected.fracto, remote.fracto)
-  )
-    return false;
-  const listing = readRefs(root, [...new Set(refs)]);
+  if (!verifyHistory()) return false;
+  const listing = readRefs([...new Set(refs)]);
   const tips = new Map(
     listing.split(/\r?\n/).map((line) => line.split("\t").reverse()),
   );
@@ -230,7 +262,14 @@ export function checkedManagementOnly(
 
 export function inspectionSummary(report, catalog, verify) {
   check(
-    report.operation === "host.inspect" &&
+    (report.operation === "host.inspect" ||
+      (report.operation === "mesh.check" &&
+        report.group === "flight" &&
+        report.release === catalog.release &&
+        same(
+          report.hosts.map((h) => h.id).sort(),
+          Object.keys(flight).sort(),
+        ))) &&
       report.done &&
       report.applicationRelease === catalog.release,
     "inspection-required",
@@ -287,6 +326,20 @@ export function inspectionSummary(report, catalog, verify) {
     };
   });
   const issues = [...report.issues];
+  if (report.operation === "mesh.check") {
+    const [a, b] = hosts.map((h) => h.result?.mesh);
+    if (
+      !a ||
+      !b ||
+      !same(a.codes, b.codes) ||
+      a.windows !== b.windows ||
+      hosts.some((h) =>
+        drift(h.result, catalog, "mesh.check").some((x) => x.name !== "fracto"),
+      )
+    ) {
+      if (!issues.length) issues.push("mesh-verification-failed");
+    }
+  }
   if (
     first &&
     report.hosts.some(
@@ -298,22 +351,40 @@ export function inspectionSummary(report, catalog, verify) {
     )
   )
     issues.push("group-revision-mismatch");
+  const ok = !issues.length && hosts.every((h) => h.state === "succeeded");
+  const evidence =
+    report.operation === "mesh.check"
+      ? {
+          ...report.evidence,
+          matchingFrozenWindows:
+            ok &&
+            hosts.every(
+              ({ result: { mesh: m } }) =>
+                m.paused &&
+                m.freeze === "ok" &&
+                digest(m.windows) &&
+                m.windows === first.mesh.windows,
+            ),
+        }
+      : undefined;
   return {
     ...report,
+    ...(evidence ? { evidence } : {}),
     hosts,
     issues,
     classification,
     strictOk: report.ok,
-    ok: !issues.length && hosts.every((h) => h.state === "succeeded"),
+    ok,
   };
 }
 
-export async function api(port, route, ip, body) {
+export async function api(port, route, ip, body, headers = {}) {
   const response = await fetch("http://127.0.0.1:" + port + "/" + route, {
     method: body ? "POST" : "GET",
     redirect: "error",
     headers: {
       Origin: "http://" + ip + ":3000",
+      ...headers,
       "Content-Type": "application/json",
     },
     body: body ? JSON.stringify(body) : undefined,
@@ -509,7 +580,130 @@ export function inspectImage(r, root, docker) {
   }
 }
 
-export async function inspect(home, operation) {
+// The M3 CLI requires current main even for "check". For a checked older
+// installation read only the equivalent status and index endpoints. Never
+// invoke an action from the checkout or load the numerical window reader.
+export async function meshSnapshot(
+  root,
+  ip,
+  r,
+  info,
+  live,
+  checkInstall,
+  docker,
+  get = api,
+  request = fetch,
+) {
+  check(
+    info.host === ip &&
+      info.image === r.runtime.running &&
+      info.image === r.runtime.record,
+  );
+  check(!fs.existsSync(path.join(root, "config", "mesh-m3")));
+  const [container] = JSON.parse(docker("container", "inspect", info.id));
+  checkInstall(info, container);
+  const normalize = (p) => p.replaceAll("\\", "/").toLowerCase();
+  const source = normalize(
+    container.Mounts.find((m) => m.Destination === "/app/config").Source,
+  );
+  const local = normalize(path.join(root, "config"));
+  const linux = local.replace(/^([a-z]):\//, "$1/");
+  check(
+    [local, "/run/desktop/mnt/host/" + linux, "/host_mnt/" + linux].includes(
+      source,
+    ),
+  );
+  const inside = JSON.parse(
+    docker(
+      "exec",
+      info.id,
+      "node",
+      "--input-type=module",
+      "-e",
+      `
+    const get=async route=>(await fetch("http://127.0.0.1:"+route,{redirect:"error",signal:AbortSignal.timeout(5000)})).json();
+    console.log(JSON.stringify([(await get("3001/readyz")).startup_id,(await get("3004/mesh_inventory")).inventory_epoch]));
+  `,
+    ),
+  );
+  check(
+    live.startup &&
+      live.inventory.inventory_epoch &&
+      same(inside, [live.startup, live.inventory.inventory_epoch]),
+  );
+  const verifyRunning = (revisions) => {
+    for (const name of repos) {
+      const b = revisions[name];
+      check(b.revision === r.local[name] && !b.dirty);
+    }
+  };
+  verifyRunning(live.revisions);
+  // Retain M3's routed peer checks as well as each agent's local probe.
+  await Promise.all(
+    Object.values(flight).map(async (host) => {
+      const response = await request(
+        "http://" + host + ":3000/api/main/healthz",
+        { redirect: "error", signal: AbortSignal.timeout(10000) },
+      );
+      check(response.ok);
+      const health = await response.json();
+      check(health.status === "ready");
+      verifyRunning(health.build_info.repositories);
+    }),
+  );
+  const p = await get(3004, "mesh-production", ip, undefined, {
+    "X-Fracto-Mesh-Client": randomUUID(),
+  });
+  check(
+    p.allowed &&
+      !p.rollout.browserPrefix &&
+      !live.hold &&
+      p.queue.paused === live.paused,
+  );
+  const index = await get(
+    3004,
+    "tile_availability?short_codes=" + roots.join(","),
+    ip,
+  );
+  check(
+    typeof index.source_id === "string" &&
+      index.source_id &&
+      roots.every((c) => typeof index.availability[c] === "boolean"),
+  );
+  const codes = roots.filter((c) => index.availability[c]);
+  check(codes.length);
+  return {
+    profile: 1,
+    codes,
+    levels: live.levels,
+    paused: live.paused,
+    idle:
+      !p.job &&
+      !p.assignment_pending &&
+      !p.queue.run &&
+      !p.queue.scanning &&
+      !p.queue.counting &&
+      p.workers.active === 0 &&
+      p.workers.waiting === 0,
+    sharing: "unknown",
+    freeze: "not-configured",
+    windows: null,
+  };
+}
+
+// Collect diagnostics only. Both agents must independently match their
+// installed seven revisions. The CLI still has to prove the Git diff.
+export function meshCandidate(r, catalog, readRefs) {
+  return (
+    same(r.local, r.running) &&
+    r.runtime.running &&
+    r.runtime.running === r.runtime.record &&
+    drift(r, catalog, "host.inspect").every((x) => x.name === "fracto") &&
+    checkedSets(r.local, catalog.commits, r.remote, readRefs)
+  );
+}
+
+export async function inspect(home, operation, standalone = false) {
   check(operations.includes(operation));
   const { catalog } = policy(home),
     { id, ip } = jsonFile(home, "identity");
@@ -591,22 +785,45 @@ export async function inspect(home, operation) {
     r.image = "mismatch";
   }
   if (operation === "host.inspect") return validate(r);
-  if (flight[id] !== ip || drift(r, catalog, "host.inspect").length)
-    return { ...r, reason: "preflight" };
+  if (flight[id] !== ip) return { ...r, reason: "preflight" };
+  const diagnostic = drift(r, catalog, "host.inspect").length > 0;
+  if (diagnostic) {
+    try {
+      check(
+        standalone &&
+          operation === "mesh.check" &&
+          activeApplication(home, catalog).release === catalog.release &&
+          meshCandidate(r, catalog, (refs) => readCheckedRefs(root, refs)),
+      );
+    } catch {
+      return { ...r, reason: "preflight" };
+    }
+  }
   try {
-    tree(root, catalog);
-    // Only this exact checked executable and constant action can run.
-    const stdout = command(
-      process.execPath,
-      ["scripts/mesh_m3.mjs", "check"],
-      root,
-      70000,
-    );
-    const m = parseCheck(stdout, ip, catalog);
-    const tools = await import(
-      pathToFileURL(localPath(root, "scripts", "prepare_mesh.mjs"))
-    );
-    const live = await tools.live(ip);
+    verifyScripts(root, catalog, diagnostic);
+    const load = (name) =>
+      import(pathToFileURL(localPath(root, "scripts", name)));
+    const tools = await load("prepare_mesh.mjs");
+    let m, live;
+    if (diagnostic) {
+      const { checkInstall } = await load("mesh_m3.mjs");
+      const info = checkoutInstallation(root, tools);
+      live = await tools.live(ip);
+      m = await meshSnapshot(root, ip, r, info, live, checkInstall, docker);
+      check(
+        same(live, await tools.live(ip)) &&
+          same(info, checkoutInstallation(root, tools)),
+      );
+    } else {
+      const stdout = command(
+        process.execPath,
+        ["scripts/mesh_m3.mjs", "check"],
+        root,
+        70000,
+      );
+      m = parseCheck(stdout, ip, catalog);
+      live = await tools.live(ip);
+    }
     m.idle =
       m.idle &&
       !live.discovery &&
@@ -638,7 +855,7 @@ export async function inspect(home, operation) {
 }
 if (process.argv[1] === import.meta.filename) {
   try {
-    const result = await inspect(process.argv[2], process.argv[3]);
+    const result = await inspect(process.argv[2], process.argv[3], true);
     process.stdout.write(JSON.stringify(result));
   } catch {
     process.exitCode = 1;

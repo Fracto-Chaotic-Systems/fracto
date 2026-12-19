@@ -60,6 +60,9 @@ import {
   matchesImageNode,
   inspectImage,
   inspectionSummary,
+  meshSnapshot,
+  meshCandidate,
+  approvedInspectionScript,
   checkedManagementOnly,
   parseCheck,
   evidence,
@@ -433,6 +436,65 @@ test("only checked management history can explain aligned root drift on a read-o
     Object.assign(split.hosts[1].result, change);
     assert.equal(inspectionSummary(split, c, verify).ok, false);
   }
+  const mesh = {
+    ...structuredClone(report),
+    operation: "mesh.check",
+    group: "flight",
+    release: c.release,
+  };
+  for (const h of mesh.hosts) {
+    const r = h.result;
+    r.runtime.record = r.runtime.running = "sha256:" + hash("image");
+    const refs = () => listing.join("\n");
+    assert.ok(meshCandidate(r, c, refs));
+    assert.equal(
+      meshCandidate(r, c, () => ""),
+      false,
+    );
+    for (const change of [
+      { clean: "mismatch" },
+      { image: "mismatch" },
+      { running: expected },
+      { remote: { ...remote, "fracto-ui": hash("other").slice(0, 40) } },
+      { runtime: { ...r.runtime, running: "stale" } },
+    ]) {
+      assert.ok(!meshCandidate({ ...r, ...change }, c, assert.fail));
+    }
+  }
+  const read = inspectionSummary(mesh, c, verify);
+  assert.ok(read.ok && read.evidence.matchingFrozenWindows);
+  assert.equal(read.strictOk, false);
+  assert.equal(mesh.hosts[0].state, "blocked");
+  assert.equal(inspectionSummary(mesh, c, () => false).ok, false);
+  assert.throws(() =>
+    inspectionSummary({ ...mesh, operation: "mesh.report" }, c, verify),
+  );
+  assert.throws(() =>
+    inspectionSummary(
+      { ...mesh, hosts: [mesh.hosts[0], mesh.hosts[0]] },
+      c,
+      verify,
+    ),
+  );
+  for (const change of [
+    { windows: hash("different") },
+    { codes: ["010"] },
+    { freeze: "mismatch" },
+    { idle: false },
+    { sharing: "unavailable" },
+  ]) {
+    const bad = structuredClone(mesh);
+    Object.assign(bad.hosts[0].result.mesh, change);
+    const summary = inspectionSummary(bad, c, verify);
+    assert.ok(!summary.ok && !summary.evidence.matchingFrozenWindows);
+  }
+  const absent = structuredClone(mesh);
+  for (const h of absent.hosts)
+    Object.assign(h.result.mesh, { freeze: "not-configured", windows: null });
+  assert.equal(
+    inspectionSummary(absent, c, verify).evidence.matchingFrozenWindows,
+    false,
+  );
   const failed = structuredClone(report);
   failed.hosts[0].issues.push("image");
   const blocked = inspectionSummary(failed, c, verify);
@@ -474,6 +536,130 @@ test("only checked management history can explain aligned root drift on a read-o
     );
     git("revert", "--no-edit", "HEAD");
   }
+});
+
+test("only the reviewed publisher edit has a second inspection pin", () => {
+  const old =
+      "6eb535568f8820c8afdb90bdab6fa906c482e0663c206fc119f14cfceea136aa",
+    current =
+      "85c054f886b86462b75840299b646287573ab31e9a055f68ae5e397edb0e0145";
+  assert.ok(approvedInspectionScript("push_check.js", old, current));
+  for (const name of scripts) {
+    assert.ok(!approvedInspectionScript(name, hash("modified"), current));
+    assert.ok(!approvedInspectionScript(name, current, old));
+    if (name !== "push_check.js")
+      assert.ok(!approvedInspectionScript(name, old, current));
+  }
+});
+test("mesh diagnostics bind health to the installed container and only read the level-3 index", async (t) => {
+  const root = fixture(t),
+    ip = flight.lab98,
+    r = pass(),
+    image = "sha256:" + hash("img");
+  r.runtime.running = r.runtime.record = image;
+  const info = { host: ip, image, id: hash("container") };
+  const live = {
+    paused: true,
+    levels: [12],
+    startup: "boot",
+    inventory: { inventory_epoch: "epoch" },
+    revisions: Object.fromEntries(
+      Object.entries(commits).map(([name, revision]) => [
+        name,
+        { revision, dirty: false },
+      ]),
+    ),
+  };
+  const docker = (...args) => {
+    if (args[0] === "container") {
+      assert.deepEqual(args, ["container", "inspect", info.id]);
+      return JSON.stringify([
+        {
+          Mounts: [
+            { Destination: "/app/config", Source: path.join(root, "config") },
+          ],
+        },
+      ]);
+    }
+    assert.deepEqual(args.slice(0, -1), [
+      "exec",
+      info.id,
+      "node",
+      "--input-type=module",
+      "-e",
+    ]);
+    return JSON.stringify(["boot", "epoch"]);
+  };
+  const get = (port, route, host, body, headers) => {
+    assert.equal(body, undefined);
+    if (route === "mesh-production")
+      assert.match(headers["X-Fracto-Mesh-Client"], /^[a-f0-9-]{36}$/);
+    assert.equal(port, 3004);
+    assert.equal(host, ip);
+    if (route === "mesh-production")
+      return {
+        allowed: true,
+        rollout: {},
+        queue: { paused: true },
+        workers: { active: 0, waiting: 0 },
+      };
+    assert.match(route, /^tile_availability\?short_codes=/);
+    const codes = route.split("=")[1].split(",");
+    assert.equal(codes.length, 32);
+    return {
+      source_id: "index",
+      availability: Object.fromEntries(codes.map((c) => [c, c === "010"])),
+    };
+  };
+  const peers = new Set();
+  let stale = false;
+  const request = async (url) => {
+    peers.add(url);
+    return {
+      ok: true,
+      json: async () => ({
+        status: "ready",
+        build_info: {
+          repositories:
+            stale && url.includes(flight.lab182)
+              ? { ...live.revisions, fracto: { revision: "stale" } }
+              : live.revisions,
+        },
+      }),
+    };
+  };
+  const probe = () =>
+    meshSnapshot(
+      root,
+      ip,
+      r,
+      info,
+      live,
+      (x) => assert.equal(x, info),
+      docker,
+      get,
+      request,
+    );
+  assert.deepEqual((await probe()).codes, ["010"]);
+  assert.deepEqual(
+    peers,
+    new Set(
+      Object.values(flight).map(
+        (host) => "http://" + host + ":3000/api/main/healthz",
+      ),
+    ),
+  );
+  stale = true;
+  await assert.rejects(probe);
+  stale = false;
+  live.startup = "other";
+  await assert.rejects(probe);
+  live.startup = "boot";
+  live.revisions.fracto.dirty = true;
+  await assert.rejects(probe);
+  live.revisions.fracto.dirty = false;
+  fs.mkdirSync(path.join(root, "config", "mesh-m3"), { recursive: true });
+  await assert.rejects(probe);
 });
 
 test("Windows Node can differ from Docker while the agent must use the selected installation", () => {

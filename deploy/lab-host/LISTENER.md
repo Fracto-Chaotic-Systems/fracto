@@ -7,7 +7,7 @@ tools are committed. Automatic installation on push is disabled.
 
 ## What is versioned
 
-Bundle 1.5.2 includes the coordinator, outbound agent and CLI. Protocol 1
+Bundle 1.5.3 includes the coordinator, outbound agent and CLI. Protocol 1
 uses the existing signed catalog 1.2.0. Its operations, workflows, checked
 application commits, script hashes, runtime helper and stored schema stay
 pinned. The signed bundle names one adjacent predecessor. The same schema
@@ -21,10 +21,11 @@ Since 1.5.1 the signed manifest records Windows support in `windowsNode`.
 The shared `contract.node` remains the Node 22 baseline for rollback to
 1.5.0. Complete any adjacent managed upgrade and rollback checks on
 Node 22 before adopting Node 24. A 1.5.0 installation cannot qualify a
-Node 24 host. Use the 1.5.2 installer for fresh Node 24 installations.
+Node 24 host. Use the 1.5.3 installer for fresh Node 24 installations.
 
-Version 1.5.2 follows 1.5.1. Upgrade the coordinator first to accept the
-optional image diagnostic on failed inspections.
+Version 1.5.3 follows 1.5.2. Upgrade the coordinator first, then both
+flight agents before using management-only mesh diagnostics. Older
+agents still block the inspection on root drift.
 
 ## Prepare a release
 
