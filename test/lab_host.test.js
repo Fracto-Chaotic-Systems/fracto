@@ -782,6 +782,19 @@ test(
     fs.mkdirSync(path.join(checkout, ".git"), { recursive: true });
     const requestPath = path.join(exchange, "request.json");
     const grantPath = path.join(exchange, "grant.json");
+    // Task Scheduler is shared across temporary profiles for the same SID.
+    // Model both outcomes without querying or modifying the user's tasks.
+    const acceptFixture = path.join(bundle, "accept-fixture.ps1");
+    fs.writeFileSync(
+      acceptFixture,
+      `param($InputFile, $Fingerprint, [switch]$Conflict)
+$ErrorActionPreference = 'Stop'
+function Get-ScheduledTask {
+    if ($Conflict) { [pscustomobject]@{ Actions = @{ Execute = 'other.exe'; Arguments = '' } } }
+}
+& "$PSScriptRoot\\install.ps1" Accept -InputFile $InputFile -Fingerprint $Fingerprint
+`,
+    );
     const asClient = (...args) =>
       execFileSync(
         "powershell.exe",
@@ -789,8 +802,9 @@ test(
           "-NoProfile",
           "-NonInteractive",
           "-File",
-          path.join(bundle, "install.ps1"),
-          ...args,
+          ...(args[0] === "Accept"
+            ? [acceptFixture, ...args.slice(1)]
+            : [path.join(bundle, "install.ps1"), ...args]),
         ],
         {
           env: { ...process.env, LOCALAPPDATA: cliHome },
@@ -833,15 +847,18 @@ test(
       invitation.fingerprint,
       grantPath,
     );
-    const accepted = JSON.parse(
-      asClient(
-        "Accept",
-        "-InputFile",
-        grantPath,
-        "-Fingerprint",
-        other.authority,
-      ),
+    const acceptArgs = [
+      "Accept",
+      "-InputFile",
+      grantPath,
+      "-Fingerprint",
+      other.authority,
+    ];
+    assert.throws(
+      () => asClient(...acceptArgs, "-Conflict"),
+      /Task name already used by a different installation/,
     );
+    const accepted = JSON.parse(asClient(...acceptArgs));
     assert.equal(accepted.id, "spare");
     assert.equal(
       jsonFile(path.join(cliHome, "FractoLabH1"), "machine").root,
