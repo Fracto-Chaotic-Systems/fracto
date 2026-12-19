@@ -1,0 +1,493 @@
+import { ListenerFleet } from "./listener-fleet.mjs";
+import { Reboots, signPermit } from "./reboot.mjs";
+import {
+  ReleaseJournal,
+  eventFor,
+  isNodePhase,
+  activeApplication,
+} from "./release.mjs";
+import https from "node:https";
+import fs from "node:fs";
+import { bounded } from "./common.mjs";
+import { maintenance, stages } from "./workflow.mjs";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
+import { createPublicKey } from "node:crypto";
+import { setTimeout as wait } from "node:timers/promises";
+import { check, hash, jsonFile, policy, tls, uuid } from "./common.mjs";
+import { Journal } from "./jobs.mjs";
+import {
+  trust,
+  verifiedEvent,
+  manifestId,
+  dispatchPermit,
+} from "./runtime.mjs";
+
+async function body(req) {
+  const size = Number(req.headers["content-length"]);
+  check(Number.isInteger(size) && size > 0 && size <= 65536);
+  const parts = [];
+  let total = 0;
+  for await (const part of req) {
+    total += part.length;
+    check(total <= size);
+    parts.push(part);
+  }
+  return JSON.parse(Buffer.concat(parts).toString());
+}
+export function principal(registry, endpoint, ip, cert) {
+  if (ip === endpoint.ip) {
+    for (const id of ["observer", "operator"])
+      if (cert === registry.clients[id]) return id;
+  }
+  for (const [id, a] of Object.entries(registry.agents)) {
+    if (a.enabled && a.ip === ip && a.cert === cert) return id;
+  }
+  throw Error("denied");
+}
+export function coordinator(home) {
+  const { endpoint, catalog } = policy(home);
+  const journal = new Journal(
+    path.join(home, "jobs.sqlite"),
+    catalog,
+    Date.now,
+    () => maintenance(home, catalog.release, Date.now()),
+    () => {
+      const gate = trust(
+        home,
+        activeApplication(home, catalog).release,
+        Date.now(),
+      );
+      const pub = createPublicKey(
+        fs.readFileSync(path.join(home, "dispatch.key")),
+      ).export({ format: "jwk" });
+      check(
+        pub.n === gate.dispatch.n &&
+          pub.n !== gate.approver.n &&
+          pub.n !== gate.publisher.n,
+      );
+      return gate;
+    },
+  );
+  if (fs.existsSync(path.join(home, "listener-keys.json"))) {
+    journal.listener = new ListenerFleet(home, catalog);
+    journal.listener.attach(journal.db);
+    if (fs.existsSync(path.join(home, "deployment.json")))
+      journal.deploy = new ReleaseJournal(journal.db, home, catalog);
+    if (journal.deploy) journal.reboot = new Reboots(journal.deploy);
+  }
+  const server = https.createServer(
+    {
+      ...tls(home, "server"),
+      requestCert: true,
+      requestTimeout: 10000,
+      headersTimeout: 5000,
+      maxHeaderSize: 4096,
+    },
+    async (req, res) => {
+      res.setHeader("content-type", "application/json");
+      res.setHeader("cache-control", "no-store");
+      try {
+        check(
+          req.socket.authorized &&
+            req.method === "POST" &&
+            req.headers["content-type"] === "application/json" &&
+            !req.headers.origin &&
+            !req.headers["x-forwarded-for"] &&
+            !req.headers["transfer-encoding"] &&
+            /^\/v1\/[a-z]+$/.test(req.url),
+        );
+        const data = await body(req);
+        const registry = jsonFile(home, "registry");
+        const peer = req.socket.getPeerCertificate();
+        const actor = principal(
+          registry,
+          endpoint,
+          req.socket.remoteAddress,
+          hash(peer.raw),
+        );
+        if (journal.deploy)
+          journal.runtime.catalog = activeApplication(home, catalog);
+        const reply = journal.dispatch(actor, registry, req.url.slice(4), data);
+        if (req.url === "/v1/rebootresult" && reply.permit)
+          reply.permit = signPermit(home, reply.permit);
+        if (
+          req.url === "/v1/poll" &&
+          reply.deployment &&
+          isNodePhase(reply.deployment.phase)
+        ) {
+          const { ticket, phase } = reply.deployment;
+          reply.deployment.permit = dispatchPermit(
+            { ticket: { approval: ticket.nodeApproval }, action: phase },
+            actor,
+            data.session,
+            fs.readFileSync(path.join(home, "dispatch.key")),
+          );
+        }
+        if (req.url === "/v1/poll" && reply.runtime) {
+          reply.runtime.permit = dispatchPermit(
+            reply.runtime,
+            actor,
+            data.session,
+            fs.readFileSync(path.join(home, "dispatch.key")),
+          );
+        }
+        if (req.url === "/v1/hosts") {
+          if (journal.deploy) {
+            try {
+              const keys = bounded(path.join(home, "deployment.json"));
+              const notice = bounded(
+                path.join(home, "releases", "latest.json"),
+              );
+              const packet = journal.deploy.packet(notice.release),
+                event = eventFor(packet, keys);
+              check(
+                event.release === notice.release &&
+                  manifestId(packet) === notice.manifest,
+              );
+              reply.availableRelease = {
+                release: event.release,
+                manifest: notice.manifest,
+                commits: event.commits,
+                node: event.spec.node,
+                issued: event.issued,
+              };
+            } catch {
+              reply.availableRelease = { issue: "missing-or-unverified-event" };
+            }
+          }
+          const active = journal.runtime.catalog;
+          reply.applicationRelease = active.release;
+          const file = path.join(home, "releases", active.release + ".json");
+          if (fs.existsSync(file)) {
+            try {
+              const packet = bounded(file);
+              const event = verifiedEvent(
+                packet,
+                bounded(path.join(home, "runtime-trust.json")).publisher,
+                active.commits,
+              );
+              reply.runtimeEvent = {
+                release: event.release,
+                digest: manifestId(packet),
+                issued: event.issued,
+                node: event.spec.node,
+              };
+            } catch {
+              reply.runtimeEvent = { issue: "unverified-event" };
+            }
+          }
+        }
+        res.end(JSON.stringify(reply));
+      } catch {
+        res.writeHead(403);
+        res.end('{"error":"denied"}');
+      }
+    },
+  );
+  server.maxConnections = 64;
+  server.maxRequestsPerSocket = 1;
+  server.setTimeout(12000, (s) => s.destroy());
+  server.once("close", () => journal.close());
+  return server;
+}
+export function client(home, role = "operator") {
+  const { endpoint } = policy(home);
+  check(["agent", "operator", "observer"].includes(role));
+  const opts = {
+    ...tls(home, role),
+    host: endpoint.ip,
+    port: endpoint.port,
+    agent: false,
+    method: "POST",
+    localAddress:
+      role === "agent" ? jsonFile(home, "identity").ip : endpoint.ip,
+  };
+  return (action, payload = {}) =>
+    new Promise((resolve, reject) => {
+      const data = Buffer.from(JSON.stringify(payload));
+      const req = https.request(
+        {
+          ...opts,
+          path: "/v1/" + action,
+          signal: AbortSignal.timeout(15000),
+          headers: {
+            "Content-Type": "application/json",
+            "Content-Length": data.length,
+          },
+        },
+        (res) => {
+          let total = 0;
+          const chunks = [];
+          res.on("error", reject);
+          res.on("data", (part) => {
+            total += part.length;
+            if (total > 4 * 1024 * 1024) res.destroy(Error("oversize"));
+            else chunks.push(part);
+          });
+          res.on("end", () => {
+            try {
+              check(res.statusCode === 200, "request-denied");
+              resolve(JSON.parse(Buffer.concat(chunks).toString()));
+            } catch (e) {
+              reject(e);
+            }
+          });
+        },
+      );
+      req.on("error", reject);
+      req.end(data);
+    });
+}
+export async function cli(home, args) {
+  const observer = args.includes("--observer");
+  const [action, value, ...flags] = args.filter(
+    (a) => !["--observer", "--json"].includes(a),
+  );
+  const send = client(home, observer ? "observer" : "operator");
+  if (action === "events") {
+    check(
+      uuid(value) &&
+        (!flags.length ||
+          (flags.length === 2 &&
+            flags[0] === "--after" &&
+            /^(0|[1-9]\d{0,15})$/.test(flags[1]))),
+    );
+    return send("events", { id: value, after: Number(flags[1] ?? 0) });
+  }
+  if (action === "hosts") {
+    check(!value);
+    return send("hosts");
+  }
+  if (action === "reconcile") {
+    check(uuid(value) && flags.length === 0);
+    return send("reconcile", { id: value });
+  }
+  if (["status", "results", "cancel"].includes(action)) {
+    check(
+      uuid(value) &&
+        (!flags.length ||
+          (action === "results" &&
+            flags.length === 2 &&
+            flags[0] === "--host")),
+    );
+    const result = await send(action, { id: value });
+    if (flags.length) {
+      if (result.steps) {
+        result.steps = result.steps.flat().filter((s) => s.host === flags[1]);
+        check(result.steps.length, "unknown-host");
+        return result;
+      }
+      result.hosts = result.hosts.filter((h) => (h.id ?? h.host) === flags[1]);
+      check(result.hosts.length === 1, "unknown-host");
+    }
+    return result;
+  }
+  check(["plan", "run"].includes(action) && flags[0] === "--group" && flags[1]);
+  const spec = { operation: value, group: flags[1] };
+  if (value === "host.reboot") {
+    check(spec.group === "lab");
+    if (action === "plan") {
+      check(flags.length === 4 && flags[2] === "--out");
+      const result = await send("rebootplan");
+      fs.writeFileSync(flags[3], JSON.stringify(result.plan, null, 2), {
+        flag: "wx",
+        mode: 0o600,
+      });
+      return result;
+    }
+    check(
+      flags[2] === "--approval" &&
+        (flags.length === 4 || (flags.length === 5 && flags[4] === "--wait")),
+    );
+    const ticket = bounded(flags[3]);
+    const { operation, id, expires } = JSON.parse(
+      Buffer.from(ticket.body, "base64"),
+    );
+    check(operation === value && uuid(id));
+    console.error("Run ID " + id);
+    let result = await send("rebootstart", { ticket });
+    while (flags.includes("--wait") && !result.done) {
+      await wait(3000);
+      check(Date.now() < expires + 30000, "reboot-timeout");
+      result = await send("status", { id });
+    }
+    return result;
+  }
+  if (["release.prepare", "release.update"].includes(value)) {
+    check(spec.group === "lab");
+    check(spec.group === "lab");
+    if (action === "plan") {
+      const prepare = value === "release.prepare";
+      const scheduled = !prepare && flags.at(-1) === "--scheduled";
+      if (scheduled) flags.pop();
+      check(
+        flags[2] === "--release" &&
+          flags[4] === "--out" &&
+          flags[5] &&
+          (prepare
+            ? flags.length === 6
+            : flags[6] === "--prepared" &&
+              uuid(flags[7]) &&
+              (flags.length === 8 ||
+                (flags.length === 9 && flags[8] === "--upgrade-node"))),
+      );
+      const result = await send("releaseplan", {
+        release: flags[3],
+        preparation: prepare ? null : flags[7],
+        upgradeNode: flags[8] === "--upgrade-node",
+        scheduled,
+      });
+      fs.writeFileSync(
+        flags[5],
+        JSON.stringify({ plan: result.plan, event: result.event }, null, 2),
+        { flag: "wx", mode: 0o600 },
+      );
+      return result;
+    }
+    check(
+      flags[2] === "--approval" &&
+        (flags.length === 4 || (flags.length === 5 && flags[4] === "--wait")),
+    );
+    const ticket = bounded(flags[3]);
+    const { id, operation, expires } = JSON.parse(
+      Buffer.from(ticket.approval.body, "base64"),
+    );
+    check(uuid(id) && value === operation);
+    console.error("Run ID " + id);
+    let result = await send("releasestart", { ticket });
+    while (flags.includes("--wait") && !result.done) {
+      await wait(3000);
+      check(Date.now() < expires + 30000, "deployment-timeout");
+      result = await send("status", { id });
+    }
+    return result;
+  }
+  if (value === "listener.update") {
+    check(spec.group === "lab");
+    if (action === "plan") {
+      check(
+        flags[2] === "--bundle" &&
+          (flags.length === 4 || (flags.length === 6 && flags[4] === "--out")),
+      );
+      const result = await send("listenerplan", { digest: flags[3] });
+      if (flags.length === 6)
+        fs.writeFileSync(flags[5], JSON.stringify(result.plan, null, 2), {
+          flag: "wx",
+          mode: 0o600,
+        });
+      return result;
+    }
+    check(
+      flags[2] === "--approval" &&
+        (flags.length === 4 || (flags.length === 5 && flags[4] === "--wait")),
+    );
+    const ticket = bounded(flags[3]);
+    const { id, expires } = JSON.parse(Buffer.from(ticket.body, "base64"));
+    check(uuid(id));
+    console.error("Run ID " + id);
+    let result = await send("listenerstart", { ticket });
+    while (flags.includes("--wait") && !result.done) {
+      await wait(3000);
+      try {
+        result = await send("status", { id });
+      } catch (e) {
+        if (
+          Date.now() > expires ||
+          !["ECONNRESET", "ECONNREFUSED", "ETIMEDOUT", "ABORT_ERR"].includes(
+            e.code,
+          )
+        )
+          throw e;
+      }
+    }
+    return result;
+  }
+  if (value === "runtime.update") {
+    check(spec.group === "lab");
+    if (action === "plan") {
+      check(
+        flags.length === 8 &&
+          flags[2] === "--inspection" &&
+          uuid(flags[3]) &&
+          flags[4] === "--event" &&
+          flags[6] === "--out",
+      );
+      const event = bounded(flags[5]);
+      const r = await send("runtimeplan", { inspection: flags[3], event });
+      if (r.ok)
+        fs.writeFileSync(
+          flags[7],
+          JSON.stringify({ event, plan: r.plan }, null, 2),
+          { flag: "wx", mode: 0o600 },
+        );
+      return r;
+    }
+    check(
+      flags[2] === "--approval" &&
+        (flags.length === 4 || (flags.length === 5 && flags[4] === "--wait")),
+    );
+    const ticket = bounded(flags[3]);
+    const { id, inspection } = JSON.parse(
+      Buffer.from(ticket.approval.body, "base64"),
+    );
+    check(uuid(id) && uuid(inspection));
+    console.error("Run ID " + id);
+    let r = await send("runtimestart", { ticket, inspection });
+    while (flags.includes("--wait") && !r.done) {
+      await wait(3000);
+      r = await send("status", { id });
+    }
+    return r;
+  }
+  if (Object.hasOwn(stages, value)) {
+    check(spec.group === "flight");
+    const extra = flags.slice(2).filter((f) => f !== "--wait");
+    if (action === "plan") {
+      check(!extra.length || (extra.length === 2 && extra[0] === "--out"));
+      const result = await send("workflow", { operation: value });
+      if (extra.length)
+        fs.writeFileSync(extra[1], JSON.stringify(result.plan, null, 2), {
+          flag: "wx",
+          mode: 0o600,
+        });
+      return result;
+    }
+    let ticket;
+    if (value === "mesh.report") {
+      check(!extra.length);
+      ticket = {
+        plan: (await send("workflow", { operation: value })).plan,
+        signature: null,
+      };
+    } else {
+      check(extra.length === 2 && extra[0] === "--approval");
+      ticket = bounded(extra[1]);
+      check(ticket.plan.operation === value);
+    }
+    console.error("Run ID " + ticket.plan.id);
+    let result = await send("submit", ticket);
+    while (flags.includes("--wait") && !result.done) {
+      await wait(2000);
+      result = await send("status", { id: ticket.plan.id });
+    }
+    return result;
+  }
+  const plan = await send("plan", spec);
+  if (action === "plan") {
+    check(flags.length === 2);
+    return plan;
+  }
+  const rest = flags.slice(2).filter((x) => x !== "--wait");
+  check(
+    !rest.length || (rest.length === 2 && rest[0] === "--id" && uuid(rest[1])),
+  );
+  const id = rest[1] ?? randomUUID();
+  console.error("Run ID " + id);
+  let result = await send("run", { ...spec, id, release: plan.release });
+  while (flags.includes("--wait") && !result.done) {
+    await wait(2000);
+    result = await send("status", { id });
+  }
+  return result;
+}

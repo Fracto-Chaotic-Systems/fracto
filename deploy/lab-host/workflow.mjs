@@ -1,0 +1,580 @@
+import fs from "node:fs";
+import path from "node:path";
+import { randomUUID, verify, createPublicKey } from "node:crypto";
+import { isDeepStrictEqual as same } from "node:util";
+import {
+  flight,
+  persistRun,
+  check,
+  exact,
+  digest,
+  uuid,
+  hash,
+  bounded,
+  version,
+  workflows,
+} from "./common.mjs";
+
+const both = Object.keys(flight),
+  [owner, witness] = both;
+const roots = Array.from({ length: 32 }, (_, i) =>
+  i.toString(4).padStart(3, "0"),
+);
+const count = (n) => Number.isSafeInteger(n) && n >= 0;
+export const fingerprint = (x) => hash(JSON.stringify(x));
+const paired = (name) => both.map((host) => ({ host, name }));
+const one = (name, host = owner) => [{ host, name }];
+// Each inner array is a barrier. A failure prevents all later stages.
+export const stages = {
+  "mesh.report": [paired("report")],
+  "mesh.freeze": [paired("ready"), paired("freeze")],
+  "mesh.rehearse": [paired("confirm"), paired("stop"), paired("rehearse")],
+  "mesh.initialize": [paired("restored"), paired("initialize")],
+  "mesh.arm": [paired("receipts"), paired("arm")],
+  "mesh.start": [paired("armed"), paired("start"), paired("verify")],
+  "mesh.assign": [paired("verify"), one("assign"), paired("assigned")],
+  "mesh.begin": [
+    paired("assigned"),
+    one("begin"),
+    one("track"),
+    paired("assigned"),
+  ],
+  "mesh.audit": [paired("assigned"), one("audit")],
+  "mesh.probe": [paired("assigned"), one("probe"), one("probe", witness)],
+  "mesh.admit": [
+    paired("preview"),
+    one("admit", witness),
+    one("admit"),
+    paired("verify"),
+  ],
+  "mesh.resume": [paired("position"), one("resume"), paired("verify")],
+};
+check(same(Object.keys(stages), workflows));
+const after = {
+  "mesh.rehearse": ["mesh.report", "mesh.freeze"],
+  "mesh.initialize": ["mesh.rehearse"],
+  "mesh.arm": ["mesh.initialize"],
+  "mesh.start": ["mesh.arm"],
+  "mesh.assign": ["mesh.start", "mesh.admit", "mesh.resume"],
+  "mesh.begin": ["mesh.assign", "mesh.begin"],
+  "mesh.audit": ["mesh.assign", "mesh.begin"],
+  "mesh.probe": ["mesh.audit"],
+  "mesh.admit": ["mesh.probe"],
+  "mesh.resume": ["mesh.admit", "mesh.resume"],
+};
+export function maintenance(home, release, now) {
+  const gate = bounded(path.join(home, "maintenance.json"), 4096);
+  exact(gate, ["release", "until", "publicKey"]);
+  check(
+    gate.release === release &&
+      count(gate.until) &&
+      gate.until > now &&
+      !fs.existsSync(path.join(home, "HOLD")),
+    "maintenance-held",
+  );
+  const key = createPublicKey(gate.publicKey);
+  check(key.asymmetricKeyType === "ed25519");
+  return { key, until: gate.until };
+}
+export function authorize(plan, signature, gate, now) {
+  exact(plan, [
+    "id",
+    "operation",
+    "release",
+    "version",
+    "members",
+    "previous",
+    "context",
+    "level",
+    "expires",
+  ]);
+  check(
+    workflows.includes(plan.operation) &&
+      uuid(plan.id) &&
+      digest(plan.release) &&
+      plan.version === version &&
+      count(plan.level) &&
+      plan.level >= 3 &&
+      plan.level <= 34 &&
+      count(plan.expires) &&
+      plan.expires > now &&
+      plan.expires <= now + 86400000,
+  );
+  exact(plan.members, both);
+  check(Object.values(plan.members).every(digest));
+  if (plan.operation === "mesh.report") {
+    check(
+      signature === null &&
+        plan.previous === null &&
+        same(plan.context, {}) &&
+        plan.level === 3,
+    );
+    return;
+  }
+  const { key, until } = gate();
+  check(
+    plan.expires <= until &&
+      typeof signature === "string" &&
+      /^[A-Za-z0-9+/]{86}==$/.test(signature) &&
+      verify(
+        null,
+        Buffer.from(JSON.stringify(plan)),
+        key,
+        Buffer.from(signature, "base64"),
+      ),
+    "approval-required",
+  );
+}
+function receipt(x, host, plan) {
+  exact(x, ["host", "image", "windows", "audit", "roots", "receipt"]);
+  const f = plan.context.frozen[host],
+    r = x.receipt;
+  check(
+    x.host === flight[host] &&
+      x.image === f.image &&
+      x.audit === f.audit &&
+      x.windows === f.windows &&
+      same(x.roots, f.codes),
+  );
+  exact(r, [
+    "first",
+    "last",
+    "server",
+    "paused",
+    "layout",
+    "release",
+    "source",
+    "coverage",
+    "namespace",
+    "counts",
+    "missing_roots",
+  ]);
+  check(
+    uuid(r.server) &&
+      r.paused === true &&
+      r.release === plan.release &&
+      r.first === 3 &&
+      r.last === 3 &&
+      r.layout === "shortcode" &&
+      r.source === "remote-default" &&
+      r.coverage === hash(f.codes.map((code) => code + "\n").join("")) &&
+      // Pinned to the SDK v2 remote-default namespace for this catalog.
+      r.namespace === "a8645ea48db7bb52ba247545a98d2c35" &&
+      same(r.counts, { 3: f.codes.length }) &&
+      same(
+        r.missing_roots,
+        roots.filter((c) => !f.codes.includes(c)),
+      ),
+  );
+}
+export function validateStep(plan, { host, name }, x) {
+  const { level, context: c } = plan;
+  if (["report", "freeze", "confirm"].includes(name)) {
+    exact(x, [
+      "installation",
+      "image",
+      "member",
+      "audit",
+      "survey",
+      "sources",
+      "windows",
+      "codes",
+      "inventory",
+      "missingSources",
+      "outbox",
+      "qualified",
+      "paused",
+      "holds",
+    ]);
+    check(
+      [x.installation, x.member, x.audit, x.survey, x.sources, x.windows].every(
+        digest,
+      ) &&
+        typeof x.image === "string" &&
+        /^sha256:[a-f0-9]{64}$/.test(x.image) &&
+        x.qualified === true &&
+        x.paused === true &&
+        x.holds === 0 &&
+        [x.inventory, x.missingSources, x.outbox].every(count) &&
+        Array.isArray(x.codes) &&
+        x.codes.length &&
+        same(
+          x.codes,
+          roots.filter((k) => x.codes.includes(k)),
+        ),
+    );
+    if (name === "confirm") check(same(x, c.frozen[host]));
+  } else if (["initialize", "receipts"].includes(name)) {
+    receipt(x, host, plan);
+    if (name === "receipts") check(same(x, c.receipts[host]));
+  } else if (["rehearse", "restored", "arm", "armed", "audit"].includes(name)) {
+    exact(x, ["sha256"]);
+    check(digest(x.sha256));
+    if (name === "restored") check(x.sha256 === c.backups[host]);
+    if (["arm", "armed"].includes(name))
+      check(x.sha256 === fingerprint(both.map((h) => c.receipts[h].receipt)));
+  } else if (["probe", "preview", "admit", "resume"].includes(name)) {
+    exact(x, [
+      "level",
+      "count",
+      "coverage",
+      "windows",
+      "previous",
+      "namespace",
+      "release",
+    ]);
+    check(
+      x.level === level &&
+        count(x.count) &&
+        x.count > 0 &&
+        [x.coverage, x.previous, x.windows].every(digest) &&
+        x.previous === c.coverage &&
+        x.namespace === c.receipts[owner].receipt.namespace &&
+        x.release === plan.release,
+    );
+    if (name !== "probe") check(same(x, c.proof));
+  } else if (["assigned", "verify", "position"].includes(name)) {
+    exact(x, ["level", "ready", "total", "assigned", "coverage"]);
+    const prior =
+      plan.operation === "mesh.probe" ||
+      (name === "position" && x.level === level - 1);
+    check(
+      x.level === (prior ? level - 1 : level) &&
+        x.assigned ===
+          (name === "assigned" || (name === "position" && prior)) &&
+        count(x.ready) &&
+        count(x.total) &&
+        x.total > 0 &&
+        x.ready <= x.total &&
+        (!x.ready || host === owner) &&
+        x.coverage ===
+          (prior ? c.coverage : (c.proof?.coverage ?? c.coverage)) &&
+        x.total === (prior ? c.total : (c.proof?.count ?? c.total)),
+    );
+    if (host === owner && ["mesh.audit", "mesh.probe"].includes(plan.operation))
+      check(x.ready === x.total);
+  } else if (name === "begin" || name === "track") {
+    exact(x, ["job"]);
+    check(uuid(x.job));
+  } else {
+    check(["ready", "start", "stop", "assign"].includes(name));
+    exact(x, ["ok"]);
+    check(x.ok === true);
+  }
+  return x;
+}
+function advance(r) {
+  const { plan: p, steps } = r,
+    c = r.context;
+  const stage = steps[r.stage],
+    [a, b] = stage.map((s) => s.result);
+  const byHost = () => Object.fromEntries(stage.map((s) => [s.host, s.result]));
+  switch (stage[0].name) {
+    case "report":
+    case "freeze":
+      check(
+        same(a.codes, b.codes) &&
+          a.windows === b.windows &&
+          a.member !== b.member,
+        "frozen-evidence-mismatch",
+      );
+      c.frozen = byHost();
+      c.surveyId = p.operation === "mesh.freeze" ? p.id : null;
+      c.missing = roots.filter((k) => !a.codes.includes(k));
+      break;
+    case "rehearse":
+      c.backups = Object.fromEntries(
+        stage.map((s) => [s.host, s.result.sha256]),
+      );
+      c.backupId = p.id;
+      break;
+    case "initialize": {
+      const { server: left, ...x } = a.receipt,
+        { server: right, ...y } = b.receipt;
+      check(left !== right && same(x, y), "receipt-mismatch");
+      c.receipts = byHost();
+      c.coverage = x.coverage;
+      c.total = x.counts[3];
+      break;
+    }
+    case "probe":
+      if (stage[0].host === owner) c.proof = a;
+      else check(same(c.proof, a), "probe-mismatch");
+      break;
+    case "position":
+      check(b.level === p.level, "witness-not-admitted");
+      break;
+    case "verify":
+      if (c.proof) {
+        c.coverage = c.proof.coverage;
+        c.total = c.proof.count;
+        delete c.proof;
+      }
+      break;
+    case "assigned":
+      if (p.operation === "mesh.begin") {
+        if (r.stage === 0)
+          check(
+            a.ready < a.total && a.ready === c.ready,
+            "level-progress-changed",
+          );
+        else
+          check(
+            a.ready === Math.min(c.ready + 4096, a.total),
+            "unexpected-batch-size",
+          );
+      }
+      c.ready = a.ready;
+      break;
+    case "begin":
+      c.job = a.job;
+      break;
+    case "track":
+      check(a.job === c.job);
+      break;
+  }
+  r.stage++;
+  if (r.stage === steps.length) r.state = "succeeded";
+}
+export function view(r) {
+  const failed = r.state !== "running" && r.state !== "succeeded";
+  const recovery = failed
+    ? ({
+        "mesh.arm": "keep-both-stopped-review-disarm",
+        "mesh.begin": "confirm-discovery-paused-inspect-existing-job",
+        "mesh.admit": "inspect-admission-before-resume",
+        "mesh.resume": "inspect-admission-before-resume",
+        "mesh.initialize": "keep-both-stopped-inspect-stores",
+        "mesh.freeze": "keep-v1-paused-review-surveys",
+      }[r.plan.operation] ?? "inspect-before-retry")
+    : undefined;
+  return {
+    id: r.plan.id,
+    operation: r.plan.operation,
+    release: r.plan.release,
+    level: r.plan.level,
+    state: r.state,
+    issue: r.issue,
+    recovery,
+    done: r.state !== "running",
+    ok: r.state === "succeeded",
+    created: r.created,
+    expires: r.plan.expires,
+    stage: r.stage,
+    context: r.context,
+    steps: r.steps.map((stage) => stage.map(({ lease, ...s }) => s)),
+  };
+}
+export class Workflows {
+  constructor(db, catalog, gate, clock) {
+    Object.assign(this, { db, catalog, gate, clock });
+    db.exec(
+      "CREATE TABLE IF NOT EXISTS workflows(id TEXT PRIMARY KEY, body TEXT);CREATE TABLE IF NOT EXISTS workflow_head(slot INTEGER PRIMARY KEY, id TEXT)",
+    );
+  }
+  get(id) {
+    const row = this.db
+      .prepare("SELECT body FROM workflows WHERE id=?")
+      .get(id);
+    if (!row) return;
+    const r = JSON.parse(row.body);
+    if (r.state === "running" && this.clock() >= r.plan.expires) {
+      r.state = "uncertain";
+      r.issue = "deadline";
+      this.save(r);
+    }
+    return r;
+  }
+  head() {
+    return this.get(
+      this.db.prepare("SELECT id FROM workflow_head WHERE slot=1").get()?.id ??
+        "",
+    );
+  }
+  save(r) {
+    persistRun(this.db, "workflows", r);
+  }
+  members(registry) {
+    return Object.fromEntries(
+      both.map((id) => {
+        const a = registry.agents[id];
+        check(a?.enabled && a.ip === flight[id] && digest(a.cert));
+        return [id, a.cert];
+      }),
+    );
+  }
+  plan(operation, registry) {
+    check(workflows.includes(operation));
+    const read = operation === "mesh.report";
+    const prev = read ? null : this.head();
+    const level = (prev?.plan.level ?? 3) + Number(operation === "mesh.probe");
+    if (after[operation]) {
+      check(
+        prev &&
+          after[operation].includes(prev.plan.operation) &&
+          prev.plan.release === this.catalog.release &&
+          same(prev.plan.members, this.members(registry)),
+        "wrong-predecessor",
+      );
+      if (operation === "mesh.resume") {
+        check(
+          prev.state !== "running" &&
+            prev.state !== "succeeded" &&
+            prev.context.proof &&
+            !prev.steps.flat().some((s) => s.state === "running"),
+        );
+      } else check(prev.state === "succeeded", "predecessor-incomplete");
+      if (operation === "mesh.begin")
+        check(prev.context.ready < prev.context.total, "level-complete");
+      if (operation === "mesh.audit")
+        check(prev.context.ready === prev.context.total, "finish-level-first");
+    } else if (!read)
+      check(
+        !prev ||
+          (["mesh.report", "mesh.freeze"].includes(prev.plan.operation) &&
+            prev.state !== "running"),
+      );
+    check(level <= 34);
+    let expires = this.clock() + (read ? 300000 : 3600000);
+    if (!read) {
+      try {
+        expires = Math.min(expires, this.gate().until);
+      } catch {
+        /* a held plan is available for review only */
+      }
+    }
+    return {
+      id: randomUUID(),
+      operation,
+      release: this.catalog.release,
+      version,
+      members: this.members(registry),
+      previous: prev ? fingerprint(view(prev)) : null,
+      context: operation === "mesh.freeze" ? {} : (prev?.context ?? {}),
+      level,
+      expires,
+    };
+  }
+  submit(registry, { plan, signature }, online) {
+    const old = this.get(plan.id);
+    if (old) {
+      check(same(old.plan, plan) && old.signature === signature);
+      return view(old);
+    }
+    authorize(plan, signature, this.gate, this.clock());
+    const head = this.head();
+    check(head?.state !== "running" && both.every(online), "incomplete-group");
+    const expected = this.plan(plan.operation, registry);
+    if (plan.operation === "mesh.report")
+      check(plan.expires <= expected.expires, "stale-plan");
+    check(
+      same({ ...expected, id: plan.id, expires: plan.expires }, plan),
+      "stale-plan",
+    );
+    const r = {
+      plan,
+      signature,
+      context: structuredClone(plan.context),
+      created: this.clock(),
+      stage: 0,
+      state: "running",
+      steps: stages[plan.operation].map((stage) =>
+        stage.map((s) => ({ ...s, state: "queued" })),
+      ),
+    };
+    this.save(r);
+    // Slot 1 anchors the mutation chain. An incidental report cannot reset it.
+    // Slot 2 tracks the run currently served to polling agents.
+    if (
+      plan.operation !== "mesh.report" ||
+      !head ||
+      head.plan.operation === "mesh.report"
+    )
+      this.db
+        .prepare("INSERT OR REPLACE INTO workflow_head VALUES(1,?)")
+        .run(plan.id);
+    this.db
+      .prepare("INSERT OR REPLACE INTO workflow_head VALUES(2,?)")
+      .run(plan.id);
+    return view(r);
+  }
+  current() {
+    return this.get(
+      this.db.prepare("SELECT id FROM workflow_head WHERE slot=2").get()?.id ??
+        "",
+    );
+  }
+  claim(actor, registry, online) {
+    const r = this.current();
+    if (r?.state !== "running" || !both.includes(actor)) return;
+    const step = r.steps[r.stage].find((s) => s.host === actor);
+    if (step?.state !== "queued") return {};
+    try {
+      authorize(r.plan, r.signature, this.gate, this.clock());
+      check(same(this.members(registry), r.plan.members) && both.every(online));
+    } catch {
+      r.issue = "hold-or-incomplete-group";
+      r.state = "blocked";
+      this.save(r);
+      return {};
+    }
+    step.state = "running";
+    step.lease = randomUUID();
+    step.started = this.clock();
+    this.save(r);
+    return {
+      workflow: {
+        plan: r.plan,
+        signature: r.signature,
+        stage: r.stage,
+        lease: step.lease,
+        host: actor,
+        job: step.name === "track" ? r.context.job : null,
+      },
+    };
+  }
+  finish(actor, agent, b) {
+    exact(b, ["id", "stage", "lease", "result"]);
+    const r = this.get(b.id);
+    check(
+      r &&
+        r.plan.members[actor] === agent.cert &&
+        uuid(b.lease) &&
+        count(b.stage),
+    );
+    const s = r.steps[b.stage]?.find((x) => x.host === actor);
+    check(s && s.lease === b.lease);
+    if (s.finished !== undefined) {
+      check(same(s.result, b.result));
+      return { accepted: true };
+    }
+    check(s.state === "running");
+    if (b.result !== null) validateStep(r.plan, s, b.result);
+    s.finished = this.clock();
+    s.result = b.result;
+    s.state = b.result ? "succeeded" : "uncertain";
+    if (r.state === "running") {
+      if (!b.result) {
+        r.state = "uncertain";
+        r.issue = "inspect-before-retry";
+      } else if (r.steps[r.stage].every((s) => s.state === "succeeded")) {
+        try {
+          advance(r);
+        } catch (error) {
+          r.state = "blocked";
+          r.issue = [
+            "frozen-evidence-mismatch",
+            "probe-mismatch",
+            "receipt-mismatch",
+            "witness-not-admitted",
+            "level-complete",
+          ].includes(error.message)
+            ? error.message
+            : "evidence-mismatch";
+        }
+      }
+    }
+    this.save(r);
+    return { accepted: true };
+  }
+}

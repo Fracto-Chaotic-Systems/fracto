@@ -1,0 +1,72 @@
+import path from "node:path";
+import { check, policy, read, write } from "./common.mjs";
+import { coordinator, cli } from "./network.mjs";
+import { serveAgent, worker } from "./agent.mjs";
+import { admin } from "./enroll.mjs";
+import { drift } from "./jobs.mjs";
+import { activeApplication } from "./release.mjs";
+
+async function main() {
+  const [home, mode, ...args] = process.argv.slice(2);
+  check(home && path.isAbsolute(home), "absolute-install-path-required");
+  if (mode === "admin") return admin(home, args);
+  if (mode === "agent") return serveAgent(home);
+  if (mode === "coordinator") {
+    const { endpoint } = policy(home);
+    const server = coordinator(home);
+    server.on("error", () => {
+      console.error("Coordinator bind failed");
+      process.exitCode = 1;
+    });
+    server.listen(endpoint.port, endpoint.ip, () =>
+      console.log("Listening on " + endpoint.ip + ":" + endpoint.port),
+    );
+    return;
+  }
+  if (mode === "doctor") {
+    const result = await worker(home, "host.inspect");
+    const issues = drift(
+      result,
+      activeApplication(home, policy(home).catalog),
+      "host.inspect",
+    );
+    const report = {
+      time: new Date().toISOString(),
+      ok: !issues.length,
+      result,
+      issues,
+    };
+    write(path.join(home, "doctor.json"), report);
+    return report;
+  }
+  if (mode === "probe-tls") {
+    const { client } = await import("./network.mjs");
+    const { id } = read(path.join(home, "identity.json"));
+    const { version, release } = policy(home).catalog;
+    const result = await client(home, "agent")("probe", { version, release });
+    check(result.id === id && result.authenticated === true);
+    return result;
+  }
+  return cli(home, [mode, ...args]);
+}
+try {
+  const data = await main();
+  if (data) {
+    console.log(JSON.stringify(data, null, 2));
+    if (
+      data.ok === false &&
+      (data.done !== false ||
+        process.argv[3] !== "run" ||
+        process.argv.includes("--wait"))
+    )
+      process.exitCode = 2;
+  }
+} catch (e) {
+  console.error(
+    "Lab operation failed: " +
+      (/^[a-z-]{2,60}$/.test(e.message)
+        ? e.message
+        : (e.code ?? "check-configuration")),
+  );
+  process.exitCode = 1;
+}

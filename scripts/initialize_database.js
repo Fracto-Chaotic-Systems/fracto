@@ -1,3 +1,4 @@
+import { review_migrations } from "./database_migration_review.js";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -212,58 +213,76 @@ const apply_migrations = async (connection, existing_database) => {
   }
 };
 
-const admin_connection = await mysql.createConnection(admin_options);
-const [collation_rows] = await admin_connection.query(
-  `SELECT COLLATION_NAME FROM INFORMATION_SCHEMA.COLLATIONS
+const migration_review = (connection) =>
+  review_migrations(connection, database, migration_paths);
+const supervised = process.argv[2] === "--reviewed";
+if (process.argv[2] === "--review") {
+  const db = await mysql.createConnection(connection_options);
+  try {
+    console.log(JSON.stringify(await migration_review(db)));
+  } finally {
+    await db.end();
+  }
+} else {
+  const admin_connection = await mysql.createConnection(admin_options);
+  const [collation_rows] = await admin_connection.query(
+    `SELECT COLLATION_NAME FROM INFORMATION_SCHEMA.COLLATIONS
     WHERE COLLATION_NAME IN ('utf8mb4_0900_ai_ci', 'utf8mb4_unicode_520_ci')`,
-);
-const supported_collations = new Set(
-  collation_rows.map((row) => row.COLLATION_NAME),
-);
-await admin_connection.query(
-  `CREATE DATABASE IF NOT EXISTS ${identifier(database)} CHARACTER SET utf8mb4`,
-);
-await admin_connection.end();
-
-const connection = await mysql.createConnection(connection_options);
-const migration_lock = `fracto-schema:${crypto.createHash("sha256").update(database).digest("hex").slice(0, 40)}`;
-try {
-  const [[lock_result]] = await connection.query(
-    "SELECT GET_LOCK(?, 60) AS acquired",
-    [migration_lock],
   );
-  if (Number(lock_result.acquired) !== 1)
-    throw new Error("Timed out waiting for the database migration lock");
-  const [tables] = await connection.query("SHOW TABLES");
-  const existing_database = tables.length > 0;
-  if (!existing_database) {
-    for (const filename of backup_files) {
-      console.log(`Loading ${filename}...`);
-      const backup_sql = fs.readFileSync(
-        path.join(backup_directory, filename),
-        "utf8",
+  const supported_collations = new Set(
+    collation_rows.map((row) => row.COLLATION_NAME),
+  );
+  if (!supervised)
+    await admin_connection.query(
+      `CREATE DATABASE IF NOT EXISTS ${identifier(database)} CHARACTER SET utf8mb4`,
+    );
+  await admin_connection.end();
+
+  const connection = await mysql.createConnection(connection_options);
+  const migration_lock = `fracto-schema:${crypto.createHash("sha256").update(database).digest("hex").slice(0, 40)}`;
+  try {
+    const [[lock_result]] = await connection.query(
+      "SELECT GET_LOCK(?, 60) AS acquired",
+      [migration_lock],
+    );
+    if (Number(lock_result.acquired) !== 1)
+      throw new Error("Timed out waiting for the database migration lock");
+    if (
+      supervised &&
+      (await migration_review(connection)).review !== process.argv[3]
+    )
+      throw Error("Migration review changed after approval");
+    const [tables] = await connection.query("SHOW TABLES");
+    const existing_database = tables.length > 0;
+    if (!existing_database) {
+      for (const filename of backup_files) {
+        console.log(`Loading ${filename}...`);
+        const backup_sql = fs.readFileSync(
+          path.join(backup_directory, filename),
+          "utf8",
+        );
+        await connection.query(
+          normalize_backup_collations(backup_sql, supported_collations),
+        );
+      }
+      console.log(
+        `Database ${database} bootstrapped from ${backup_files.length} SQL files.`,
       );
-      await connection.query(
-        normalize_backup_collations(backup_sql, supported_collations),
+    } else if (process.env.FRACTO_DB_INIT_CONFIRM === "reset") {
+      throw new Error(
+        "Destructive database reloads are no longer supported; create a numbered migration instead",
+      );
+    } else {
+      console.log(
+        `Database ${database} already contains tables; applying pending migrations only.`,
       );
     }
-    console.log(
-      `Database ${database} bootstrapped from ${backup_files.length} SQL files.`,
-    );
-  } else if (process.env.FRACTO_DB_INIT_CONFIRM === "reset") {
-    throw new Error(
-      "Destructive database reloads are no longer supported; create a numbered migration instead",
-    );
-  } else {
-    console.log(
-      `Database ${database} already contains tables; applying pending migrations only.`,
-    );
+    await apply_migrations(connection, existing_database);
+  } finally {
+    await connection
+      .query("SELECT RELEASE_LOCK(?)", [migration_lock])
+      .catch(() => {});
+    await connection.end();
   }
-  await apply_migrations(connection, existing_database);
-} finally {
-  await connection
-    .query("SELECT RELEASE_LOCK(?)", [migration_lock])
-    .catch(() => {});
-  await connection.end();
+  console.log(`Database ${database} is up to date.`);
 }
-console.log(`Database ${database} is up to date.`);

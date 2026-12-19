@@ -2,6 +2,8 @@
 //   node scripts/push_repositories.js        (npm run push:repos)
 import { spawnSync } from "node:child_process";
 import path from "node:path";
+import {listenerPublisher} from "./listener_release.js";
+import {publisher} from "./runtime_release.js";
 import { repository_inventory } from "./repository_inventory.js";
 import { checked_ref, check_workspace, confirm_main, main_remote, revisions, verify_sources } from "./push_check.js";
 
@@ -135,6 +137,22 @@ export function push_repositories(repositories, before_push = () => undefined) {
   return results;
 }
 
+// Keep the two publication outboxes independent. A failed listener delivery
+// must not prevent caching the checked application event for a cheap retry.
+export function publish_checked_updates(event, listener, checked) {
+  const failures = [];
+  for (const [name, publisher] of [["runtime", event], ["listener", listener]]) {
+    if (!publisher) continue;
+    try {
+      if (name === "runtime") publisher.publish(checked);
+      else publisher.publish();
+    } catch (error) {
+      failures.push(name + " publication pending. " + error.message);
+    }
+  }
+  if (failures.length) throw new Error(failures.join("\n"));
+}
+
 export function coordinated_push(root) {
   const repositories = repository_inventory(root);
   const commits = revisions(root);
@@ -144,12 +162,14 @@ export function coordinated_push(root) {
     throw new Error("Mixed main and feature branches. Align the checkouts before pushing.");
   // Only child Git processes receive the checked set. Standalone pushes run their own gate.
   const marker = checked_ref(commits);
+  const listener = main && listenerPublisher(root,commits);
+  const event = main && publisher(root,commits,process.env.FRACTO_RUNTIME_PUBLISHER);
   const env = {...process.env, FRACTO_PUSH_SET: marker};
   // Publish the root last so its CI run can see the updated services.
   const order = [...repositories.slice(1), repositories[0]];
   let checked = false;
   const results = push_repositories(order, plans => {
-    if (plans.every(plan => !plan.ahead.length && !plan.tags.length)) {
+    if ((!event || event.cached) && plans.every(plan => !plan.ahead.length && !plan.tags.length)) {
       if (!main || git(root, ["ls-remote", "--refs", main_remote(repositories[0]), marker]) === commits.fracto + "\t" + marker)
         return;
     }
@@ -164,6 +184,7 @@ export function coordinated_push(root) {
     git(root, ["push", main_remote(repositories[0]), commits.fracto + ":" + marker], {show: true, env});
     console.log("Verified main revisions published at " + marker);
   }
+  publish_checked_updates(event, listener, checked);
   return results;
 }
 

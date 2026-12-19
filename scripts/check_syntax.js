@@ -2,6 +2,10 @@ import {readdirSync} from 'node:fs'
 import {extname, join} from 'node:path'
 import {spawnSync} from 'node:child_process'
 
+// This runs inside npm run check, with npm's actual script PATH.
+if (process.env.FRACTO_EXPECT_GATE_NODE && process.versions.node !== process.env.FRACTO_EXPECT_GATE_NODE)
+   throw new Error('Node selected by npm differs from the coordinated release runtime')
+
 const ROOT_FILES = ['constants.js', 'index.js', 'utils.js']
 const SOURCE_DIRECTORIES = ['handlers', 'scripts', 'sdk']
 const IGNORED_DIRECTORIES = new Set(['.archive', 'archive'])

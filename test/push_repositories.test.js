@@ -6,8 +6,37 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import {
   push_repositories,
+  publish_checked_updates,
   tags_missing_on_remote,
 } from "../scripts/push_repositories.js";
+
+test("checked notifications use independent outboxes and report each failure", () => {
+  for (const failed of ["runtime", "listener", "both"]) {
+    const calls = [];
+    const publisher = (name) => ({
+      publish(checked) {
+        calls.push([name, checked]);
+        if (failed === name || failed === "both")
+          throw Error("delivery failed");
+      },
+    });
+    assert.throws(
+      () =>
+        publish_checked_updates(
+          publisher("runtime"),
+          publisher("listener"),
+          true,
+        ),
+      failed === "both"
+        ? /runtime publication pending.*\nlistener publication pending/
+        : new RegExp(failed + " publication pending"),
+    );
+    assert.deepEqual(calls, [
+      ["runtime", true],
+      ["listener", undefined],
+    ]);
+  }
+});
 
 const run = (cwd, ...args) =>
   execFileSync(

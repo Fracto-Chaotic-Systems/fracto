@@ -8,6 +8,11 @@ production EC2 configuration and its required OIDC authentication separate.
 
 Before any production update, [push the checked revisions together](RELEASE.md) from the development machine.
 
+For the optional H0/H1 pilot, follow the [read-only host installation guide](lab-host/README.md).
+Install separately from the application, without a pull or restart. The
+[automation plan](../docs/lab-host-automation-plan.md) reserves changes to
+deployments and production for later phases.
+
 ## Configure deployment-only checkouts
 
 Run this once per lab host from the Fracto root with Node 22 and current Git for Windows. Use it only on deployment machines. Keep the development workspace writable.

@@ -1,0 +1,222 @@
+# Fracto H0/H1. Run as the deployment user. This script never starts Fracto.
+[CmdletBinding()]
+param(
+ [Parameter(Mandatory=$true,Position=0)]
+ [ValidateSet('DryRun','Initialize','Request','Approve','Accept','Revoke','Doctor','Start','Stop','Uninstall','Purge')]
+ [string]$Mode,
+ [string]$Address, [int]$Port=9443, [string]$Id, [string]$Checkout,
+ [string]$Survey, [string]$BackupRoot, [string]$Context,
+ [string]$Issuer, [string]$InputFile, [string]$OutputFile, [string]$Fingerprint,
+ [string]$ListenerKeys, [string]$DeploymentPolicy, [switch]$Foreground
+)
+$ErrorActionPreference='Stop'
+Set-StrictMode -Version Latest
+$base=Join-Path $env:LOCALAPPDATA 'FractoLabH1'
+$taskName='FractoLabH1-'+[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+$node=(Get-Command node.exe -CommandType Application | Select-Object -First 1).Source
+$watchName=$taskName+'-Watch'
+$entry=Join-Path $base 'labctl.mjs'
+$utf8=New-Object System.Text.UTF8Encoding($false)
+function Invoke-LabTool {
+ & $node $entry $base @args
+ if ($LASTEXITCODE -ne 0) {throw "Lab tool exited $LASTEXITCODE"}
+}
+function Assert-LabPath([string]$File) {
+ if (!$File -or $File -notmatch '^[a-zA-Z]:\\' -or $File -match '[,"]') {throw 'Use an absolute local path without commas'}
+ $item=Get-Item -LiteralPath $File
+ if (!$item.PSIsContainer) {throw 'Expected a directory'}
+ for($parent=$item;$null -ne $parent;$parent=$parent.Parent) {
+   if ($parent.Attributes -band [IO.FileAttributes]::ReparsePoint) {throw 'Reparse points are not allowed'}
+   if(Test-Path -LiteralPath (Join-Path $parent.FullName '.git')) {throw 'Install outside Git checkouts'}
+ }
+}
+function New-LabPrivateDirectory([string]$Folder) {
+ if (!$Folder -or $Folder -notmatch '^[a-zA-Z]:\\' -or (Test-Path -LiteralPath $Folder)) {throw 'Supply a new absolute directory on private storage'}
+ Assert-LabPath (Split-Path -Parent $Folder)
+ [IO.Directory]::CreateDirectory($Folder) | Out-Null
+ $sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+ & "$env:SystemRoot\System32\icacls.exe" $Folder /inheritance:r /grant:r "*$($sid):(OI)(CI)F" '*S-1-5-18:(OI)(CI)F' | Out-Null
+ if ($LASTEXITCODE -ne 0) {throw 'Directory ACL setup failed'}
+}
+function Install-LabFiles {
+ if (Test-Path -LiteralPath $base) {throw 'Already installed. Preserve enrollment and use the installed tools.'}
+ New-LabPrivateDirectory $base
+ foreach($name in 'install.ps1','sync-node.ps1','labctl.mjs','agent.mjs','release.mjs','cutover.mjs','reboot.mjs','boot-id.ps1','runtime.mjs','runtime-journal.mjs','runtime-agent.mjs','listener.mjs','listener-fleet.mjs','listener-watch.mjs','listener-task.ps1','listener-launch.mjs','workflow.mjs','mesh-worker.mjs','network.mjs','inspect.mjs','jobs.mjs','enroll.mjs','common.mjs','catalog.json','README.md'){
+   Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination $base
+ }
+ if($ListenerKeys){
+   if(!(Test-Path -LiteralPath "$PSScriptRoot\bundle.json")){throw 'Signed listener bundle required'}
+   Copy-Item -LiteralPath $ListenerKeys -Destination "$base\listener-keys.json"
+   & $node "$base\listener-launch.mjs" bootstrap $PSScriptRoot
+   if($LASTEXITCODE -ne 0){throw 'Listener verification failed'}
+   Copy-Item -LiteralPath "$base\listener-launch.mjs" -Destination $entry -Force
+   if($DeploymentPolicy){
+      Copy-Item -LiteralPath $DeploymentPolicy -Destination "$base\deployment.json"
+      New-Item -ItemType Directory -Path "$base\releases" | Out-Null
+   }
+ }
+ [IO.File]::WriteAllText((Join-Path $base 'labctl.ps1'), '& "'+$node+'" "'+$entry+'" "'+$base+'" @args'+[Environment]::NewLine+'exit $LASTEXITCODE',$utf8)
+}
+function Get-LabAddress {
+ $ips=@([Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() | ForEach-Object {$_.GetIPProperties().UnicastAddresses} | ForEach-Object {$_.Address.IPAddressToString})
+ if ($Address) {
+   if ($ips -notcontains $Address) {throw 'Selected address is not on this machine'}
+   return $Address
+ }
+ $known=@($ips | Where-Object {$_ -in '10.0.0.98','10.0.0.182'})
+ if ($known.Count -ne 1) {throw 'Use -Address with the management interface IPv4 address'}
+ return $known[0]
+}
+function Get-LabTask {
+ $task=Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+ if ($task -and ($task.Actions.Execute -ne $node -or $task.Actions.Arguments -notlike ('"'+$entry+'" *'))) {throw 'Task name already used by a different installation'}
+ return $task
+}
+function Require-ExchangePath([string]$File) {
+ if (!$File -or $File -notmatch '^[a-zA-Z]:\\' -or (Test-Path -LiteralPath $File)) {throw 'Supply a new absolute -OutputFile'}
+ Assert-LabPath (Split-Path -Parent $File)
+}
+if ($Mode -in 'DryRun','Request','Initialize') {
+ if($DeploymentPolicy){
+   if(!$ListenerKeys){throw 'H4 requires managed listener enrollment'}
+   $deployment=Get-Content -Raw -LiteralPath $DeploymentPolicy | ConvertFrom-Json
+   if($deployment.freeze -isnot [bool] -or $deployment.h3 -isnot [bool] -or $deployment.h3a -isnot [bool] -or
+      $deployment.mode -cnotin 'coupled','independent' -or $deployment.publisher.n -ceq $deployment.approver.n){throw 'Invalid supervised deployment policy'}
+   if(!$deployment.freeze -and (!$deployment.h3 -or !$deployment.h3a)){throw 'H3 and H3a acceptance required'}
+   if($deployment.psobject.Properties['automation']){
+      $auto=$deployment.automation
+      if($deployment.h4 -isnot [bool] -or $auto.group -cne 'lab' -or $auto.schedule -isnot [bool] -or $auto.reboot -isnot [bool]){throw 'Invalid H5 automation policy'}
+      if($auto.schedule -or $auto.reboot){
+         if(!$deployment.h4 -or $auto.end -le $auto.start -or $auto.end -gt $deployment.until -or $auto.hosts -cnotcontains 'lab98' -or $auto.hosts -cnotcontains 'lab182'){throw 'H4 acceptance and explicit lab window required'}
+         if($auto.reboot -and $auto.dispatch.n -ceq $auto.approver.n){throw 'Separate reboot keys required'}
+      }
+   }
+ }
+ $version=& $node -p "process.versions.node"
+ if ($version -notmatch '^22\.' -or [version]$version -lt [version]'22.16.0') {throw "Found Node $version at $node. Use Node 22.16+ within 22.x. On lab agents run .\sync-node.ps1 -Install."}
+ $manifest=Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'catalog.json') | ConvertFrom-Json
+ if ($manifest.version -ne '1.2.0') {throw 'Unexpected catalog version'}
+ if($ListenerKeys){
+    & $node "$PSScriptRoot\listener-launch.mjs" validate $PSScriptRoot $ListenerKeys
+    if($LASTEXITCODE -ne 0){throw 'Verify the signed listener bundle and its independent public keys'}
+ }
+ if ($Mode -eq 'DryRun') {
+   [pscustomobject]@{Computer=$env:COMPUTERNAME;User=[Environment]::UserName;Version=$manifest.version;Node=$version;Release=$manifest.release;Destination=$base;Installed=(Test-Path -LiteralPath $base);Git=(Get-Command git.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source);Docker=(Get-Command docker.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source);OpenSSL=(Test-Path "$env:ProgramFiles\Git\usr\bin\openssl.exe");ScheduledTasks=[bool](Get-Command Register-ScheduledTask -ErrorAction SilentlyContinue)}
+   return
+ }
+}
+if ($Mode -eq 'Initialize') {
+ $ip=Get-LabAddress
+ if (!(Test-Path "$env:ProgramFiles\Git\usr\bin\openssl.exe")) {throw 'Coordinator requires Git for Windows with OpenSSL 3'}
+ if (Test-Path -LiteralPath $base) {throw 'Already installed'}
+ New-LabPrivateDirectory $Issuer
+ Install-LabFiles
+ Invoke-LabTool admin init $Issuer $ip $Port
+ return
+}
+if ($Mode -eq 'Request') {
+ if ($DeploymentPolicy -and !$BackupRoot -and !(Test-Path -LiteralPath $base)){throw 'H4 requires a verified private backup root'}
+ Require-ExchangePath $OutputFile
+ $ip=Get-LabAddress
+ if (!$Id) {
+   if ($ip -eq '10.0.0.98') {$Id='lab98'}
+   elseif ($ip -eq '10.0.0.182') {$Id='lab182'}
+   else {throw 'Supply a stable -Id'}
+ }
+ if (!(Test-Path -LiteralPath $base)) {
+   if (!$Checkout) {
+     if ($ip -eq '10.0.0.98') {$Checkout='E:\mediaplex\fracto'}
+     elseif ($ip -eq '10.0.0.182') {$Checkout='D:\mediaplex\fracto'}
+     else {throw 'Supply -Checkout'}
+   }
+   $root=(Get-Item -LiteralPath $Checkout).FullName
+   & "$PSScriptRoot\sync-node.ps1" -Checkout $root 6>$null
+   if (!(Test-Path -LiteralPath (Join-Path $root '.git')) -or $root -match '[,"]') {throw 'Expected a local Fracto checkout'}
+   if ($Survey -and ($Survey -notmatch '^m3-[A-Za-z0-9_-]+$' -or !(Test-Path -LiteralPath (Join-Path $root "tmp\$Survey\sources.json")))) {throw 'Use the survey directory name under tmp'}
+   if ($BackupRoot) {Assert-LabPath $BackupRoot}
+   if (!$Context) {$Context=(& docker.exe context show); if ($LASTEXITCODE -ne 0) {throw 'Cannot determine Docker context'}}
+   Install-LabFiles
+   $machine=@{root=$root;context=$Context;survey=$Survey;backup=$BackupRoot}
+   $controller=Join-Path $root '.fracto-managed\manage-production.mjs'
+   if (Test-Path -LiteralPath $controller -PathType Leaf) {
+     $machine.controller=(Get-FileHash -LiteralPath $controller -Algorithm SHA256).Hash.ToLowerInvariant()
+   }
+   [IO.File]::WriteAllText((Join-Path $base 'machine.json'),($machine | ConvertTo-Json -Compress),$utf8)
+ }
+ if (!(Test-Path (Join-Path $base 'machine.json'))) {throw 'This is not an agent installation'}
+ Invoke-LabTool admin request $Id $ip $OutputFile
+ return
+}
+Assert-LabPath $base
+if ($Mode -in 'Doctor','Start' -and (Test-Path -LiteralPath "$base\machine.json")) {
+ & "$PSScriptRoot\sync-node.ps1" -Checkout (Get-Content -Raw -LiteralPath "$base\machine.json" | ConvertFrom-Json).root
+}
+switch ($Mode) {
+ 'Approve' {
+    Require-ExchangePath $OutputFile
+    Assert-LabPath $Issuer
+    Invoke-LabTool admin approve $Issuer $InputFile $Fingerprint $OutputFile
+ }
+ 'Accept' {
+    if (Get-LabTask) {throw 'Stop the agent before replacing its certificate'}
+    Invoke-LabTool admin accept $InputFile $Fingerprint
+ }
+ 'Revoke' {Invoke-LabTool admin revoke $Id}
+ 'Doctor' {
+    Invoke-LabTool probe-tls
+    Invoke-LabTool doctor
+ }
+ 'Start' {
+    $role=if (Test-Path (Join-Path $base 'registry.json')) {'coordinator'} else {'agent'}
+    if (Get-LabTask) {throw 'Task already registered. Use Stop before reinstalling it.'}
+    if ($role -eq 'agent') {Invoke-LabTool probe-tls}
+    $managed=Test-Path -LiteralPath "$base\listener-keys.json"
+    if ($managed -and $Foreground){throw 'Managed installations require scheduled tasks'}
+    if ($Foreground) {Invoke-LabTool $role;return}
+    $user=[Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $launch=New-ScheduledTaskAction -Execute $node -Argument ('"'+$entry+'" "'+$base+'" '+$role) -WorkingDirectory $base
+    $trigger=New-ScheduledTaskTrigger -AtLogOn -User $user
+    $principal=New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+    $settings=New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew
+    if($managed){
+      $watch=New-ScheduledTaskAction -Execute $node -Argument ('"'+$base+'\listener-watch.mjs"') -WorkingDirectory $base
+      $timer=New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 1)
+      $limits=New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 2) -MultipleInstances IgnoreNew
+      Register-ScheduledTask -TaskName $watchName -Action $watch -Trigger $timer -Principal $principal -Settings $limits | Out-Null
+    }
+    Register-ScheduledTask -TaskName $taskName -Action $launch -Trigger $trigger -Principal $principal -Settings $settings | Out-Null
+    Start-ScheduledTask -TaskName $taskName
+    Start-Sleep -Seconds 3
+    if ((Get-LabTask).State -ne 'Running') {throw 'Task failed. Use Stop then Start -Foreground to diagnose.'}
+    Write-Output "Running $role under $user"
+ }
+ {$_ -in 'Stop','Uninstall','Purge'} {
+   if(Test-Path -LiteralPath "$base\listener-keys.json"){
+     if(Test-Path -LiteralPath "$base\listener-local.json"){
+       $phase=(Get-Content -Raw -LiteralPath "$base\listener-local.json"|ConvertFrom-Json).state
+       if($phase -in 'pending','switching','waiting','healthy','restoring'){throw 'Listener handoff in progress'}
+     }
+     $monitor=Get-ScheduledTask -TaskName $watchName -TaskPath '\' -ErrorAction SilentlyContinue
+     if($monitor){
+       if($monitor.Actions.Execute -ne $node -or $monitor.Actions.Arguments -cne ('"'+$base+'\listener-watch.mjs"')){throw 'Unexpected watchdog task'}
+       Stop-ScheduledTask -InputObject $monitor
+       Unregister-ScheduledTask -InputObject $monitor -Confirm:$false
+     }
+   }
+   if (Get-LabTask) {
+     Stop-ScheduledTask -TaskName $taskName
+     Unregister-ScheduledTask -TaskName $taskName -Confirm:$false
+   }
+   if ($Mode -ne 'Stop') {
+     foreach ($file in 'labctl.ps1','labctl.mjs','agent.mjs','release.mjs','cutover.mjs','reboot.mjs','boot-id.ps1','runtime.mjs','runtime-journal.mjs','runtime-agent.mjs','listener.mjs','listener-fleet.mjs','listener-watch.mjs','listener-task.ps1','listener-launch.mjs','workflow.mjs','mesh-worker.mjs','network.mjs','inspect.mjs','jobs.mjs','enroll.mjs','common.mjs','install.ps1','sync-node.ps1') {
+       $target=Join-Path $base $file
+       if (Test-Path -LiteralPath $target) {Remove-Item -LiteralPath $target}
+     }
+     Write-Output 'Task and executables removed. Revoke the host and protect retained state.'
+   }
+   if ($Mode -eq 'Purge') {
+     if ((Get-Item -LiteralPath $base).FullName -ne (Join-Path $env:LOCALAPPDATA 'FractoLabH1')) {throw 'Unexpected installation directory'}
+     Remove-Item -LiteralPath $base -Recurse -Force -Confirm
+   }
+ }
+}

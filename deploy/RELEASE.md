@@ -3,6 +3,14 @@
 Use `npm run push:repos` from the root for every internal lab release. A release
 publishes the tested Git revisions. Each lab host builds locally when updated.
 
+The optional [H3a listener publisher](lab-host/LISTENER.md) reuses the
+coordinated gate and publishes signed management tools independently of
+application releases. A push never authorizes installation.
+
+The optional [H3 runtime policy](lab-host/RUNTIME.md) adds a signed event
+to this same command. It pins the gate and both Docker stages to the same
+reviewed Node version. Publishing an event never starts maintenance.
+
 ## On the development machine
 
 Use Node 22 and install the normal test dependencies in the root and six service repositories. Run `npm run hooks:install` once per development checkout, and again after replacing a repository. Existing custom hooks are preserved. The coordinated command runs the gate even without hooks.
@@ -18,6 +26,10 @@ This runs `npm run check:push` directly on the host. It includes the root `npm r
 After pushing branches and missing tags, the command checks all seven remote tips. It publishes a lightweight root tag named `fracto-checked/<sha256>` pointing at the root commit. The hash covers all seven repository names and full commit IDs, including unchanged repositories. No image or archive is transferred.
 
 ## On each lab server
+
+For managed spare-host rehearsals use the [H4 two-approval workflow](lab-host/DEPLOYMENT.md).
+The coordinated push only publishes release evidence. Keep the manual
+path below separate from an active managed operation.
 
 Run the usual command from the checkout.
 

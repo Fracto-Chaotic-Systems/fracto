@@ -73,7 +73,7 @@ const run_docker_build = (args, archive, root) => new Promise((resolve, reject) 
 
 export const build_windows_image = async ({
    root = ROOT, mode = 'prod', run_sync = spawnSync, run_build = run_docker_build,
-   log = console.log, checked_files,
+   log = console.log, checked_files, runtime,
 } = {}) => {
    if (!['prod', 'dev'].includes(mode)) throw new Error('Usage: node scripts/build_windows_image.js [prod|dev]')
    const compose = ['compose', '-f', 'compose.yaml']
@@ -84,6 +84,11 @@ export const build_windows_image = async ({
       throw new Error('Could not resolve Compose build settings; run docker compose config to diagnose')
    const plan = image_build_plan(JSON.parse(result.stdout), root, mode)
    if (checked_files) plan[0].args.splice(-1, 0, '--build-arg', 'FRACTO_PRECHECKED=1')
+   if (runtime) {
+      const {build, runtime: base, node} = runtime.spec
+      plan[0].args.splice(-1, 0, '--build-arg', 'FRACTO_BUILD_BASE='+build,
+         '--build-arg', 'FRACTO_RUNTIME_BASE='+base, '--build-arg', 'FRACTO_EXPECT_NODE='+node)
+   }
    retain_managed_image({root, run_sync, log})
    const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'fracto-build-context-'))
    const archive = path.join(temporary, 'context.tar.gz')

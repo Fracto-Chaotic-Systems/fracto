@@ -57,7 +57,11 @@ export function confirm_main(root, commits, require_marker = true) {
 }
 
 export function check_workspace(root, before) {
-   execFileSync('npm', ['run', 'check:push'], {cwd: root, stdio: 'inherit', shell: process.platform === 'win32'})
+   const env = {...process.env}
+   // Test fixtures create their own local remotes. They must never publish events.
+   for (const key of Object.keys(env)) if (/^FRACTO_(RUNTIME|LISTENER)_/i.test(key)) delete env[key]
+   if (process.env.FRACTO_RUNTIME_PUBLISHER) env.FRACTO_EXPECT_GATE_NODE = process.versions.node
+   execFileSync('npm', ['run', 'check:push'], {cwd: root, stdio: 'inherit', env, shell: process.platform === 'win32'})
    verify_sources(root, before)
 }
 

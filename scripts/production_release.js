@@ -72,10 +72,18 @@ export async function build_local(root, run = docker, build = build_windows_imag
    const file = record_file(root)
    const config = JSON.parse(run(['compose', '-f', 'compose.yaml', 'config', '--format', 'json']))
    const [{args}] = image_build_plan(config, root, 'prod')
-   const key = JSON.stringify([checked_ref(commits), args])
+   const dir = process.env.FRACTO_RUNTIME_RELEASES
+   if (dir) {
+      const relative = path.relative(root, dir)
+      if (!path.isAbsolute(relative) && !relative.startsWith('..'+path.sep)) throw Error('Use an external runtime trust directory')
+      const {verifyOrigins} = await import('./runtime_release.js')
+      verifyOrigins(root)
+   }
+   const runtime = dir ? (await import('./runtime_release.js')).buildPins(commits,dir) : undefined
+   const key = JSON.stringify([checked_ref(commits), args, ...(runtime ? [runtime.manifest] : [])])
    if (fs.existsSync(file)) {
       const previous = JSON.parse(fs.readFileSync(file, 'utf8'))
-      if (previous.key === key) {
+      if (previous.key === key && previous.manifest === runtime?.manifest) {
          let current
          try { current = local_image(run) } catch { /* Docker cache was removed */ }
          if (current && current === previous.image) {
@@ -85,10 +93,10 @@ export async function build_local(root, run = docker, build = build_windows_imag
       }
    }
    execFileSync(process.execPath, ['scripts/write_build_info.js'], {cwd: root, stdio: 'inherit'})
-   await build({root, mode: 'prod', checked_files: tracked_files(root)})
+   await build({root, mode: 'prod', checked_files: tracked_files(root), runtime})
    verify_sources(root, commits)
    const image = local_image(run)
-   fs.writeFileSync(file, JSON.stringify({key, commits, image}))
+   fs.writeFileSync(file, JSON.stringify({key, commits, image, manifest:runtime?.manifest}))
    return image
 }
 

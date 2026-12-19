@@ -11,6 +11,7 @@ popd
 exit /b 2
 
 :mode_valid
+if /I "%~2"=="--noninteractive" goto supervised
 
 if /I not "%~2"=="--root-updated" (
   echo [1/5] Pulling the root repository before running the updater...
@@ -25,6 +26,17 @@ if /I not "%~2"=="--root-updated" (
 goto repositories_ready
 
 :root_update_finished
+exit /b %ERRORLEVEL%
+
+:supervised
+rem Coordinator only. A signed request goes through the installed group barriers.
+rem Never pull or execute an updated checkout before the installed agent verifies it.
+if /I not "%cold_boot_mode%"=="prod" exit /b 2
+if not "%~3"=="release.prepare" if not "%~3"=="release.update" exit /b 2
+if "%~4"=="" exit /b 2
+if not "%~5"=="" exit /b 2
+popd
+node "%LOCALAPPDATA%\FractoLabH1\labctl.mjs" "%LOCALAPPDATA%\FractoLabH1" run "%~3" --group lab --approval "%~4" --wait --json
 exit /b %ERRORLEVEL%
 
 :repositories_ready

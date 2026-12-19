@@ -133,6 +133,21 @@ test('only a checked build skips Docker tests and limits the context to selected
    assert.match(source, /ARG FRACTO_PRECHECKED=0\s+RUN if .*FRACTO_PRECHECKED.*then npm run check:push; fi\s+RUN npm --prefix servers\/fracto-ui run build/)
 })
 
+test('H3 local build forwards both immutable bases and checks the runtime in each stage', async t => {
+   const {root} = fixture(t)
+   const spec = {node:'22.24.0', build:'node:22.24.0-bookworm@sha256:'+'a'.repeat(64), runtime:'node:22.24.0-bookworm-slim@sha256:'+'b'.repeat(64)}
+   await build_windows_image({
+      root, mode:'prod', runtime:{spec}, checked_files:new Set(['Dockerfile']), log(){},
+      run_sync:()=>({status:0,stdout:JSON.stringify(configuration(root))}),
+      run_build:async args=>{
+         for(const arg of ['FRACTO_BUILD_BASE='+spec.build,'FRACTO_RUNTIME_BASE='+spec.runtime,'FRACTO_EXPECT_NODE='+spec.node])
+            assert.ok(args.includes(arg))
+      },
+   })
+   const file=fs.readFileSync(new URL('../Dockerfile',import.meta.url),'utf8')
+   assert.equal(file.match(/node -p process.versions.node/g).length,2)
+})
+
 test('development builds reuse one fresh archive, and success/failure remove only their own temporary context', async t => {
    const {root} = fixture(t)
    let archives = []
