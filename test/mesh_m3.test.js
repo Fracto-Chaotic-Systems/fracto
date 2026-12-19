@@ -20,7 +20,9 @@ import {
   backupEvidence,
   launchGate,
   pair,
-  submitRoots,
+  submitLevel,
+  extension,
+  approval,
 } from "../scripts/mesh_m3.mjs";
 import { sourceCheck } from "../scripts/mesh_m3_sources.mjs";
 
@@ -28,13 +30,13 @@ const release = "a".repeat(64),
   windows = "c".repeat(64);
 const stamp = {
   first: 3,
-  last: 8,
+  last: 3,
   source: "remote-default",
   release,
   layout: "shortcode",
   namespace: "b".repeat(32),
   coverage: release,
-  counts: { 3: 2, 4: 5, 5: 5, 6: 5, 7: 5, 8: 5 },
+  counts: { 3: 2 },
   missing_roots: roots.slice(2),
 };
 const ids = [
@@ -67,7 +69,9 @@ test("M3 commands require an explicit phase and matching opt-in", () => {
     ["freeze", "tmp"],
     ["arm", "a", "b"],
     ["begin"],
-    ["assign", "--level-4"],
+    ["assign", "--level-35"],
+    ["probe", "--level-3"],
+    ["admit", "--level-4", "--force"],
     ["check", "--level-3"],
     ["constructor"],
   ])
@@ -108,7 +112,7 @@ test("normal launch is unchanged, incomplete directives fail closed and only the
   configure_mesh_launch("fracto-tiles-server", e, args, dir);
   assert.deepEqual(args, [
     "index.js",
-    "--mesh-v2=" + release + ":3:8",
+    "--mesh-v2=" + release + ":3:3",
     "--mesh-roster=" + path.join(dir, "roster.json"),
   ]);
   assert.throws(() =>
@@ -163,7 +167,7 @@ test("offline initialization pins the installed image and mounts only the two ne
     /readonly/,
   );
   assert.ok(!args.some((v) => v.includes("secrets")));
-  assert.equal(args.at(-1), "--init-mesh-v2=" + release + ":3:8");
+  assert.equal(args.at(-1), "--init-mesh-v2=" + release + ":3:3");
   const state = {
     epoch: "e",
     revision: 1,
@@ -292,36 +296,40 @@ test("M3 selection covers the indexed northern roots and skips completed meshes 
   });
   for (const done of [0, 5]) {
     const pending = indexed.slice(done);
-    await submitRoots(p, pending.length, async (route, body) => {
-      if (route === "mesh-work/targets")
+    await submitLevel(
+      { ...p, fresh: { ...stamp, counts: { 3: 20 } } },
+      pending.length,
+      async (route, body) => {
+        if (route === "mesh-work/targets")
+          return {
+            ...queue,
+            revision: body.revision + 1,
+            paused: body.action === "pause",
+          };
+        const plan = plan_mesh_transform(
+          body,
+          { columns },
+          {
+            has_ready: (code) => indexed.slice(0, done).includes(code),
+          },
+        );
+        assert.deepEqual(plan.tiles.map((t) => t.short_code).sort(), pending);
         return {
-          ...queue,
-          revision: body.revision + 1,
-          paused: body.action === "pause",
+          job: {
+            id: "job",
+            namespace: stamp.namespace,
+            total: plan.tiles.length,
+            level: plan.level,
+          },
         };
-      const plan = plan_mesh_transform(
-        body,
-        { columns },
-        {
-          has_ready: (code) => indexed.slice(0, done).includes(code),
-        },
-      );
-      assert.deepEqual(plan.tiles.map((t) => t.short_code).sort(), pending);
-      return {
-        job: {
-          id: "job",
-          namespace: stamp.namespace,
-          total: plan.tiles.length,
-          level: plan.level,
-        },
-      };
-    });
+      },
+    );
   }
 });
 test("one whole-level job and a revision-checked pause even on submission error", async () => {
   for (const fail of [false, true]) {
     const calls = [];
-    const result = submitRoots(p, 2, async (url, body) => {
+    const result = submitLevel(p, 2, async (url, body) => {
       calls.push(body);
       if (url === "mesh-work/targets")
         return {
@@ -345,5 +353,116 @@ test("one whole-level job and a revision-checked pause even on submission error"
       },
       { revision: 5, action: "pause" },
     ]);
+  }
+});
+
+const proof = {
+  level: 4,
+  count: 64,
+  previous: stamp.coverage,
+  release,
+  namespace: stamp.namespace,
+  coverage: "d".repeat(64),
+  windows,
+};
+const next = extension(stamp, proof);
+const nextQueue = {
+  ...queue,
+  targets: [{ ...queue.targets[0], first: 4, last: 4 }],
+};
+test("M3 requires a matching witness probe before admission and supports a partial handoff", () => {
+  const active = { ...p, ready: 2, flight_preview: proof };
+  const standby = {
+    ...p,
+    ready: 0,
+    assigned_levels: [],
+    fresh: next,
+    queue: nextQueue,
+  };
+  const expected = { members: ids, proof };
+  assert.deepEqual(approval(stamp, 4, proof, active, ids, labs[1]), expected);
+  assert.deepEqual(approval(stamp, 4, proof, standby, ids, owner), expected);
+  assert.throws(() => approval(stamp, 4, proof, active, ids, owner));
+  for (const bad of [
+    { count: 63 },
+    { coverage: "b".repeat(64) },
+    { windows: "f".repeat(64) },
+  ]) {
+    assert.throws(() =>
+      approval(
+        stamp,
+        4,
+        proof,
+        { ...active, flight_preview: { ...proof, ...bad } },
+        ids,
+        labs[1],
+      ),
+    );
+  }
+  for (const bad of [
+    { level: 5 },
+    { level: 3 },
+    { previous: windows },
+    { count: 0 },
+    { windows: null },
+    { release: windows },
+  ])
+    assert.throws(() => extension(stamp, { ...proof, ...bad }));
+  assert.throws(() =>
+    verifyRoster(
+      roster.map((r) => ({ ...r, last: 4, counts: { 3: 2, 4: 64 } })),
+      release,
+    ),
+  );
+  for (const action of ["probe", "admit", "begin", "assign", "audit"])
+    assert.equal(parse([action, "--level-4"]).level, 4);
+});
+test("an admitted level keeps prior output and cannot start with missing lower levels", () => {
+  const i = {
+    ...state.i,
+    total: 2,
+    ready: 2,
+    levels: [{ level: 3, ready: 2 }],
+  };
+  const paused = { ...state, p: { ...p, fresh: next, queue: nextQueue }, i };
+  assert.deepEqual(launchGate(owner, roster, release, paused, false), next);
+  assert.throws(() =>
+    launchGate(owner, roster, release, { ...paused, i: state.i }, false),
+  );
+  const grant = { ...member, levels: [3, 4], effective_levels: [3, 4] };
+  const granted = {
+    ...paused,
+    policy: { ...state.policy, local: grant },
+    p: { ...paused.p, assigned_levels: [3, 4] },
+  };
+  assert.deepEqual(launchGate(owner, roster, release, granted, true), next);
+});
+test("higher levels submit bounded jobs for just the current level", async () => {
+  for (const count of [64, 6169]) {
+    const fresh = extension(stamp, { ...proof, count });
+    await submitLevel(
+      { ...p, queue: nextQueue, fresh },
+      count,
+      async (route, body) => {
+        if (route === "mesh-work/targets")
+          return {
+            ...nextQueue,
+            revision: body.revision + 1,
+            paused: body.action === "pause",
+          };
+        assert.equal(
+          route,
+          count > 4096 ? "mesh-work/flight-batch" : "mesh-transforms/jobs",
+        );
+        assert.equal(body.level, 4);
+        return {
+          job: {
+            level: 4,
+            total: Math.min(count, 4096),
+            namespace: stamp.namespace,
+          },
+        };
+      },
+    );
   }
 });

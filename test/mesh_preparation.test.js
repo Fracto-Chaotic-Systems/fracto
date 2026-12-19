@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {auditIssues, budget, qualified, reconcile, verifyRestore} from '../scripts/prepare_mesh.mjs'
+import path from 'node:path'
+import {frozenEvidence} from '../scripts/mesh_m3.mjs'
+import {auditIssues, budget, outputMount, qualified, reconcile, verifyRestore} from '../scripts/prepare_mesh.mjs'
+
+test('M3 survey and restore bind absolute Docker host paths even for relative input', () => {
+   const dir = path.join('tmp', 'm3-FRACTO-SERVER-1')
+   const spec = 'type=bind,src=' + path.resolve(dir) + ',dst=/report'
+   assert.deepEqual(outputMount(dir), ['--mount', spec])
+   assert.deepEqual(outputMount(path.resolve(dir), true), ['--mount', spec + ',readonly'])
+   assert.throws(() => outputMount('tmp/invalid,dir'), /without commas/)
+})
 
 const namespace = '6dc74a0dea24f3b04e50e984402c821f'
 const sha = 'a'.repeat(64)
@@ -86,6 +96,19 @@ test('qualification requires two pinned raw and gzip results on this installed i
    const q = {...info,fixture_sha256:'1a4564b7111b2c15797b072f5d996f92af5e1ba09ba2eff9f6529f7d01fbad33',
       reference:false,passed:true,runs:[{passed:true,rows},{passed:true,rows:structuredClone(rows)}]}
    assert.ok(qualified(q,info))
+   // The two frozen lab hosts disagree at level 6. Neither that difference
+   // nor inactive legacy deliveries should block the first flight level.
+   for (const count of [602,590]) {
+      const set = fixture(98,12,[row('010')])
+      Object.assign(set.report,{info:{...info,minimum:0},qualification:q})
+      set.report.state.indexed = {3:1,6:count,12:984602}
+      set.report.state.outbox = [{state:'queued',leases:0}]
+      set.issues = auditIssues(set.report,set.snapshot)
+      assert.deepEqual(set.issues,['unsettled outbox'])
+      assert.doesNotThrow(()=>frozenEvidence(set,set.report.info,{repo0:'1'.repeat(40)}))
+      set.report.state.outbox[0].leases = 1
+      assert.throws(()=>frozenEvidence(set,set.report.info,{}))
+   }
    assert.ok(!qualified(q,{...info,image:'other'}))
    q.runs[1].rows[0].gzip_bytes++
    assert.ok(!qualified(q,info))

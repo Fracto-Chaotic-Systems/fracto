@@ -60,14 +60,14 @@ export function verifyRoster(roster, release) {
     left.release === release &&
       left.paused === true &&
       left.first === 3 &&
-      left.last === 8 &&
+      left.last === 3 &&
       left.layout === "shortcode" &&
       left.source === "remote-default" &&
       digest(left.coverage) &&
       /^[a-f0-9]{32}$/.test(left.namespace) &&
-      [3, 4, 5, 6, 7, 8].every(
-        (n) => Number.isSafeInteger(left.counts[n]) && left.counts[n] > 0,
-      ) &&
+      same(Object.keys(left.counts), ["3"]) &&
+      !left.extensions &&
+      left.counts[3] > 0 &&
       Array.isArray(left.missing_roots) &&
       same(
         roots.filter((c) => left.missing_roots.includes(c)),
@@ -108,5 +108,5 @@ export function configure_mesh_launch(
   env.FRACTO_MESH_GROUP_ID = "flight-" + release;
   env.FRACTO_MESH_REPLICATION_PEERS = "[]";
   if (service === SERVICE_NAME_TILES)
-    args.push("--mesh-v2=" + release + ":3:8", "--mesh-roster=" + file);
+    args.push("--mesh-v2=" + release + ":3:3", "--mesh-roster=" + file);
 }

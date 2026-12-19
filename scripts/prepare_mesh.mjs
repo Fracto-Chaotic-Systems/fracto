@@ -169,9 +169,11 @@ function mounts(info) {
    return Object.entries(info.volumes).flatMap(([key,name]) => ['--mount',
       'type=volume,src=' + name + ',dst=/source/' + key + ',readonly,volume-nocopy'])
 }
-function outputMount(dir) {
+export function outputMount(directory, readOnly = false) {
+   // Docker Desktop requires an absolute host path even when called from M3.
+   const dir = path.resolve(directory)
    check(!dir.includes(','), 'Choose a directory without commas')
-   return ['--mount', 'type=bind,src=' + dir + ',dst=/report']
+   return ['--mount', 'type=bind,src=' + dir + ',dst=/report' + (readOnly ? ',readonly' : '')]
 }
 export function audit(info, dir, restoredVolume, mode = 'full') {
    const source = restoredVolume ? ['--mount','type=volume,src=' + restoredVolume + ',dst=/source,volume-nocopy'] : mounts(info)
@@ -205,7 +207,7 @@ export function auditIssues(report, snapshot) {
    return issues
 }
 
-async function survey(directory) {
+async function survey(directory, {flight = false} = {}) {
    const info = installation(false)
    const before = await live(info.host)
    fs.mkdirSync(directory)
@@ -226,7 +228,7 @@ async function survey(directory) {
    }
    report.issues = auditIssues(report, snapshot)
    const assignedCount = state.levels.reduce((n,l)=>n+(state.indexed[l] || 0),0)
-   report.planning = budget(report,assignedCount,0)
+   report.planning = budget(report,flight ? state.indexed[3] : assignedCount,0)
    report.planning.allMembersThrough13 = budget(report,Object.entries(state.indexed)
       .reduce((n,[level,count])=>n+(Number(level)<=13 ? count : 0),0),0).migration
    report.missingSources = snapshot.records.filter(r=>!r.source_present).length
@@ -234,7 +236,7 @@ async function survey(directory) {
    console.log(JSON.stringify({directory,host:info.host,storage:state.storage,levels:state.levels,
       outbox:state.outbox,planning:report.planning,missingSources:report.missingSources,issues:report.issues,inventory:before.inventory.total,missing:snapshot.summary.missing.length,
       unindexed:snapshot.summary.unindexed.length,sampleErrors:snapshot.summary.samples.filter(x=>x.error).length},null,2))
-   console.log('Survey only. No freeze, backup or v2 activation performed.')
+   if (!flight) console.log('Survey only. No freeze, backup or v2 activation performed.')
 }
 
 const portable = {
@@ -426,8 +428,8 @@ export async function copyAndVerify(report,snapshot,destination,assertStopped,fu
    const volume = 'fracto-mesh-rehearsal-' + randomUUID()
    check(docker('volume','create','--label','fracto.purpose=mesh-restore-rehearsal',volume) === volume,'Restore volume creation failed')
    console.log('Restoring only into new scratch volume ' + volume)
-   const restore = [...tar,'--mount','type=volume,src='+volume+',dst=/source,volume-nocopy','--mount',
-      'type=bind,src='+destination+',dst=/report,readonly','--entrypoint','tar',info.image,'-C','/source']
+   const restore = [...tar,'--mount','type=volume,src='+volume+',dst=/source,volume-nocopy',
+      ...outputMount(destination,true),'--entrypoint','tar',info.image,'-C','/source']
    docker(...restore,'-xf','/report/rollback.tar')
    docker(...restore,'-df','/report/rollback.tar')
    const restored = audit(info,destination,volume,mode)

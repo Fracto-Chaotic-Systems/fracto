@@ -52,7 +52,11 @@ const api = async (url, origin, body) => {
     },
     body: body ? JSON.stringify(body) : undefined,
     redirect: "error",
-    signal: AbortSignal.timeout(120000),
+    signal: AbortSignal.timeout(
+      body && /mesh-work\/(probe|audit|verify-windows)$/.test(url)
+        ? 86400000
+        : 120000,
+    ),
   });
   ensure(response.ok, new URL(url).pathname + " HTTP " + response.status);
   return response.json();
@@ -104,8 +108,11 @@ function sources(info, warm = false) {
 export function frozenEvidence(set, info, commits) {
   const { report: r, issues } = set;
   ensure(
-    same(r.info, info) && !issues.length && qualified(r.qualification, info),
-    "Need an issue-free frozen v1 survey and matching qualification. " +
+    same(r.info, info) &&
+      issues.every((issue) => issue === "unsettled outbox") &&
+      !r.state.outbox.some((row) => row.leases) &&
+      qualified(r.qualification, info),
+    "Need a stable frozen v1 survey without active leases and matching qualification. " +
       issues.join(", "),
   );
   for (const [name, revision] of Object.entries(commits)) {
@@ -205,7 +212,7 @@ export function initArgs(info, release, generation) {
     info.image,
     "--max-old-space-size=16384",
     "servers/fracto-tiles-server/index.js",
-    "--init-mesh-v2=" + release + ":3:8",
+    "--init-mesh-v2=" + release + ":3:3",
   ];
 }
 
@@ -216,7 +223,7 @@ function idle(p, stamp) {
     !p.assignment_pending &&
     p.queue.paused &&
     same(p.queue.targets, [
-      { id: "flight", first: 3, last: 3, region: null },
+      { id: "flight", first: stamp.last, last: stamp.last, region: null },
     ]) &&
     !p.job &&
     p.workers.active === 0 &&
@@ -227,10 +234,40 @@ function idle(p, stamp) {
   );
 }
 
+function levels(n) {
+  return Array.from({ length: n - 2 }, (_, i) => i + 3);
+}
+
+export function extension(stamp, proof) {
+  const { level, count, coverage, previous, windows, release, namespace } =
+    proof;
+  ensure(
+    level === stamp.last + 1 &&
+      level <= 34 &&
+      Number.isSafeInteger(count) &&
+      count > 0 &&
+      previous === stamp.coverage &&
+      digest(coverage) &&
+      digest(windows) &&
+      namespace === stamp.namespace &&
+      release === stamp.release,
+    "Invalid level proof",
+  );
+  return {
+    ...stamp,
+    last: level,
+    coverage,
+    counts: { ...stamp.counts, [level]: count },
+    extensions: [...(stamp.extensions ?? []), proof],
+  };
+}
+
 export function launchGate(host, roster, release, { policy, p, i }, assigned) {
-  const stamp = verifyRoster(roster, release);
+  const base = verifyRoster(roster, release);
+  const stamp = (p.fresh?.extensions ?? []).reduce(extension, base);
   const ids = roster.map((r) => r.server).sort();
   const members = [policy.local, ...policy.members];
+  const grants = levels(stamp.last - (assigned ? 0 : 1));
   ensure(
     labs.includes(host) &&
       !policy.issue &&
@@ -249,28 +286,57 @@ export function launchGate(host, roster, release, { policy, p, i }, assigned) {
           !m.membership_pending &&
           !m.busy &&
           same(m.effective_levels, m.levels) &&
-          same(m.levels, m.id === roster[0].server && assigned ? [3] : []),
+          same(m.levels, m.id === roster[0].server ? grants : []),
       ),
-    "Wait for the two fresh identities and exclusive assignment",
+    "Wait for matching identities, membership and exclusive grants",
   );
   ensure(
     idle(p, stamp) &&
-      same(p.assigned_levels, assigned && host === owner ? [3] : []) &&
+      same(p.assigned_levels, host === owner ? grants : []) &&
       i.namespace === stamp.namespace &&
       !i.invalid &&
       !i.stale &&
       i.total === i.ready &&
-      i.levels.every((r) => r.level === 3) &&
-      (!i.total || (assigned && host === owner)),
-    "Expected paused clean level-3 scope and no active work",
+      (host === owner
+        ? i.levels.every(
+            (r) => grants.includes(r.level) && r.ready <= stamp.counts[r.level],
+          ) &&
+          levels(stamp.last - 1).every(
+            (n) =>
+              i.levels.find((r) => r.level === n)?.ready === stamp.counts[n],
+          )
+        : !i.total),
+    "Expected clean, paused flight levels with all prior levels complete",
   );
   return stamp;
 }
 
-export async function submitRoots(p, count, call) {
+export function approval(stamp, level, localProof, remote, ids, host) {
+  const next = extension(stamp, localProof);
+  const advanced = host === owner;
   ensure(
-    p.queue.paused && Number.isInteger(count) && count > 0 && count <= 32,
-    "No pending flight roots",
+    level === next.last &&
+      idle(remote, advanced ? next : stamp) &&
+      same(remote.assigned_levels, advanced ? [] : levels(stamp.last)) &&
+      !remote.stale &&
+      !remote.invalid &&
+      remote.ready ===
+        (advanced
+          ? 0
+          : Object.values(stamp.counts).reduce((a, b) => a + b, 0)) &&
+      (advanced || same(remote.flight_preview, localProof)),
+    "Both probes must match. Admit on .182 before .98.",
+  );
+  return { members: [...ids].sort(), proof: localProof };
+}
+
+export async function submitLevel(p, count, call) {
+  ensure(
+    p.queue.paused &&
+      Number.isInteger(count) &&
+      count > 0 &&
+      count <= p.fresh.counts[p.fresh.last],
+    "No pending tiles for this level",
   );
   const q = await call("mesh-work/targets", {
     revision: p.queue.revision,
@@ -283,14 +349,17 @@ export async function submitRoots(p, count, call) {
         same(q.targets, p.queue.targets),
       "Queue changed",
     );
-    const { job } = await call("mesh-transforms/jobs", {
-      level: 3,
-      count,
-      region: { scope: 4, aspect_ratio: 1, focal_point: { x: 0, y: 0 } },
-    });
+    const { job } =
+      count > 4096
+        ? await call("mesh-work/flight-batch", { level: p.fresh.last })
+        : await call("mesh-transforms/jobs", {
+            level: p.fresh.last,
+            count,
+            region: { scope: 4, aspect_ratio: 1, focal_point: { x: 0, y: 0 } },
+          });
     ensure(
-      job.level === 3 &&
-        job.total === count &&
+      job.level === p.fresh.last &&
+        job.total === Math.min(count, 4096) &&
         job.namespace === p.fresh.namespace,
       "Unexpected production job",
     );
@@ -461,110 +530,201 @@ const freshState = async (host) => ({
   p: await status(host),
   i: await inventory(host),
 });
-async function operate(action, info, release) {
+async function operate(action, info, requested) {
   const { host } = info;
   const launch = read(reportName(config, "launch")),
     roster = read(reportName(config, "roster"));
-  ensure(
-    launch.host === host && launch.release === release,
-    "Unexpected deployment directive",
-  );
+  ensure(launch.host === host, "Unexpected deployment directive");
   const state = await freshState(host);
   const { policy, p, i } = state;
-  const assigned =
-    same(policy.local.levels, [3]) ||
-    policy.members.some((m) => same(m.levels, [3]));
-  const stamp = launchGate(host, roster, release, state, assigned);
+  const n = p.fresh?.last;
+  ensure(
+    Number.isInteger(n) && n >= 3 && n <= 34,
+    "Expected the running M3 store",
+  );
+  const assigned = [policy.local, ...policy.members].some((m) =>
+    same(m.levels, levels(n)),
+  );
+  const stamp = launchGate(host, roster, launch.release, state, assigned);
+  const ready = i.levels.find((r) => r.level === n)?.ready ?? 0;
+  const count = stamp.counts[n];
+  const peer = web(labs.find((h) => h !== host));
+  const remote = await api(peer + "/api/tiles/mesh-production", peer);
+  const call = (route, body) => local(host, "3004/" + route, body);
+  if (action === "probe" || action === "admit") {
+    const level = requested;
+    ensure(
+      assigned && level === n + 1,
+      "Assign and audit the current level before advancing one level",
+    );
+    ensure(host !== owner || ready === count, "Finish the current level first");
+    if (action === "probe") {
+      const index = await call("mesh-work/next-index");
+      const ahead = host === owner && remote.fresh?.last === level;
+      if (ahead) {
+        const proof = remote.fresh.extensions.at(-1);
+        const { windows, ...other } = proof;
+        ensure(
+          idle(remote, extension(stamp, proof)) && same(index, other),
+          "Peer coverage differs",
+        );
+      } else {
+        ensure(idle(remote, stamp), "Peer must be paused at the same level");
+        const other = await api(peer + "/api/tiles/mesh-work/next-index", peer);
+        ensure(
+          same(index, other),
+          "Different level " +
+            level +
+            " tile codes or counts. Stop before warming.",
+        );
+      }
+      space(p, host === owner ? index.count : 0);
+      const proof = await call("mesh-work/probe", { level });
+      console.log({ host, proof });
+      return;
+    }
+    ensure(p.flight_preview, "Run probe again after any restart");
+    const evidence = approval(
+      stamp,
+      level,
+      p.flight_preview,
+      remote,
+      roster.map((r) => r.server),
+      host,
+    );
+    space(p, host === owner ? evidence.proof.count : 0);
+    const file = reportName(config, "level-" + level);
+    if (fs.existsSync(file))
+      ensure(same(read(file), evidence), "Review conflicting level approval");
+    else {
+      const tmp = file + "." + randomUUID();
+      save(tmp, evidence);
+      fs.renameSync(tmp, file);
+    }
+    const admitted = await call("mesh-work/admit", { level });
+    ensure(
+      same(admitted, extension(stamp, evidence.proof)),
+      "Unexpected admission",
+    );
+    console.log(
+      "Admitted level",
+      level,
+      "on",
+      host,
+      "with discovery paused. Verify both hosts before assignment.",
+    );
+    return;
+  }
+  ensure(
+    idle(remote, stamp) &&
+      same(
+        remote.assigned_levels,
+        host === owner ? [] : levels(n - (assigned ? 0 : 1)),
+      ) &&
+      !remote.invalid &&
+      !remote.stale &&
+      (host !== owner || !remote.ready),
+    "Wait for both hosts to agree on the paused level and grants",
+  );
   if (action === "verify")
     return console.log({
       host,
+      level: n,
       assigned,
-      ready: i.ready,
-      total: stamp.counts[3],
+      ready,
+      total: count,
       gaps: stamp.missing_roots,
     });
   ensure(host === owner, "Run this action on " + owner + " only");
-  const peer = web(labs[1]);
-  const remote = await api(peer + "/api/tiles/mesh-production", peer);
-  ensure(
-    idle(remote, stamp) &&
-      same(remote.assigned_levels, []) &&
-      !remote.ready &&
-      !remote.stale &&
-      !remote.invalid,
-    "Witness is not idle in the same release",
-  );
+  ensure(requested === n, "Specify the current level with --level-" + n);
   if (action === "assign") {
     if (assigned) return console.log("Already assigned to " + host);
-    const save = await local(host, "3005/mesh-levels/save", {
-      levels: [3],
+    const result = await local(host, "3005/mesh-levels/save", {
+      levels: levels(n),
       request_id: randomUUID(),
       expected_revision: policy.local.revision,
       membership_revision: policy.local.membership_revision,
     });
     ensure(
-      save.operation?.phase === "committed",
+      result.operation?.phase === "committed",
       "Assignment incomplete. Check status before retrying.",
     );
-    console.log("Level 3 assigned. Both queues remain paused.");
+    console.log("Level", n, "assigned. Both queues remain paused.");
     return;
   }
-  ensure(assigned, "Assign level 3 first");
+  ensure(assigned, "Assign the current level first");
   if (action === "begin") {
-    const disk = p.performance?.resources;
-    ensure(
-      disk &&
-        disk.free > disk.reserve + 2 * 1024 ** 3 + 1250000 * stamp.counts[3],
-      "Missing storage reading or inadequate headroom",
-    );
-    const current = sources(info, true);
-    ensure(
-      current.windows === launch.windows &&
-        same(current.missing, stamp.missing_roots),
-      "Root sources changed",
-    );
-    const id = await submitRoots(p, stamp.counts[3] - i.ready, (route, body) =>
-      local(host, "3004/" + route, body),
-    );
+    ensure(ready < count, "Level is complete. Run audit instead.");
+    space(p, count - ready);
+    if (n === 3) {
+      const current = sources(info, true);
+      ensure(
+        current.windows === launch.windows &&
+          same(current.missing, stamp.missing_roots),
+        "Root sources changed",
+      );
+    } else if (!ready) await call("mesh-work/verify-windows", { level: n });
+    const id = await submitLevel(p, count - ready, call);
     console.log(
-      "Submitted level-3 job",
+      "Submitted level",
+      n,
+      "job",
       id,
       "and paused further discovery. Keep automation tabs closed.",
     );
     return;
   }
-  ensure(i.ready === stamp.counts[3], "Level 3 is incomplete");
-  const audit = await local(host, "3004/mesh-work/audit-level-3", {});
-  const file = path.join("tmp", "m3-audit-" + Date.now() + ".json");
+  ensure(ready === count, "Current level is incomplete");
+  const audit = await call("mesh-work/audit", { level: n });
+  const file = path.join("tmp", "m3-audit-" + n + "-" + Date.now() + ".json");
   save(file, audit);
   ensure(
     audit.passed &&
       audit.namespace === stamp.namespace &&
-      audit.level === 3 &&
-      audit.levels[0].indexed === i.ready,
+      audit.level === n &&
+      audit.levels[0].indexed === ready,
     "Level audit failed. Inspect " + file,
   );
   console.log(
-    "Indexed level 3 passed",
+    "Indexed level",
+    n,
+    "passed",
     file,
     "Uncovered roots:",
     stamp.missing_roots,
   );
 }
+function space(p, count) {
+  const disk = p.performance?.resources;
+  ensure(
+    disk && disk.free > disk.reserve + 2 * 1024 ** 3 + 1250000 * count,
+    "Missing storage reading or inadequate headroom",
+  );
+}
 
 const usage =
-  "node scripts/mesh_m3.mjs check | verify | audit | freeze NEW_DIR --pause-v1 | initialize DIR BACKUP --create-empty | arm DIR PEER_RECEIPT --next-start-v2 | assign --level-3 | begin --level-3 | disarm --next-start-v1";
+  "node scripts/mesh_m3.mjs check | verify | freeze NEW_DIR --pause-v1 | initialize DIR BACKUP --create-empty | arm DIR PEER_RECEIPT --next-start-v2 | assign|begin|audit|probe|admit --level-N | disarm --next-start-v1";
 export function parse(args) {
   const [action, ...rest] = args;
+  if (["assign", "begin", "audit", "probe", "admit"].includes(action)) {
+    if (action === "audit" && rest.length === 0)
+      return { action, files: [], level: 3 };
+    const match = /^--level-([1-9]\d?)$/.exec(rest[0]);
+    const level = Number(match?.[1]);
+    ensure(
+      rest.length === 1 &&
+        level >= (["probe", "admit"].includes(action) ? 4 : 3) &&
+        level <= 34,
+      usage,
+    );
+    return { action, files: [], level };
+  }
   const modes = {
     check: [],
     verify: [],
-    audit: [],
     freeze: [1, "--pause-v1"],
     initialize: [2, "--create-empty"],
     arm: [2, "--next-start-v2"],
-    assign: [0, "--level-3"],
-    begin: [0, "--level-3"],
     disarm: [0, "--next-start-v1"],
   };
   ensure(Object.hasOwn(modes, action), usage);
@@ -581,6 +741,7 @@ export function parse(args) {
 async function main() {
   const {
     action,
+    level,
     files: [dir, other],
   } = parse(process.argv.slice(2));
   ensure(process.cwd() === root, "Run from the checkout root");
@@ -608,7 +769,7 @@ async function main() {
   await compare_hosts(commits, labs.map(web));
   await verifyRouting(info, commits);
   if (action !== "check" && action !== "freeze")
-    return operate(action, info, release);
+    return operate(action, info, level);
   ensure(!fs.existsSync(config), "M3 already armed");
   const before = await live(host);
   const p = await status(host);
@@ -648,7 +809,7 @@ async function main() {
   if (!p.queue.paused)
     ensure((await targets(host, p, "pause")).paused, "Pause failed");
   const proof = sources(info, true);
-  await survey(dir);
+  await survey(dir, { flight: true });
   const set = await loadSurvey(dir);
   frozenEvidence(set, info, commits);
   ensure(

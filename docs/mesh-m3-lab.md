@@ -1,4 +1,4 @@
-# M3 lab runbook · first flight roots
+# M3 lab runbook · level-by-level flight production
 
 **Hold at the read-only check until the maintenance window is approved.**
 The current release defaults to v1. These instructions use Windows PowerShell,
@@ -7,7 +7,7 @@ from the Fracto checkout root. Stop at any nonzero exit. Do not start a second
 tiles process, change the SDK profile, delete an inventory or copy a database
 from another member.
 
-The proposed new group consists of **10.0.0.98** as the only level-3 owner and
+The proposed new group consists of **10.0.0.98** as the sole production owner and
 **10.0.0.182** as an idle voting member. Keep development (.194) and the public
 peer outside this group. The existing v1 membership stays in its original
 database. Freeze and isolate its writers and sharing on all participants,
@@ -22,6 +22,12 @@ installations using their usual coordinated cold boot on **v1**. Skip index
 refresh. The running images must contain the new launcher, source probe and
 tiles audit route. Pulling scripts alone is insufficient. No dependency install
 or image build is performed by the M3 commands.
+
+After updating from the old 3–8 workflow, repeat the check and freeze on
+both servers with new survey directories. Earlier reports identify the old
+containers and release. Keep the existing v1 discovery pause. No reconciliation
+of old generated meshes between hosts is needed. Preserve inactive outbox
+entries offline for rollback. Active leases still block the freeze.
 
 On **both** hosts run
 
@@ -50,7 +56,7 @@ survey directory and an existing private encrypted backup drive with room for
 the archive. Keep the variables in this session. Adjust the drive as needed.
 
 ```powershell
-$survey = "tmp\m3-$env:COMPUTERNAME"
+$survey = Join-Path (Get-Location).Path "tmp\m3-$env:COMPUTERNAME-$(Get-Date -Format yyyyMMdd-HHmmss)"
 $backup = "F:\FractoBackups\m3-$env:COMPUTERNAME"
 node scripts/mesh_m3.mjs freeze $survey --pause-v1
 ```
@@ -84,8 +90,8 @@ The [metadata rehearsal](mesh-migration-preparation.md) keeps the old mesh
 files in place. Its archive contains secrets. Preserve the scratch restore
 volume. Initialization verifies the survey, archive digest, restore evidence
 and offline source comparison, then runs the installed image without network
-access. It creates a separate empty `meshes-v2` beside `meshes`, with levels
-3–8 indexed and only level 3 targeted and paused. It cannot reopen an existing
+access. It creates a separate empty `meshes-v2` beside `meshes`, with only
+level 3 indexed, targeted and paused. It cannot reopen an existing
 directory. If interrupted, inspect the installation before retrying.
 
 ## Activation boundary · separate authorization required
@@ -158,14 +164,86 @@ before submitting again. Do not clear failure holds automatically.
 Watch **Mesh Transforms → performance** on .98. After the job drains run
 
 ```powershell
-node scripts/mesh_m3.mjs audit
+node scripts/mesh_m3.mjs audit --level-3
 ```
 
 Keep the local `tmp/m3-audit-*.json` report. A pass means the indexed
 level-3 subset on the owner passed numerical reconstruction, inventory,
 receipt and seam checks. Record uncovered roots separately. Verify a real
-unwelded flight and first-draw stalls before expanding. This workflow never
-assigns level 4, enables replication or retires recovery.
+unwelded flight and first-draw stalls before expanding. Admission, assignment and production each require explicit commands. Replication
+stays disabled and recovery remains available.
+
+## Advance one level at a time
+
+Use these steps only after the current owner audit passes and the operator
+has reviewed the flight and storage results. Keep browsers idle and discovery
+paused. No restart, new inventory, new group or new rollback archive is needed
+to add a level. The examples advance from 3 to 4. Substitute the next number
+for 4 in every command when repeating. Skipping levels is rejected.
+
+1. Run the probe on **.98 first, then .182**. Both services must be running.
+
+   ```powershell
+   node scripts/mesh_m3.mjs probe --level-4
+   ```
+
+   The owner must have completed the preceding level and passed its audit
+   at the current inventory revision. The probe compares sorted shortcodes
+   with the peer before warming the numerical cache. It then reads the
+   candidate's windows on the local host. Allow time and disk for these
+   reads. Compare the count, coverage digest and window digest in both
+   results. No probe assigns work or changes the admitted range.
+
+2. Admit **on .182 first**. Wait for success, then run the same command
+   **on .98**. Do not run these commands concurrently.
+
+   ```powershell
+   node scripts/mesh_m3.mjs admit --level-4
+   ```
+
+   The witness checks the owner's matching probe. The owner checks the
+   witness's committed admission. Each host writes a matching approval
+   under `config/mesh-m3`. The tiles service commits its expanded index
+   definition and paused target in one SQLite transaction. Earlier meshes
+   and grants remain in place. Startup checks all admitted code sets using
+   the original level-3 roster. Keep the original launch arguments.
+
+3. Run `node scripts/mesh_m3.mjs verify` on **both**. Expect level 4,
+   unassigned. On **.98 only** run
+
+   ```powershell
+   node scripts/mesh_m3.mjs assign --level-4
+   ```
+
+   Verify on both again. Expect level 4 assigned to .98 and both queues
+   paused. On **.98 only** start one batch.
+
+   ```powershell
+   node scripts/mesh_m3.mjs begin --level-4
+   ```
+
+   After the batch drains, use `verify` on .98 to compare ready and total
+   for this level. Each batch covers up to 4,096 pending tiles. Inspect any
+   failures or holds before repeating `begin` for the same level. Monitor
+   free space, throughput, source waits and publication time. When complete,
+   audit on **.98** and save the report.
+
+   ```powershell
+   node scripts/mesh_m3.mjs audit --level-4
+   ```
+
+**If checks disagree**, stop at the last accepted level. The December surveys
+found 602 versus 590 level-6 tiles. Equal counts at levels 4 and 5 still
+require exact checks. Investigate only the next numerical index and sources.
+Do not copy old meshes, discard either database, silently intersect indexes
+or override a digest. Coordinate any index correction separately and keep
+already admitted levels unchanged.
+
+**Interrupted admission** leaves work paused. Probes are in memory. Repeat
+them after a restart on hosts still at the previous level. If .182 already
+admitted the new level, repeat the probe and admission on .98 only. An
+existing approval must match exactly. If both already advanced, continue
+with verification. Never advance again to work around a failed check.
 
 ## Rollback
 

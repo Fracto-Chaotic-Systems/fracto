@@ -94,8 +94,8 @@ These are independent live observations, not a coordinated freeze.
 
 Start with the 20 indexed northern flight roots. Missing level-3 codes are
 `000–003`, `110–113` and `130–133`. Record these as coverage gaps unless the
-index changes. Next, bound the initial generation to levels 3–8. Assign an
-owner for lower levels through the existing level controls before generation.
+index changes. Initialize only level 3 and follow the [M3 runbook](mesh-m3-lab.md)
+to admit each later level independently after acceptance.
 Do not start the default levels 2–34 queue. Expand only after measuring actual
 disk use, source fetches, seams and frame stalls. The three reported assignments
 cover only levels 11–13.

@@ -21,13 +21,13 @@ Running it against the live volumes is outside M1 and M2.
    are relative to the checkout. Substitute the real release digest.
 
    ```text
-   node servers/fracto-tiles-server/index.js --init-mesh-v2=RELEASE_DIGEST:3:8
+   node servers/fracto-tiles-server/index.js --init-mesh-v2=RELEASE_DIGEST:3:3
    ```
 
    This creates the exclusive sibling directory `meshes-v2`, its marker, fresh
    SQLite database, server identity and `fresh-v2.json`. It exits before listening.
    Only indexed codes in the specified inclusive range enter the window index.
-   Each level must be populated. Neighbors are always at the same level.
+   Only level 3 is required at startup. Neighbors are always at the same level.
    Discovery starts paused with one whole-level target at the first level.
    No grants, files, jobs, validations, sessions or replication state are imported.
    An existing or interrupted directory blocks initialization. Inspect it offline.
@@ -42,14 +42,15 @@ Running it against the live volumes is outside M1 and M2.
    every member with the existing `FRACTO_MESH_PRODUCTION=true` setting.
 
    ```text
-   node servers/fracto-tiles-server/index.js --mesh-v2=RELEASE_DIGEST:3:8 --mesh-roster=PATH_TO_ARRAY
+   node servers/fracto-tiles-server/index.js --mesh-v2=RELEASE_DIGEST:3:3 --mesh-roster=PATH_TO_ARRAY
    ```
 
    Use the initial ID and range on every subsequent restart of this store.
    A mismatched roster, missing local identity, substituted v1 database, changed
    coverage or unbounded targets prevent startup. The first open pins the roster.
-   Replacing members or expanding the frozen range requires a separately
-   reviewed rollout. Ensure the supervisor preserves both arguments on restart.
+   Keep the roster and initial range unchanged. The [M3 procedure](mesh-m3-lab.md#advance-one-level-at-a-time)
+   extends a 3:3 store by one verified level per admission. A different group
+   requires a separately reviewed rollout. Ensure the supervisor preserves both arguments on restart.
    Keep client traffic closed during the transition. Verify `fresh` on
    `GET /mesh-production` and the namespace on `GET /mesh_inventory` everywhere.
 6. Use the existing membership controller with those new identities. Assign
