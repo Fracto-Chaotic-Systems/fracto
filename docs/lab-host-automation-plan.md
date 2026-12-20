@@ -397,10 +397,14 @@ maintenance of the listener itself.
 * **U2** Convert each legacy read-only installation locally once. Preserve
   the enrolled identity, catalog, application, journal and survey. Verify
   signed files, retain rollback copies and check connectivity after restart.
-* **U3** Publish signed bundles through the coordinated push. Require the
-  operator to approve the exact fleet plan on Fracto-4. A separate scoped
-  key signs it locally. Apply adjacent compatible versions serially with
+* **U3** Publish signed bundles through the coordinated push. On a newly
+  checked release, the [Fracto-4 publisher](../deploy/RELEASE.md#automatic-listener-updates)
+  automatically reviews the exact plan for an idle, uniformly versioned
+  listener-only fleet on production HOLD. A separate scoped key signs
+  it locally. Apply adjacent compatible versions serially with
   authenticated session checks, one rollback and a stop on any failure.
+  Retain manual approval for recovery and separate publication. Never
+  automatically resume a partial handoff or start one on a delivery retry.
   Changes to fixed executables, trust or capabilities require separate review.
 * **U4** Include the public pins and current signed tools in simplified
   pairing. Bind both to the operator's code comparison. Install the watchdog

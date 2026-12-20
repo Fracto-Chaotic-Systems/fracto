@@ -1,6 +1,28 @@
 // Plan every push before spending time on checks or changing a remote.
 //   npm run push:repos -- mesh-preparedness
 import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import { isDeepStrictEqual as same } from "node:util";
+import { setTimeout as delay } from "node:timers/promises";
+import {
+  check,
+  flight,
+  hash,
+  jsonFile,
+  localPath,
+  pin,
+  policy,
+} from "../deploy/lab-host/common.mjs";
+import {
+  compatible,
+  current,
+  installed,
+  listenerOnly,
+  pinsAt,
+  routineTarget,
+  verifyArtifact,
+} from "../deploy/lab-host/listener.mjs";
+
 import path from "node:path";
 import {listenerPublisher} from "./listener_release.js";
 import {publisher} from "./runtime_release.js";
@@ -231,7 +253,123 @@ export function deploy_after_push(marker, signed, env=process.env, spawn=spawnSy
     throw new Error("Published. Automatic deployment incomplete. Inspect coordinator status before recovery.");
 }
 
-export function coordinated_push(root, topic) {
+// Only a checked main push with a configured local listener-only publisher
+// can request a handoff. Neither a publication retry nor H4 grants authority.
+export function listener_update_home(checked, listener, env = process.env) {
+  if (!checked || !listener || env.FRACTO_LISTENER_AUTO_UPDATE === "0") return;
+  check(["1", undefined].includes(env.FRACTO_LISTENER_AUTO_UPDATE), "invalid-listener-auto-update");
+  const home = env.FRACTO_LISTENER_INBOX;
+  if (
+    !env.LOCALAPPDATA ||
+    !home ||
+    home !== path.join(env.LOCALAPPDATA, "FractoLabH1") ||
+    !fs.existsSync(path.join(home, "listener-keys.json")) ||
+    !pinsAt(home).scope
+  )
+    return;
+  return home;
+}
+
+// Review the exact authenticated fleet locally, independently of the plan
+// returned by the coordinator. Never automatically resume a partial rollout.
+export async function update_managed_listener(home, bundle, transport, wait = delay) {
+  const { catalog } = policy(home);
+  check(listenerOnly(home, catalog.release), "listener-only-required");
+  const target = verifyArtifact(bundle.artifact, pinsAt(home).publisher);
+  check(target.digest === bundle.meta.digest, "unexpected-bundle");
+  const before = installed(home, current(home));
+  routineTarget(before, target);
+  const { client, authorizeListener } = await import("../deploy/lab-host/network.mjs");
+  const send = transport ?? client(home, "operator");
+  const { agents } = jsonFile(home, "registry");
+  const roster = [
+    "coordinator",
+    ...new Set([
+      ...Object.keys(flight),
+      ...Object.keys(agents)
+        .sort()
+        .filter((id) => agents[id].enabled),
+    ]),
+  ];
+  const inspect = async (expected) => {
+    const { hold, listener, release, applicationRelease } = await send("hosts", {});
+    check(
+      hold === "read-only" &&
+        release === catalog.release &&
+        applicationRelease === release &&
+        listener?.available?.digest === target.digest &&
+        ["idle", "succeeded"].includes(listener.state),
+      "listener-unavailable-or-recovery-required",
+    );
+    check(
+      same(
+        listener.hosts.map((h) => h.id),
+        roster,
+      ),
+      "listener-roster-changed",
+    );
+    return listener.hosts.map(({ id, installed: info, readiness, status }) => {
+      check(
+        readiness === "approval-required" &&
+          compatible(target, info) &&
+          info.digest === expected.digest &&
+          info.version === expected.version &&
+          status === (expected.digest === target.digest ? "current" : "upgrade-available"),
+        "offline-held-or-mixed-listeners",
+      );
+      if (id !== "coordinator") check(agents[id]?.enabled, "listener-not-enrolled");
+      const cert =
+        id === "coordinator"
+          ? pin(fs.readFileSync(localPath(home, "server.crt")))
+          : agents[id].cert;
+      return { id, cert, session: info.session, version: info.version, before: info.digest };
+    });
+  };
+  const hosts = await inspect(before);
+  if (before.digest === target.digest) return "current";
+  const draft = await send("listenerplan", { digest: target.digest });
+  const plan = draft.plan;
+  check(
+    draft.ok &&
+      !draft.noop &&
+      plan.target === target.digest &&
+      plan.release === catalog.release &&
+      same(plan.hosts, hosts) &&
+      draft.digest === hash(JSON.stringify(plan)),
+    "listener-plan-changed",
+  );
+  // The existing local authorizer rechecks scope, signature, policy, active
+  // files, HOLD, watchdog, expiry and rollback before signing the ticket.
+  const ticket = authorizeListener(home, plan, draft.digest);
+  const { id, expires } = plan;
+  console.log("Managed listener " + target.version + " run " + id);
+  let result = await send("listenerstart", { ticket });
+  for (;;) {
+    check(
+      result.id === id && result.operation === "listener.update" && result.target === target.digest,
+      "unexpected-listener-run",
+    );
+    if (result.done) break;
+    check(result.state === "running" && Date.now() < expires, "listener-timeout");
+    await wait(3000);
+    try {
+      result = await send("status", { id });
+    } catch (error) {
+      // The coordinator restarts first. Poll only the original run.
+      if (!["ECONNRESET", "ECONNREFUSED", "ETIMEDOUT", "ABORT_ERR"].includes(error.code))
+        throw error;
+    }
+  }
+  check(result.ok && result.state === "succeeded", "listener-handoff-blocked");
+  const after = await inspect(target);
+  check(
+    after.every((h, i) => h.session !== hosts[i].session && h.cert === hosts[i].cert),
+    "listener-restart-unverified",
+  );
+  return "updated";
+}
+
+export async function coordinated_push(root, topic) {
   const repositories = repository_inventory(root);
   const commits = revisions(root);
   const main = repositories.every(({directory}) => git(directory, ["branch", "--show-current"]) === "main");
@@ -284,15 +422,38 @@ export function coordinated_push(root, topic) {
     git(root, ["push", "--no-follow-tags", main_remote(repositories[0]), commits.fracto + ":" + marker], {show: true, env});
     console.log("Verified " + versionTag + " published at " + marker);
   }
-  publish_checked_updates(event, listener, checked);
-  if (main && checked) deploy_after_push(marker, !!event);
+  if (main) await finish_publication(marker, event, listener, checked);
   return results;
+}
+
+export async function finish_publication(
+  marker,
+  event,
+  listener,
+  checked,
+  env = process.env,
+  update = update_managed_listener,
+) {
+  publish_checked_updates(event, listener, checked);
+  if (!checked) return;
+  const home = listener_update_home(checked, listener, env);
+  if (!home) return deploy_after_push(marker, !!event, env);
+  try {
+    check(env.FRACTO_AUTO_DEPLOY !== "1", "conflicting-application-deployment");
+    const state = await update(home, listener);
+    console.log("Managed listener " + listener.meta.version + " " + state + " across the lab.");
+  } catch (error) {
+    throw new Error(
+      "Release published. Listener update incomplete. Inspect hosts and the run before recovery. " +
+        error.message,
+    );
+  }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   try {
     if (process.argv.length > 3) throw new Error("Expected one milestone topic, e.g. npm run push:repos -- mesh-preparedness");
-    coordinated_push(path.resolve(import.meta.dirname, ".."), process.argv[2]);
+    await coordinated_push(path.resolve(import.meta.dirname, ".."), process.argv[2]);
   } catch (error) {
     console.error(error.message);
     process.exit(1);

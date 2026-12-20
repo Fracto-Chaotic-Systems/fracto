@@ -95,8 +95,8 @@ test('one host gate covers coordinated branch and tag pushes, then local builds 
    const {root, service} = paired(t)
    git(service, 'tag', 'milestone/old', 'HEAD~1')
    assert.throws(() => verify_main(root), /coordinated push|remote main/)
-   coordinated_push(root, 'mesh-preparedness')
-   coordinated_push(root, 'mesh-preparedness') // Already published, no new tests or writes.
+   await coordinated_push(root, 'mesh-preparedness')
+   await coordinated_push(root, 'mesh-preparedness') // Already published, no new tests or writes.
    const checks = () => fs.readFileSync(path.join(root, 'private'), 'utf8')
    assert.equal(checks(), 'checked')
    let builds = 0, url = 'a', image = 'sha256:' + 'a'.repeat(64)
@@ -134,13 +134,13 @@ test('one host gate covers coordinated branch and tag pushes, then local builds 
    assert.equal(builds, 2)
 })
 
-test('failed coordinated gate leaves every remote unchanged', t => {
+test('failed coordinated gate leaves every remote unchanged', async t => {
    const {root, service} = paired(t)
    fs.writeFileSync(path.join(root, 'check.cjs'), 'process.exit(1)')
    git(root, '-c', 'user.email=test@example.invalid', '-c', 'user.name=Fixture', 'commit', '-qam', 'break checks')
    const remote_heads = () => [root, service].map(cwd => git(cwd, 'ls-remote', 'origin', 'refs/heads/main'))
    const before = remote_heads()
-   assert.throws(() => coordinated_push(root, 'mesh-preparedness'), /check:push/)
+   await assert.rejects(() => coordinated_push(root, 'mesh-preparedness'), /check:push/)
    assert.deepEqual(remote_heads(), before)
    for (const dir of [root, service]) {
       assert.equal(git(dir, 'tag', '-l'), '')
@@ -148,7 +148,7 @@ test('failed coordinated gate leaves every remote unchanged', t => {
    }
 })
 
-test('all seven repositories share one version per set, including unchanged repos and retries', t => {
+test('all seven repositories share one version per set, including unchanged repos and retries', async t => {
    const {root, services, remote} = paired(t, 6)
    const dirs = [...services, root]
    const check = (version, heads) => {
@@ -160,8 +160,8 @@ test('all seven repositories share one version per set, including unchanged repo
    }
    const heads = () => dirs.map(dir => git(dir, 'rev-parse', 'HEAD'))
    const first = heads()
-   assert.throws(() => coordinated_push(root), /Supply one lowercase milestone topic/)
-   coordinated_push(root, 'mesh-preparedness')
+   await assert.rejects(() => coordinated_push(root), /Supply one lowercase milestone topic/)
+   await coordinated_push(root, 'mesh-preparedness')
    check(1, first)
    git(services[3], '-c', 'user.email=test@example.invalid', '-c', 'user.name=Fixture', 'commit', '--allow-empty', '-qm', 'service only')
    const second = heads()
@@ -171,7 +171,7 @@ test('all seven repositories share one version per set, including unchanged repo
    const marker = checked_ref(revisions(root))
    const saved = process.exitCode
    try {
-      assert.throws(() => coordinated_push(root, 'mesh-preparedness'), /git push/)
+      await assert.rejects(() => coordinated_push(root, 'mesh-preparedness'), /git push/)
    } finally {
       process.exitCode = saved
       git(broken, 'config', '--unset', 'receive.hideRefs')
@@ -183,57 +183,57 @@ test('all seven repositories share one version per set, including unchanged repo
    assert.ok([first[3], second[3]].includes(git(broken, 'rev-parse', 'main')))
    assert.equal(git(root, 'ls-remote', 'origin', marker), '')
    assert.equal(git(services[0], 'ls-remote', 'origin', 'refs/tags/milestone/mesh-preparedness-v2').split('\t')[0], first[0])
-   coordinated_push(root, 'mesh-preparedness')
+   await coordinated_push(root, 'mesh-preparedness')
    check(1, first)
    check(2, second)
    assert.equal(git(root, 'ls-remote', 'origin', marker), second.at(-1) + '\t' + marker)
-   assert.ok(coordinated_push(root, 'mesh-preparedness').every(r => !r.commits && !r.tags))
+   assert.ok((await coordinated_push(root, 'mesh-preparedness')).every(r => !r.commits && !r.tags))
    assert.equal(fs.readFileSync(path.join(root, 'private'), 'utf8'), 'checked'.repeat(3))
 })
 
-test('conflicting version tags stop the entire plan before checks or branch updates', t => {
+test('conflicting version tags stop the entire plan before checks or branch updates', async t => {
    const {root, service} = paired(t)
    const tag = 'milestone/mesh-preparedness-v1'
    git(root, 'tag', tag, 'HEAD~1')
-   assert.throws(() => coordinated_push(root, 'mesh-preparedness'), /conflicting local tag/)
+   await assert.rejects(() => coordinated_push(root, 'mesh-preparedness'), /conflicting local tag/)
    git(root, 'tag', '-d', tag)
    const origin = git(service, 'remote', 'get-url', 'origin')
    git(origin, 'tag', tag, 'main')
-   assert.throws(() => coordinated_push(root, 'mesh-preparedness'), /conflicting .* tag/)
+   await assert.rejects(() => coordinated_push(root, 'mesh-preparedness'), /conflicting .* tag/)
    assert.equal(git(origin, 'rev-parse', 'main'), git(service, 'rev-parse', 'HEAD~1'))
    assert.equal(git(root, 'ls-remote', '--tags', 'origin'), '')
    assert.ok(!fs.existsSync(path.join(root, 'private')))
 })
 
-test('feature pushes preserve manual milestones without generating releases', t => {
+test('feature pushes preserve manual milestones without generating releases', async t => {
    const {root, service} = paired(t)
    for (const dir of [root, service]) {
       git(dir, 'switch', '-qc', 'feature')
       git(dir, 'push', '-u', 'origin', 'feature')
    }
    git(root, 'tag', 'milestone/feature-v1')
-   assert.throws(() => coordinated_push(root, 'mesh-preparedness'), /require main/)
-   coordinated_push(root)
+   await assert.rejects(() => coordinated_push(root, 'mesh-preparedness'), /require main/)
+   await coordinated_push(root)
    for (const dir of [root, service])
       assert.doesNotMatch(git(dir, 'ls-remote', '--tags', 'origin'), /mesh-preparedness-v|fracto-checked/)
    assert.match(git(root, 'ls-remote', '--tags', 'origin'), /milestone\/feature-v1/)
 })
 
-test('lab milestones use the highest numeric release and ignore unrelated milestones', t => {
+test('lab milestones use the highest numeric release and ignore unrelated milestones', async t => {
    const {root, service, remote} = paired(t)
    for (const dir of [root, service]) {
       const origin = remote + path.basename(dir)
       for (const tag of ['milestone/mesh-preparedness-v9', 'milestone/mesh-preparedness-v10', 'milestone/server-config-v99'])
          git(origin, '-c', 'user.email=test@example.invalid', '-c', 'user.name=Fixture', 'tag', '-a', tag, '-m', tag, 'main')
    }
-   coordinated_push(root, 'mesh-preparedness')
+   await coordinated_push(root, 'mesh-preparedness')
    for (const dir of [root, service]) {
       const origin = remote + path.basename(dir)
       assert.equal(git(origin, 'rev-parse', 'refs/tags/milestone/mesh-preparedness-v11'), git(dir, 'rev-parse', 'HEAD'))
       assert.equal(git(origin, 'cat-file', '-t', 'milestone/mesh-preparedness-v10'), 'tag')
    }
    git(root, '-c', 'user.email=test@example.invalid', '-c', 'user.name=Fixture', 'commit', '--allow-empty', '-qm', 'new topic')
-   coordinated_push(root, 'flight-controls')
+   await coordinated_push(root, 'flight-controls')
    for (const dir of [root, service])
       assert.equal(git(remote + path.basename(dir), 'rev-parse', 'refs/tags/milestone/flight-controls-v1'), git(dir, 'rev-parse', 'HEAD'))
 })

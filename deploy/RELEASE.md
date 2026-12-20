@@ -3,9 +3,40 @@
 Use `npm run push:repos -- <topic>` from the root for every internal lab release. A release
 publishes the tested Git revisions. Each lab host builds locally when updated.
 
-The optional [H3a listener publisher](lab-host/LISTENER.md) reuses the
-coordinated gate and publishes signed management tools independently of
-application releases. A push never authorizes installation.
+### Automatic listener updates
+
+On Fracto-4, a newly checked coordinated push updates the managed
+listener-only fleet by default. Use the normal `npm run push:repos -- <topic>`
+with the saved `FRACTO_LISTENER_PUBLISHER` and `FRACTO_LISTENER_INBOX`
+settings. The inbox must be the enrolled user's `%LOCALAPPDATA%\FractoLabH1`.
+Other publication destinations and deployment-capable installations retain
+their existing approval process.
+
+The publisher verifies all seven tips, milestone tags and the checked
+release before the handoff. Both configured publications must succeed.
+The signed tool archive must match the checked root commit. A previously
+published version with identical files is eligible if the fleet still runs
+its predecessor. A current fleet skips installation. An unchanged push
+that only retries notification never starts a handoff.
+
+The release command checks the pinned publisher, fixed bootstrap files,
+catalog, enabled roster, identities, sessions, watchdogs and exact target
+before the scoped operator key signs the short-lived plan. Keep the
+production HOLD. The coordinator restarts first, then one agent at a time.
+The command waits for authenticated replacement sessions on the target
+digest. No application deployment, Node update, host reboot or mesh
+operation is part of this handoff. Leave `FRACTO_AUTO_DEPLOY` unset or
+`0` on a listener-only coordinator. Setting it to `1` conflicts with
+automatic listener maintenance.
+
+For publication only, set `$env:FRACTO_LISTENER_AUTO_UPDATE = '0'` in
+the publishing shell. Remove that override to restore the default.
+`LISTENER-HOLD` on any member blocks a switch. A failed handoff returns
+a nonzero exit after publication. Check `& $ctl hosts --json` and, if
+a run ID printed, `& $ctl status $runId --json`. A lost connection during
+restart retries status only. For blocked, mixed or interrupted updates,
+use the [reviewed recovery procedure](lab-host/LISTENER.md). Do not
+retag, rebuild or clear the production HOLD to recover a listener.
 
 The optional [H3 runtime policy](lab-host/RUNTIME.md) adds a signed event
 to this same command. It pins the gate and both Docker stages to the same

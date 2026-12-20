@@ -63,6 +63,11 @@ import {
 import { watchdog } from "../deploy/lab-host/listener-watch.mjs";
 import { Journal } from "../deploy/lab-host/jobs.mjs";
 import { prepareBundle } from "../scripts/listener_release.js";
+import {
+  finish_publication,
+  listener_update_home,
+  update_managed_listener,
+} from "../scripts/push_repositories.js";
 
 const source = path.resolve("deploy/lab-host");
 const archive = Object.fromEntries(
@@ -292,6 +297,7 @@ async function lab(t) {
   }
   return {
     homes,
+    bundle,
     home,
     call,
     draft,
@@ -322,6 +328,168 @@ async function heldLab(t) {
   await f.cycle();
   return f;
 }
+test("automatic listener handoff requires a fresh check and the managed local inbox", async (t) => {
+  const root = temp(t),
+    home = child(root, "FractoLabH1");
+  const env = { LOCALAPPDATA: root, FRACTO_LISTENER_INBOX: home, FRACTO_AUTO_DEPLOY: "0" };
+  const select = (extra = {}) => listener_update_home(true, {}, { ...env, ...extra });
+  assert.equal(select(), undefined);
+  write(path.join(home, "listener-keys.json"), pins);
+  assert.equal(select(), undefined);
+  write(path.join(home, "listener-keys.json"), { ...pins, scope: "listener-only", release });
+  assert.equal(select(), home);
+  assert.equal(select({ FRACTO_LISTENER_AUTO_UPDATE: "0" }), undefined);
+  assert.equal(select({ LOCALAPPDATA: home }), undefined);
+  assert.equal(listener_update_home(false, {}, env), undefined);
+  assert.equal(listener_update_home(true, undefined, env), undefined);
+  assert.throws(() => select({ FRACTO_LISTENER_AUTO_UPDATE: "maybe" }));
+  const calls = [];
+  const listener = { meta: { version: bundleVersion }, publish: () => calls.push("publish") };
+  const finish = (checked, event, settings = env) =>
+    finish_publication(
+      "refs/tags/fracto-checked/" + release,
+      event,
+      listener,
+      checked,
+      settings,
+      async (dir, bundle) => {
+        assert.equal(dir, home);
+        assert.equal(bundle, listener);
+        calls.push("update");
+        return "updated";
+      },
+    );
+  await finish(false);
+  await finish(true, undefined, { ...env, FRACTO_LISTENER_AUTO_UPDATE: "0" });
+  await assert.rejects(
+    finish(true, {
+      publish() {
+        throw Error("failed");
+      },
+    }),
+    /publication pending/,
+  );
+  await assert.rejects(
+    finish(true, undefined, { ...env, FRACTO_AUTO_DEPLOY: "1" }),
+    /conflicting-application/,
+  );
+  assert.deepEqual(calls, Array(4).fill("publish"));
+  calls.length = 0;
+  await finish(true);
+  assert.deepEqual(calls, ["publish", "update"]);
+});
+
+test("automatic listener handoff survives coordinator restart, verifies the fleet and skips current tools", async (t) => {
+  const f = await heldLab(t);
+  f.setHead("mesh.freeze", "succeeded");
+  const actions = [];
+  let disconnect = true;
+  const send = (action, data) => {
+    actions.push(action);
+    if (action === "status" && disconnect && f.changes.length) {
+      disconnect = false;
+      throw Object.assign(Error("restart"), { code: "ECONNREFUSED" });
+    }
+    return f.call(action, data);
+  };
+  const run = () =>
+    update_managed_listener(f.home, f.bundle, send, async () => {
+      assert.ok(actions.length < 35);
+      await f.step();
+    });
+  assert.equal(await run(), "updated");
+  assert.equal(disconnect, false);
+  assert.deepEqual(f.changes, ["coordinator", "lab98", "lab182"]);
+  assert.equal(actions.filter((a) => a === "listenerstart").length, 1);
+  assert.ok(actions.every((a) => ["hosts", "listenerplan", "listenerstart", "status"].includes(a)));
+  for (const dir of Object.values(f.homes)) {
+    assert.equal(current(dir), f.target);
+    assert.equal(fs.readFileSync(path.join(dir, "HOLD"), "utf8"), "frozen");
+    assert.equal(fs.existsSync(path.join(dir, "deployment.json")), false);
+  }
+  actions.length = 0;
+  assert.equal(await run(), "current");
+  assert.deepEqual(actions, ["hosts"]);
+});
+
+test("automatic listener handoff refuses changed trust, targets, sessions, holds and partial fleets", async (t) => {
+  const f = await heldLab(t);
+  const attempt = (mutate, bundle = f.bundle) =>
+    update_managed_listener(f.home, bundle, (action, data) => {
+      assert.ok(["hosts", "listenerplan"].includes(action));
+      const result = structuredClone(f.call(action, data));
+      mutate(action, result);
+      return result;
+    });
+  const corrupt = structuredClone(f.bundle.artifact);
+  corrupt.archive["agent.mjs"] += " ";
+  await assert.rejects(
+    attempt(() => {}, { ...f.bundle, artifact: corrupt }),
+    /artifact-integrity/,
+  );
+  const modified = buildArtifact({ ...archive, "listener-watch.mjs": "changed" }, commits, pub.key);
+  await assert.rejects(
+    attempt(() => {}, { artifact: modified, meta: verifyArtifact(modified, pub.pub) }),
+    /independent-review/,
+  );
+  for (const change of [
+    (l) => (l.state = "blocked"),
+    (l) => (l.state = "running"),
+    (l) => l.hosts.pop(),
+    (l) => (l.hosts[1].readiness = "watchdog-offline"),
+    (l) => (l.hosts[2].status = "unknown"),
+    (l) => (l.hosts[1].installed.digest = f.target),
+    (l) => (l.available.digest = hash("other")),
+  ])
+    await assert.rejects(
+      attempt((a, r) => {
+        if (a === "hosts") change(r.listener);
+      }),
+      /listener/,
+    );
+  for (const change of [
+    (p) => (p.hosts[1].session = randomUUID()),
+    (p) => p.hosts.pop(),
+    (p) => (p.target = hash("wrong")),
+  ])
+    await assert.rejects(
+      attempt((a, r) => {
+        if (a === "listenerplan") {
+          change(r.plan);
+          r.digest = hash(JSON.stringify(r.plan));
+        }
+      }),
+      /listener-plan-changed/,
+    );
+  fs.writeFileSync(path.join(f.home, "LISTENER-HOLD"), "");
+  await assert.rejects(
+    attempt(() => {}),
+    /offline-held/,
+  );
+  assert.deepEqual(f.changes, []);
+});
+
+test("automatic listener handoff stops on a blocked run without reissuing the ticket", async (t) => {
+  const f = await heldLab(t);
+  let starts = 0;
+  await assert.rejects(
+    update_managed_listener(
+      f.home,
+      f.bundle,
+      (a, b) => {
+        if (a === "listenerstart") starts++;
+        const response = f.call(a, b);
+        if (a === "status") return { ...response, done: true, state: "blocked", ok: false };
+        return response;
+      },
+      async () => {},
+    ),
+    /listener-handoff-blocked/,
+  );
+  assert.equal(starts, 1);
+  assert.deepEqual(f.changes, []);
+});
+
 test("U1/U3 central approval updates held listeners in order without opening production", async (t) => {
   const f = await heldLab(t);
   f.setHead("mesh.initialize", "succeeded");
