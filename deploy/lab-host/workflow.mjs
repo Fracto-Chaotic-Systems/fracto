@@ -133,6 +133,59 @@ function recoverActivation(prev, id, registryMembers, clean, key) {
   }
   check(prev.steps[4].some((s) => s.state === "uncertain"));
 }
+// This is extra read-only evidence, never a replacement for enrolled agent
+// identities or the signed activation. Only contact the fixed flight pair.
+export async function pausedStartup(head, request = fetch) {
+  check(head.plan.operation === "mesh.activate" && head.state === "uncertain");
+  await Promise.all(
+    both.map(async (id) => {
+      const base = "http://" + flight[id] + ":3000/api/tiles/";
+      const read = async (route) => {
+        const response = await request(base + route, {
+          redirect: "error",
+          signal: AbortSignal.timeout(5000),
+          cache: "no-store",
+        });
+        check(response.ok);
+        return response.json();
+      };
+      const [p, i] = await Promise.all([
+        read("mesh-production"),
+        read("mesh_inventory"),
+      ]);
+      const { server, paused, ...stamp } =
+        head.plan.context.receipts[id].receipt;
+      check(
+        uuid(server) &&
+          paused === true &&
+          stamp.release === cleanRelease &&
+          same(p.fresh, stamp) &&
+          i.namespace === stamp.namespace &&
+          uuid(i.inventory_epoch) &&
+          i.total === 0 &&
+          i.ready === 0 &&
+          i.stale === 0 &&
+          i.invalid === 0 &&
+          same(i.levels, []) &&
+          p.enabled === true &&
+          p.job === null &&
+          p.assignment_pending === false &&
+          same(p.assigned_levels, []) &&
+          p.workers.active === 0 &&
+          p.workers.waiting === 0 &&
+          p.queue.paused === true &&
+          p.queue.run === null &&
+          p.queue.scanning === null &&
+          p.queue.counting === false &&
+          same(p.queue.targets, [
+            { id: "flight", first: 3, last: 3, region: null },
+          ]),
+        "startup-not-paused",
+      );
+    }),
+  );
+  return head.plan.id;
+}
 const after = {
   "mesh.rehearse": ["mesh.report", "mesh.freeze"],
   "mesh.initialize": ["mesh.rehearse"],
@@ -699,6 +752,41 @@ export class Workflows {
         return [id, a.cert];
       }),
     );
+  }
+  // Only the supervised 1.10.2 coordinator may finish its own signed
+  // listener rollout while the original failed activation remains the head.
+  checkListenerRecovery(head, observed, registry, host, target) {
+    const { clean, key } = this.gate();
+    check(
+      this.clean &&
+        clean &&
+        bundleVersion === "1.10.2" &&
+        clean.tools.bundle === target &&
+        uuid(observed) &&
+        same(
+          Object.keys(registry.agents)
+            .filter((id) => registry.agents[id].enabled)
+            .sort(),
+          [...both].sort(),
+        ),
+      "mesh-maintenance",
+    );
+    recoverActivation(head, observed, this.members(registry), clean, key);
+    const previous = activationOrigin(clean);
+    check(head.plan.context.authority === fingerprint(previous));
+    for (const id of both) {
+      const h = host(id);
+      check(
+        h.online &&
+          !h.busy &&
+          h.listener?.info?.version === "1.10.0" &&
+          h.listener.info.digest === previous.tools.bundle &&
+          h.meshTrust?.authority === head.plan.context.authority &&
+          h.meshTrust.image === head.plan.context.frozen[id].image,
+        "recovery-agent-mismatch",
+      );
+    }
+    return true;
   }
   authorityStatus(registry, host) {
     const reason = (e) =>

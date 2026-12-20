@@ -9,7 +9,7 @@ production sequence after verified v2 activation.
 ## Mesh-only clean start on the installed images
 
 Use this section alone for the reviewed application at root `2c26f224`.
-Listener 1.10.1 must be active on Fracto-4 and both agents, with the same
+Listener 1.10.2 must be active on Fracto-4 and both agents, with the same
 signed bundle, healthy watchdogs, listener-only enrollment and H1 HOLD
 intact. The remote checked release must match the signed tools and all
 six services must match the installed application. Leave both owners
@@ -38,7 +38,7 @@ fails, use `& $ctl results <run-id>` for the underlying evidence and stop.
 
 ### Review and plan on Fracto-4
 
-Listener 1.10.1 uses the enrolled pair and the operator key already pinned
+Listener 1.10.2 uses the enrolled pair and the operator key already pinned
 for managed listener updates. The signed bundle delegates only the five
 level-3 steps for the reviewed application. Keep HOLD in place. There is
 no second enrollment, consent file transfer or maintenance window.
@@ -114,9 +114,17 @@ Do not delete stores or remove HOLD.
 
 ### Verify a completed startup after a 1.10.0 verification failure
 
+For an interrupted 1.10.0 activation, publish 1.10.2 with automatic
+handoff disabled. Use the signed package's local RefreshTasks on Fracto-4
+only. Its managed update targets the installed 1.10.0 agents directly.
+The coordinator checks both live applications at planning and submission,
+the retained signature, the two start receipts, agent identities and pinned
+images. Only this listener handoff is eligible during the interruption.
+It cannot grant levels, mark activation successful or unlock deployment.
+
 If both hosts successfully started and only the final checks are uncertain,
 keep the v2 stores and both applications running, paused and unassigned.
-On Fracto-4 with listener 1.10.1 on all three machines, review the original
+On Fracto-4 with listener 1.10.2 on all three machines, review the original
 activation results. Substitute that activation run ID below.
 
 ```powershell

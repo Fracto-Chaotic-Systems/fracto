@@ -27,7 +27,7 @@ import { bounded, digest, localPath, marker } from "./common.mjs";
 import { flight } from "./common.mjs";
 import { cleanReadiness } from "./inspect.mjs";
 import {
-  cleanGate, cleanPlan, cleanOperations, meshApproval,
+  cleanGate, cleanPlan, cleanOperations, meshApproval, pausedStartup,
   authorize, fingerprint, maintenance, stages,
 } from "./workflow.mjs";
 import path from "node:path";
@@ -290,7 +290,16 @@ export function coordinator(home, log) {
                 (cleanOperations.includes(data.plan?.operation) && data.plan.context?.authority),
             );
         }
-        reply = journal.dispatch(actor, registry, req.url.slice(4), data);
+        let observed;
+        if (scoped && actor === "operator" &&
+            ["/v1/listenerplan", "/v1/listenerstart"].includes(req.url)) {
+          const head = journal.work.head();
+          if (head?.plan.operation === "mesh.activate" && head.state === "uncertain") {
+            observed = await pausedStartup(head);
+            check(fingerprint(registry) === fingerprint(jsonFile(home, "registry")));
+          }
+        }
+        reply = journal.dispatch(actor, registry, req.url.slice(4), data, observed);
         if (scoped && req.url === "/v1/probe")
           reply.listenerPins = hash(JSON.stringify(pinsAt(home)));
         if (req.url === "/v1/rebootresult" && reply.permit)

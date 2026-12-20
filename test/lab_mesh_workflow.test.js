@@ -25,6 +25,7 @@ import {
 import { Journal, roots } from "../deploy/lab-host/jobs.mjs";
 import {
   activationOrigin,
+  pausedStartup,
   planSteps,
   cleanRelease,
   meshApproval,
@@ -124,6 +125,7 @@ function setup(t, clean = false) {
   };
   const call = (a, action, b) => journal.dispatch(a, registry, action, b);
   let listenerDigest = tools.bundle;
+  let listenerVersion = bundleVersion;
   let trust = (h) => ({
     authority: fingerprint(identity),
     image: "sha256:" + hash(h),
@@ -139,7 +141,7 @@ function setup(t, clean = false) {
       agentNode: "24.12.0",
       listener: {
         info: {
-          version: bundleVersion,
+          version: listenerVersion,
           session: sessions[h],
           digest: listenerDigest,
           contract,
@@ -385,11 +387,30 @@ function setup(t, clean = false) {
     details,
     answer,
     run,
+    recoveryPlan(digest, observed) {
+      journal.listener = {
+        acceptsFrozenHead: () => false,
+        available: () => ({ target: { digest } }),
+        plan: () => ({ ok: true }),
+      };
+      try {
+        return journal.dispatch(
+          "operator",
+          registry,
+          "listenerplan",
+          { digest },
+          observed,
+        );
+      } finally {
+        delete journal.listener;
+      }
+    },
     useTrust(fn) {
       trust = fn;
       hosts.forEach(poll);
     },
-    setBundle(value) {
+    setBundle(value, activeVersion = bundleVersion) {
+      listenerVersion = activeVersion;
       listenerDigest = value;
       hosts.forEach(poll);
     },
@@ -428,7 +449,7 @@ test("mesh-only clean start pins two paired inspections and separates each decis
   assert.throws(() => f.plan("probe"), /outside-mesh-authority/);
   assert.throws(() => f.plan("prepare"));
 });
-test("mesh-only recovery binds the signed 1.10.0 start and can only verify both running stores", (t) => {
+test("mesh-only recovery binds the signed 1.10.0 start and can only verify both running stores", async (t) => {
   const f = setup(t, true);
   const next = f.identity.tools;
   const old = activationOrigin(f.identity);
@@ -469,6 +490,62 @@ test("mesh-only recovery binds the signed 1.10.0 start and can only verify both 
   }
   assert.equal(f.details(original.id).state, "uncertain");
   f.identity.tools = next;
+  f.setBundle(old.tools.bundle, "1.10.0");
+  const head = { plan: original, state: "uncertain" };
+  const probe = (patch = {}) =>
+    pausedStartup(head, async (url) => {
+      const { server, paused, ...fresh } =
+        original.context.receipts[owner].receipt;
+      const data = url.endsWith("mesh_inventory")
+        ? {
+            namespace: fresh.namespace,
+            inventory_epoch: randomUUID(),
+            total: 0,
+            invalid: 0,
+            stale: 0,
+            ready: 0,
+            levels: [],
+          }
+        : {
+            enabled: true,
+            fresh,
+            job: null,
+            assigned_levels: [],
+            assignment_pending: false,
+            workers: { active: 0, waiting: 0 },
+            queue: {
+              paused,
+              targets: [{ id: "flight", first: 3, last: 3, region: null }],
+              run: null,
+              counting: false,
+              scanning: null,
+            },
+          };
+      return { ok: true, json: async () => ({ ...data, ...patch }) };
+    });
+  for (const patch of [
+    { queue: { paused: false } },
+    { assigned_levels: [3] },
+    { job: {} },
+    { total: 1 },
+    { fresh: {} },
+    { workers: { active: 1 } },
+  ])
+    await assert.rejects(probe(patch));
+  const observed = await probe();
+  assert.equal(observed, original.id);
+  const info = (id) => ({
+    authority: fingerprint(old),
+    image: "sha256:" + hash(id),
+  });
+  f.useTrust(info);
+  assert.throws(() => f.recoveryPlan(next.bundle));
+  assert.throws(() => f.recoveryPlan(next.bundle, randomUUID()));
+  assert.throws(() => f.recoveryPlan(hash("wrong"), observed));
+  assert.ok(f.recoveryPlan(next.bundle, observed).ok);
+  f.useTrust((id) => ({ ...info(id), image: "sha256:" + hash("wrong") }));
+  assert.throws(() => f.recoveryPlan(next.bundle, observed));
+  f.useTrust((id) => ({ ...info(id), authority: fingerprint(f.identity) }));
   f.setBundle(next.bundle);
   f.advance(3700000);
   f.restart();

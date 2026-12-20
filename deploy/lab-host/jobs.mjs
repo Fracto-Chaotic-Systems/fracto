@@ -444,7 +444,7 @@ export class Journal {
       ok: done && !issues.length && hosts.every((h) => h.state === "succeeded"),
     };
   }
-  dispatch(actor, registry, action, b) {
+  dispatch(actor, registry, action, b, observed) {
     this.db.exec("BEGIN IMMEDIATE");
     try {
       auditSinks.set(this.db, (id, event) => {
@@ -452,7 +452,7 @@ export class Journal {
           .prepare("INSERT INTO events(at,actor,run,action) VALUES(?,?,?,?)")
           .run(this.clock(), actor, id, event);
       });
-      const result = this.handle(actor, registry, action, b);
+      const result = this.handle(actor, registry, action, b, observed);
       this.db.exec("COMMIT");
       return result;
     } catch (e) {
@@ -462,7 +462,7 @@ export class Journal {
       auditSinks.delete(this.db);
     }
   }
-  handle(actor, registry, action, b) {
+  handle(actor, registry, action, b, observed) {
     const now = this.clock(),
       agents = registry.agents,
       agent = Object.hasOwn(agents, actor) ? agents[actor] : null;
@@ -679,6 +679,14 @@ export class Journal {
       check(
         !head ||
           fleet.acceptsFrozenHead(head) ||
+          (observed &&
+            this.work.checkListenerRecovery(
+              head,
+              observed,
+              registry,
+              host,
+              fleet.available().target.digest,
+            )) ||
           (head.plan.operation === "mesh.audit" &&
             head.state === "succeeded") ||
           (head.plan.operation === "mesh.report" && head.state !== "succeeded"),
