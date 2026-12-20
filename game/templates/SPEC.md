@@ -1,0 +1,47 @@
+---
+id: S-NNNN
+title:
+type: spec
+state: specified
+revision: 1
+experiences: []
+layers: [rules]
+links: []
+updated: YYYY-MM-DD
+---
+
+# Title
+
+## Purpose
+
+Which idea this specifies and what it must achieve.
+
+## Terms
+
+Link to GLOSSARY entries; define new ones there.
+
+## State
+
+What is stored, with types and starting values.
+
+## Rules
+
+Numbered. Each rule testable on its own.
+
+## Numbers
+
+Tunable values in one table: name, value, unit, why.
+
+## Worked examples
+
+Input, steps, expected result. These become the first tests.
+
+## Out of scope
+
+## Test plan
+
+Rule tests, simulation runs, what to look for when played.
+
+## Revisions
+
+- 1 (YYYY-MM-DD): first version.

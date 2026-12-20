@@ -30,6 +30,8 @@ Project-level documentation that belongs to the root repository and is tracked i
 - [Telemetry private transport validation](telemetry-transport-validation.md):
   callback delivery profiling, explicit-flush correctness and renewed three-viewer
   validation against the unchanged budget.
+- [Game development plan](game-development-plan.md): game design home
+  (root `game/` + `sdk/game/`, ADR-0024), idea lifecycle, test levels, briefs and phases.
 
 | Folder       | Purpose                                                                                      |
 | ------------ | -------------------------------------------------------------------------------------------- |

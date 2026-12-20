@@ -30,6 +30,10 @@ Fracto is a fractal-exploration "mediaplex": a root supervisor/orchestrator
 
 Development ports are offset by 100 (e.g. admin 3105).
 
+Game design (ideas, the state of each game experience, specifications, implementation
+briefs) lives in `game/`. For any game-design work, start at [game/README.md](game/README.md)
+(ADR-0024).
+
 ## Things that trip people up
 
 - **Seven git repositories, not a monorepo.** Each `servers/*` folder has its
