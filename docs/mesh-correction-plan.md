@@ -364,14 +364,80 @@ stale files. Those checks remain part of the operation plan.
 
 ## Operation plan
 
-For the lab, follow the [migration preparation runbook](mesh-migration-preparation.md).
-Prefer a bounded fresh build from numerical tiles in an isolated v2 store.
-For the two lab servers, follow the [M3 level-3 runbook](mesh-m3-lab.md).
-Its read-only check is separate from freezing v1, arming v2 and submitting work.
-Existing generated meshes are replaceable. Keep the v1 store untouched for
-rollback while preparing and avoid duplicating its gzip files by default.
-The C6 in-place procedure below applies if existing files are carried forward.
-Neither approach permits copying old outbox entries into the new namespace.
+### Lab priority — start v2 from numerical tiles
+
+The first milestone is an audited level 3 on .98 that the simulator can
+read. .182 participates as the idle voting member. Start with an empty
+v2 store on each host. The inputs are numerical tiles and the current
+flight mesh definition. Import no v1 meshes, inventory, jobs, ownership
+grants or outbox entries. Leave old files alone. Their preservation,
+reconciliation, backup, restore rehearsal and deletion are outside this work.
+
+**Planned, not yet available.** The existing [M3 scripts](mesh-m3-lab.md)
+require a historical survey and restore evidence. Implement a separate
+fresh-start path before activation. Keep the production hold and v1 pause
+until an authorized cutover. Do not bypass checks in the existing commands.
+
+#### P1 — Prove current level-3 readiness
+
+Use the coordinator to collect and compare current evidence from both
+agents in one run. Report each blocking condition and the affected host.
+
+- Verify the enrolled pair, running images, compatible checked application
+  revisions and v2 generator support. Keep listener-only changes separate
+  from application changes.
+- Confirm paused discovery, idle workers, no live transfers or leases,
+  and isolation from v1 writers and sharing. Ignore inactive legacy backlog.
+- Compare the actual indexed level-3 codes and numerical neighbor-window
+  digests. Report gaps explicitly. The last check found 20 of 32 on each
+  host. Require matching nonempty coverage and valid inputs for every
+  included code. Never synthesize missing centers.
+- Check space for this level, source cache growth, temporary work and
+  reserve on the appropriate hosts. Do not budget for all future levels.
+- Use current reads. If cache warming is required, report that separately
+  and run it only under authorized preparation. A read-only check must
+  leave the cache untouched. A stale or missing v1 survey is informational.
+
+Bind the result to the pair, running builds, live source state and level.
+Recheck before use. If the state changes, repeat the affected checks.
+Test that missing legacy evidence and different v1 inventories are harmless,
+while unequal codes, changed windows, active writers, incompatible builds
+and insufficient space block preparation.
+
+#### P2 — Start both stores empty and paused
+
+After approval, quiesce both hosts and verify that the sources still
+match P1 across shutdown. Reuse the M3 launcher, receipt exchange and
+membership checks. Create only the level-3 target in separate empty v2
+stores. Protect numerical data and configuration. Refuse to overwrite any
+existing v2 store. Keep both stopped on partial initialization or arming
+and report the exact completed steps. Never erase a store to retry.
+
+Require explicit activation approval. Start both paused and verify fresh
+identities, matching membership and coverage, no inherited grants, and
+v2-only reads and writes before assigning work. Test interruption on
+either host, changed inputs, an occupied destination and isolation from v1.
+Expose only the required operations through the managed agents. Keep the
+existing migration operations and their authorization checks separate.
+
+#### P3 — Produce and accept level 3
+
+Reuse the [level-3 production and audit steps](mesh-m3-lab.md#generate-only-level-3).
+Assign .98 only, submit one bounded job and keep .182 idle. Verify the
+accepted code set, numerical reconstruction, receipts, inventory and seams.
+Confirm the simulator reads the generated v2 terrain from .98. Record gaps
+and failures. An incomplete job or failed audit must not advance the target.
+
+Then use the existing probe, admit, assign, begin and audit sequence for
+one additional level at a time. Stop at a source mismatch or capacity limit.
+Defer replication, multiple producers, throughput tuning, expanded telemetry,
+legacy cleanup and full-depth storage planning. None gates the first run.
+
+### Legacy migration reference
+
+The [migration preparation runbook](mesh-migration-preparation.md) and
+the procedure below apply to preservation or correction of existing assets.
+They are outside the lab fresh-start plan.
 
 The [2026-12-12 baseline](mesh-production-baseline.md) recorded 131,088
 indexed meshes, 113.6 GB compressed, 14,635 ready and 116,453 stale on the

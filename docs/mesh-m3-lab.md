@@ -1,5 +1,11 @@
 # M3 lab runbook · level-by-level flight production
 
+**Lab direction:** Follow the [v2 fresh-start plan](mesh-correction-plan.md#lab-priority--start-v2-from-numerical-tiles).
+P1 and P2 are pending implementation. The freeze, backup and initialization
+commands below describe the existing migration path. Do not run them to
+prepare the fresh start. The level-by-level workflow remains the intended
+production sequence after verified v2 activation.
+
 **Hold at the read-only check until the maintenance window is approved.**
 The current release defaults to v1. These instructions use Windows PowerShell,
 Node 22 and the local Docker Desktop Linux engine on each host. Run commands
