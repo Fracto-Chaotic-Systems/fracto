@@ -55,6 +55,7 @@ import {
 import {
   client,
   coordinator,
+  listenerConsole,
   principal,
   cli,
 } from "../deploy/lab-host/network.mjs";
@@ -1518,6 +1519,30 @@ test("H2 agent persists the receipt before delivery and rejects unsigned mainten
   );
   assert.equal(effects, 1);
 });
+test("listener terminal colors each exchange and collapses routine polls across peers", () => {
+  const lines = [];
+  const write = line => lines.push(line);
+  const log = listenerConsole({ color: true, write, error: write });
+  const poll = peer => log.exchange("IN " + peer + " poll", "idle ok 4ms", "ok", true);
+  poll("lab98");
+  poll("lab182");
+  poll("lab98");
+  poll("lab182");
+  assert.deepEqual(lines, [
+    "\x1b[94mIN lab98 poll\x1b[0m \x1b[92midle ok 4ms\x1b[0m",
+    "\x1b[97mpolling in progress\x1b[0m",
+  ]);
+  log.exchange("IN operator plan", "blocked 1ms", "warning", false);
+  assert.equal(lines.at(-1), "\x1b[94mIN operator plan\x1b[0m \x1b[38;5;208mblocked 1ms\x1b[0m");
+  poll("lab98");
+  poll("lab182");
+  log.error("Retrying");
+  assert.equal(lines.at(-1), "\x1b[91mRetrying\x1b[0m");
+  poll("lab98");
+  assert.equal(lines.at(-1), lines[0]);
+  assert.equal(lines.length, 7);
+});
+
 test("real mutual TLS, local enrollment, role checks, rotation, expiry, revocation and outbox replay", async (t) => {
   const root = fixture(t);
   const sub = (n) => {
@@ -1565,7 +1590,11 @@ test("real mutual TLS, local enrollment, role checks, rotation, expiry, revocati
   );
   const inbound = [],
     outbound = [];
-  const server = coordinator(control, (line) => inbound.push(line));
+  const terminal = (lines) => listenerConsole({
+    color: false,
+    write: (line) => lines.push(line),
+  });
+  const server = coordinator(control, terminal(inbound));
   server.listen(port, host);
   await once(server, "listening");
   t.cleanup = () => new Promise((resolve) => server.close(resolve));
@@ -1579,7 +1608,7 @@ test("real mutual TLS, local enrollment, role checks, rotation, expiry, revocati
       r.end("{}");
     }),
   );
-  const send = client(node, "agent", (line) => outbound.push(line)),
+  const send = client(node, "agent", terminal(outbound)),
     op = client(control);
   assert.deepEqual(await send("probe", { version, release }), {
     id,
@@ -1591,6 +1620,12 @@ test("real mutual TLS, local enrollment, role checks, rotation, expiry, revocati
   assert.equal(outbound.length, 2);
   assert.match(inbound.at(-1), /Z IN fixture 127\.0\.0\.2 poll idle ok \d+ms$/);
   assert.match(outbound.at(-1), /Z OUT coordinator 127\.0\.0\.1 poll idle ok \d+ms$/);
+  await send("poll", { ...heartbeat, busy: true });
+  await send("poll", heartbeat);
+  assert.equal(inbound.length, 4);
+  assert.equal(outbound.length, 3);
+  for (const lines of [inbound, outbound])
+    assert.equal(lines.at(-1), "polling in progress");
   await assert.rejects(send("secret", { key: "private\npayload" }));
   assert.match(inbound.at(-1), /request denied \d+ms$/);
   assert.match(outbound.at(-1), /request denied \d+ms$/);
@@ -1600,6 +1635,18 @@ test("real mutual TLS, local enrollment, role checks, rotation, expiry, revocati
     })("poll", heartbeat),
     {},
   );
+  const colors = [];
+  const colored = listenerConsole({ color: true, write: line => colors.push(line) });
+  const status = client(control, "operator", colored);
+  await status("plan", { operation: "mesh.check", group: "flight" });
+  assert.match(colors.at(-1), /\x1b\[38;5;208mblocked \d+ms\x1b\[0m$/);
+  const checkPoll = client(node, "agent", colored);
+  await checkPoll("poll", heartbeat);
+  await checkPoll("poll", heartbeat);
+  await assert.rejects(checkPoll("poll", { ...heartbeat, busy: "invalid" }));
+  assert.match(colors.at(-1), /\x1b\[91mdenied \d+ms\x1b\[0m$/);
+  await checkPoll("poll", heartbeat);
+  assert.match(colors.at(-1), /\x1b\[92midle ok \d+ms\x1b\[0m$/);
   assert.equal((await cli(control, ["hosts", "--observer"])).hosts.length, 3);
   const spec = {
     operation: "host.inspect",
@@ -1609,6 +1656,9 @@ test("real mutual TLS, local enrollment, role checks, rotation, expiry, revocati
   };
   await assert.rejects(client(control, "observer")("run", spec));
   await op("run", spec);
+  // A busy heartbeat must not hide the job returned by the following poll.
+  await send("poll", { ...heartbeat, busy: true });
+  await send("poll", { ...heartbeat, busy: true });
   let calls = 0;
   const crash = agent(
     node,

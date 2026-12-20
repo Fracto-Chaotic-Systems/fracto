@@ -3,7 +3,7 @@ import fs from "node:fs";
 import { hash } from "./common.mjs";
 import { pinsAt, listenerOnly } from "./listener.mjs";
 import { check, policy, read, write } from "./common.mjs";
-import { coordinator, cli } from "./network.mjs";
+import { coordinator, cli, listenerConsole } from "./network.mjs";
 import { serveAgent, worker } from "./agent.mjs";
 import { admin } from "./enroll.mjs";
 import {
@@ -22,9 +22,10 @@ async function main() {
   if (mode === "coordinator") {
     process.title = "Fracto listener - coordinator";
     const { endpoint } = policy(home);
-    const server = coordinator(home, console.log);
+    const log = listenerConsole();
+    const server = coordinator(home, log);
     server.on("error", () => {
-      console.error("Coordinator bind failed");
+      log.error("Coordinator bind failed");
       process.exitCode = 1;
     });
     server.listen(endpoint.port, endpoint.ip, () =>

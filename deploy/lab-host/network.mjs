@@ -76,36 +76,90 @@ const names = new Set([...operations, ...workflows, "listener.update",
 const phases = new Set(["preflight","stage","switch","verify","ack","prepare",
   "commit","rollback","restart","reboot","confirm","apply","check"]);
 
+const colors = {
+  request: "94",
+  ok: "92",
+  warning: "38;5;208",
+  error: "91",
+  polling: "97",
+};
+
+// One sequence per visible terminal, shared across the coordinator's peers.
+// Keep ANSI and display suppression out of CLI JSON and the operation journal.
+export function listenerConsole({
+  write = console.log,
+  error = console.error,
+  color = process.stdout.isTTY && !process.env.NO_COLOR,
+} = {}) {
+  let polls = 0;
+  const paint = (kind, text) =>
+    color ? "\x1b[" + colors[kind] + "m" + text + "\x1b[0m" : text;
+  return {
+    exchange(request, response, kind, routinePoll) {
+      if (!routinePoll) polls = 0;
+      else if (polls === 2) return;
+      else if (++polls === 2) {
+        write(paint("polling", "polling in progress"));
+        return;
+      }
+      write(paint("request", request) + " " + paint(kind, response));
+    },
+    error(message) {
+      polls = 0;
+      error(paint("error", message));
+    },
+  };
+}
+
+function outcome(action, reply, failure) {
+  if (failure) return ["error", failure];
+  if (action === "listenerfailure") return ["error", "failed"];
+  const state = reply?.state;
+  if (["failed", "uncertain"].includes(state)) return ["error", state];
+  if (["blocked", "cancelled", "expired"].includes(state)) return ["warning", state];
+  if (reply?.accepted === false) return ["warning", "not accepted"];
+  if (reply?.warnings?.length || reply?.issues?.length) return ["warning", "warning"];
+  if (state === "running") return ["ok", state];
+  if (reply?.ok === false) return ["warning", "blocked"];
+  return ["ok", state === "succeeded" ? state : reply?.accepted ? "accepted" : "ok"];
+}
+
 function trace(log, start, direction, peer, ip, action, data, reply, failure) {
   if (!log) return;
   try {
-    const parts = [
+    const request = [
       new Date().toISOString().slice(11, 23) + "Z",
       direction,
       /^[a-z][a-z0-9-]{0,31}$/.test(peer) ? peer : "unknown",
       isIPv4(ip) ? ip : "",
       routes.has(action) ? action : "request",
     ];
+    const response = [];
     if (!failure) {
       const work = reply?.job ?? reply?.workflow?.plan ?? reply?.plan ?? reply;
       const op = work?.operation ?? data?.operation ?? data?.plan?.operation;
+      const details = action === "poll" ? response : request;
       if (action === "poll") {
         const kind = ["listener","deployment","reboot","runtime"].find(k => reply?.[k]);
         if (kind) {
           const phase = reply[kind].action ?? reply[kind].phase;
-          parts.push("->", kind, phases.has(phase) ? phase : "");
-        } else if (names.has(op)) parts.push("->", op);
-        else parts.push(data?.busy ? "busy" : "idle");
-      } else if (names.has(op)) parts.push(op);
+          details.push("->", kind, phases.has(phase) ? phase : "");
+        } else if (names.has(op)) details.push("->", op);
+        else details.push(data?.busy ? "busy" : "idle");
+      } else if (names.has(op)) details.push(op);
       const id = work?.id ?? data?.id;
-      if (typeof id === "string" && uuid(id)) parts.push("#" + id.slice(0,8));
+      if (typeof id === "string" && uuid(id)) details.push("#" + id.slice(0,8));
     }
-    const state = reply?.state;
-    parts.push(failure || (action === "listenerfailure" ? "failed" :
-      ["blocked","failed","succeeded","running","cancelled","expired"].includes(state)
-        ? state : reply?.ok === false ? "blocked" : reply?.accepted ? "accepted" : "ok"));
-    parts.push(Math.round(performance.now() - start) + "ms");
-    log(parts.filter(Boolean).join(" "));
+    const [kind, status] = outcome(action, reply, failure);
+    response.push(status, Math.round(performance.now() - start) + "ms");
+    const left = request.filter(Boolean).join(" ");
+    const right = response.filter(Boolean).join(" ");
+    if (typeof log === "function") return log(left + " " + right);
+    // A successful empty reply is a heartbeat. Never suppress a dispatch
+    // or an error just because it arrived on the poll route.
+    const heartbeat =
+      action === "poll" && !failure && reply && Object.keys(reply).length === 0;
+    log.exchange(left, right, kind, heartbeat);
   } catch { /* Console output must never affect an operation. */ }
 }
 

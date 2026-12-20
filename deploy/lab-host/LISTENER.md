@@ -1,17 +1,25 @@
 # Listener updates
 
-## Windows task repair in 1.6.4
+## Listener terminal
 
 The coordinator and each agent run directly in a visible, persistent
 terminal in the enrolled user's desktop session. Minimize the window to
 keep it running. Closing it stops the listener. Only the periodic watchdog
 uses the hidden script host. No second console opens for a heartbeat.
 
-Each listener prints a UTC line for each management request and its reply.
-IN and OUT describe the request direction. A poll can return work from
-the coordinator. Match the short run ID to its result. For example,
+Each listener shows the request in blue and its reply on the same UTC
+line. Green indicates success, orange a warning and red an error. IN and
+OUT describe the request direction. Redirected output and terminals with
+`NO_COLOR` set use plain text.
+
+The first routine poll appears in full. The second prints one white
+`polling in progress` line. Further routine polls from either agent stay
+quiet until another operation, a work assignment or a failure appears.
+This affects only terminal output. Match the short run ID to its result.
 
 ~~~text
+22:05:01.901Z IN lab98 10.0.0.98 poll idle ok 4ms
+polling in progress
 22:05:12.105Z IN lab98 10.0.0.98 poll -> mesh.check #9c21ee31 ok 8ms
 22:05:15.815Z IN lab98 10.0.0.98 finish #9c21ee31 accepted 4ms
 ~~~
@@ -19,6 +27,8 @@ the coordinator. Match the short run ID to its result. For example,
 Accepted means the coordinator recorded the result. Use the journal for
 the full verdict. Console summaries omit payloads and secrets and leave
 CLI JSON output unchanged.
+
+## Windows task repair in 1.6.4
 
 Stopping the Windows Script Host task can leave Node running. Before a
 switch or rollback the fixed task helper verifies the task, wrapper and
@@ -135,7 +145,7 @@ coordinator and produce the public conversion ZIP.
 $lab = Join-Path $env:LOCALAPPDATA 'FractoLabH1'
 $env:FRACTO_LISTENER_INBOX = $lab
 [Environment]::SetEnvironmentVariable('FRACTO_LISTENER_INBOX',$lab,'User')
-.\install.ps1 PairPackage -OutputFile "$env:USERPROFILE\Downloads\Fracto-Pair-1.7.0.zip"
+.\install.ps1 PairPackage -OutputFile "$env:USERPROFILE\Downloads\Fracto-Pair-1.7.1.zip"
 ```
 
 Transfer that ZIP once to each existing agent. Verify the printed SHA-256
@@ -204,7 +214,7 @@ maintenance window below. Do not use it to convert held machines.
 
 ## What is versioned
 
-Bundle 1.7.0 includes the coordinator, outbound agent and CLI. Protocol 1
+Bundle 1.7.1 includes the coordinator, outbound agent and CLI. Protocol 1
 uses the existing signed catalog 1.2.0. Its operations, workflows, checked
 application commits, script hashes, runtime helper and stored schema stay
 pinned. The signed bundle names one adjacent predecessor. The same schema
@@ -218,7 +228,10 @@ Since 1.5.1 the signed manifest records Windows support in `windowsNode`.
 The shared `contract.node` remains the Node 22 baseline for rollback to
 1.5.0. Complete any adjacent managed upgrade and rollback checks on
 Node 22 before adopting Node 24. A 1.5.0 installation cannot qualify a
-Node 24 host. Use the 1.7.0 installer for fresh Node 24 installations.
+Node 24 host. Use the 1.7.1 installer for fresh Node 24 installations.
+
+Version 1.7.1 follows 1.7.0 and adds terminal colors and routine poll
+summaries. A managed installation on 1.6.4 must update to 1.7.0 first.
 
 Version 1.7.0 follows 1.6.4 and adds the signed P2 preparation and
 activation workflows. Existing listener-only enrollments retain their

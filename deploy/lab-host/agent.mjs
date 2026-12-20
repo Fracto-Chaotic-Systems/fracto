@@ -28,7 +28,7 @@ import {
 import { empty } from "./inspect.mjs";
 import { validate, drift } from "./jobs.mjs";
 import { rebootBootId, rebootAgent } from "./reboot.mjs";
-import { client } from "./network.mjs";
+import { client, listenerConsole } from "./network.mjs";
 import { checkTicket } from "./mesh-worker.mjs";
 import { validateStep, stages } from "./workflow.mjs";
 
@@ -429,7 +429,8 @@ export async function serveAgent(home) {
   const { id } = jsonFile(home, "identity");
   process.title = "Fracto listener - " + id;
   console.log("Agent " + id + " polling " + policy(home).endpoint.ip);
-  const send = client(home, "agent", console.log);
+  const log = listenerConsole();
+  const send = client(home, "agent", log);
   let reported;
   const poll = agent(home, async (...args) => {
     try {
@@ -447,7 +448,7 @@ export async function serveAgent(home) {
     } catch (error) {
       delay = Math.min(delay * 2, 30000);
       if (error !== reported)
-        console.error("Local listener operation failed. Retrying.");
+        log.error("Local listener operation failed. Retrying.");
     } finally {
       reported = undefined;
     }
