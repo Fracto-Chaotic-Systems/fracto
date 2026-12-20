@@ -9,7 +9,143 @@ still outstanding. Leave the two frozen M3 hosts, their installed programs,
 survey evidence and mesh profiles alone. Nothing in H4 authorizes unpausing,
 rebooting, changing mesh settings or rolling out on push.
 
-## One-time provision
+## Supervised alignment while M3 is frozen
+
+Listener 1.8.0 adds one local exception for managed, listener-only H1
+installations. It keeps HOLD in place and requires paused v1 throughout.
+It cannot enable mesh maintenance, reboots, automatic or scheduled updates,
+Windows Node updates, service repository changes or SQL migrations.
+Ordinary deployment still rejects the freeze. Do not install a normal
+deployment.json or listener-window.json on these hosts.
+
+### Before local consent
+
+Qualify first on isolated Windows installations with the flight identities
+and addresses. Record H3 and H3a acceptance, test restoration, close automation
+clients, turn off sharing, drain writers and confirm the existing pause.
+Keep H2 stopped. Check the recovery evidence for both hosts, including
+controller, configuration, volumes and database. No backup or restore is
+performed by this workflow. Plan for a coupled outage. Container identities
+will change and old surveys remain historical.
+
+Use the coordinated push with both publishers and deliver the signed runtime
+event to the coordinator's releases directory as described below. Install
+the matching signed listener on the three machines through the existing
+managed listener path. Verify sessions and watchdogs. Neither publication
+nor a listener update installs the local exception. Use the **same checked
+release** for the bundle and application. A new push supersedes the old P2
+target. Regenerate the separate P2 catalog for the new release before P2.
+Do not reuse an old checkout helper or its release digest.
+
+Use the enrolled account and the coordinator's labctl.ps1. Run hosts and
+host.inspect as shown below. Take previous from the matching runningRelease
+values in the two hosts' lastCheck records. Record the installed listener
+digest from listener.hosts. Require identical clean local/running revisions
+and the expected target remote main. The root may advance. All six services
+and the image Node version must stay unchanged. Resolve other issues first.
+
+Prepare one UTF-8 JSON file without a BOM. Use the actual public JWK objects
+from the signed runtime publisher and a separate offline deployment approver.
+Use runtime-sign.mjs keygen on the offline machine if a key is needed.
+Never reuse listener keys for approval. Replace placeholders and set h3
+and h3a true only after acceptance. Use a UTC Unix millisecond deadline
+within four hours, long enough for both approvals. The backup digest is
+an operator attestation to a tested recovery record covering both hosts.
+
+~~~json
+{
+  "scope": "preserve-paused-v1",
+  "freeze": true,
+  "mode": "coupled",
+  "h3": false,
+  "h3a": false,
+  "previous": "<running seven-repository digest>",
+  "release": "<target seven-repository digest>",
+  "bundle": "<active listener digest>",
+  "backup": "<SHA-256 of tested recovery record>",
+  "until": 0,
+  "publisher": {},
+  "approver": {}
+}
+~~~
+
+Use lowercase hex in the file. Compute its SHA-256 independently.
+The checked lab package includes install_frozen_deployment.ps1 as a
+separate local utility. Verify it against the checked release independently
+before use. It is outside the managed listener archive. Distribute the same
+public policy to the three hosts. Give each agent its own existing private
+recovery directory outside the checkout and listener home. Use absolute
+paths. Review preview output before adding -Authorize.
+
+~~~powershell
+# Fracto-4 only
+.\install_frozen_deployment.ps1 -Policy $policy -Sha256 $reviewedHash
+.\install_frozen_deployment.ps1 -Policy $policy -Sha256 $reviewedHash -Authorize
+
+# On each flight agent instead
+.\install_frozen_deployment.ps1 -Policy $policy -Sha256 $reviewedHash -BackupRoot $backup
+.\install_frozen_deployment.ps1 -Policy $policy -Sha256 $reviewedHash -BackupRoot $backup -Authorize
+~~~
+
+No listener restart or new pairing is needed. The installer refuses to
+overwrite a grant. Keep the local policy and receipts for audit. To veto
+new steps locally, create FREEZE-STOP in the private H1 home. A veto or
+expiry does not interrupt an already executing command. A missing HOLD
+also blocks this path. Keep HOLD intact.
+
+### From Fracto-4 after local consent
+
+Use fresh absolute paths. Only the two signing commands run on the offline
+machine, using release.mjs and its dependencies from the verified package.
+Review each complete draft and its separately displayed digest there.
+Transfer only the draft and returned ticket. Never send the private key.
+
+~~~powershell
+$ctl = "$env:LOCALAPPDATA\FractoLabH1\labctl.ps1"
+$release = (Get-Content -Raw -LiteralPath $policy | ConvertFrom-Json).release
+& $ctl hosts --json
+& $ctl run host.inspect --group lab --wait --json
+& $ctl plan release.prepare --group lab --release $release --out $preparePlan
+# Offline, after review
+node release.mjs sign-frozen $approvalKey $preparePlan $reviewedDigest $prepareTicket $policy
+# Fracto-4
+& $ctl run release.prepare --group lab --approval $prepareTicket --wait --json
+~~~
+
+Host inspection may report expected revision drift against the old H1
+catalog. Use fresh results from both sessions within ten minutes. Confirm
+scope preserve-paused-v1 and the exact roster, certificates, bundles,
+old image IDs, target and recovery digest. Stop on any unexpected difference.
+Preparation verifies both hosts before any checkout change. Each agent then
+retains the old image, fast-forwards to the pinned commits, builds locally
+and reviews the database while the old server runs. Require prepared on
+both agents and no pending SQL before approving downtime.
+
+~~~powershell
+& $ctl plan release.update --group lab --release $release --prepared $prepareRunId --out $cutoverPlan
+# Offline, after reviewing the new digest, images and both database reviews
+node release.mjs sign-frozen $approvalKey $cutoverPlan $reviewedDigest $cutoverTicket $policy
+# Fracto-4
+& $ctl run release.update --group lab --approval $cutoverTicket --wait --json
+& $ctl status $cutoverRunId --json
+& $ctl run host.inspect --group lab --wait --json
+& $ctl hosts --json
+~~~
+
+Both validations finish before either stop. Both stops finish before either
+start. Each agent checks the old pause again before stopping, the original
+volumes and unarmed configuration before startup, and the routed v1
+namespace, pause, targets, assignments, idle workers, sharing, leases,
+image and revisions after startup and at final verification. Require
+succeeded, two verify results and exact running/local/remote revisions.
+A blocked result holds the group for supervised recovery. Inspect both hosts
+and the retained journals. Never retry a partial stop or start blindly.
+If the pause is lost, isolate and stop the affected application under the
+recovery procedure. No automatic rollback, unpause or mesh action follows.
+The frozen application receipt changes host inspection pins only. Use the
+separately authorized matching mesh policy and fresh P1 evidence before P2.
+
+## One-time provision for ordinary H4
 
 1. Use [managed enrollment](LISTENER.md) with the same reviewed H4-capable
    bundle on the coordinator and all agents. Keep Git deployment-only on

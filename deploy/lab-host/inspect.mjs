@@ -433,6 +433,7 @@ export async function cachedLevel3(
   base = "/var/lib/fracto",
   getIndex,
   stopped = false,
+  leasesOnly = false,
 ) {
   const fs = await import("node:fs");
   const { createHash } = await import("node:crypto");
@@ -492,6 +493,10 @@ export async function cachedLevel3(
       issue("leases-unverified");
     }
   };
+  if (leasesOnly) {
+    leases();
+    return result.issues;
+  }
   const snapshot = async () => {
     if (fs.existsSync(index + "/REFRESH.lock")) throw Error();
     const generation = fs.readFileSync(index + "/CURRENT", "utf8").trim();

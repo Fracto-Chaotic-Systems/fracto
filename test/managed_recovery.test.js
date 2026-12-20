@@ -253,3 +253,13 @@ test("managed recovery serializes attempts and preserves an existing lock", (t) 
   assert.throws(() => with_managed_recovery_lock(f.root, () => {}), /locked/);
   assert.equal(fs.readFileSync(lock, "utf8"), "unknown-owner");
 });
+
+test("paused deployment rejects pending recovery before renaming or rolling back", (t) => {
+  const f = fixture(t);
+  assert.throws(
+    () => f.recover({ allowRecovery: false }),
+    /supervised recovery/,
+  );
+  assert.equal(f.rollbacks(), 0);
+  assert.deepEqual(f.renames, []);
+});

@@ -193,9 +193,9 @@ export function coordinator(home, log) {
   if (fs.existsSync(path.join(home, "listener-keys.json"))) {
     journal.listener = new ListenerFleet(home, catalog);
     journal.listener.attach(journal.db);
-    if (fs.existsSync(path.join(home, "deployment.json")))
+    if (scoped || fs.existsSync(path.join(home, "deployment.json")))
       journal.deploy = new ReleaseJournal(journal.db, home, catalog);
-    if (journal.deploy) journal.reboot = new Reboots(journal.deploy);
+    if (!scoped && journal.deploy) journal.reboot = new Reboots(journal.deploy);
   }
   const server = https.createServer(
     {
@@ -206,8 +206,11 @@ export function coordinator(home, log) {
       maxHeaderSize: 4096,
     },
     async (req, res) => {
-      const start = performance.now(), ip = req.socket.remoteAddress;
-      let actor = "unknown", data, reply;
+      const start = performance.now(),
+        ip = req.socket.remoteAddress;
+      let actor = "unknown",
+        data,
+        reply;
       res.once("close", () =>
         trace(
           log,
@@ -261,6 +264,9 @@ export function coordinator(home, log) {
               "run",
               "plan",
               "cancel",
+              ...(fs.existsSync(path.join(home, "freeze-deployment.json"))
+                ? ["releaseplan", "releasestart", "deploymentresult"]
+                : []),
               "listenerplan",
               "listenerstart",
               "listenerfailure",
@@ -300,21 +306,30 @@ export function coordinator(home, log) {
           );
         }
         if (req.url === "/v1/hosts") {
-          if (journal.deploy) {
+          if (
+            journal.deploy &&
+            (!scoped ||
+              fs.existsSync(path.join(home, "freeze-deployment.json")))
+          ) {
             try {
-              const keys = bounded(path.join(home, "deployment.json"));
-              const notice = bounded(
-                path.join(home, "releases", "latest.json"),
+              const keys = bounded(
+                path.join(
+                  home,
+                  scoped ? "freeze-deployment.json" : "deployment.json",
+                ),
               );
+              const notice = scoped
+                ? { release: keys.release }
+                : bounded(path.join(home, "releases", "latest.json"));
               const packet = journal.deploy.packet(notice.release),
                 event = eventFor(packet, keys);
               check(
                 event.release === notice.release &&
-                  manifestId(packet) === notice.manifest,
+                  (scoped || manifestId(packet) === notice.manifest),
               );
               reply.availableRelease = {
                 release: event.release,
-                manifest: notice.manifest,
+                manifest: manifestId(packet),
                 commits: event.commits,
                 node: event.spec.node,
                 issued: event.issued,
@@ -331,7 +346,12 @@ export function coordinator(home, log) {
               const packet = bounded(file);
               const event = verifiedEvent(
                 packet,
-                bounded(path.join(home, "runtime-trust.json")).publisher,
+                bounded(
+                  path.join(
+                    home,
+                    scoped ? "freeze-deployment.json" : "runtime-trust.json",
+                  ),
+                ).publisher,
                 active.commits,
               );
               reply.runtimeEvent = {

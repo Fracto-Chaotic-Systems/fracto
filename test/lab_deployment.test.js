@@ -1,3 +1,4 @@
+import { initialize } from "../deploy/lab-host/enroll.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -6,6 +7,9 @@ import os from "node:os";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID, generateKeyPairSync } from "node:crypto";
 import {
+  operations,
+  workflows,
+  scripts,
   hash,
   write,
   flight,
@@ -20,6 +24,9 @@ import {
   unseal,
 } from "../deploy/lab-host/runtime.mjs";
 import {
+  installFrozen,
+  frozenScope,
+  signFrozen,
   ReleaseJournal,
   signRelease,
   verifyRelease,
@@ -30,13 +37,21 @@ import {
   hashOf,
   sameDeploymentRuntime,
 } from "../deploy/lab-host/release.mjs";
-import { bundleVersion, contract } from "../deploy/lab-host/listener.mjs";
+import {
+  files,
+  stage,
+  buildArtifact,
+  bundleVersion,
+  contract,
+} from "../deploy/lab-host/listener.mjs";
 import {
   routineDeployment,
   confirmOperation,
 } from "../deploy/lab-host/network.mjs";
 import { deploy_after_push } from "../scripts/push_repositories.js";
 import {
+  frozenState,
+  frozenStorage,
   verifyCheckout,
   verifyImage,
   cutover,
@@ -189,7 +204,8 @@ function fixture(
       result: fail ? null : result,
     };
     assert.ok(journal.record(id, registry, host, b).accepted);
-    if (!fail) assert.ok(journal.record(id, registry, host, b).accepted);
+    if (!fail && journal.get().state !== "blocked")
+      assert.ok(journal.record(id, registry, host, b).accepted);
   }
   const finish = () => {
     for (let i = 0; i < 32 && journal.get().state === "running"; i++) step();
@@ -202,6 +218,7 @@ function fixture(
   };
   return {
     home,
+    proof,
     registry,
     trust,
     host,
@@ -394,13 +411,18 @@ test("H4 independent canary starts before next stop, rejects accidental shared D
   assert.deepEqual(f.journal.poll("lab98", f.registry, f.host), {});
   assert.equal(f.journal.get().state, "blocked");
 });
-test("H4 finite worker rehearses seven exact fast forwards, build, shared migration and post-start checks", async (t) => {
-  const f = fixture(t);
+test("H4 finite worker rehearses seven exact fast forwards, build, shared migration and post-start checks", (t) =>
+  rehearseWorker(t, false));
+test("Frozen worker preserves v1 through preparation, stop, start and verification", (t) =>
+  rehearseWorker(t, true));
+async function rehearseWorker(t, frozen) {
+  const f = frozen ? frozenFixture(t) : fixture(t);
   const home = f.home,
     root = path.join(home, "checkout"),
     id = "lab98";
   for (const d of [
     ".git",
+    "config",
     "scripts",
     ...repos.slice(1).map((n) => "servers/" + n),
   ])
@@ -429,6 +451,11 @@ test("H4 finite worker rehearses seven exact fast forwards, build, shared migrat
     context: "local",
     backup: home,
   });
+  const storage = bindings(root);
+  if (frozen) {
+    write(path.join(home, "identity.json"), { id, ip: flight[id] });
+    write(path.join(home, "freeze-backup.json"), { root: home });
+  }
   write(record, { commits: old, image: h.before });
   const db = f.prepared(id).db,
     trace = [],
@@ -451,7 +478,10 @@ test("H4 finite worker rehearses seven exact fast forwards, build, shared migrat
         local,
         remote: commits,
       }),
+    probe: async (_, route) =>
+      probes(container === h.before ? old : commits)[route],
     health: async (_, expected) => {
+      assert.equal(frozen, false);
       assert.ok(running);
       assert.deepEqual(
         expected.commits,
@@ -481,7 +511,11 @@ test("H4 finite worker rehearses seven exact fast forwards, build, shared migrat
               path.join(env.FRACTO_RUNTIME_RELEASES, release + ".json"),
             ),
           );
-          write(record, { commits, image: image(id), manifest: plan.manifest });
+          write(record, {
+            commits,
+            image: image(id),
+            manifest: plan.manifest,
+          });
           built = true;
         }
         return "";
@@ -493,7 +527,14 @@ test("H4 finite worker rehearses seven exact fast forwards, build, shared migrat
         return "npipe:////./pipe/docker_engine";
       if (line.startsWith("info ")) return "linux";
       if (line.endsWith("fracto-dev") || line.startsWith("tag ")) return "";
-      if (line.includes("config --format")) return "config";
+      if (line.includes("config --format"))
+        return frozen ? JSON.stringify(storage.config) : "config";
+      if (line.startsWith("exec ")) {
+        assert.ok(running && frozen && line.includes("mesh_outbox"));
+        return JSON.stringify(["boot", "epoch"]);
+      }
+      if (line === "container inspect " + hash("container"))
+        return JSON.stringify([storage.container]);
       if (line.includes("ps -a")) return hash("container");
       if (line.startsWith("container inspect"))
         return container + " " + running;
@@ -514,9 +555,12 @@ test("H4 finite worker rehearses seven exact fast forwards, build, shared migrat
         return "";
       }
       if (line.endsWith("--review"))
-        return JSON.stringify({ ...db, pending: migrated ? [] : db.pending });
+        return JSON.stringify({
+          ...db,
+          pending: migrated ? [] : db.pending,
+        });
       if (line.includes("up -d --no-build fracto")) {
-        assert.ok(migrated);
+        assert.equal(migrated, !frozen);
         container = image(id);
         running = true;
         return "";
@@ -529,7 +573,7 @@ test("H4 finite worker rehearses seven exact fast forwards, build, shared migrat
     "prepare",
     "validate",
     "stop",
-    "migrate",
+    ...(frozen ? [] : ["migrate"]),
     "start",
     "verify",
   ]) {
@@ -553,9 +597,12 @@ test("H4 finite worker rehearses seven exact fast forwards, build, shared migrat
     if (action === "verify") assert.equal(result.release, release);
   }
   assert.equal(trace.filter((x) => x.startsWith("merge ")).length, 7);
-  assert.equal(trace.filter((x) => x.includes("--reviewed ")).length, 1);
+  assert.equal(
+    trace.filter((x) => x.includes("--reviewed ")).length,
+    frozen ? 0 : 1,
+  );
   assert.ok(!trace.some((x) => /index-refresh|logs -f|npm run check/.test(x)));
-});
+}
 test("H4 requires a current tested recovery record and rejects a changed review after staging", (t) => {
   const f = fixture(t),
     prep = f.prepare();
@@ -1155,3 +1202,317 @@ test(
     );
   },
 );
+
+function frozenFixture(t, { migration = false } = {}) {
+  const f = fixture(t, { migration });
+  const home = f.home;
+  for (const file of ["listener-window.json", "deployment.json"])
+    fs.unlinkSync(path.join(home, file));
+  const artifact = buildArtifact(
+    Object.fromEntries(
+      files.map((name) => [
+        name,
+        fs.readFileSync(path.resolve("deploy/lab-host", name), "utf8"),
+      ]),
+    ),
+    commits,
+    pub.key,
+  );
+  const { digest: bundle } = stage(home, artifact, pub.pub);
+  f.coordinator.digest = bundle;
+  write(path.join(home, "active.json"), { digest: bundle });
+  write(path.join(home, "listener-keys.json"), {
+    scope: "listener-only",
+    release: marker(old),
+    publisher: pub.pub,
+    approver: nodeKey.pub,
+  });
+  fs.writeFileSync(path.join(home, "HOLD"), "");
+  for (const row of Object.values(f.rows)) {
+    row.listener.info.digest = bundle;
+    row.lastCheck.runtime.imageNode = node;
+  }
+  delete f.trust.nodeApprover;
+  Object.assign(f.trust, {
+    scope: frozenScope,
+    freeze: true,
+    bundle,
+    release,
+    previous: marker(old),
+    until: Date.now() + 3600000,
+    backup: hash("tested-backup"),
+  });
+  write(path.join(home, "freeze-deployment.json"), f.trust);
+  f.proof.until = f.trust.until;
+  write(path.join(home, "freeze-recovery.json"), f.proof);
+  return f;
+}
+test("frozen H4 requires two signatures, validates both before stopping and retains the listener-only hold", (t) => {
+  const f = frozenFixture(t);
+  const before = f.draft();
+  assert.equal(before.plan.scope, frozenScope);
+  assert.throws(() => signFrozen(before, f.trust, app.key, hash("other")));
+  assert.throws(() =>
+    signFrozen(before, f.trust, nodeKey.key, hashOf(before.plan)),
+  );
+  assert.throws(() => signRelease(before, f.trust, app.key, undefined, true));
+  const id = f.prepare();
+  const update = f.draft(id);
+  assert.throws(() =>
+    f.sign({ ...update, plan: { ...update.plan, upgradeNode: true } }),
+  );
+  const ticket = signFrozen(update, f.trust, app.key, hashOf(update.plan));
+  f.journal.start(f.registry, f.host, ticket);
+  assert.equal(f.finish(), "succeeded");
+  assert.deepEqual(
+    f.history,
+    ["preflight", "prepare", "validate", "stop", "start", "verify"].flatMap(
+      (p) => ["lab98", "lab182"].map((h) => p + "-" + h),
+    ),
+  );
+  assert.ok(fs.existsSync(path.join(f.home, "HOLD")));
+  assert.ok(!fs.existsSync(path.join(f.home, "applied-release.json")));
+  write(path.join(f.home, "outbox.json"), {});
+  assert.equal(
+    activeApplication(f.home, { release: marker(old) }).release,
+    release,
+  );
+});
+test("frozen H4 rejects scoped ticket substitution, expiry, unapproved bundles, extra hosts and late revocation", (t) => {
+  const f = frozenFixture(t);
+  const d = f.draft();
+  for (const change of [
+    { scope: undefined },
+    { release: marker(old) },
+    { previous: commits },
+    { window: {} },
+    { mode: "independent" },
+  ])
+    assert.throws(() => f.sign({ ...d, plan: { ...d.plan, ...change } }));
+  for (const change of [
+    { until: Date.now() - 1 },
+    { until: Date.now() + 86400000 },
+    { freeze: false },
+    { automation: {} },
+    { approver: pub.pub },
+    { bundle: hash("other") },
+    { backup: hash("other") },
+  ])
+    assert.throws(() =>
+      signFrozen(d, { ...f.trust, ...change }, app.key, hashOf(d.plan)),
+    );
+  const bad = structuredClone(d);
+  bad.plan.hosts[1].id = "lab999";
+  bad.plan.recovery.hosts[1] = "lab999";
+  assert.throws(() => f.sign(bad));
+  f.start(d);
+  fs.writeFileSync(path.join(f.home, "FREEZE-STOP"), "");
+  assert.deepEqual(f.journal.poll("lab98", f.registry, f.host), {});
+  assert.equal(f.journal.get().state, "blocked");
+});
+test("pending SQL cannot proceed even with an independently approved frozen preparation", (t) => {
+  const f = frozenFixture(t, { migration: true });
+  f.start(f.draft());
+  assert.equal(f.finish(), "blocked");
+  assert.ok(!f.history.some((n) => n.startsWith("stop")));
+});
+function probes(expected = old) {
+  return {
+    "mesh-production": {
+      enabled: true,
+      job: null,
+      assignment_pending: false,
+      assigned_levels: [12],
+      queue: {
+        paused: true,
+        run: null,
+        counting: false,
+        scanning: null,
+        targets: [],
+        revision: 9,
+      },
+      workers: { active: 0, waiting: 0 },
+    },
+    mesh_inventory: {
+      namespace: "6dc74a0dea24f3b04e50e984402c821f",
+      inventory_epoch: "epoch",
+    },
+    readyz: {
+      status: "ready",
+      startup_id: "boot",
+      build_info: {
+        repositories: Object.fromEntries(
+          repos.map((n) => [n, { revision: expected[n], dirty: false }]),
+        ),
+      },
+    },
+    "mesh-levels/status": {
+      local: {
+        boot_id: "boot",
+        pending: false,
+        busy: false,
+        membership_pending: false,
+      },
+    },
+    "mesh-sync/peers": { peers: ["http://10.0.0.182:3000"] },
+    "mesh-sharing/status": {
+      settings: { enabled: false },
+      stats: { active: 0 },
+    },
+  };
+}
+test("frozen evidence rejects resume, writers, v2, sharing, stale routes and revision drift", async () => {
+  const read = (p) =>
+    frozenState(flight.lab98, old, ["boot", "epoch"], async (_, r) => p[r]);
+  const p = probes(),
+    proof = await read(p);
+  p["mesh-production"].queue.revision++;
+  assert.notEqual(proof, await read(p));
+  for (const change of [
+    (p) => p["mesh-production"].workers.active++,
+    (p) => (p["mesh-production"].queue.paused = false),
+    (p) => (p["mesh-production"].fresh = {}),
+    (p) => (p["mesh-levels/status"].local.busy = true),
+    (p) => p["mesh-sharing/status"].stats.active++,
+    (p) => (p.mesh_inventory.namespace = "v2"),
+    (p) => (p.readyz.startup_id = "other"),
+    (p) => (p.readyz.build_info.repositories.fracto.dirty = true),
+    (p) => (p.readyz.build_info.repositories.fracto.revision = commits.fracto),
+  ]) {
+    const x = probes();
+    change(x);
+    await assert.rejects(read(x));
+  }
+});
+function bindings(root) {
+  const environment = {
+    FRACTO_MESH_PRODUCTION: "true",
+    FRACTO_TILE_INDEX_DIR: "/var/lib/fracto/index",
+    FRACTO_CONFIGURATION_DIR: "/var/lib/fracto/configuration",
+  };
+  const volumes = ["tiles", "configuration", "index"].map((source) => ({
+    source,
+    type: "volume",
+    target: "/var/lib/fracto/" + source,
+  }));
+  volumes.push({
+    type: "bind",
+    source: path.join(root, "config"),
+    target: "/app/config",
+    read_only: true,
+  });
+  const config = {
+    services: { fracto: { environment, volumes } },
+    volumes: Object.fromEntries(
+      volumes.map((v) => [v.source, { name: v.source }]),
+    ),
+  };
+  const container = {
+    Mounts: volumes.map((v) => ({
+      Source: v.source,
+      Destination: v.target,
+      Name: v.source,
+      Type: v.type,
+      RW: !v.read_only,
+    })),
+    Config: {
+      Env: [
+        "FRACTO_TILE_DATA_DIR=/var/lib/fracto/tiles",
+        ...Object.entries(environment).map(([k, v]) => k + "=" + v),
+      ],
+    },
+  };
+  return { container, config };
+}
+test("frozen storage binds existing volumes and rejects alternate profile directives", (t) => {
+  const root = fixture(t).home;
+  fs.mkdirSync(path.join(root, "config"));
+  const { container, config } = bindings(root);
+  assert.ok(frozenStorage(root, container, config));
+  container.Mounts[0].Name = "other";
+  assert.throws(() => frozenStorage(root, container, config));
+  container.Mounts[0].Name = "tiles";
+  fs.mkdirSync(path.join(root, "config", "mesh-m3"));
+  assert.throws(() => frozenStorage(root, container, config));
+});
+
+test("frozen local setup verifies the independent fingerprint and does not lift the hold or enable ordinary H4", (t) => {
+  const f = frozenFixture(t),
+    home = f.home;
+  const issuer = path.join(home, "issuer");
+  fs.mkdirSync(issuer);
+  const catalog = {
+    version,
+    operations,
+    workflows,
+    commits: old,
+    release: marker(old),
+    scripts: Object.fromEntries(scripts.map((n) => [n, hash(n)])),
+  };
+  initialize(home, issuer, "127.0.0.1", 9443, catalog);
+  const file = path.join(home, "review.json");
+  write(file, f.trust);
+  const sha = hash(fs.readFileSync(file));
+  for (const name of ["freeze-recovery.json", "freeze-deployment.json"])
+    fs.unlinkSync(path.join(home, name));
+  assert.throws(() => f.draft());
+  assert.throws(() => installFrozen(home, file, hash("wrong")));
+  installFrozen(home, file, sha);
+  assert.throws(() => installFrozen(home, file, sha));
+  assert.equal(f.draft().plan.scope, frozenScope);
+  assert.ok(!fs.existsSync(path.join(home, "deployment.json")));
+  assert.ok(fs.existsSync(path.join(home, "HOLD")));
+  const user = path.join(home, "test-user"),
+    agent = path.join(user, "FractoLabH1");
+  fs.mkdirSync(agent, { recursive: true });
+  for (const n of [
+    "bundles",
+    "versions",
+    "HOLD",
+    "policy.json",
+    "active.json",
+    "listener-keys.json",
+    "watchdog.json",
+  ])
+    fs.cpSync(path.join(home, n), path.join(agent, n), { recursive: true });
+  const checkout = path.join(user, "checkout"),
+    backup = path.join(user, "backup");
+  fs.mkdirSync(checkout);
+  fs.mkdirSync(backup);
+  write(path.join(agent, "machine.json"), { root: checkout });
+  write(path.join(agent, "identity.json"), { id: "lab98", ip: flight.lab98 });
+  assert.throws(() => installFrozen(agent, file, sha, checkout));
+  if (process.platform === "win32") {
+    const setup = (...args) =>
+      execFileSync(
+        "powershell.exe",
+        [
+          "-NoProfile",
+          "-NonInteractive",
+          "-File",
+          path.resolve("scripts/install_frozen_deployment.ps1"),
+          "-Policy",
+          file,
+          "-Sha256",
+          sha,
+          "-BackupRoot",
+          backup,
+          ...args,
+        ],
+        {
+          windowsHide: true,
+          env: { ...process.env, PSModulePath: undefined, LOCALAPPDATA: user },
+          encoding: "utf8",
+        },
+      );
+    assert.match(setup(), /Preview only/);
+    assert.ok(!fs.existsSync(path.join(agent, "freeze-deployment.json")));
+    assert.match(setup("-Authorize"), /HOLD remains/);
+  } else installFrozen(agent, file, sha, backup);
+  assert.equal(
+    JSON.parse(fs.readFileSync(path.join(agent, "freeze-backup.json"))).root,
+    backup,
+  );
+  assert.ok(fs.existsSync(path.join(agent, "HOLD")));
+  assert.ok(!fs.existsSync(path.join(agent, "maintenance.json")));
+});

@@ -10,6 +10,7 @@ import {
   exact,
   hash,
   localPath,
+  policy,
   marker,
   uuid,
   flight,
@@ -25,6 +26,8 @@ import {
   verifiedEvent,
 } from "./runtime.mjs";
 import {
+  listenerOnly,
+  pinsAt,
   maintenanceOpen,
   bundleVersion,
   contract,
@@ -56,7 +59,78 @@ export function maintenanceWindow(t, action, hosts, now = Date.now()) {
   );
   return { group: w.group, start: w.start, end: w.end };
 }
+// Separate local opt-in. A held listener never inherits H4/H5 authority.
+export const frozenScope = "preserve-paused-v1";
+export function frozenPolicy(t, now = Date.now()) {
+  exact(t, [
+    "scope",
+    "freeze",
+    "h3",
+    "h3a",
+    "mode",
+    "publisher",
+    "approver",
+    "release",
+    "previous",
+    "bundle",
+    "until",
+    "backup",
+  ]);
+  for (const key of [t.publisher, t.approver]) {
+    exact(key, ["kty", "e", "n"]);
+    check(
+      key.kty === "RSA" &&
+        key.e === "AQAB" &&
+        typeof key.n === "string" &&
+        key.n.length === 512,
+    );
+  }
+  check(
+    t.scope === frozenScope &&
+      t.freeze === true &&
+      t.h3 === true &&
+      t.h3a === true &&
+      t.mode === "coupled" &&
+      t.publisher.n !== t.approver.n &&
+      [t.release, t.previous, t.bundle, t.backup].every(digest) &&
+      t.previous !== t.release &&
+      Number.isSafeInteger(t.until) &&
+      t.until > now &&
+      t.until <= now + 4 * 3600000,
+    "invalid-freeze-window",
+  );
+  return t;
+}
+function checkLocalScope(home, catalog, t, now) {
+  const pins = pinsAt(home);
+  check(
+    listenerOnly(home, catalog.release) &&
+      !fs.existsSync(path.join(home, "FREEZE-STOP")) &&
+      maintenanceOpen(home, catalog.release, now).scope === "listener-only" &&
+      current(home) === t.bundle &&
+      matchesFrozenBundle(installed(home, t.bundle), t) &&
+      ![pins.publisher.n, pins.approver.n].includes(t.approver.n),
+    "freeze-deployment-held",
+  );
+  return t;
+}
+function matchesFrozenBundle(meta, t) {
+  return meta.version === bundleVersion && meta.release === t.release;
+}
+export function frozenTrust(home, catalog, now = Date.now()) {
+  return checkLocalScope(
+    home,
+    catalog,
+    frozenPolicy(bounded(localPath(home, "freeze-deployment.json")), now),
+    now,
+  );
+}
 export function releaseTrust(home, catalog, now = Date.now()) {
+  if (
+    fs.existsSync(path.join(home, "listener-keys.json")) &&
+    listenerOnly(home, catalog.release)
+  )
+    return frozenTrust(home, catalog, now);
   const t = bounded(localPath(home, "deployment.json"));
   const w = maintenanceOpen(home, catalog.release, now);
   check(
@@ -105,6 +179,7 @@ export function checkPrepared(value, event) {
 }
 export function validateRelease(plan, event, t, manifest, now = Date.now()) {
   exact(plan, [
+    ...(t.scope === frozenScope ? ["scope"] : []),
     "operation",
     "id",
     "release",
@@ -119,6 +194,31 @@ export function validateRelease(plan, event, t, manifest, now = Date.now()) {
     "reconciles",
     ...(Object.hasOwn(plan, "window") ? ["window"] : []),
   ]);
+  if (t.scope === frozenScope) {
+    frozenPolicy(t, now);
+    check(
+      plan.scope === frozenScope &&
+        plan.release === t.release &&
+        marker(plan.previous) === t.previous &&
+        plan.recovery.backup === t.backup &&
+        !plan.upgradeNode &&
+        !Object.hasOwn(plan, "window") &&
+        same(
+          plan.hosts.map((h) => h.id),
+          Object.keys(flight),
+        ) &&
+        plan.hosts.every(
+          (h) =>
+            h.bundle === t.bundle &&
+            h.node === event.spec.node &&
+            (!h.prepared || h.prepared.db.pending.length === 0),
+        ) &&
+        Object.keys(plan.previous).every(
+          (n) => n === "fracto" || plan.previous[n] === event.commits[n],
+        ),
+      "outside-freeze-scope",
+    );
+  }
   const prepare = plan.operation === "release.prepare";
   if (Object.hasOwn(plan, "window")) {
     const window = maintenanceWindow(
@@ -240,6 +340,7 @@ export function nodePlan(plan, event) {
 // Historical receipts remain readable after a maintenance window closes.
 function releaseApproval(ticket, t) {
   const routine = ticket.routine === true;
+  check(!routine || t.scope !== frozenScope, "independent-review-required");
   if (!routine) return unseal(ticket.approval, t.approver);
   const w = t.automation;
   check(
@@ -365,6 +466,7 @@ export const isNodePhase = (phase) =>
   ["stage", "handoff", "ack"].includes(phase);
 const view = (r) => ({
   id: r.plan.id,
+  ...(r.plan.scope ? { scope: r.plan.scope } : {}),
   authority: r.ticket.routine === true ? "routine" : "independent",
   release: r.plan.release,
   operation: r.plan.operation,
@@ -396,6 +498,9 @@ export class ReleaseJournal {
   }
   gate() {
     return releaseTrust(this.home, this.catalog);
+  }
+  recoveryFile(scope) {
+    return scope === frozenScope ? "freeze-recovery.json" : "recovery.json";
   }
   packet(id) {
     check(digest(id));
@@ -484,10 +589,19 @@ export class ReleaseJournal {
       event = eventFor(packet, t);
     const prior = this.get();
     check(release === event.release && typeof upgradeNode === "boolean");
+    if (t.scope === frozenScope)
+      check(
+        release === t.release &&
+          !scheduled &&
+          !upgradeNode &&
+          !fs.existsSync(path.join(this.home, "frozen-application.json")),
+        "outside-freeze-scope",
+      );
     if (preparation)
       check(
         prior?.state === "prepared" &&
           prior.plan.id === preparation &&
+          prior.plan.scope === t.scope &&
           prior.plan.manifest === manifestId(packet),
         "missing-preparation",
       );
@@ -559,8 +673,9 @@ export class ReleaseJournal {
       };
     });
     this.verifyBundles(hosts);
-    const recovery = bounded(localPath(this.home, "recovery.json"));
+    const recovery = bounded(localPath(this.home, this.recoveryFile(t.scope)));
     const plan = {
+      ...(t.scope === frozenScope ? { scope: frozenScope } : {}),
       operation: preparation ? "release.update" : "release.prepare",
       id: randomUUID(),
       release,
@@ -621,7 +736,10 @@ export class ReleaseJournal {
       verifyRelease(r.ticket, this.gate());
       this.verifyBundles(r.plan.hosts);
       check(
-        same(bounded(localPath(this.home, "recovery.json")), r.plan.recovery),
+        same(
+          bounded(localPath(this.home, this.recoveryFile(r.plan.scope))),
+          r.plan.recovery,
+        ),
         "recovery-changed",
       );
       check(
@@ -691,6 +809,8 @@ export class ReleaseJournal {
       const result = b.result;
       if (s.phase === "prepare") {
         checkPrepared(result, event);
+        if (r.plan.scope === frozenScope)
+          check(!result.db.pending.length, "migration-forbidden");
         check(result.recovery === hashOf(r.plan.recovery));
       } else if (isNodePhase(s.phase)) {
         exact(result, ["state", "session", "beforeHash"]);
@@ -726,7 +846,7 @@ export class ReleaseJournal {
       if (++r.index === r.steps.length) {
         r.state = r.plan.preparation ? "succeeded" : "prepared";
         if (r.state === "succeeded")
-          write(path.join(this.home, "applied-release.json"), r.ticket);
+          saveApplication(this.home, r.plan, r.ticket);
       }
       this.save(r);
     } catch {
@@ -751,8 +871,39 @@ export function sameDeploymentRuntime(ticket, t, step) {
   return { plan, event };
 }
 
+export function saveApplication(home, plan, ticket) {
+  write(
+    path.join(
+      home,
+      plan.scope === frozenScope
+        ? "frozen-application.json"
+        : "applied-release.json",
+    ),
+    ticket,
+  );
+}
 // Application pins move independently of the enrolled mesh policy.
 export function activeApplication(home, original) {
+  if (
+    fs.existsSync(path.join(home, "frozen-application.json")) &&
+    fs.existsSync(path.join(home, "listener-keys.json")) &&
+    // Historical reads also run while the agent has an inspection in its outbox.
+    pinsAt(home).scope === "listener-only"
+  ) {
+    const t = bounded(localPath(home, "freeze-deployment.json"));
+    const ticket = bounded(localPath(home, "frozen-application.json"));
+    const event = eventFor(ticket.event, t),
+      plan = unseal(ticket.approval, t.approver);
+    check(
+      t.scope === frozenScope &&
+        plan.scope === frozenScope &&
+        plan.operation === "release.update" &&
+        plan.release === event.release &&
+        plan.release === t.release &&
+        plan.manifest === manifestId(ticket.event),
+    );
+    return event;
+  }
   if (!fs.existsSync(path.join(home, "applied-release.json"))) return original;
   const t = bounded(localPath(home, "deployment.json"));
   const ticket = bounded(localPath(home, "applied-release.json"));
@@ -764,4 +915,89 @@ export function activeApplication(home, original) {
       plan.manifest === manifestId(ticket.event),
   );
   return event;
+}
+
+// Local console only. No RPC can open or extend a freeze window.
+export function installFrozen(home, file, sha, backupRoot) {
+  const bytes = fs.readFileSync(file);
+  check(
+    digest(sha) && hash(bytes) === sha && bytes.length <= 8192,
+    "verify-policy-fingerprint",
+  );
+  const t = frozenPolicy(JSON.parse(bytes));
+  const { catalog } = policy(home);
+  checkLocalScope(home, catalog, t, Date.now());
+  check(
+    !["freeze-deployment.json", "frozen-application.json"].some((f) =>
+      fs.existsSync(path.join(home, f)),
+    ),
+    "freeze-setup-held",
+  );
+  const create = (name, data) =>
+    fs.writeFileSync(path.join(home, name), JSON.stringify(data), {
+      flag: "wx",
+      flush: true,
+      mode: 0o600,
+    });
+  if (fs.existsSync(path.join(home, "machine.json"))) {
+    const machine = bounded(localPath(home, "machine.json")),
+      a = bounded(localPath(home, "identity.json"));
+    check(
+      flight[a.id] === a.ip &&
+        path.isAbsolute(backupRoot) &&
+        fs.realpathSync.native(backupRoot) === backupRoot &&
+        fs.statSync(backupRoot).isDirectory() &&
+        !backupRoot.includes(",") &&
+        ![machine.root, home].some((dir) => {
+          const rel = path.relative(dir, backupRoot);
+          return !path.isAbsolute(rel) && !rel.startsWith(".." + path.sep);
+        }),
+      "private-backup-required",
+    );
+    fs.accessSync(backupRoot, fs.constants.R_OK);
+    create("freeze-backup.json", { root: backupRoot });
+  } else {
+    check(!backupRoot && fs.existsSync(localPath(home, "registry.json")));
+    const event = eventFor(
+      bounded(localPath(home, "releases", t.release + ".json")),
+      t,
+    );
+    check(event.release === t.release, "missing-frozen-release");
+    create("freeze-recovery.json", {
+      verified: true,
+      release: t.release,
+      previous: t.previous,
+      hosts: Object.keys(flight),
+      until: t.until,
+      backup: t.backup,
+    });
+  }
+  create("freeze-deployment.json", t);
+}
+export function signFrozen(draft, t, key, reviewed) {
+  frozenPolicy(t);
+  check(hashOf(draft.plan) === reviewed, "confirmation-required");
+  return signRelease(draft, t, key);
+}
+if (import.meta.filename === process.argv[1]) {
+  const [action, ...args] = process.argv.slice(2);
+  if (action === "install-frozen") {
+    check([3, 4].includes(args.length));
+    installFrozen(...args);
+  } else {
+    check(action === "sign-frozen" && args.length === 5);
+    const [key, source, reviewed, out, trust] = args;
+    check([key, source, out, trust].every((f) => path.isAbsolute(f)));
+    const ticket = signFrozen(
+      bounded(source),
+      bounded(trust),
+      fs.readFileSync(key),
+      reviewed,
+    );
+    fs.writeFileSync(out, JSON.stringify(ticket), {
+      flag: "wx",
+      mode: 0o600,
+      flush: true,
+    });
+  }
 }

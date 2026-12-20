@@ -58,6 +58,14 @@ for (const file of tools) {
     : fs.readFileSync(path.join(root, "deploy", "lab-host", file), "utf8");
   fs.writeFileSync(path.join(out, file), content);
 }
+// Outside the listener archive so managed updates cannot grant local consent.
+const setup = "install_frozen_deployment.ps1";
+fs.writeFileSync(
+  path.join(out, setup),
+  execFileSync("git", ["show", commits.fracto + ":scripts/" + setup], {
+    cwd: root,
+  }),
+);
 write(path.join(out, "catalog.json"), {
   version,
   operations,

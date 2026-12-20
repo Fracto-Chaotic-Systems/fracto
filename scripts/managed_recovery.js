@@ -232,6 +232,7 @@ export function recover_managed_production({
   root,
   docker = managed_docker(root),
   rollback,
+  allowRecovery = true,
   log = console.log,
   mode = "prod",
 }) {
@@ -241,7 +242,9 @@ export function recover_managed_production({
   const expected = validate_registration(registry);
   const stable = () => {
     const current = assert_registered_container(registry, docker);
-    if (mode === "prod")
+    if (!allowRecovery && docker.named(expected.name + "-failed"))
+      throw Error("Frozen deployment requires supervised recovery");
+    if (mode === "prod" && allowRecovery)
       retain_failed_collision({
         expected,
         docker,
@@ -268,6 +271,7 @@ export function recover_managed_production({
     (journal.old_stop_requested === true &&
       !["promoted", "rolled_back"].includes(journal.phase));
   if (!incomplete) return stable();
+  if (!allowRecovery) throw Error("Frozen deployment requires supervised recovery");
   if (mode !== "prod")
     throw Error(
       "Managed production has an incomplete upgrade; recover it with cold_boot.bat prod before starting development",

@@ -8,6 +8,7 @@ import { run_managed_production } from "./managed_production.js";
 import { configuration_mounts, MOUNT_CONTRACT } from "./managed_mounts.js";
 import { explicit_managed_environment } from "./managed_environment.js";
 import {
+  adapt_managed_controller,
   install_managed_mount_adapter,
   adapt_inference_controller,
 } from "./managed_controller_adapter.js";
@@ -75,6 +76,7 @@ export async function cold_boot_preflight({
       mode,
       docker,
       rollback,
+      allowRecovery: process.env.FRACTO_PRESERVE_FREEZE !== "1",
       log,
     });
     if (mode === "dev") return;
@@ -86,6 +88,14 @@ export async function cold_boot_preflight({
       ),
       policy,
     );
+    if (process.env.FRACTO_PRESERVE_FREEZE === "1") {
+      const source = fs.readFileSync(
+        path.join(root, ".fracto-managed/manage-production.mjs"),
+        "utf8",
+      );
+      if (adapt_managed_controller(source) !== source)
+        throw Error("Frozen deployment requires a current managed controller");
+    }
     const installed = install_managed_mount_adapter(root);
     const contract = path.join(root, MOUNT_CONTRACT),
       temporary = contract + "." + randomUUID() + ".tmp";

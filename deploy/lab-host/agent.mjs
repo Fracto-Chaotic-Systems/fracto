@@ -304,13 +304,13 @@ export function agent(home, send = client(home, "agent"), execute = worker) {
       deployment,
       reboot,
     } = await heartbeat();
-    if (
+    const scoped =
       fs.existsSync(path.join(home, "listener-keys.json")) &&
-      pinsAt(home).scope === "listener-only"
-    )
+      pinsAt(home).scope === "listener-only";
+    if (scoped)
       check(
         !repair &&
-          !deployment &&
+          (!deployment || !isNodePhase(deployment.phase)) &&
           !reboot &&
           (!workflow || workflow.plan?.operation === "mesh.report"),
         "listener-only",
@@ -351,6 +351,8 @@ export function agent(home, send = client(home, "agent"), execute = worker) {
         );
         const report = (result) =>
           send("deploymentresult", { id: run, lease, session, result });
+        if (scoped && !fs.existsSync(path.join(home, "freeze-deployment.json")))
+          return await report(null);
         if (!isNodePhase(phase))
           return await report(
             await deploymentWorker(home, deployment, session),

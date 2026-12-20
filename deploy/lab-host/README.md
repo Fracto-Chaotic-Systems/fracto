@@ -534,3 +534,7 @@ Reference documentation for the pilot includes
 [Docker Desktop permissions](https://docs.docker.com/desktop/setup/install/windows-permission-requirements/),
 [Node TLS client authentication](https://nodejs.org/docs/latest-v22.x/api/tls.html)
 and [OpenSSL certificate issuance](https://docs.openssl.org/3.2/man1/openssl-x509/).
+
+## Paused v1 application alignment
+
+See [the supervised alignment procedure](DEPLOYMENT.md#supervised-alignment-while-m3-is-frozen) for the optional local installer and the two signed release approvals. Ordinary enrollment cannot enable it.
