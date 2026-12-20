@@ -1,11 +1,11 @@
 // Plan every push before spending time on checks or changing a remote.
-//   node scripts/push_repositories.js        (npm run push:repos)
+//   npm run push:repos -- mesh-preparedness
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import {listenerPublisher} from "./listener_release.js";
 import {publisher} from "./runtime_release.js";
 import { repository_inventory } from "./repository_inventory.js";
-import { checked_ref, check_workspace, confirm_main, main_remote, revisions, verify_sources } from "./push_check.js";
+import { checked_ref, check_workspace, main_remote, revisions, verify_sources } from "./push_check.js";
 
 const color = process.stdout.isTTY;
 const paint = (code, text) => (color ? `\x1b[${code}m${text}\x1b[0m` : text);
@@ -49,6 +49,69 @@ export function tags_missing_on_remote(local_tags, remote_listing) {
 }
 
 const lines = (text) => text.split(/\r?\n/).filter(Boolean);
+export function milestone_prefix(topic) {
+  if (typeof topic !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(topic) || /-v\d+$/.test(topic))
+    throw new Error("Supply one lowercase milestone topic without a version, e.g. npm run push:repos -- mesh-preparedness");
+  return "milestone/" + topic + "-v";
+}
+
+// ls-remote lists the peeled commit separately for annotated milestones.
+const targetOf = (refs, tag) => refs.get(tag + "^{}") ?? refs.get(tag);
+const refMap = listing => new Map(lines(listing).map(line => {
+  const [oid, ref] = line.split("\t");
+  return [ref.replace(/^refs\/tags\//, ""), oid];
+}));
+
+// A service-only change also advances the root tag. Consult every remote
+// because an interrupted push may have reached only the first service.
+function plan_version(plans, commits, prefix) {
+  let last = 0n;
+  for (const {remoteTags} of plans) {
+    for (const tag of remoteTags.keys()) {
+      if (!tag.startsWith(prefix)) continue;
+      const suffix = tag.slice(prefix.length);
+      if (!/^[1-9]\d*$/.test(suffix)) continue;
+      const n = BigInt(suffix);
+      if (n > last) last = n;
+    }
+  }
+  const latest = prefix + last;
+  const previous = Object.fromEntries(plans.map(p => [p.name, targetOf(p.remoteTags, latest)]));
+  const complete = last > 0n && plans.every(p => previous[p.name]);
+  const changed = plans.some(p => previous[p.name] !== commits[p.name]);
+  // Historical annotated milestones predate the coordinated checked marker.
+  const historical = plans.every(p => p.remoteTags.has(latest + "^{}"));
+  if (complete && changed && !historical) {
+    // Never number past a split or interrupted publication.
+    const rootTags = plans.find(p => p.name === "fracto").remoteTags;
+    if (rootTags.get(checked_ref(previous).slice("refs/tags/".length)) !== previous.fracto)
+      throw new Error(latest + " does not match a checked release. Recover the previous push first.");
+  }
+  const tag = prefix + (last === 0n || (complete && changed) ? last + 1n : last);
+  for (const plan of plans) {
+    const {name, localTags, remoteTags} = plan;
+    if (remoteTags.has(tag) && targetOf(remoteTags, tag) !== commits[name])
+      throw new Error(name + ": conflicting remote tag " + tag + ". Never move a release tag.");
+    if (localTags.has(tag) && localTags.get(tag) !== (remoteTags.get(tag) ?? commits[name]))
+      throw new Error(name + ": conflicting local tag " + tag + ". Never move a release tag.");
+    if (!remoteTags.has(tag) && !plan.tags.includes(tag)) plan.tags.push(tag);
+    plan.versionTag = tag;
+    plan.revision = commits[name];
+  }
+  return tag;
+}
+
+function create_version(plans, commits, tag) {
+  for (const {directory, name, localTags, remoteTags, remote} of plans) {
+    const ref = "refs/tags/" + tag;
+    if (!localTags.has(tag)) {
+      if (remoteTags.has(tag + "^{}")) git(directory, ["fetch", "--no-tags", remote, ref + ":" + ref]);
+      else git(directory, ["tag", "--no-sign", tag, commits[name]]);
+    }
+    if (git(directory, ["rev-parse", ref + "^{commit}"]) !== commits[name])
+      throw new Error(name + ": local tag changed during release: " + tag);
+  }
+}
 
 function plan_push({ name, directory }, index, count) {
   console.log("");
@@ -72,10 +135,10 @@ function plan_push({ name, directory }, index, count) {
     git(directory, ["log", "--oneline", "--decorate", `${upstream}..HEAD`]),
   );
   const behind = lines(git(directory, ["rev-list", `HEAD..${upstream}`]));
-  const tags = tags_missing_on_remote(
-    lines(git(directory, ["tag", "--list"])),
-    git(directory, ["ls-remote", "--tags", remote]),
-  );
+  const localTags = refMap(git(directory, ["for-each-ref", "--format=%(objectname)%09%(refname)", "refs/tags/"]));
+  const listing = git(directory, ["ls-remote", "--tags", remote]);
+  const remoteTags = refMap(listing);
+  const tags = tags_missing_on_remote([...localTags.keys()], listing);
   console.log(
     `  ${branch} -> ${upstream}  head ${git(directory, ["rev-parse", "--short", "HEAD"])}`,
   );
@@ -84,22 +147,24 @@ function plan_push({ name, directory }, index, count) {
   if (git(directory, ["status", "--porcelain"]))
     throw new Error(`${name} has uncommitted files`);
   if (!ahead.length && !tags.length) {
-    console.log(quiet("  unchanged: nothing to push"));
+    console.log(quiet("  branch up to date"));
   }
-  return { name, directory, remote, branch, ahead, tags };
+  return { name, directory, remote, branch, ahead, tags, localTags, remoteTags };
 }
 
-function push_repository({ name, directory, remote, branch, ahead, tags }, env) {
+function push_repository({ name, directory, remote, branch, ahead, tags, revision, versionTag }, env) {
+  const refs = [];
   if (ahead.length) {
     console.log(`  ${ahead.length} commit(s) to push:`);
     ahead.forEach((line) => console.log(`    ${line}`));
-    git(directory, ["push", remote, `HEAD:refs/heads/${branch}`], {
-      show: true, env,
-    });
+    refs.push(`${revision || "HEAD"}:refs/heads/${branch}`);
   }
   if (tags.length) {
     console.log(`  ${tags.length} new tag(s): ${tags.join(", ")}`);
-    git(directory, ["push", remote, ...tags.map((tag) => `refs/tags/${tag}`)], {
+    refs.push(...tags.map(tag => tag === versionTag ? revision + ":refs/tags/" + tag : "refs/tags/" + tag));
+  }
+  if (refs.length) {
+    git(directory, ["push", "--atomic", "--no-follow-tags", remote, ...refs], {
       show: true, env,
     });
   }
@@ -166,13 +231,15 @@ export function deploy_after_push(marker, signed, env=process.env, spawn=spawnSy
     throw new Error("Published. Automatic deployment incomplete. Inspect coordinator status before recovery.");
 }
 
-export function coordinated_push(root) {
+export function coordinated_push(root, topic) {
   const repositories = repository_inventory(root);
   const commits = revisions(root);
   const main = repositories.every(({directory}) => git(directory, ["branch", "--show-current"]) === "main");
   if (main) repositories.forEach(main_remote);
   else if (repositories.some(({directory}) => git(directory, ["branch", "--show-current"]) === "main"))
     throw new Error("Mixed main and feature branches. Align the checkouts before pushing.");
+  if (!main && topic !== undefined) throw new Error("Milestone topics require main in every repository.");
+  const prefix = main && milestone_prefix(topic);
   // Only child Git processes receive the checked set. Standalone pushes run their own gate.
   const marker = checked_ref(commits);
   const listener = main && listenerPublisher(root,commits);
@@ -181,21 +248,41 @@ export function coordinated_push(root) {
   // Publish the root last so its CI run can see the updated services.
   const order = [...repositories.slice(1), repositories[0]];
   let checked = false;
+  let versionTag;
+  let releasePlans;
   const results = push_repositories(order, plans => {
+    if (main) {
+      releasePlans = plans;
+      versionTag = plan_version(plans, commits, prefix);
+      console.log("Coordinated release " + versionTag);
+    }
     if ((!event || event.cached) && plans.every(plan => !plan.ahead.length && !plan.tags.length)) {
-      if (!main || git(root, ["ls-remote", "--refs", main_remote(repositories[0]), marker]) === commits.fracto + "\t" + marker)
+      if (!main || git(root, ["ls-remote", "--refs", main_remote(repositories[0]), marker]) === commits.fracto + "\t" + marker) {
         return;
+      }
     }
     verify_sources(root, commits);
     check_workspace(root, commits);
     checked = true;
     return env;
   });
+  // Send pinned commits directly. Do not leave pending local tags for a
+  // later unrelated topic or feature push to publish after an interruption.
+  if (main) create_version(releasePlans, commits, versionTag);
   if (main && checked) {
     verify_sources(root, commits);
-    confirm_main(root, commits, false);
-    git(root, ["push", main_remote(repositories[0]), commits.fracto + ":" + marker], {show: true, env});
-    console.log("Verified main revisions published at " + marker);
+    // Check each branch and its tag in one remote snapshot. A failed push
+    // can leave either ref missing even if the client requested atomicity.
+    for (const repo of repositories) {
+      const tips = refMap(git(repo.directory, ["ls-remote", main_remote(repo),
+        "refs/heads/main", "refs/tags/" + versionTag, "refs/tags/" + versionTag + "^{}"]));
+      if (tips.get("refs/heads/main") !== commits[repo.name])
+        throw new Error(repo.name + ": remote main differs from the verified revision");
+      if (targetOf(tips, versionTag) !== commits[repo.name])
+        throw new Error(repo.name + ": failed to verify remote " + versionTag);
+    }
+    git(root, ["push", "--no-follow-tags", main_remote(repositories[0]), commits.fracto + ":" + marker], {show: true, env});
+    console.log("Verified " + versionTag + " published at " + marker);
   }
   publish_checked_updates(event, listener, checked);
   if (main && checked) deploy_after_push(marker, !!event);
@@ -204,7 +291,8 @@ export function coordinated_push(root) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   try {
-    coordinated_push(path.resolve(import.meta.dirname, ".."));
+    if (process.argv.length > 3) throw new Error("Expected one milestone topic, e.g. npm run push:repos -- mesh-preparedness");
+    coordinated_push(path.resolve(import.meta.dirname, ".."), process.argv[2]);
   } catch (error) {
     console.error(error.message);
     process.exit(1);

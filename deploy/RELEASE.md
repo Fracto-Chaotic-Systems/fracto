@@ -1,6 +1,6 @@
 # Internal lab releases
 
-Use `npm run push:repos` from the root for every internal lab release. A release
+Use `npm run push:repos -- <topic>` from the root for every internal lab release. A release
 publishes the tested Git revisions. Each lab host builds locally when updated.
 
 The optional [H3a listener publisher](lab-host/LISTENER.md) reuses the
@@ -15,15 +15,47 @@ reviewed Node version. Publishing an event never starts maintenance.
 
 Use Node 22 and install the normal test dependencies in the root and six service repositories. Run `npm run hooks:install` once per development checkout, and again after replacing a repository. Existing custom hooks are preserved. The coordinated command runs the gate even without hooks.
 
-Commit the changes in all affected repositories. With clean checkouts on `main` tracking their respective remote `main` branches, run
+Commit the changes in all affected repositories. With clean checkouts on `main` tracking their respective remote `main` branches, supply a short descriptive topic. For example, for mesh preparedness run
 
 ```powershell
-npm run push:repos
+npm run push:repos -- mesh-preparedness
 ```
 
 This runs `npm run check:push` directly on the host. It includes the root `npm run check`, asset and data environment tests, data startup tests, AI checks and UI lint. A failure stops the command before the first push. The Git hooks share that result only for this command and these exact commits. A standalone Git push runs its own gate.
 
-After pushing branches and missing tags, the command checks all seven remote tips. It publishes a lightweight root tag named `fracto-checked/<sha256>` pointing at the root commit. The hash covers all seven repository names and full commit IDs, including unchanged repositories. No image or archive is transferred.
+### Coordinated lab milestones
+
+The person or agent performing the release chooses the topic from the
+changes and announces the full expected tag before pushing. Check existing
+milestones first. Reuse the original feature topic for fixes, refinements
+and minor improvements so each release advances its `-vN` number. Start
+at `-v1` for a distinct new feature. When a topic is explicitly requested,
+use it for that release.
+
+Supply one topic using lowercase letters, digits and hyphens. The command
+adds `milestone/` and the version suffix. A missing or malformed topic
+stops a main release before any push. Feature branches take no topic.
+
+Each topic has its own sequence across all seven remotes. A new topic
+starts at `milestone/mesh-preparedness-v1` in the example above. The next
+changed set under that topic gets `milestone/mesh-preparedness-v2`.
+Switching to `server-config` continues from its highest existing number,
+including annotated tags made with `scripts/tag_milestone.ps1`.
+Every repository receives the same lightweight tag on its own verified
+commit, even if only one service changed.
+
+After the checks pass, the command requests an atomic branch and tag push
+per repository, services first and root last. A server can still accept
+a branch while filtering a tag. The command verifies all seven remote tags
+and main tips before publishing the root `fracto-checked/<sha256>` tag.
+That hash covers the repository names and full commit IDs. The checked
+marker remains the deployment requirement. A version tag alone does not
+prove that the entire push finished.
+
+If a remote rejects a push, keep the same commits, resolve the cause and
+rerun `npm run push:repos -- <topic>` with the same topic. The command reuses matching tags and completes
+missing ones. It stops on conflicting tags. Never force a tag to another
+commit. A repeat of a completed release keeps its version.
 
 ## On each lab server
 
