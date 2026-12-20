@@ -137,7 +137,8 @@ test("signed tool publication reuses application-only pushes and retries immutab
   fs.writeFileSync(path.join(dir, "listener.key"), pub.key);
   const first = prepareBundle(dir, archive, commits);
   assert.equal(first.publish(home), "available");
-  assert.equal(first.meta.version, "1.6.4");
+  assert.equal(first.meta.version, "1.7.0");
+  assert.deepEqual(first.meta.predecessors, ["1.6.4"]);
   assert.equal(first.meta.windowsNode, ">=22.16.0 <23 || >=24.12.0 <25");
   const changed = seal(
     { ...unseal(first.artifact.packet, pub.pub), windowsNode: ">=22" },
@@ -167,7 +168,7 @@ test("signed tool publication reuses application-only pushes and retries immutab
     );
   const info = {
     contract,
-    version: "1.6.3",
+    version: "1.6.4",
     session: randomUUID(),
     digest: hash("prior"),
   };
@@ -204,15 +205,15 @@ async function lab(t) {
   const oldArchive = {
     ...archive,
     "listener.mjs": archive["listener.mjs"]
-      .replace('predecessors = ["1.6.3"]', 'predecessors = ["1.6.2"]')
-      .replace('bundleVersion = "1.6.4"', 'bundleVersion = "1.6.3"'),
+      .replace('predecessors = ["1.6.4"]', 'predecessors = ["1.6.3"]')
+      .replace('bundleVersion = "1.7.0"', 'bundleVersion = "1.6.4"'),
   };
   const prior = buildArtifact(oldArchive, commits, pub.key);
   prior.packet = seal(
     {
       ...unseal(prior.packet, pub.pub),
-      version: "1.6.3",
-      predecessors: ["1.6.2"],
+      version: "1.6.4",
+      predecessors: ["1.6.3"],
     },
     pub.key,
   );
@@ -844,8 +845,12 @@ test(
     );
     accept(agent, grant, authority);
     write(path.join(agent, "machine.json"), { survey: "preserved" });
+    // The supervised recovery below is specific to the 1.6.4 installer.
     const mock = {
       ...archive,
+      "listener.mjs": archive["listener.mjs"]
+        .replace('predecessors = ["1.6.4"]', 'predecessors = ["1.6.3"]')
+        .replace('bundleVersion = "1.7.0"', 'bundleVersion = "1.6.4"'),
       "listener-launch.mjs": archive["listener-launch.mjs"].replace(
         "await liveCheck(base, policy(base).catalog);",
         "check(process.env.FIXTURE_IDLE === 'yes', 'busy-fixture');",
@@ -863,6 +868,10 @@ test(
       assert.ok(!mock[f].includes("-ScheduledTask"));
     }
     const artifact = buildArtifact(mock, commits, pub.key);
+    artifact.packet = seal(
+      { ...unseal(artifact.packet, pub.pub), version: "1.6.4", predecessors: ["1.6.3"] },
+      pub.key,
+    );
     for (const [file, data] of Object.entries(mock))
       fs.writeFileSync(path.join(tools, file), data);
     write(path.join(tools, "bundle.json"), artifact);

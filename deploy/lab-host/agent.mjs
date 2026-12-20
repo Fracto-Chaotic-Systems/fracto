@@ -397,6 +397,11 @@ export function agent(home, send = client(home, "agent"), execute = worker) {
         write(spool, { id: plan.id, stage, lease, result: null });
         let receipt;
         try {
+          if (["mesh.prepare", "mesh.activate"].includes(plan.operation))
+            check(
+              plan.context.frozen[id].session === session,
+              "inspection-session-changed",
+            );
           receipt = await runStep(home, workflow, execute);
         } catch {
           receipt = { id: plan.id, stage, lease, result: null };
@@ -441,7 +446,8 @@ export async function serveAgent(home) {
       delay = 5000;
     } catch (error) {
       delay = Math.min(delay * 2, 30000);
-      if (error !== reported) console.error("Local listener operation failed. Retrying.");
+      if (error !== reported)
+        console.error("Local listener operation failed. Retrying.");
     } finally {
       reported = undefined;
     }

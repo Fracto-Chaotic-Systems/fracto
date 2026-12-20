@@ -802,8 +802,14 @@ export async function cli(home, args) {
     check(spec.group === "flight");
     const extra = flags.slice(2).filter((f) => f !== "--wait");
     if (action === "plan") {
+      const input = {};
+      if (value === "mesh.prepare") {
+        check(extra[0] === "--inspection" && uuid(extra[1]), "inspection-required");
+        input.inspection = extra[1];
+        extra.splice(0, 2);
+      }
       check(!extra.length || (extra.length === 2 && extra[0] === "--out"));
-      const result = await send("workflow", { operation: value });
+      const result = await send("workflow", { operation: value, ...input });
       if (extra.length)
         fs.writeFileSync(extra[1], JSON.stringify(result.plan, null, 2), {
           flag: "wx",

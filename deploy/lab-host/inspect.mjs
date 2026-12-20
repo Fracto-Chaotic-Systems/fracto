@@ -429,7 +429,11 @@ export async function sharing(ip, current = false, get = api) {
 
 // Serialized into a fixed docker exec in the already verified running image.
 // Never call the numerical tile endpoint, initialize a store or download data.
-export async function cachedLevel3(base = "/var/lib/fracto", getIndex) {
+export async function cachedLevel3(
+  base = "/var/lib/fracto",
+  getIndex,
+  stopped = false,
+) {
   const fs = await import("node:fs");
   const { createHash } = await import("node:crypto");
   const { gunzipSync } = await import("node:zlib");
@@ -454,6 +458,7 @@ export async function cachedLevel3(base = "/var/lib/fracto", getIndex) {
     if (!result.issues.includes(code)) result.issues.push(code);
   };
   const leases = () => {
+    if (stopped) return; // Exclusive offline volume check replaces the live WAL probe.
     try {
       const file = dir + "/meshes/inventory.sqlite";
       if (!fs.lstatSync(file).isFile()) throw Error();
@@ -523,6 +528,7 @@ export async function cachedLevel3(base = "/var/lib/fracto", getIndex) {
     const codes = roots.filter((c) => availability[c]);
     return {
       codes,
+      ...(stopped ? { generation } : {}),
       source: sha(JSON.stringify([generation, source_id, codes])),
     };
   };

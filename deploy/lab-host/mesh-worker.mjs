@@ -6,6 +6,7 @@ import { isDeepStrictEqual as same } from "node:util";
 import { setTimeout as wait } from "node:timers/promises";
 import {
   check,
+  digest,
   exact,
   flight,
   uuid,
@@ -19,6 +20,8 @@ import {
 import { drift } from "./jobs.mjs";
 import {
   empty,
+  cachedLevel3,
+  collectCurrent,
   tree,
   api,
   inspect,
@@ -56,6 +59,8 @@ export function checkTicket(home, ticket) {
   check(
     plan.members[id] === pin(fs.readFileSync(path.join(home, "agent.crt"))),
   );
+  if (["mesh.prepare", "mesh.activate"].includes(plan.operation))
+    check(catalog.workflows.includes(plan.operation), "fresh-catalog-required");
   const step = stages[plan.operation][stage]?.find((s) => s.host === host);
   check(step && (step.name === "track" ? uuid(job) : job === null));
   return step;
@@ -126,6 +131,357 @@ export async function resumeLevel(level, proof, read, run) {
   check(p.fresh.last === level && same(p.fresh.extensions.at(-1), proof));
   return proof;
 }
+// Fixed offline probe run in the installed image, with no network, no
+// configuration mount and only read-only index and numerical volumes.
+export async function stoppedLevel3(probe, vacant, base = "/var/lib/fracto") {
+  const fs = await import("node:fs");
+  const { load_tile_index_cache, validate_tile_index_cache } =
+    await import("@fracto/sdk/FractoTileIndexCache.js");
+  const { default: tiles } = await import("@fracto/sdk/FractoIndexedTiles.js");
+  const { fingerprint } = validate_tile_index_cache().metadata;
+  if (load_tile_index_cache().fingerprint !== fingerprint)
+    throw Error("stale-index");
+  const codes = new Set();
+  for (const column of tiles.get_set_level("indexed", 3).columns) {
+    for (const { short_code: c } of column.tiles) {
+      if (!/^[01][0-3]{2}$/.test(c) || codes.has(c))
+        throw Error("invalid-index");
+      codes.add(c);
+    }
+  }
+  const result = await probe(
+    base,
+    async () => ({
+      source_id: JSON.stringify({
+        source_generation: "remote-default",
+        index_fingerprint: fingerprint,
+        source_mode: "remote-cache",
+      }),
+      availability: Object.fromEntries(
+        Array.from({ length: 32 }, (_, n) => {
+          const c = n.toString(4).padStart(3, "0");
+          return [c, codes.has(c)];
+        }),
+      ),
+    }),
+    true,
+  );
+  const root = base + "/tiles/meshes-v2";
+  const entry = fs.lstatSync(root, { throwIfNoEntry: false });
+  if (!entry) return { ...result, store: null };
+  if (vacant || !entry.isDirectory()) throw Error("occupied-or-unsafe-store");
+  // Hash the complete newly created empty store, including the closed
+  // journal and sidecars. Never open an unknown database for writing.
+  const { createHash } = await import("node:crypto");
+  const hash = createHash("sha256");
+  let bytes = 0;
+  for (const file of fs.readdirSync(root, { recursive: true }).sort()) {
+    const item = root + "/" + file;
+    const stat = fs.lstatSync(item);
+    hash.update(JSON.stringify([file, stat.isDirectory()]));
+    if (stat.isDirectory()) continue;
+    if (
+      !stat.isFile() ||
+      stat.nlink !== 1 ||
+      (bytes += stat.size) > 64 * 1024 * 1024
+    )
+      throw Error("unexpected-store");
+    hash.update(createHash("sha256").update(fs.readFileSync(item)).digest());
+  }
+  for (const file of [
+    "fresh-v2.json",
+    "inventory.sqlite",
+    ".fracto-mesh-store.json",
+  ])
+    if (!fs.lstatSync(root + "/" + file).isFile())
+      throw Error("incomplete-store");
+  return { ...result, store: hash.digest("hex") };
+}
+
+export function stoppedArgs(info, vacant = true) {
+  const args = [
+    "run",
+    "--rm",
+    "--network=none",
+    "--pull=never",
+    "--read-only",
+    "--no-healthcheck",
+  ];
+  for (const key of ["tiles", "index"]) {
+    const volume = info.volumes[key];
+    check(/^[\w.-]+$/.test(volume));
+    args.push(
+      "--mount",
+      "type=volume,src=" +
+        volume +
+        ",dst=/var/lib/fracto/" +
+        key +
+        ",readonly,volume-nocopy",
+    );
+  }
+  return [
+    ...args,
+    "--entrypoint",
+    "node",
+    info.image,
+    "--max-old-space-size=16384",
+    "--input-type=module",
+    "-e",
+    "console.log(JSON.stringify(await (" +
+      stoppedLevel3.toString() +
+      ")(" +
+      cachedLevel3.toString() +
+      "," +
+      JSON.stringify(vacant) +
+      ")))",
+  ];
+}
+
+export function matchInputs(expected, actual) {
+  check(
+    same(expected.codes, actual.codes) &&
+      ["source", "windows", "generator"].every(
+        (k) => digest(expected[k]) && expected[k] === actual[k],
+      ) &&
+      [actual.issues, actual.invalid, actual.cold].every(
+        (a) => Array.isArray(a) && !a.length,
+      ) &&
+      Number.isSafeInteger(actual.free) &&
+      actual.free >= expected.required,
+    "level-three-inputs-changed",
+  );
+}
+export function checkStopped(expected, actual, store = null) {
+  matchInputs(expected, actual);
+  check(
+    actual.store === store && (store === null || digest(store)),
+    "occupied-or-changed-store",
+  );
+  check(
+    typeof actual.generation === "string" &&
+      /^[a-zA-Z0-9_-][\w.-]*$/.test(actual.generation),
+    "invalid-generation",
+  );
+  return actual.generation;
+}
+function exclusive(file, data) {
+  fs.writeFileSync(file, JSON.stringify(data), {
+    flag: "wx",
+    mode: 0o600,
+    flush: true,
+  });
+}
+
+export async function freshStep({
+  home,
+  ticket,
+  name,
+  tools,
+  m3,
+  info,
+  guard,
+  docker,
+  service,
+  root,
+  get = api,
+}) {
+  const { host, plan } = ticket,
+    { context: c, release } = plan;
+  const f = c.frozen[host],
+    ip = flight[host];
+  const preparing = plan.operation === "mesh.prepare";
+  const id = preparing ? plan.id : c.preparation;
+  check(uuid(id) && info.image === f.image);
+  const config = path.join(localPath(root, "config"), "mesh-m3");
+  const seal = path.join(home, "fresh-" + id + ".json");
+  const absent = () =>
+    check(!fs.lstatSync(config, { throwIfNoEntry: false }), "already-armed");
+  const installation = fingerprint(info);
+  check(new Set(Object.values(info.volumes)).size === 3, "overlapping-volumes");
+  m3.inspect(info);
+  if (name === "recheck" || name === "stop") {
+    absent();
+    const live = await tools.live(ip);
+    check(
+      live.paused &&
+        !live.job &&
+        !live.hold &&
+        !live.discovery &&
+        !live.workers.active &&
+        !live.workers.waiting,
+    );
+    const { local } = await get(3005, "mesh-levels/status", ip, {});
+    check(uuid(local.id));
+    const proof = { installation, member: local.id };
+    let sample;
+    const current = await collectCurrent(
+      { codes: f.codes, paused: true },
+      info,
+      live,
+      async () => {
+        const code =
+          "console.log(JSON.stringify(await (" +
+          cachedLevel3.toString() +
+          ")()))";
+        sample = JSON.parse(
+          docker("exec", info.id, "node", "--input-type=module", "-e", code)
+            .split("\n")
+            .at(-1),
+        );
+        check(
+          same(sample.codes, plan.context.frozen[host].codes),
+          "p1-coverage-changed",
+        );
+        return sample;
+      },
+      async () =>
+        same(info, tools.installation(false)) &&
+        same(live, await tools.live(ip)),
+      get,
+    );
+    check(current.issues.length === 0, "live-guard-failed");
+    matchInputs(plan.context.frozen[host], sample);
+    check(
+      current.state === f.state && Date.now() < c.validUntil,
+      "repeat-readiness",
+    );
+    if (name === "recheck") return proof;
+    check(same(jsonFile(home, "step-" + id + "-0").result, proof));
+    guard();
+    service("stop");
+    tools.offline(info);
+    return { ok: true };
+  }
+  const probe = (vacant = false) => {
+    guard();
+    tools.offline(info);
+    const result = JSON.parse(
+      docker(...stoppedArgs(info, vacant))
+        .split("\n")
+        .at(-1),
+    );
+    tools.offline(info);
+    return result;
+  };
+  const before = jsonFile(home, "step-" + id + "-0").result;
+  check(installation === before.installation);
+  if (preparing) {
+    absent();
+    check(!fs.lstatSync(seal, { throwIfNoEntry: false }));
+    const generation = checkStopped(f, probe(true));
+    if (name === "vacant") return { ok: true };
+    check(name === "initialize");
+    guard();
+    tools.offline(info);
+    const output = docker(...m3.initArgs(info, release, generation));
+    const receipt = JSON.parse(output.split("\n").at(-1));
+    const proof = {
+      host: ip,
+      image: info.image,
+      audit: c.binding,
+      windows: f.windows,
+      roots: f.codes,
+      receipt,
+    };
+    validateStep(plan, { host, name }, proof);
+    check(receipt.server !== before.member);
+    const after = probe();
+    check(
+      digest(after.store) && checkStopped(f, after, after.store) === generation,
+    );
+    exclusive(seal, { proof, store: after.store });
+    return proof;
+  }
+  check(f.member === before.member && f.installation === installation);
+  const { proof, store } = bounded(seal);
+  check(digest(store) && same(proof, c.receipts[host]));
+  const peer = c.receipts[host === "lab98" ? "lab182" : "lab98"];
+  const roster = m3.pair([proof, peer], release);
+  checkStopped(f, probe(), store);
+  if (name === "receipts" || name === "arm") absent();
+  if (name === "receipts") return proof;
+  if (name === "arm") {
+    guard();
+    m3.armPair(proof, peer, info, release);
+  }
+  check(
+    same(bounded(localPath(config, "roster.json")), roster) &&
+      same(bounded(localPath(config, "launch.json")), {
+        host: ip,
+        mode: "fresh-level-3",
+        release,
+        windows: f.windows,
+      }),
+  );
+  if (name === "start") {
+    guard();
+    tools.offline(info);
+    service("start");
+    return { ok: true };
+  }
+  check(name === "arm" || name === "armed");
+  return { sha256: fingerprint(roster) };
+}
+
+// Check the owner that backs the live HTTP inventory and level policy.
+// This only reads the v2 journal. No synthetic mesh or test grant is written.
+export async function runningStore(base = "/var/lib/fracto/tiles") {
+  const fs = await import("node:fs");
+  const { DatabaseSync } = await import("node:sqlite");
+  const root = base + "/meshes-v2";
+  const file = root + "/inventory.sqlite";
+  if (
+    !fs.lstatSync(root).isDirectory() ||
+    !fs.lstatSync(file).isFile() ||
+    fs.lstatSync(file).nlink !== 1
+  )
+    throw Error("unsafe-v2-store");
+  const db = new DatabaseSync(file, { readOnly: true });
+  try {
+    const read = db.prepare(
+      "SELECT value FROM inventory_values WHERE collection=? AND key=?",
+    );
+    const get = (collection, key) =>
+      JSON.parse(read.get(collection, key).value);
+    const stamp = get("meta", "fresh-v2");
+    const policy = get("mesh-production-settings", "policy-v1");
+    return {
+      schema: get("meta", "schema"),
+      epoch: get("meta", "epoch"),
+      stamp,
+      owner: get("meta", "flight-owner"),
+      members: get("meta", "fresh-members"),
+      server: policy.server_id,
+      levels: policy.levels,
+      queue: get("mesh-targets", stamp.namespace),
+      empty:
+        !db.prepare("SELECT 1 FROM meshes LIMIT 1").get() &&
+        !db.prepare("SELECT 1 FROM mesh_level_claims LIMIT 1").get(),
+    };
+  } finally {
+    db.close();
+  }
+}
+export function verifyEmptyStore(db, inventory, stamp, roster, server) {
+  check(
+    db.schema === 2 &&
+      db.empty &&
+      uuid(db.epoch) &&
+      db.epoch === inventory.inventory_epoch &&
+      inventory.total === 0 &&
+      inventory.namespace === stamp.namespace &&
+      same(db.stamp, stamp) &&
+      db.owner === roster[0].server &&
+      db.server === server &&
+      same(db.levels, []) &&
+      same(db.members, roster.map((r) => r.server).sort()) &&
+      db.queue.paused === true &&
+      same(db.queue.targets, [
+        { id: "flight", first: 3, last: 3, region: null },
+      ]),
+    "wrong-active-store",
+  );
+}
 async function execute(home, ticket) {
   const { host, plan, job } = ticket,
     { context: c, level, release } = plan;
@@ -160,7 +516,9 @@ async function execute(home, ticket) {
   const get = (route) => api(3004, route, ip);
   const production = () => get("mesh-production");
   const ok = { ok: true };
+  const fresh = ["mesh.prepare", "mesh.activate"].includes(plan.operation);
   const offline = [
+    "vacant",
     "rehearse",
     "restored",
     "initialize",
@@ -179,7 +537,10 @@ async function execute(home, ticket) {
     );
   } else {
     let r = await inspect(home, "host.inspect");
-    if (plan.operation === "mesh.start" && name === "verify") {
+    if (
+      ["mesh.start", "mesh.activate"].includes(plan.operation) &&
+      name === "verify"
+    ) {
       const until = Math.min(plan.expires, Date.now() + 180000);
       while (r.ready !== "ok" && Date.now() < until) {
         await wait(5000);
@@ -218,7 +579,11 @@ async function execute(home, ticket) {
       ),
   );
   const frozen = c.frozen?.[host];
-  if (frozen && plan.operation !== "mesh.freeze")
+  if (
+    frozen &&
+    plan.operation !== "mesh.freeze" &&
+    plan.operation !== "mesh.prepare"
+  )
     check(frozen.installation === fingerprint(info));
   if (offline) tools.offline(info);
   const managed = fs.existsSync(path.join(root, ".fracto-production.json"));
@@ -239,13 +604,26 @@ async function execute(home, ticket) {
       docker("compose", "-f", "compose.yaml", action, "fracto");
     }
   };
-  const tmp = localPath(root, "tmp");
+  if (fresh && name !== "verify")
+    return freshStep({
+      home,
+      ticket,
+      name,
+      tools,
+      m3,
+      info,
+      guard,
+      docker,
+      service,
+      root,
+    });
+  const tmp = () => localPath(root, "tmp");
   const surveyId = name === "freeze" ? plan.id : c.surveyId;
   if (surveyId) check(uuid(surveyId));
   const survey = surveyId ? "m3-" + surveyId : machine.survey;
   const dir = () => {
     check(typeof survey === "string" && /^m3-[A-Za-z0-9_-]+$/.test(survey));
-    return localPath(tmp, survey);
+    return localPath(tmp(), survey);
   };
   const dest = () => {
     check(
@@ -266,7 +644,8 @@ async function execute(home, ticket) {
     if (m) check(m.reason === "ok" && m.mesh?.idle && m.mesh.sharing === "ok");
     else check((await sharing(ip)) === "ok");
     if (name === "ready") return ok;
-    if (name === "freeze") mesh("freeze", path.join(tmp, survey), "--pause-v1");
+    if (name === "freeze")
+      mesh("freeze", path.join(tmp(), survey), "--pause-v1");
     const summary = await frozenSummary(
       dir(),
       info,
@@ -372,6 +751,32 @@ async function execute(home, ticket) {
         const p = await production(),
           i = await get("mesh_inventory"),
           policy = await api(3005, "mesh-levels/status", ip, {});
+        if (fresh) {
+          check(
+            i.total === 0 &&
+              i.ready === 0 &&
+              !p.assigned_levels.length &&
+              !p.fresh.extensions?.length,
+          );
+          check(
+            info.image === frozen.image && (await sharing(ip, true)) === "ok",
+          );
+          const actual = JSON.parse(
+            docker(
+              "exec",
+              info.id,
+              "node",
+              "--input-type=module",
+              "-e",
+              "console.log(JSON.stringify(await (" +
+                cachedLevel3.toString() +
+                ")(undefined,undefined,true)))",
+            )
+              .split("\n")
+              .at(-1),
+          );
+          matchInputs(frozen, actual);
+        }
         const n = p.fresh.last,
           assigned = [policy.local, ...policy.members].some((m) =>
             m.levels.includes(n),
@@ -383,6 +788,22 @@ async function execute(home, ticket) {
           { policy, p, i },
           assigned,
         );
+        if (fresh) {
+          const code =
+            "console.log(JSON.stringify(await (" +
+            runningStore.toString() +
+            ")()))";
+          const db = JSON.parse(
+            docker("exec", info.id, "node", "--input-type=module", "-e", code),
+          );
+          verifyEmptyStore(
+            db,
+            i,
+            stamp,
+            roster,
+            c.receipts[host].receipt.server,
+          );
+        }
         if (name === "position" && n === level)
           check(same(stamp.extensions.at(-1), c.proof));
         return validateStep(
@@ -428,7 +849,7 @@ async function execute(home, ticket) {
   const out = next("audit");
   const file = out.match(/\b(m3-audit-\d+-\d+\.json)\b/)?.[1];
   check(file?.startsWith("m3-audit-" + level + "-"));
-  return { sha256: await tools.hashFile(localPath(tmp, file)) };
+  return { sha256: await tools.hashFile(localPath(tmp(), file)) };
 }
 if (import.meta.filename === process.argv[1]) {
   try {

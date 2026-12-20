@@ -8,6 +8,7 @@ import {
 } from "./runtime.mjs";
 import { RuntimeJournal, runtimeView } from "./runtime-journal.mjs";
 import { Workflows, stages, view, fingerprint } from "./workflow.mjs";
+import { readinessSummary } from "./inspect.mjs";
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual as same } from "node:util";
 import {
@@ -277,7 +278,43 @@ export class Journal {
     this.catalog = catalog;
     this.clock = clock;
     this.db = new DatabaseSync(file);
-    this.work = new Workflows(this.db, catalog, gate, clock);
+    this.work = new Workflows(this.db, catalog, gate, clock, (id, registry) => {
+      check(uuid(id), "inspection-required");
+      const raw = this.load(id);
+      const report = this.report(raw);
+      const proof = readinessSummary(report, catalog, () => false, clock());
+      // A diagnostic management-only exception must never authorize a write.
+      check(
+        proof.ok && proof.classification === "exact",
+        "fresh-exact-readiness-required",
+      );
+      const frozen = {};
+      for (const h of proof.hosts) {
+        const row = raw.hosts.find((x) => x.id === h.id);
+        check(
+          row.cert === registry.agents[h.id].cert,
+          "inspection-member-changed",
+        );
+        const { codes, windows, source, generator, image, space } = h;
+        frozen[h.id] = {
+          codes,
+          windows,
+          source,
+          generator,
+          image,
+          required: space.required,
+          state: row.result.mesh.current.state,
+          session: row.result.runtime.session,
+          audit: proof.binding,
+        };
+      }
+      return {
+        inspection: id,
+        binding: proof.binding,
+        frozen,
+        validUntil: proof.expires,
+      };
+    });
     this.runtime = new RuntimeJournal(
       this.db,
       catalog,
@@ -803,8 +840,13 @@ export class Journal {
       );
     }
     if (action === "workflow") {
-      exact(b, ["operation"]);
-      const plan = this.work.plan(b.operation, registry);
+      exact(
+        b,
+        b.operation === "mesh.prepare"
+          ? ["operation", "inspection"]
+          : ["operation"],
+      );
+      const plan = this.work.plan(b.operation, registry, b.inspection);
       const hosts = Object.keys(flight).map(host);
       let held = false;
       if (plan.operation !== "mesh.report")
@@ -854,7 +896,7 @@ export class Journal {
         deployment: deploy?.status(),
         reboot: reboot?.status(),
         runtimeUpdate: this.runtime.get()?.state ?? "idle",
-        workflows: Object.keys(stages),
+        workflows: this.catalog.workflows ?? Object.keys(stages),
         hold: (() => {
           try {
             this.work.gate();

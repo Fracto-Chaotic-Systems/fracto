@@ -17,7 +17,7 @@ disabled until H3 and H3a field acceptance. No changes on frozen hosts.
 For a fresh managed installation on spares, follow the
 [H3a bootstrap and recovery guide](LISTENER.md) **before** Initialize or
 Request. Supply the signed bundle and independent public pins at enrollment.
-Bundle 1.6.4 retains catalog 1.2.0. Omit the pins for the unmanaged pilot.
+Bundle 1.7.0 retains catalog 1.2.0. Omit the pins for the unmanaged pilot.
 For the interrupted 1.6.2 handoff or a 1.6.3 installation, see
 [supervised task repair](LISTENER.md#windows-task-repair-in-164).
 For existing managed 1.6.1 installations, use the
@@ -152,11 +152,11 @@ or explicit certificate replacement. Automatic rotation is outside E1–E4.
 
 ### Prepare once on the coordinator
 
-From the verified 1.6.4 distribution in a normal PowerShell terminal, create
+From the verified 1.7.0 distribution in a normal PowerShell terminal, create
 one public enrollment package for the roster. Use an unused ZIP name.
 
 ```powershell
-$zip = "$env:USERPROFILE\Downloads\Fracto-Pair-1.6.4.zip"
+$zip = "$env:USERPROFILE\Downloads\Fracto-Pair-1.7.0.zip"
 .\install.ps1 PairPackage -OutputFile $zip
 ```
 
@@ -367,7 +367,7 @@ and is never automatically reassigned.
   blocks verification without falling back to Compose. Check the reported
   stage before considering any rebuild. No raw registry or Docker output
   is returned.
-* With 1.6.4 on all three machines, use the local CLI on Fracto-4 for P1.
+* With 1.7.0 on all three machines, use the local CLI on Fracto-4 for P1.
   `& $ctl run mesh.readiness --group flight --wait --json --checkout D:\mediaplex\fracto`
   starts a fresh paired inspection. It accepts no replay ID. The CLI
   evaluates current cached windows, writer isolation and level-3 space
@@ -427,6 +427,11 @@ release. It returns counts, covered and missing roots, digests and per-step
 status. Different v1 inventory totals are expected. No source tiles are
 warmed. A successful report can anchor a later rehearsal without a new
 freeze. The five-minute report requires both enrolled members online.
+
+For fresh level-3 stores follow the [P2 runbook](../../docs/mesh-m3-lab.md#p2-fresh-start).
+Only a catalog explicitly listing `mesh.prepare` and `mesh.activate` can use
+these signed operations. They share the maintenance authority below. The
+legacy migration sequence and backup prerequisites apply to migration only.
 
 **Keep maintenance disabled throughout the current freeze.** No maintenance
 key or window is provisioned by installation. The steps below describe a

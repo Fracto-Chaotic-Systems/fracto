@@ -48,6 +48,19 @@ export const stages = {
     paired("verify"),
   ],
   "mesh.resume": [paired("position"), one("resume"), paired("verify")],
+  "mesh.prepare": [
+    paired("recheck"),
+    paired("stop"),
+    paired("vacant"),
+    paired("initialize"),
+  ],
+  "mesh.activate": [
+    paired("receipts"),
+    paired("arm"),
+    paired("armed"),
+    paired("start"),
+    paired("verify"),
+  ],
 };
 check(same(Object.keys(stages), workflows));
 const after = {
@@ -55,7 +68,8 @@ const after = {
   "mesh.initialize": ["mesh.rehearse"],
   "mesh.arm": ["mesh.initialize"],
   "mesh.start": ["mesh.arm"],
-  "mesh.assign": ["mesh.start", "mesh.admit", "mesh.resume"],
+  "mesh.activate": ["mesh.prepare"],
+  "mesh.assign": ["mesh.activate", "mesh.start", "mesh.admit", "mesh.resume"],
   "mesh.begin": ["mesh.assign", "mesh.begin"],
   "mesh.audit": ["mesh.assign", "mesh.begin"],
   "mesh.probe": ["mesh.audit"],
@@ -110,6 +124,15 @@ export function authorize(plan, signature, gate, now) {
         plan.level === 3,
     );
     return;
+  }
+  if (["mesh.prepare", "mesh.activate"].includes(plan.operation)) {
+    check(
+      plan.level === 3 &&
+        uuid(plan.context.inspection) &&
+        digest(plan.context.binding),
+    );
+    if (plan.operation === "mesh.activate")
+      check(digest(plan.previous) && plan.context.receipts);
   }
   const { key, until } = gate();
   check(
@@ -169,7 +192,10 @@ function receipt(x, host, plan) {
 }
 export function validateStep(plan, { host, name }, x) {
   const { level, context: c } = plan;
-  if (["report", "freeze", "confirm"].includes(name)) {
+  if (name === "recheck") {
+    exact(x, ["installation", "member"]);
+    check(digest(x.installation) && uuid(x.member));
+  } else if (["report", "freeze", "confirm"].includes(name)) {
     exact(x, [
       "installation",
       "image",
@@ -206,6 +232,11 @@ export function validateStep(plan, { host, name }, x) {
     if (name === "confirm") check(same(x, c.frozen[host]));
   } else if (["initialize", "receipts"].includes(name)) {
     receipt(x, host, plan);
+    if (c.binding)
+      check(
+        !both.some((id) => c.frozen[id].member === x.receipt.server),
+        "legacy-identity",
+      );
     if (name === "receipts") check(same(x, c.receipts[host]));
   } else if (["rehearse", "restored", "arm", "armed", "audit"].includes(name)) {
     exact(x, ["sha256"]);
@@ -235,6 +266,7 @@ export function validateStep(plan, { host, name }, x) {
     if (name !== "probe") check(same(x, c.proof));
   } else if (["assigned", "verify", "position"].includes(name)) {
     exact(x, ["level", "ready", "total", "assigned", "coverage"]);
+    if (plan.operation === "mesh.activate") check(x.ready === 0);
     const prior =
       plan.operation === "mesh.probe" ||
       (name === "position" && x.level === level - 1);
@@ -257,7 +289,7 @@ export function validateStep(plan, { host, name }, x) {
     exact(x, ["job"]);
     check(uuid(x.job));
   } else {
-    check(["ready", "start", "stop", "assign"].includes(name));
+    check(["ready", "start", "stop", "assign", "vacant"].includes(name));
     exact(x, ["ok"]);
     check(x.ok === true);
   }
@@ -270,6 +302,11 @@ function advance(r) {
     [a, b] = stage.map((s) => s.result);
   const byHost = () => Object.fromEntries(stage.map((s) => [s.host, s.result]));
   switch (stage[0].name) {
+    case "recheck":
+      c.preparation = p.id;
+      check(a.member !== b.member);
+      for (const s of stage) Object.assign(c.frozen[s.host], s.result);
+      break;
     case "report":
     case "freeze":
       check(
@@ -292,6 +329,11 @@ function advance(r) {
       const { server: left, ...x } = a.receipt,
         { server: right, ...y } = b.receipt;
       check(left !== right && same(x, y), "receipt-mismatch");
+      if (c.binding)
+        check(
+          both.every((id) => ![left, right].includes(c.frozen[id].member)),
+          "receipt-mismatch",
+        );
       c.receipts = byHost();
       c.coverage = x.coverage;
       c.total = x.counts[3];
@@ -340,6 +382,11 @@ export function view(r) {
   const failed = r.state !== "running" && r.state !== "succeeded";
   const recovery = failed
     ? ({
+        "mesh.prepare": "inspect-both-hosts-keep-stopped-never-reinitialize",
+        "mesh.activate":
+          r.stage < 3
+            ? "keep-both-stopped-inspect-arming"
+            : "inspect-partial-start-no-grants",
         "mesh.arm": "keep-both-stopped-review-disarm",
         "mesh.begin": "confirm-discovery-paused-inspect-existing-job",
         "mesh.admit": "inspect-admission-before-resume",
@@ -366,8 +413,8 @@ export function view(r) {
   };
 }
 export class Workflows {
-  constructor(db, catalog, gate, clock) {
-    Object.assign(this, { db, catalog, gate, clock });
+  constructor(db, catalog, gate, clock, readiness) {
+    Object.assign(this, { db, catalog, gate, clock, readiness });
     db.exec(
       "CREATE TABLE IF NOT EXISTS workflows(id TEXT PRIMARY KEY, body TEXT);CREATE TABLE IF NOT EXISTS workflow_head(slot INTEGER PRIMARY KEY, id TEXT)",
     );
@@ -403,9 +450,16 @@ export class Workflows {
       }),
     );
   }
-  plan(operation, registry) {
+  plan(operation, registry, inspection) {
     check(workflows.includes(operation));
     const read = operation === "mesh.report";
+    const prepare = operation === "mesh.prepare";
+    if (prepare || operation === "mesh.activate")
+      check(
+        this.catalog.workflows?.includes(operation),
+        "fresh-catalog-required",
+      );
+    const fresh = prepare ? this.readiness(inspection, registry) : null;
     const prev = read ? null : this.head();
     const level = (prev?.plan.level ?? 3) + Number(operation === "mesh.probe");
     if (after[operation]) {
@@ -450,7 +504,8 @@ export class Workflows {
       version,
       members: this.members(registry),
       previous: prev ? fingerprint(view(prev)) : null,
-      context: operation === "mesh.freeze" ? {} : (prev?.context ?? {}),
+      context:
+        fresh ?? (operation === "mesh.freeze" ? {} : (prev?.context ?? {})),
       level,
       expires,
     };
@@ -464,7 +519,11 @@ export class Workflows {
     authorize(plan, signature, this.gate, this.clock());
     const head = this.head();
     check(head?.state !== "running" && both.every(online), "incomplete-group");
-    const expected = this.plan(plan.operation, registry);
+    const expected = this.plan(
+      plan.operation,
+      registry,
+      plan.context.inspection,
+    );
     if (plan.operation === "mesh.report")
       check(plan.expires <= expected.expires, "stale-plan");
     check(

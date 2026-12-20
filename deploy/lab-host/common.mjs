@@ -15,7 +15,7 @@ export const supportedWindows = (v) =>
     /^24\.(1[2-9]|[2-9]\d|[1-9]\d{2})\.(0|[1-9]\d{0,2})$/.test(v));
 export const version = "1.2.0",
   operations = ["host.inspect", "mesh.check"];
-export const workflows = [
+const originalWorkflows = [
   "mesh.report",
   "mesh.freeze",
   "mesh.rehearse",
@@ -28,6 +28,12 @@ export const workflows = [
   "mesh.probe",
   "mesh.admit",
   "mesh.resume",
+];
+// Read existing signed policies without adding authority to their allowlists.
+export const workflows = [
+  ...originalWorkflows,
+  "mesh.prepare",
+  "mesh.activate",
 ];
 export const flight = { lab98: "10.0.0.98", lab182: "10.0.0.182" };
 export const repos = [
@@ -135,7 +141,7 @@ export function catalogCheck(c) {
   check(
     c.version === version &&
       same(c.operations, operations) &&
-      same(c.workflows, workflows) &&
+      (same(c.workflows, workflows) || same(c.workflows, originalWorkflows)) &&
       marker(c.commits) === c.release,
     "wrong-catalog",
   );

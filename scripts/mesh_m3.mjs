@@ -373,7 +373,7 @@ export async function submitLevel(p, count, call) {
   }
 }
 
-function inspect(info) {
+export function inspect(info) {
   const [c] = JSON.parse(docker("container", "inspect", info.id));
   checkInstall(info, c);
   // The directive must land in this exact checkout's read-only bind.
@@ -506,7 +506,19 @@ function arm(dir, peer, info, release) {
       localProof.audit === r.audit_sha256,
     "Receipt does not match local installation",
   );
-  const roster = pair([localProof, read(peer)], release);
+  armPair(localProof, read(peer), info, release);
+  console.log(
+    "M3 is armed for the next service start. Keep both hosts stopped until both are armed.",
+  );
+}
+
+// Both paths validate their own evidence before publishing the same directive.
+export function armPair(localProof, peer, info, release) {
+  ensure(
+    localProof.host === info.host && localProof.image === info.image,
+    "Wrong local receipt",
+  );
+  const roster = pair([localProof, peer], release);
   offline(info);
   ensure(!fs.existsSync(config), "Deployment directive already present");
   const temp = config + "-" + randomUUID();
@@ -520,9 +532,6 @@ function arm(dir, peer, info, release) {
   save(reportName(temp, "roster"), roster);
   offline(info);
   fs.renameSync(temp, config);
-  console.log(
-    "M3 is armed for the next service start. Keep both hosts stopped until both are armed.",
-  );
 }
 
 const freshState = async (host) => ({

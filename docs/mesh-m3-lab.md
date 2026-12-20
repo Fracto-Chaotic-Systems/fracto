@@ -1,7 +1,7 @@
 # M3 lab runbook · level-by-level flight production
 
 **Lab direction:** Follow the [v2 fresh-start plan](mesh-correction-plan.md#lab-priority--start-v2-from-numerical-tiles).
-P1 is available in listener 1.6.3. P2 remains pending. The freeze, backup and initialization
+P1 is read-only. P2 requires two signed approvals. The freeze, backup and initialization
 commands below describe the existing migration path. Do not run them to
 prepare the fresh start. The level-by-level workflow remains the intended
 production sequence after verified v2 activation.
@@ -37,6 +37,69 @@ submission. Require a different run ID, two successful results and the same
 `binding` for level, agents, builds, live state and sources. If it changes,
 review the new evidence and repeat. Never use a saved journal result as
 current evidence. A pass grants no permission to start or switch profiles.
+
+## P2 fresh start
+
+These are future maintenance operations. Do not run them on the frozen lab.
+The current listener-only enrollment cannot authorize them. Qualify the
+updated tools on both agents and the coordinator under the
+[mesh maintenance policy](../deploy/lab-host/README.md#h2-reports-and-supervised-maintenance)
+with a signed catalog containing both new operations and the checked scripts.
+Require exact agreement between the catalog, checkouts, running builds and
+remote main. P1's management-only exception is diagnostic. Never edit an
+enrolled policy, repurpose a listener key or remove a hold to bypass a gate.
+Keep external writers, clients, service restarts and deployment automation
+excluded for the whole outage. The agents must stay online.
+
+1. Repeat P1 as above. Confirm matching bindings and review the gaps.
+   Use the newest successful run ID for `$inspection`. Use new absolute
+   output paths. The coordinator revalidates the evidence when submitting
+   the signed plan. Both agents must recheck the same live inputs before
+   shutdown within the five-minute evidence lifetime.
+
+   ```powershell
+   & $ctl plan mesh.prepare --group flight --inspection $inspection --out $plan --json
+   ```
+
+2. Independently review the plan, hosts, binding, deadlines and digest.
+   Use the existing offline mesh signing procedure for that exact plan.
+   **The next command stops both application services.** It checks the
+   stopped index, cached windows, generator, capacity and vacant destinations
+   on both sides before either initializer runs. The existing checked image
+   initializes only level 3 beside v1. No legacy copy or restore is involved.
+
+   ```powershell
+   & $ctl run mesh.prepare --group flight --approval $approval --wait --json
+   ```
+
+3. Require success, distinct new server IDs and two matching paused receipts.
+   At this checkpoint both services remain stopped and no launcher directive
+   has been written. Plan activation separately. Review both receipts, the
+   preparation ID and both identities, then sign this second plan separately.
+
+   ```powershell
+   & $ctl plan mesh.activate --group flight --out $activationPlan --json
+   ```
+
+4. **Only after explicit approval to switch to v2**, run the following.
+
+   ```powershell
+   & $ctl run mesh.activate --group flight --approval $activationApproval --wait --json
+   ```
+
+   Each host compares its local store digest and inputs with preparation.
+   Both must arm and verify the same roster before either starts. Require
+   matching membership, zero grants, a paused level-3 target and empty
+   inventories backed by the local v2 journal. Stop here. Assignment and
+   generation require separate P3 approval.
+
+For a failed or disconnected operation, use
+`& $ctl status $runId --json`. Review each host's `steps` including any
+running or uncertain step. Do not infer that an unacknowledged action had
+no effect. Keep stopped hosts stopped on partial initialization or arming.
+After partial startup keep both unassigned and investigate. Never delete,
+overwrite or retry creation of a store. Preserve receipts and investigate
+the original run before any recovery.
 
 ## Existing migration path
 
