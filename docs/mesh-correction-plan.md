@@ -401,10 +401,12 @@ mesh launch module, Dockerfile and Compose configuration unchanged.
 The older host tool lacks the exported inspect and armPair helpers used
 by the newer worker. The installed 1.8.0 workflow still requires exact
 revision alignment and separate mesh authority. The [mesh-only listener workflow](mesh-m3-lab.md#mesh-only-clean-start-on-the-installed-images)
-in 1.9.0 has isolated tests and awaits lab qualification. It requires
-local consent under HOLD and separate confirmations for both P2 operations
-and for assignment, one job and audit. General deployment and migration
-checks remain in effect outside this scope.
+in 1.10.0 uses the enrolled pair and a signed policy under HOLD. It awaits
+lab qualification. Bind the application, images, tools and stable level-3
+inputs to two matching readiness checks within five minutes. Require
+separate time-limited Fracto-4 approvals for both P2 operations, assignment,
+one job and audit. Recheck each agent session on every operation.
+General deployment and migration checks remain in effect outside this scope.
 
 1. **Qualify the existing application separately from the operator tools.**
    Bind the exact checked seven commits and the per-host running image IDs
@@ -423,8 +425,8 @@ checks remain in effect outside this scope.
    installed version, including P3's current exact-main check. Do not
    change the general release gate or grant arbitrary command access.
 3. **Keep the two decisions separate.** Use the existing read-only fleet
-   for evidence. Require explicit local consent to any new mesh-only
-   authority, limited to this pair, operation and proof. Preparation may
+   for evidence. Require explicit approval on Fracto-4 for this pair,
+   operation and proof. Preparation may
    stop the owners and create vacant paused level-3 stores only. Preserve
    configuration, numerical tiles, index, database and v1 trees. Never
    reset a volume or overwrite a partial store. Activation needs a separate

@@ -16,6 +16,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import {
   check,
   exact,
+  flight,
   directory,
   hash,
   jsonFile,
@@ -30,7 +31,12 @@ import { validate, drift } from "./jobs.mjs";
 import { rebootBootId, rebootAgent } from "./reboot.mjs";
 import { client, listenerConsole } from "./network.mjs";
 import { checkTicket } from "./mesh-worker.mjs";
-import { cleanOperations, validateStep, stages } from "./workflow.mjs";
+import {
+  meshHeartbeat,
+  cleanOperations,
+  validateStep,
+  stages,
+} from "./workflow.mjs";
 
 export function workerEnvironment(env = process.env) {
   const out = {};
@@ -285,6 +291,10 @@ export function agent(home, send = client(home, "agent"), execute = worker) {
       session,
       agentNode,
       listener: listenerReport(home, session, release),
+      ...(Object.hasOwn(flight, id) &&
+      fs.existsSync(path.join(home, "listener-keys.json"))
+        ? { meshTrust: meshHeartbeat(home) }
+        : {}),
     });
   return async () => {
     if (busy) return;
@@ -315,7 +325,7 @@ export function agent(home, send = client(home, "agent"), execute = worker) {
           (!workflow ||
             workflow.plan?.operation === "mesh.report" ||
             (cleanOperations.includes(workflow.plan?.operation) &&
-              workflow.plan.context?.consent)),
+              workflow.plan.context?.authority)),
         "listener-only",
       );
     if (listener) {
@@ -403,7 +413,7 @@ export function agent(home, send = client(home, "agent"), execute = worker) {
         let receipt;
         try {
           if (
-            plan.context.consent ||
+            plan.context.authority ||
             ["mesh.prepare", "mesh.activate"].includes(plan.operation)
           )
             check(

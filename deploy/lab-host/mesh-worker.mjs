@@ -34,6 +34,7 @@ import {
 } from "./inspect.mjs";
 import {
   cleanRelease,
+  checkCleanApplication,
   cleanGate,
   authorize,
   maintenance,
@@ -51,7 +52,7 @@ export function checkTicket(home, ticket) {
     host === id &&
       Object.hasOwn(flight, id) &&
       flight[id] === ip &&
-      (plan.context.consent ? cleanRelease : catalog.release) ===
+      (plan.context.authority ? cleanRelease : catalog.release) ===
         plan.release &&
       uuid(lease) &&
       Number.isInteger(stage),
@@ -60,7 +61,7 @@ export function checkTicket(home, ticket) {
     plan,
     signature,
     () =>
-      plan.context.consent
+      plan.context.authority
         ? cleanGate(home)
         : maintenance(home, plan.release, Date.now()),
     Date.now(),
@@ -68,9 +69,10 @@ export function checkTicket(home, ticket) {
   check(
     plan.members[id] === pin(fs.readFileSync(path.join(home, "agent.crt"))),
   );
+  if (plan.context.authority) checkCleanApplication(home, id, plan);
   if (["mesh.prepare", "mesh.activate"].includes(plan.operation))
     check(
-      plan.context.consent || catalog.workflows.includes(plan.operation),
+      plan.context.authority || catalog.workflows.includes(plan.operation),
       "fresh-catalog-required",
     );
   const step = stages[plan.operation][stage]?.find((s) => s.host === host);
@@ -726,7 +728,7 @@ async function execute(home, ticket) {
       timeout: Math.max(1, plan.expires - Date.now()),
     }).trim();
   const docker = (...args) => run("docker", args);
-  const clean = c.consent ? cleanGate(home).clean : null;
+  const clean = c.authority ? cleanGate(home).clean : null;
   const guard = () => {
     checkTicket(home, ticket);
     if (clean) cleanScripts(root);
@@ -818,7 +820,7 @@ async function execute(home, ticket) {
   );
   const frozen = c.frozen?.[host];
   if (clean) {
-    check(info.image === clean.images[host]);
+    check(info.image === frozen.image);
     if (!fresh || name === "verify") m3.inspect(info);
     if (name === "recheck") await cleanRouting(info, application, docker);
   }

@@ -291,11 +291,6 @@ export class Journal {
           ? cleanReadiness(report, catalog, clean.tools, clock())
           : readinessSummary(report, catalog, () => false, clock());
         if (clean) {
-          check(
-            proof.binding === clean.binding &&
-              same(this.work.members(registry), clean.members),
-            "consent-proof-changed",
-          );
           const pair = this.db
             .prepare(
               "SELECT body FROM runs WHERE created>? ORDER BY created DESC,rowid DESC",
@@ -310,7 +305,8 @@ export class Journal {
               pair[1].id !== id &&
               pair[1].hosts.every(
                 (h) =>
-                  h.cert === clean.members[h.id] && h.finished <= raw.created,
+                  h.cert === registry.agents[h.id].cert &&
+                  h.finished <= raw.created,
               ) &&
               cleanReadiness(
                 this.report(pair[1]),
@@ -349,6 +345,7 @@ export class Journal {
         return {
           inspection: id,
           binding: proof.binding,
+          ...(clean ? { inputs: proof.inputs } : {}),
           frozen,
           validUntil: proof.expires,
         };
@@ -776,6 +773,17 @@ export class Journal {
         validateListener(b.listener, b.session);
         extra.push("listener");
       }
+      if (Object.hasOwn(b, "meshTrust")) {
+        check(Object.hasOwn(flight, actor) && b.listener);
+        if (b.meshTrust !== null) {
+          exact(b.meshTrust, ["authority", "image"]);
+          check(
+            digest(b.meshTrust.authority) &&
+              /^sha256:[a-f0-9]{64}$/.test(b.meshTrust.image),
+          );
+        }
+        extra.push("meshTrust");
+      }
       exact(b, ["version", "release", "boot", "busy", "engine", ...extra]);
       if (extra.length) check(uuid(b.session) && nodeVersion(b.agentNode));
       check(
@@ -802,7 +810,7 @@ export class Journal {
         return {};
       const runtime = this.runtime.poll(actor, registry, host);
       if (runtime) return runtime;
-      const claim = this.work.claim(actor, registry, online);
+      const claim = this.work.claim(actor, registry, online, host);
       if (claim) return claim;
       for (const { id } of this.db
         .prepare("SELECT id FROM runs WHERE created>? ORDER BY created")
@@ -886,7 +894,7 @@ export class Journal {
           ? ["operation", "inspection"]
           : ["operation"],
       );
-      const plan = this.work.plan(b.operation, registry, b.inspection);
+      const plan = this.work.plan(b.operation, registry, b.inspection, host);
       const hosts = Object.keys(flight).map(host);
       let held = false;
       if (plan.operation !== "mesh.report")
@@ -923,6 +931,7 @@ export class Journal {
         registry,
         b,
         (id) => online(id) && !host(id).busy,
+        host,
       );
     }
     if (action === "hosts") {
@@ -937,11 +946,14 @@ export class Journal {
         reboot: reboot?.status(),
         runtimeUpdate: this.runtime.get()?.state ?? "idle",
         workflows: this.catalog.workflows ?? Object.keys(stages),
+        ...(this.work.clean
+          ? { meshAuthority: this.work.authorityStatus(registry, host) }
+          : {}),
         hold: (() => {
+          if (this.work.clean) return "read-only";
           try {
-            return this.work.gate()?.clean
-              ? "mesh-only-approval-required"
-              : "approval-required";
+            this.work.gate();
+            return "approval-required";
           } catch {
             return "read-only";
           }

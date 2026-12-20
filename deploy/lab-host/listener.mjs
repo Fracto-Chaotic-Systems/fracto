@@ -17,8 +17,23 @@ import {
 import { seal, unseal, manifestId, supportedWindows } from "./runtime.mjs";
 
 // Bundle SemVer is independent of the signed application catalog.
-export const bundleVersion = "1.9.0";
-export const predecessors = ["1.8.0"];
+export const bundleVersion = "1.10.0";
+export const predecessors = ["1.9.0"];
+// The publisher explicitly delegates just these operations to the operator
+// already pinned during managed enrollment. No change to the H1 catalog.
+export const meshAuthority = Object.freeze({
+  kind: "fracto.mesh.approval.v1",
+  signer: "enrolled-listener-operator",
+  release: "6b95e6a51b7ce20275365f3e976060eddde1f5c5bf0d42a1dc28c22df3e0e4eb",
+  level: 3,
+  operations: Object.freeze([
+    "mesh.prepare",
+    "mesh.activate",
+    "mesh.assign",
+    "mesh.begin",
+    "mesh.audit",
+  ]),
+});
 export const contract = {
   protocol: 1,
   catalog: version,
@@ -86,6 +101,7 @@ export function buildArtifact(archive, commits, key, issued = Date.now()) {
     predecessors,
     windowsNode,
     contract,
+    meshAuthority,
     roles,
     source: commits.fracto,
     release: marker(commits),

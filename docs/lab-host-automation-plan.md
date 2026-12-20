@@ -384,6 +384,27 @@ has its own maintenance lifecycle and stays available during agent updates.
    retain the lock, mark the host blocked and provide local recovery
    instructions. Never start a second installer on lease expiry.
 
+## T1-T4 enrolled mesh operations in listener 1.10.0
+
+This narrow exception to the H1 production hold awaits lab qualification.
+Use the [Fracto-4 runbook](mesh-m3-lab.md#mesh-only-clean-start-on-the-installed-images).
+
+* **T1** Reuse the enrolled flight pair, mutual TLS, enabled certificates
+  and managed listener pins. Require matching signed installations, active
+  watchdogs, HOLD and current sessions. Report each host separately.
+* **T2** The publisher-signed manifest explicitly delegates the reviewed
+  application and five level-3 operations to the pinned Fracto-4 operator.
+  Keep the private key on Fracto-4. Sign a mesh-specific digest so a
+  listener update approval cannot be replayed as a mesh approval.
+* **T3** Remove the second consent exchange and maintenance window for this
+  path. Each agent verifies the policy, signature, session, application and
+  predecessor evidence independently. Honor CLEAN-STOP and fail closed
+  on legacy grants. Leave deployment, migration, Node and reboot gates intact.
+* **T4** Plan centrally with two matching fresh inspections. Review and
+  approve preparation, activation, assignment, one job and audit individually.
+  Bind each approval to its exact plan and deadline. Preserve receipts and
+  halt on partial work. Publishing a release never starts mesh operations.
+
 ## U1–U4 listener-only maintenance
 
 Follow the [conversion and operator guide](../deploy/lab-host/LISTENER.md).

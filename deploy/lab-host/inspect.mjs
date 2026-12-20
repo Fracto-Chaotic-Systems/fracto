@@ -23,7 +23,7 @@ import {
   jsonFile,
 } from "./common.mjs";
 import { drift, validate, roots } from "./jobs.mjs";
-import { cleanRelease } from "./workflow.mjs";
+import { cleanInputs, cleanRelease } from "./workflow.mjs";
 import { activeApplication } from "./release.mjs";
 import {
   inventory,
@@ -287,6 +287,11 @@ export function cleanReadiness(report, catalog, tools, now = Date.now()) {
   return {
     ...proof,
     classification: "mesh-only",
+    inputs: cleanInputs(
+      Object.fromEntries(
+        proof.hosts.map((h) => [h.id, { ...h, required: h.space.required }]),
+      ),
+    ),
     release: cleanRelease,
     tools,
     binding: hash(JSON.stringify([cleanRelease, tools, proof.binding])),

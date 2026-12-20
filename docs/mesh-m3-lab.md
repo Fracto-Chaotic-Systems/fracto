@@ -9,7 +9,7 @@ production sequence after verified v2 activation.
 ## Mesh-only clean start on the installed images
 
 Use this section alone for the reviewed application at root `2c26f224`.
-Listener 1.9.0 must be active on Fracto-4 and both agents, with the same
+Listener 1.10.0 must be active on Fracto-4 and both agents, with the same
 signed bundle, healthy watchdogs, listener-only enrollment and H1 HOLD
 intact. The remote checked release must match the signed tools and all
 six services must match the installed application. Leave both owners
@@ -36,41 +36,37 @@ surveys. Only mesh.clean-check recognizes this specific pair. Review the
 images, indexed centers, gaps, windows, generator and space. If the check
 fails, use `& $ctl results <run-id>` for the underlying evidence and stop.
 
-### Local consent for one four-hour window
+### Review and plan on Fracto-4
 
-After explicit authorization, run on Fracto-4 in an interactive console.
-Review the scope and enter the displayed digest. This step creates local
-authority without dispatching any operation.
-
-```powershell
-$offer = Join-Path $env:TEMP "mesh-only-$($proof.id).json"
-& $ctl mesh-offer $proof.id --out $offer
-```
-
-Copy only that public JSON file to each agent's Downloads folder as
-`mesh-only.json`. Keep the private key on Fracto-4. Verify the lowercase
-SHA-256 directly from the coordinator console over an independent channel.
-On **each agent**, as the enrolled user, run once.
+Listener 1.10.0 uses the enrolled pair and the operator key already pinned
+for managed listener updates. The signed bundle delegates only the five
+level-3 steps for the reviewed application. Keep HOLD in place. There is
+no second enrollment, consent file transfer or maintenance window.
+The general hold remains read-only. Check `meshAuthority.state` for
+`approval-required` and both entries in `meshAuthority.hosts` for
+`verified`. Investigate any blocked reason before continuing.
 
 ```powershell
 $ctl = "$env:LOCALAPPDATA\FractoLabH1\labctl.ps1"
-& $ctl mesh-consent "$env:USERPROFILE\Downloads\mesh-only.json" (Read-Host 'Verified SHA-256')
+& $ctl hosts --json
+$plan = Join-Path $env:TEMP "mesh-prepare-$([guid]::NewGuid()).json"
+& $ctl plan mesh.prepare --group flight --inspect --out $plan --json
+if ($LASTEXITCODE) { throw 'Preparation planning failed' }
 ```
 
-### Separate operator decisions on Fracto-4
+Planning collects two consecutive matching read-only checks within five
+minutes. It leaves the stores, owners and profiles untouched. If you
+already have two fresh matching checks, use `--inspection <latest-id>`
+in place of `--inspect`. Repeat planning if evidence expires or a session
+changes. Check the host identities, images, tools, source and window
+evidence, generator, capacity and level before confirming.
 
-After both consents succeed, collect two consecutive matching checks
-within five minutes. Both must still match the offer, including agent
-sessions. Use a unique plan file each time. Do not redirect the interactive
-confirmation prompt or automate acceptance.
-
-```powershell
-$first = Get-MeshProof
-$second = Get-MeshProof
-if ($first.binding -ne $second.binding) { throw 'Evidence changed' }
-$plan = Join-Path $env:TEMP "prepare-$($second.id).json"
-& $ctl plan mesh.prepare --group flight --inspection $second.id --out $plan
-```
+Every operation requires a separate decision on Fracto-4. Enter the
+reviewed plan digest at the prompt. An authorized operator can also supply
+`--digest <reviewed-sha256>` with `--confirm`. Never automate acceptance.
+Plans expire after one hour and preparation still requires fresh evidence.
+After a restart between completed steps, plan again using current sessions
+and the original receipts. An in-flight operation cannot switch sessions.
 
 Only if both hosts are online and the plan is correct, approve the stop
 and initialization of separate, empty v2 stores. This leaves both owners
@@ -105,9 +101,14 @@ Verify simulator reads separately. No higher level is authorized.
 
 To block subsequent steps locally, create `CLEAN-STOP` in the installed
 FractoLabH1 directory. This does not terminate an in-flight command or
-reverse a completed step. On expiry, interruption or mismatch, inspect
+reverse a completed step. Keep the stop file in place to revoke access.
+A stop on Fracto-4 blocks the pair. A stop on an agent blocks that host.
+Investigate any legacy mesh-only.json or mesh-only.key before proceeding.
+Neither is accepted. Keep the journal and any partial stores intact.
+
+On a submitted operation timeout, interruption or mismatch, inspect
 `& $ctl results <run-id>`, retain all receipts and keep stopped containers
-stopped. The workflow deliberately refuses replacement grants, automatic
+stopped. The workflow deliberately refuses automatic
 recovery and overwrites. Review partial state before any new authorization.
 Do not delete stores or remove HOLD.
 

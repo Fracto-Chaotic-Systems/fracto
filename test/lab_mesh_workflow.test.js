@@ -17,10 +17,15 @@ import {
   workflows,
   repos,
 } from "../deploy/lab-host/common.mjs";
+import {
+  bundleVersion,
+  contract,
+  meshAuthority,
+} from "../deploy/lab-host/listener.mjs";
 import { Journal, roots } from "../deploy/lab-host/jobs.mjs";
 import {
   cleanRelease,
-  validateCleanGrant,
+  meshApproval,
   fingerprint,
   maintenance,
 } from "../deploy/lab-host/workflow.mjs";
@@ -36,10 +41,11 @@ import {
   track,
   frozenSummary,
 } from "../deploy/lab-host/mesh-worker.mjs";
-import { cleanReadiness, empty } from "../deploy/lab-host/inspect.mjs";
+import { empty } from "../deploy/lab-host/inspect.mjs";
 import { launchGate, submitLevel, pair } from "../scripts/mesh_m3.mjs";
 import { terrain_namespace } from "@fracto/sdk/terrain/Cache.js";
 import { TERRAIN_MESH_PROFILE_V2 } from "@fracto/sdk/terrain/Profile.js";
+const operator = generateKeyPairSync("rsa", { modulusLength: 3072 });
 const release = hash("checked"),
   namespace = terrain_namespace({
     source_generation: "remote-default",
@@ -89,13 +95,20 @@ function setup(t, clean = false) {
     enrollment: catalog.release,
   };
   const sessions = Object.fromEntries(hosts.map((h) => [h, randomUUID()]));
-  const open = () =>
-    new Journal(
+  const identity = { tools, policy: meshAuthority };
+  const open = () => {
+    const instance = new Journal(
       file,
       catalog,
       () => now,
       () => maintenance(home, release, now),
     );
+    if (clean) {
+      instance.work.gate = () => ({ clean: identity, key: operator.publicKey });
+      instance.work.clean = () => instance.work.gate().clean;
+    }
+    return instance;
+  };
   let journal = open();
   t.closeDb = () => journal.close();
   const registry = {
@@ -107,14 +120,34 @@ function setup(t, clean = false) {
     ),
   };
   const call = (a, action, b) => journal.dispatch(a, registry, action, b);
-  const poll = (h) =>
-    call(h, "poll", {
-      version,
-      release: catalog.release,
-      engine: "ok",
-      boot: hash(h),
-      busy: false,
-    }).workflow;
+  let listenerDigest = tools.bundle;
+  let trust = (h) => ({
+    authority: fingerprint(identity),
+    image: "sha256:" + hash(h),
+  });
+  const heartbeat = (h) => ({
+    version,
+    release: catalog.release,
+    engine: "ok",
+    boot: hash(h),
+    ...(clean && {
+      session: sessions[h],
+      meshTrust: trust(h),
+      agentNode: "24.12.0",
+      listener: {
+        info: {
+          version: bundleVersion,
+          session: sessions[h],
+          digest: listenerDigest,
+          contract,
+        },
+        readiness: "approval-required",
+        receipt: null,
+      },
+    }),
+    busy: false,
+  });
+  const poll = (h) => call(h, "poll", heartbeat(h)).workflow;
   hosts.forEach(poll);
   const unlock = () =>
     write(path.join(home, "maintenance.json"), {
@@ -123,27 +156,6 @@ function setup(t, clean = false) {
       until: now + 86400000,
     });
   let inspection;
-  function consent() {
-    const proof = cleanReadiness(
-      journal.report(journal.load(inspection)),
-      catalog,
-      tools,
-      now,
-    );
-    const grant = {
-      scope: "mesh-only-level-3",
-      release: cleanRelease,
-      tools,
-      binding: proof.binding,
-      until: now + 14400000,
-      publicKey: publicKey.export({ type: "spki", format: "pem" }),
-      members: Object.fromEntries(hosts.map((h) => [h, hash(h)])),
-      images: Object.fromEntries(hosts.map((h) => [h, "sha256:" + hash(h)])),
-    };
-    journal.work.gate = () => validateCleanGrant(grant, tools, now);
-    journal.work.clean = () => journal.work.gate().clean;
-    return grant;
-  }
   function readiness(change = () => {}) {
     inspection = randomUUID();
     call("operator", "run", {
@@ -153,13 +165,7 @@ function setup(t, clean = false) {
       release: catalog.release,
     });
     for (const h of hosts) {
-      const { job } = call(h, "poll", {
-        version,
-        release: catalog.release,
-        engine: "ok",
-        boot: hash(h),
-        busy: false,
-      });
+      const { job } = call(h, "poll", heartbeat(h));
       const r = empty("ok");
       Object.assign(r, {
         local: clean ? app : commits,
@@ -219,9 +225,15 @@ function setup(t, clean = false) {
     signature:
       p.operation === "mesh.report"
         ? null
-        : sign(null, Buffer.from(JSON.stringify(p)), privateKey).toString(
-            "base64",
-          ),
+        : clean
+          ? sign(
+              "sha256",
+              Buffer.from(JSON.stringify(meshApproval(p))),
+              operator.privateKey,
+            ).toString("base64")
+          : sign(null, Buffer.from(JSON.stringify(p)), privateKey).toString(
+              "base64",
+            ),
   });
   const submit = (b) => call("operator", "submit", b);
   const details = (id) => call("observer", "status", { id });
@@ -351,7 +363,7 @@ function setup(t, clean = false) {
   }
   return {
     home,
-    consent,
+    identity,
     readiness,
     catalog,
     remote,
@@ -370,6 +382,18 @@ function setup(t, clean = false) {
     details,
     answer,
     run,
+    useTrust(fn) {
+      trust = fn;
+      hosts.forEach(poll);
+    },
+    setBundle(value) {
+      listenerDigest = value;
+      hosts.forEach(poll);
+    },
+    reconnect() {
+      for (const id of hosts) sessions[id] = randomUUID();
+      hosts.forEach(poll);
+    },
     advance: (ms) => (now += ms),
     restart() {
       journal.close();
@@ -380,12 +404,12 @@ function setup(t, clean = false) {
 test("mesh-only clean start pins two paired inspections and separates each decision", (t) => {
   const f = setup(t, true);
   f.readiness();
-  const g = f.consent();
+  const g = f.identity;
   assert.throws(() => f.plan("prepare"), /repeat-paired/);
   f.readiness();
   const p = f.plan("prepare");
   assert.equal(p.release, cleanRelease);
-  assert.equal(p.context.consent, fingerprint(g));
+  assert.equal(p.context.authority, fingerprint(g));
   for (const patch of [
     { level: 4 },
     { release: hash("wrong") },
@@ -398,17 +422,107 @@ test("mesh-only clean start pins two paired inspections and separates each decis
     const result = f.run(op);
     assert.ok(result.ok, op);
   }
-  assert.throws(() => f.plan("probe"), /outside-mesh-consent/);
-  f.advance(14400001);
-  assert.throws(() => f.plan("prepare"), /invalid-mesh-consent/);
+  assert.throws(() => f.plan("probe"), /outside-mesh-authority/);
+  assert.throws(() => f.plan("prepare"));
+});
+test("mesh-only enrollment survives time and restarts, but evidence, signatures and sessions must be fresh", (t) => {
+  const f = setup(t, true);
+  f.readiness();
+  const grant = f.identity;
+  f.readiness();
+  const old = f.ticket(f.plan("prepare"));
+  assert.throws(
+    () => f.submit(f.ticket({ ...old.plan, expires: old.plan.expires + 1 })),
+    /approval-required/,
+  );
+  f.advance(30 * 86400000);
+  f.restart();
+  f.reconnect();
+  assert.throws(() => f.submit(old));
+  assert.throws(() => f.plan("prepare"));
+  f.readiness();
+  assert.throws(() => f.plan("prepare"), /repeat-paired/);
+  f.readiness();
+  assert.equal(f.plan("prepare").context.authority, fingerprint(grant));
+  f.reconnect();
+  assert.throws(() => f.plan("prepare"), /session-changed/);
+  f.readiness();
+  assert.throws(() => f.plan("prepare"), /repeat-paired/);
+  f.readiness();
+  assert.ok(f.run("prepare").ok);
+  const activation = f.ticket(f.plan("activate"));
+  f.reconnect();
+  assert.throws(() => f.submit(activation), /stale-plan/);
+  f.advance(7 * 86400000);
+  f.reconnect();
+  assert.throws(() => f.submit(activation));
+  assert.ok(f.run("activate").ok);
+  for (const op of ["assign", "begin", "audit"]) {
+    f.advance(86400000);
+    f.reconnect();
+    assert.ok(f.run(op).ok);
+  }
+  assert.throws(() => f.plan("probe"), /outside-mesh-authority/);
+});
+test("mesh-only central plan rejects changed inputs, listeners, revoked members and old consent", (t) => {
+  const f = setup(t, true);
+  f.readiness();
+  f.readiness();
+  const plan = f.plan("prepare");
+  const ticket = f.ticket(plan);
+  const hostsReport = () => f.call("operator", "hosts", {});
+  assert.equal(hostsReport().hold, "read-only");
+  assert.equal(hostsReport().meshAuthority.state, "approval-required");
+  assert.deepEqual(
+    hostsReport().meshAuthority.operations,
+    meshAuthority.operations,
+  );
+  f.registry.agents[owner].enabled = false;
+  assert.equal(hostsReport().meshAuthority.state, "blocked");
+  assert.throws(() => f.submit(ticket));
+  f.registry.agents[owner].enabled = true;
+  f.setBundle(hash("different"));
+  assert.equal(hostsReport().meshAuthority.state, "blocked");
+  assert.throws(() => f.submit(ticket), /listener-changed/);
+  f.setBundle(f.identity.tools.bundle);
+  f.useTrust((id) =>
+    id === witness
+      ? null
+      : { authority: fingerprint(f.identity), image: "sha256:" + hash(id) },
+  );
+  assert.equal(
+    hostsReport().meshAuthority.hosts.find((x) => x.id === witness).state,
+    "blocked",
+  );
+  assert.throws(() => f.submit(ticket), /mesh-authority-unavailable/);
+  f.useTrust((id) => ({
+    authority: fingerprint(f.identity),
+    image: "sha256:" + hash(id),
+  }));
+  const changed = structuredClone(plan);
+  changed.context.frozen.lab98.generator = hash("different");
+  assert.throws(() => f.submit(f.ticket(changed)), /outside-mesh-authority/);
+  const legacy = structuredClone(plan);
+  legacy.context.consent = hash("old");
+  assert.throws(() => f.submit(f.ticket(legacy)), /outside-mesh-authority/);
+  for (let i = 0; i < 2; i++)
+    f.readiness((r) => {
+      r.mesh.current.windows = hash("different");
+    });
+  assert.throws(() => f.submit(ticket));
+  const updated = f.plan("prepare");
+  assert.notEqual(updated.context.inputs, plan.context.inputs);
+  assert.throws(
+    () => f.submit({ ...ticket, plan: updated }),
+    /approval-required/,
+  );
+  f.submit(f.ticket(updated));
+  f.reconnect();
+  assert.equal(f.details(updated.id).state, "blocked");
 });
 test("mesh-only clean start rejects altered tools, image drift and stale evidence", (t) => {
   const f = setup(t, true);
   f.readiness();
-  const g = f.consent();
-  assert.throws(() =>
-    validateCleanGrant(g, { ...g.tools, bundle: hash("wrong") }, Date.now()),
-  );
   f.readiness((r) => {
     r.runtime.record = r.runtime.running = "sha256:" + hash("changed");
   });
@@ -420,7 +534,7 @@ test("mesh-only clean start rejects altered tools, image drift and stale evidenc
   f.advance(300001);
   assert.throws(() => f.plan("prepare"));
 });
-test("mesh-only installed bundles verify consent and the signed ticket on both agents", async (t) => {
+test("mesh-only installed bundles verify central approval without consent files on both agents", async (t) => {
   const f = setup(t, true);
   const { initialize, approve, request, accept } =
     await import("../deploy/lab-host/enroll.mjs");
@@ -461,7 +575,7 @@ test("mesh-only installed bundles verify consent and the signed ticket on both a
       scope: "listener-only",
       release: f.catalog.release,
       publisher,
-      approver: { n: "different" },
+      approver: operator.publicKey.export({ format: "jwk" }),
     });
     write(path.join(dir, "watchdog.json"), { at: Date.now() });
     fs.writeFileSync(path.join(dir, "HOLD"), "frozen");
@@ -485,6 +599,7 @@ test("mesh-only installed bundles verify consent and the signed ticket on both a
     install(dir);
     fs.mkdirSync(path.join(dir, ".git"));
     write(path.join(dir, ".git", "fracto-build.json"), {
+      commits: app,
       image: "sha256:" + hash(id),
     });
     write(path.join(dir, "machine.json"), { root: dir });
@@ -493,26 +608,61 @@ test("mesh-only installed bundles verify consent and the signed ticket on both a
     import(pathToFileURL(path.join(dir, "versions", digest, n + ".mjs")));
   const net = await load(home, "network"),
     flow = await load(home, "workflow");
-  const file = path.join(root, "public.json");
-  const confirm = async (x) => x.digest;
+  const operatorFile = path.join(home, "listener-operator.key");
+  fs.writeFileSync(
+    operatorFile,
+    operator.privateKey.export({ format: "pem", type: "pkcs8" }),
+  );
   const registry = JSON.parse(
     fs.readFileSync(path.join(home, "registry.json")),
   );
   Object.assign(f.registry.agents, registry.agents);
-  hosts.forEach(f.poll);
-  f.readiness();
-  const report = f.report();
-  await assert.rejects(
-    net.meshOffer(home, report, file, async () => ""),
-    /confirmation/,
-  );
-  const offer = await net.meshOffer(home, report, file, confirm);
-  assert.equal(hash(fs.readFileSync(file)), offer.sha256);
-  assert.ok(!fs.readFileSync(file, "utf8").includes("PRIVATE"));
+  f.useTrust((id) => flow.meshHeartbeat(agents[id]));
+  f.setBundle(digest);
   f.useGate(() => flow.cleanGate(home));
-  f.readiness();
+  const collect = () => {
+    f.readiness();
+    return f.report();
+  };
+  const single = collect();
+  await assert.rejects(
+    net.pairedMeshInspection(home, () => single),
+    /repeat-paired/,
+  );
+  const id = await net.pairedMeshInspection(home, collect);
   const plan = f.plan("prepare");
-  const ticket = await net.confirmMeshOnly(home, plan.operation, plan, confirm);
+  assert.equal(plan.context.inspection, id);
+  assert.equal(
+    f.call("operator", "hosts", {}).meshAuthority.state,
+    "approval-required",
+  );
+  const review = fingerprint(plan);
+  assert.equal(net.meshOffer, undefined);
+  assert.equal(net.meshConsent, undefined);
+  await assert.rejects(
+    net.confirmMeshOnly(home, plan.operation, plan, hash("wrong")),
+    /confirmation-required/,
+  );
+  await assert.rejects(
+    net.confirmMeshOnly(home, plan.operation, plan, async () => ""),
+    /confirmation-required/,
+  );
+  const ticket = await net.confirmMeshOnly(home, plan.operation, plan, review);
+  const wrongDomain = sign(
+    "sha256",
+    Buffer.from(JSON.stringify(plan)),
+    operator.privateKey,
+  ).toString("base64");
+  const wrongSigner = sign(
+    "sha256",
+    Buffer.from(JSON.stringify(meshApproval(plan))),
+    keys.privateKey,
+  ).toString("base64");
+  assert.throws(
+    () => f.submit({ ...ticket, signature: wrongDomain }),
+    /approval-required/,
+  );
+  assert.equal(f.submit(ticket).state, "running");
   for (const id of hosts) {
     const dir = agents[id],
       cli = await load(dir, "network"),
@@ -524,21 +674,69 @@ test("mesh-only installed bundles verify consent and the signed ticket on both a
       job: null,
       lease: randomUUID(),
     };
-    assert.throws(() => worker.checkTicket(dir, task));
-    await assert.rejects(cli.cli(dir, ["mesh-consent", file, hash("wrong")]));
-    await cli.cli(dir, ["mesh-consent", file, offer.sha256]);
+    assert.equal(fs.existsSync(path.join(dir, "mesh-only.json")), false);
+    assert.equal(fs.existsSync(path.join(dir, "listener-operator.key")), false);
+    await assert.rejects(
+      cli.confirmMeshOnly(dir, plan.operation, plan, review),
+      /coordinator-required/,
+    );
+    for (const signature of [wrongDomain, wrongSigner]) {
+      assert.throws(
+        () => worker.checkTicket(dir, { ...task, signature }),
+        /approval-required/,
+      );
+    }
     assert.equal(worker.checkTicket(dir, task).name, "recheck");
     assert.throws(() => worker.checkTicket(dir, { ...task, signature: "" }));
+    const record = path.join(dir, ".git", "fracto-build.json");
+    const build = JSON.parse(fs.readFileSync(record));
+    for (const drift of [
+      { image: "sha256:" + hash("other") },
+      { commits: f.remote },
+    ]) {
+      write(record, { ...build, ...drift });
+      assert.throws(() => worker.checkTicket(dir, task), /application-changed/);
+    }
+    write(record, build);
+    for (const legacy of ["mesh-only.json", "mesh-only.key"]) {
+      const file = path.join(dir, legacy);
+      fs.writeFileSync(file, "legacy");
+      assert.throws(() => worker.checkTicket(dir, task), /mesh-only-held/);
+      fs.unlinkSync(file);
+    }
     fs.writeFileSync(path.join(dir, "CLEAN-STOP"), "");
     assert.throws(() => worker.checkTicket(dir, task), /mesh-only-held/);
+    assert.equal(flow.meshHeartbeat(dir), null);
   }
+  fs.writeFileSync(path.join(home, "CLEAN-STOP"), "");
+  assert.equal(f.call("operator", "hosts", {}).meshAuthority.state, "blocked");
+  f.poll(owner);
+  assert.equal(f.details(plan.id).state, "blocked");
+  fs.unlinkSync(path.join(home, "CLEAN-STOP"));
+  // A genuine publisher signature alone does not delegate mesh operations.
+  const { seal, unseal } = await import("../deploy/lab-host/runtime.mjs");
+  const manifest = unseal(bundle.packet, publisher);
+  delete manifest.meshAuthority;
+  const unsignedPolicy = {
+    archive,
+    packet: seal(manifest, keys.privateKey.export({ format: "pem", type: "pkcs8" })),
+  };
+  const alternate = verifyArtifact(unsignedPolicy, publisher).digest;
+  const dir = agents[owner];
+  fs.unlinkSync(path.join(dir, "CLEAN-STOP"));
+  stage(dir, unsignedPolicy, publisher);
+  write(path.join(dir, "active.json"), { digest: alternate });
+  const limited = await import(
+    pathToFileURL(path.join(dir, "versions", alternate, "workflow.mjs"))
+  );
+  assert.throws(() => limited.cleanGate(dir), /wrong-mesh-tools/);
+  assert.equal(limited.meshHeartbeat(dir), null);
   fs.appendFileSync(path.join(home, "versions", digest, "workflow.mjs"), " ");
   assert.throws(() => flow.cleanGate(home), /installed-integrity/);
 });
 test("mesh-only adapter arms a vacant bind once and P3 submits only level 3 on the owner", async (t) => {
   const f = setup(t, true);
   f.readiness();
-  f.consent();
   f.readiness();
   const plan = f.plan("prepare"),
     frozen = plan.context.frozen[owner];

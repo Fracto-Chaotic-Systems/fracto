@@ -112,8 +112,10 @@ the routine managed update.
 
 The production HOLD stays in place. This mode permits inspection and
 signed listener maintenance. It provides no authority to change Node,
-deploy an application, reboot a host or operate mesh production. It
-does not change Docker, nginx, the catalog or the M3 survey. A paused
+deploy an application or reboot a host. From 1.10.0 the signed bundle
+separately authorizes [five level-3 mesh steps](../../docs/mesh-m3-lab.md#mesh-only-clean-start-on-the-installed-images)
+under HOLD, each with explicit Fracto-4 approval. A listener update
+leaves Docker, nginx, the catalog and the M3 survey unchanged. A paused
 idle queue is acceptable. Active workers, discovery, assignment changes,
 an unavailable API or conflicting maintenance stop an update. Create
 `LISTENER-HOLD` in the installation home to block even listener updates.
@@ -234,7 +236,7 @@ Version 1.7.1 follows 1.7.0 and adds terminal colors and routine poll
 summaries. A managed installation on 1.6.4 must update to 1.7.0 first.
 
 Version 1.7.0 follows 1.6.4 and adds the signed P2 preparation and
-activation workflows. Existing listener-only enrollments retain their
+activation workflows. In 1.7.0 listener-only enrollments retain their
 read-only application policy. See the [P2 runbook](../../docs/mesh-m3-lab.md#p2-fresh-start)
 for maintenance prerequisites.
 

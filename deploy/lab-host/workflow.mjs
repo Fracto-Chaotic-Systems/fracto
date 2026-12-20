@@ -4,6 +4,9 @@ import { randomUUID, verify, createPublicKey } from "node:crypto";
 import { isDeepStrictEqual as same } from "node:util";
 import {
   flight,
+  jsonFile,
+  marker,
+  pin,
   policy,
   localPath,
   persistRun,
@@ -17,7 +20,13 @@ import {
   workflows,
 } from "./common.mjs";
 
-import { installed, current, bundleVersion, pinsAt } from "./listener.mjs";
+import {
+  meshAuthority,
+  installed,
+  current,
+  bundleVersion,
+  pinsAt,
+} from "./listener.mjs";
 const both = Object.keys(flight),
   [owner, witness] = both;
 const roots = Array.from({ length: 32 }, (_, i) =>
@@ -80,19 +89,10 @@ const after = {
   "mesh.resume": ["mesh.admit", "mesh.resume"],
 };
 
-// A narrowly reviewed installed application. This digest covers all seven
-// commits. The host adapter is distributed inside the signed listener.
-export const cleanRelease =
-  "6b95e6a51b7ce20275365f3e976060eddde1f5c5bf0d42a1dc28c22df3e0e4eb";
-export const cleanOperations = [
-  "mesh.prepare",
-  "mesh.activate",
-  "mesh.assign",
-  "mesh.begin",
-  "mesh.audit",
-];
+export const cleanRelease = meshAuthority.release;
+export const cleanOperations = meshAuthority.operations;
 export function cleanTools(home) {
-  const { catalog } = policy(home),
+  const { catalog, ca, endpoint } = policy(home),
     pins = pinsAt(home);
   // A workflow worker has an in-flight outbox. All other H1 restrictions
   // remain in force, including the independent listener emergency stop.
@@ -106,6 +106,8 @@ export function cleanTools(home) {
         "LISTENER-HOLD",
         "FREEZE-STOP",
         "CLEAN-STOP",
+        "mesh-only.json",
+        "mesh-only.key",
         "maintenance.json",
         "listener-window.json",
         "deployment.json",
@@ -125,7 +127,9 @@ export function cleanTools(home) {
   );
   const meta = installed(home, current(home));
   check(
-    meta.version === bundleVersion &&
+    meta.meshAuthority &&
+      same(meta.meshAuthority, meshAuthority) &&
+      meta.version === bundleVersion &&
       meta.digest === path.basename(import.meta.dirname),
     "wrong-mesh-tools",
   );
@@ -134,47 +138,90 @@ export function cleanTools(home) {
     tools: meta.release,
     source: meta.source,
     enrollment: catalog.release,
+    trust: fingerprint([
+      pin(ca),
+      endpoint,
+      catalog,
+      pins.publisher.n,
+      pins.approver.n,
+    ]),
   };
 }
-export function validateCleanGrant(g, tools, now) {
-  exact(g, [
-    "scope",
-    "release",
-    "tools",
-    "members",
-    "images",
-    "binding",
-    "until",
-    "publicKey",
-  ]);
-  check(
-    g.scope === "mesh-only-level-3" &&
-      g.release === cleanRelease &&
-      same(g.tools, tools) &&
-      digest(g.binding) &&
-      count(g.until) &&
-      g.until > now &&
-      g.until <= now + 4 * 3600000,
-    "invalid-mesh-consent",
+// The first approved plan pins stable inputs. Each operation independently checks the live
+// sessions and each preparation requires two new, matching P1 snapshots.
+export function cleanInputs(byHost) {
+  return fingerprint(
+    both.map((id) => {
+      const { codes, source, windows, generator, required } = byHost[id];
+      return [id, codes, source, windows, generator, required];
+    }),
   );
-  exact(g.members, both);
-  exact(g.images, both);
-  check(
-    both.every(
-      (id) =>
-        digest(g.members[id]) && /^sha256:[a-f0-9]{64}$/.test(g.images[id]),
-    ) && g.members[owner] !== g.members[witness],
-  );
-  const key = createPublicKey(g.publicKey);
-  check(
-    key.asymmetricKeyType === "ed25519" &&
-      key.export({ format: "pem", type: "spki" }) === g.publicKey,
-  );
-  return { key, until: g.until, clean: g };
 }
+// Both sides derive this identity from the verified installation. An RPC
+// cannot select an approval key, application, signing policy or trust root.
 export function cleanGate(home) {
-  const g = bounded(localPath(home, "mesh-only.json"), 8192);
-  return validateCleanGrant(g, cleanTools(home), Date.now());
+  const tools = cleanTools(home);
+  const { approver } = pinsAt(home);
+  const key = createPublicKey({ key: approver, format: "jwk" });
+  check(
+    key.asymmetricKeyType === "rsa" &&
+      key.asymmetricKeyDetails.modulusLength === 3072,
+    "wrong-mesh-authority",
+  );
+  if (fs.existsSync(path.join(home, "registry.json"))) {
+    const operator = createPublicKey(
+      fs.readFileSync(localPath(home, "listener-operator.key")),
+    );
+    check(operator.equals(key), "wrong-mesh-authority");
+  }
+  return { key, clean: { tools, policy: meshAuthority } };
+}
+
+// Advertise only the verified authority and image, never a credential.
+// This is advisory. Each agent verifies them again when claiming a ticket.
+function applicationImage(home) {
+  const root = jsonFile(home, "machine").root;
+  const record = bounded(localPath(root, ".git", "fracto-build.json"));
+  check(
+    marker(record.commits) === cleanRelease &&
+      /^sha256:[a-f0-9]{64}$/.test(record.image),
+    "application-changed",
+  );
+  return record.image;
+}
+export function meshHeartbeat(home) {
+  try {
+    const { clean } = cleanGate(home);
+    return { authority: fingerprint(clean), image: applicationImage(home) };
+  } catch {
+    return null;
+  }
+}
+export function checkCleanApplication(home, id, plan) {
+  check(
+    applicationImage(home) === plan.context.frozen[id].image,
+    "application-changed",
+  );
+}
+function meshPeer(current, clean, frozen) {
+  check(current.online, "agent-offline");
+  check(
+    current.listener?.info?.digest === clean.tools.bundle &&
+      current.listener.info.version === bundleVersion,
+    "listener-changed",
+  );
+  check(
+    current.meshTrust?.authority === fingerprint(clean),
+    "mesh-authority-unavailable",
+  );
+  if (frozen)
+    check(current.meshTrust.image === frozen.image, "application-changed");
+  check(current.listener.readiness === "approval-required", "listener-held");
+}
+// Domain separation prevents a listener update, enrollment or application
+// ticket signed by the same operator from being replayed as a mesh command.
+export function meshApproval(plan) {
+  return { kind: meshAuthority.kind, digest: fingerprint(plan) };
 }
 export function cleanPlan(plan, g) {
   const c = plan.context;
@@ -182,13 +229,16 @@ export function cleanPlan(plan, g) {
     cleanOperations.includes(plan.operation) &&
       plan.release === cleanRelease &&
       plan.level === 3 &&
-      c.consent === fingerprint(g) &&
-      c.binding === g.binding &&
-      same(plan.members, g.members) &&
+      same(g.policy, meshAuthority) &&
+      c.authority === fingerprint(g) &&
+      !Object.hasOwn(c, "consent") &&
+      digest(c.binding) &&
+      cleanInputs(c.frozen) === c.inputs &&
+      plan.members[owner] !== plan.members[witness] &&
       both.every(
         (id) =>
-          c.frozen[id].image === g.images[id] &&
-          c.frozen[id].audit === g.binding &&
+          /^sha256:[a-f0-9]{64}$/.test(c.frozen[id].image) &&
+          c.frozen[id].audit === c.binding &&
           uuid(c.frozen[id].session),
       ) &&
       (plan.operation === "mesh.prepare"
@@ -197,10 +247,10 @@ export function cleanPlan(plan, g) {
           digest(plan.previous) &&
           both.every(
             (id) =>
-              c.receipts[id].image === g.images[id] &&
+              c.receipts[id].image === c.frozen[id].image &&
               c.receipts[id].receipt.release === cleanRelease,
           )),
-    "outside-mesh-consent",
+    "outside-mesh-authority",
   );
 }
 export function maintenance(home, release, now) {
@@ -263,14 +313,21 @@ export function authorize(plan, signature, gate, now) {
   }
   const { key, until, clean } = gate();
   if (clean) cleanPlan(plan, clean);
-  else check(!Object.hasOwn(plan.context, "consent"), "wrong-mesh-authority");
+  else
+    check(
+      !Object.hasOwn(plan.context, "authority") &&
+        !Object.hasOwn(plan.context, "consent"),
+      "wrong-mesh-authority",
+    );
   check(
-    plan.expires <= until &&
+    (clean ? plan.expires <= now + 3600000 : plan.expires <= until) &&
       typeof signature === "string" &&
-      /^[A-Za-z0-9+/]{86}==$/.test(signature) &&
+      (clean ? /^[A-Za-z0-9+/]{512}$/ : /^[A-Za-z0-9+/]{86}==$/).test(
+        signature,
+      ) &&
       verify(
-        null,
-        Buffer.from(JSON.stringify(plan)),
+        clean ? "sha256" : null,
+        Buffer.from(JSON.stringify(clean ? meshApproval(plan) : plan)),
         key,
         Buffer.from(signature, "base64"),
       ),
@@ -579,13 +636,41 @@ export class Workflows {
       }),
     );
   }
-  plan(operation, registry, inspection) {
+  authorityStatus(registry, host) {
+    const reason = (e) =>
+      /^[a-z-]{2,60}$/.test(e.message) ? e.message : "unverified-enrollment";
+    try {
+      const clean = this.clean();
+      this.members(registry);
+      const hosts = both.map((id) => {
+        try {
+          meshPeer(host(id), clean);
+          return { id, state: "verified" };
+        } catch (e) {
+          return { id, state: "blocked", reason: reason(e) };
+        }
+      });
+      return {
+        state: hosts.every((h) => h.state === "verified")
+          ? "approval-required"
+          : "blocked",
+        hosts,
+        level: 3,
+        operations: cleanOperations,
+        bundle: clean.tools.bundle,
+        application: cleanRelease,
+      };
+    } catch (error) {
+      return { state: "blocked", reason: reason(error) };
+    }
+  }
+  plan(operation, registry, inspection, host) {
     check(workflows.includes(operation));
     const read = operation === "mesh.report";
     const prepare = operation === "mesh.prepare";
     const clean = !read && this.clean?.();
     if (clean)
-      check(cleanOperations.includes(operation), "outside-mesh-consent");
+      check(cleanOperations.includes(operation), "outside-mesh-authority");
     const release = clean ? cleanRelease : this.catalog.release;
     if (prepare || operation === "mesh.activate")
       check(
@@ -593,7 +678,7 @@ export class Workflows {
         "fresh-catalog-required",
       );
     const fresh = prepare ? this.readiness(inspection, registry, clean) : null;
-    if (clean && fresh) fresh.consent = fingerprint(clean);
+    if (clean && fresh) fresh.authority = fingerprint(clean);
     const prev = read ? null : this.head();
     if (clean && operation === "mesh.begin")
       check(prev?.plan.operation === "mesh.assign", "one-job-only");
@@ -603,7 +688,7 @@ export class Workflows {
         prev &&
           after[operation].includes(prev.plan.operation) &&
           prev.plan.release === release &&
-          (!clean || prev.context.consent === fingerprint(clean)) &&
+          (!clean || prev.context.authority === fingerprint(clean)) &&
           same(prev.plan.members, this.members(registry)),
         "wrong-predecessor",
       );
@@ -627,11 +712,28 @@ export class Workflows {
       );
     check(level <= 34);
     let expires = this.clock() + (read ? 300000 : 3600000);
-    if (!read) {
+    if (!read && !clean) {
       try {
         expires = Math.min(expires, this.gate().until);
       } catch {
         /* a held plan is available for review only */
+      }
+    }
+    const context =
+      fresh ??
+      (operation === "mesh.freeze" ? {} : structuredClone(prev?.context ?? {}));
+    if (clean) {
+      for (const id of both) {
+        const current = host(id);
+        meshPeer(current, clean, context.frozen[id]);
+        check(
+          uuid(current.session) &&
+            (!fresh || context.frozen[id].session === current.session),
+          "inspection-session-changed",
+        );
+        // A new approval may bind a restarted agent between completed
+        // operations. Never rewrite the prior receipt or an in-flight plan.
+        if (!fresh) context.frozen[id].session = current.session;
       }
     }
     return {
@@ -641,13 +743,12 @@ export class Workflows {
       version,
       members: this.members(registry),
       previous: prev ? fingerprint(view(prev)) : null,
-      context:
-        fresh ?? (operation === "mesh.freeze" ? {} : (prev?.context ?? {})),
+      context,
       level,
       expires,
     };
   }
-  submit(registry, { plan, signature }, online) {
+  submit(registry, { plan, signature }, online, host) {
     const old = this.get(plan.id);
     if (old) {
       check(same(old.plan, plan) && old.signature === signature);
@@ -660,6 +761,7 @@ export class Workflows {
       plan.operation,
       registry,
       plan.context.inspection,
+      host,
     );
     if (plan.operation === "mesh.report")
       check(plan.expires <= expected.expires, "stale-plan");
@@ -700,7 +802,7 @@ export class Workflows {
         "",
     );
   }
-  claim(actor, registry, online) {
+  claim(actor, registry, online, host) {
     const r = this.current();
     if (r?.state !== "running" || !both.includes(actor)) return;
     const step = r.steps[r.stage].find((s) => s.host === actor);
@@ -708,6 +810,19 @@ export class Workflows {
     try {
       authorize(r.plan, r.signature, this.gate, this.clock());
       check(same(this.members(registry), r.plan.members) && both.every(online));
+      if (r.plan.context.authority)
+        check(
+          both.every((id) => {
+            const h = host(id),
+              f = r.plan.context.frozen[id];
+            return (
+              h.session === f.session &&
+              h.meshTrust?.authority === r.plan.context.authority &&
+              h.meshTrust.image === f.image
+            );
+          }),
+          "inspection-session-changed",
+        );
     } catch {
       r.issue = "hold-or-incomplete-group";
       r.state = "blocked";
