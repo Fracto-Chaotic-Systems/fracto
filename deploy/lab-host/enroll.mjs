@@ -305,10 +305,28 @@ export function admin(home, [action, ...args]) {
 // listener never accepts a connection without a client certificate.
 const windowMs = 5 * 60_000;
 const pairingPort = 9444;
+// Keep the unprivileged TLS broker restricted to this file and common.mjs.
+const { listenerOnly, installed, current, pinsAt, loadArtifact } =
+  process.argv[2] === "pair-broker" ? {} : await import("./listener.mjs");
 const authorityFile = "pairing.json";
+function listenerBinding(home, release) {
+  if (!fs.existsSync(path.join(home, "listener-keys.json"))) return {};
+  check(listenerOnly(home, release), "read-only-install-required");
+  const m = installed(home, current(home));
+  return { listener: hash(JSON.stringify([pinsAt(home), m.digest])) };
+}
 
 function checkProfile(p) {
-  exact(p, ["ca", "endpoint", "server", "members", "release", "bundle"]);
+  exact(p, [
+    "ca",
+    "endpoint",
+    "server",
+    "members",
+    "release",
+    "bundle",
+    ...(p.listener ? ["listener"] : []),
+  ]);
+  if (p.listener) check(digest(p.listener));
   exact(p.endpoint, ["ip", "port"]);
   address(p.endpoint.ip);
   check(
@@ -340,6 +358,7 @@ export function pairingProfile(home, members, bundle) {
     server,
     members,
     release: catalog.release,
+    ...listenerBinding(home, catalog.release),
     bundle,
   });
 }
@@ -348,7 +367,6 @@ function readOnly(home) {
     "maintenance",
     "deployment",
     "runtime-trust",
-    "listener-keys",
     "listener-window",
     "applied-release",
   ])
@@ -357,6 +375,8 @@ function readOnly(home) {
       "read-only-install-required",
     );
   check(fs.existsSync(path.join(home, "HOLD")), "hold-required");
+  if (fs.existsSync(path.join(home, "listener-keys.json")))
+    check(listenerOnly(home, pinsAt(home).release));
 }
 function unregistered(home, id, ip) {
   const { agents } = bounded(path.join(home, "registry.json"));
@@ -432,6 +452,7 @@ function checkPair(packet, profile, ip, challenge, until) {
     "host",
     "node",
     "bundle",
+    ...(profile.listener ? ["listener"] : []),
   ]);
   check(
     i.ip === ip &&
@@ -442,6 +463,7 @@ function checkPair(packet, profile, ip, challenge, until) {
       i.release === profile.release &&
       i.expires === until &&
       until <= Date.now() + windowMs + 5000 &&
+      i.listener === profile.listener &&
       i.bundle === profile.bundle &&
       typeof i.host === "string" &&
       /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,62}$/.test(i.host) &&
@@ -711,6 +733,10 @@ export async function pairAgent(
   identity(id, ip);
   check(profile.members[id] === ip, "host-not-allowed");
   newAgent(home);
+  check(
+    listenerBinding(home, profile.release).listener === profile.listener,
+    "listener-binding",
+  );
   const socket = tls.connect({
     host: profile.endpoint.ip,
     localAddress: ip,
@@ -746,6 +772,7 @@ export async function pairAgent(
       release: profile.release,
       host: os.hostname(),
       node: process.versions.node,
+      ...listenerBinding(home, profile.release),
       bundle: profile.bundle,
     };
     const packet = { invite, signature: signed(invite, secret(pending)) };
@@ -783,6 +810,20 @@ async function pairingCLI([action, home, ...args]) {
     const [folder, members] = args;
     readOnly(home);
     const profile = pairingProfile(home, bounded(members), bundleVersion);
+    if (profile.listener) {
+      const artifact = loadArtifact(home, current(home));
+      const meta = installed(home, current(home));
+      check(meta.version === bundleVersion, "use-current-tools");
+      for (const f of files)
+        fs.writeFileSync(path.join(folder, f), artifact.archive[f], {
+          flag: "wx",
+        });
+      write(path.join(folder, "bundle.json"), artifact);
+      write(path.join(folder, "listener-keys.json"), pinsAt(home));
+      write(path.join(folder, "catalog.json"), policy(home).catalog);
+      write(path.join(folder, authorityFile), profile);
+      return;
+    }
     for (const f of [...files, "catalog.json"]) {
       const source = path.join(import.meta.dirname, f);
       check(fs.lstatSync(source).isFile());

@@ -17,8 +17,8 @@ import {
 import { seal, unseal, manifestId, supportedWindows } from "./runtime.mjs";
 
 // Bundle SemVer is independent of the signed application catalog.
-export const bundleVersion = "1.5.3";
-export const predecessors = ["1.5.2"];
+export const bundleVersion = "1.6.0";
+export const predecessors = ["1.5.3"];
 export const contract = {
   protocol: 1,
   catalog: version,
@@ -184,23 +184,66 @@ export function inventoryAt(home, session) {
     return { error: "integrity" };
   }
 }
+// Held enrollment grants only an adjacent signed listener handoff. A separate
+// stop file can suspend even this permission without lifting the production hold.
+export function listenerOnly(home, release) {
+  const keys = pinsAt(home);
+  if (!Object.hasOwn(keys, "scope")) return false;
+  exact(keys, ["scope", "release", "publisher", "approver"]);
+  check(
+    keys.scope === "listener-only" &&
+      keys.release === release &&
+      digest(release) &&
+      keys.publisher.n !== keys.approver.n &&
+      fs.lstatSync(localPath(home, "HOLD")).isFile() &&
+      ![
+        "deployment",
+        "maintenance",
+        "listener-window",
+        "runtime-trust",
+        "applied-release",
+        "outbox",
+      ].some((n) => fs.existsSync(path.join(home, n + ".json"))),
+    "listener-held",
+  );
+  return true;
+}
+export function routineTarget(before, target) {
+  check(
+    (target.version === before.version
+      ? target.digest === before.digest
+      : target.predecessors.includes(before.version) &&
+        newer(target.version, before.version)) &&
+      [...bootstrap.filter((f) => !f.endsWith(".md")), "boot-id.ps1"].every(
+        (f) => before.files[f] === target.files[f],
+      ),
+    "independent-review-required",
+  );
+}
 export function maintenanceOpen(home, release, now = Date.now()) {
-  const window = bounded(localPath(home, "listener-window.json"));
+  check(!fs.existsSync(path.join(home, "LISTENER-HOLD")), "listener-held");
+  const held =
+    fs.existsSync(path.join(home, "listener-keys.json")) &&
+    listenerOnly(home, release);
+  const window = held
+    ? { until: now + 3600000, scope: "listener-only" }
+    : bounded(localPath(home, "listener-window.json"));
   const watch = bounded(localPath(home, "watchdog.json")).at;
   check(
     Number.isSafeInteger(watch) && watch <= now && now - watch < 150000,
     "watchdog-offline",
   );
   check(
-    window.h3 === true &&
-      window.freeze === false &&
-      window.release === release &&
-      Number.isSafeInteger(window.until) &&
-      window.until > now &&
-      supportedWindows(process.versions.node) &&
-      !["HOLD", "maintenance.json"].some((n) =>
-        fs.existsSync(path.join(home, n)),
-      ),
+    supportedWindows(process.versions.node) &&
+      (held ||
+        (window.h3 === true &&
+          window.freeze === false &&
+          window.release === release &&
+          Number.isSafeInteger(window.until) &&
+          window.until > now &&
+          !["HOLD", "maintenance.json"].some((n) =>
+            fs.existsSync(path.join(home, n)),
+          ))),
     "listener-held",
   );
   return window;
@@ -220,7 +263,15 @@ export function verifyTicket(ticket, keys, now = Date.now()) {
   const { publisher, approver } = keys;
   check(publisher.n !== approver.n);
   const plan = unseal(ticket, approver);
+  if (keys.scope !== undefined)
+    check(
+      keys.scope === "listener-only" &&
+        plan.scope === keys.scope &&
+        plan.release === keys.release,
+      "listener-scope",
+    );
   exact(plan, [
+    ...(keys.scope ? ["scope"] : []),
     "operation",
     "id",
     "release",
@@ -279,6 +330,7 @@ export function verifyTransition(
       target.digest === plan.target,
   );
   const before = installed(home, h.before);
+  if (window.scope === "listener-only") routineTarget(before, target);
   check(
     before.version === h.version &&
       compatible(target, { ...h, digest: h.before, contract }) &&

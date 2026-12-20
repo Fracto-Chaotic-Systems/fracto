@@ -1,10 +1,13 @@
 import test from "node:test";
+import { createServer } from "node:net";
+import { once } from "node:events";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { pathToFileURL } from "node:url";
-import { execFileSync } from "node:child_process";
+import { promisify } from "node:util";
+import { execFile, execFileSync } from "node:child_process";
 import { generateKeyPairSync, randomUUID } from "node:crypto";
 import {
   version,
@@ -20,6 +23,9 @@ import {
 } from "../deploy/lab-host/common.mjs";
 import {
   initialize,
+  openPairing,
+  pairAgent,
+  pairingProfile,
   request,
   approve,
   accept,
@@ -34,6 +40,8 @@ import {
   buildArtifact,
   files,
   verifyArtifact,
+  installed,
+  routineTarget,
   stage,
   current,
   compatible,
@@ -43,8 +51,15 @@ import {
 import {
   describe,
   localRecord,
+  heldIdle,
+  liveCheck,
   report,
 } from "../deploy/lab-host/listener-fleet.mjs";
+import {
+  authorizeListener,
+  coordinator,
+  client,
+} from "../deploy/lab-host/network.mjs";
 import { watchdog } from "../deploy/lab-host/listener-watch.mjs";
 import { Journal } from "../deploy/lab-host/jobs.mjs";
 import { prepareBundle } from "../scripts/listener_release.js";
@@ -92,7 +107,7 @@ test("signed tool publication reuses application-only pushes and retries immutab
   fs.writeFileSync(path.join(dir, "listener.key"), pub.key);
   const first = prepareBundle(dir, archive, commits);
   assert.equal(first.publish(home), "available");
-  assert.equal(first.meta.version, "1.5.3");
+  assert.equal(first.meta.version, "1.6.0");
   assert.equal(first.meta.windowsNode, ">=22.16.0 <23 || >=24.12.0 <25");
   const changed = seal(
     { ...unseal(first.artifact.packet, pub.pub), windowsNode: ">=22" },
@@ -122,7 +137,7 @@ test("signed tool publication reuses application-only pushes and retries immutab
     );
   const info = {
     contract,
-    version: "1.5.2",
+    version: "1.5.3",
     session: randomUUID(),
     digest: hash("prior"),
   };
@@ -159,15 +174,15 @@ async function lab(t) {
   const oldArchive = {
     ...archive,
     "listener.mjs": archive["listener.mjs"]
-      .replace('predecessors = ["1.5.2"]', 'predecessors = ["1.5.1"]')
-      .replace('bundleVersion = "1.5.3"', 'bundleVersion = "1.5.2"'),
+      .replace('predecessors = ["1.5.3"]', 'predecessors = ["1.5.2"]')
+      .replace('bundleVersion = "1.6.0"', 'bundleVersion = "1.5.3"'),
   };
   const prior = buildArtifact(oldArchive, commits, pub.key);
   prior.packet = seal(
     {
       ...unseal(prior.packet, pub.pub),
-      version: "1.5.2",
-      predecessors: ["1.5.1"],
+      version: "1.5.3",
+      predecessors: ["1.5.2"],
     },
     pub.key,
   );
@@ -267,8 +282,452 @@ async function lab(t) {
     before,
     cycle,
     registry,
+    setHead: (operation, state) => {
+      journal.work.head = () => ({ plan: { operation }, state });
+    },
   };
 }
+async function heldLab(t) {
+  const f = await lab(t);
+  for (const dir of Object.values(f.homes)) {
+    fs.unlinkSync(path.join(dir, "listener-window.json"));
+    fs.writeFileSync(path.join(dir, "HOLD"), "frozen");
+    write(path.join(dir, "listener-keys.json"), {
+      ...pins,
+      scope: "listener-only",
+      release,
+    });
+  }
+  fs.writeFileSync(path.join(f.home, "listener-operator.key"), app.key);
+  await f.cycle();
+  return f;
+}
+test("U1/U3 central approval updates held listeners in order without opening production", async (t) => {
+  const f = await heldLab(t);
+  f.setHead("mesh.initialize", "succeeded");
+  assert.throws(f.draft);
+  f.setHead("mesh.freeze", "blocked");
+  assert.throws(f.draft);
+  f.setHead("mesh.freeze", "succeeded");
+  const p = f.draft(),
+    review = hash(JSON.stringify(p));
+  assert.equal(p.scope, "listener-only");
+  assert.throws(() => authorizeListener(f.home, p, hash("wrong")));
+  assert.throws(() =>
+    authorizeListener(f.home, { ...p, target: hash("other") }, review),
+  );
+  assert.throws(() => f.start({ ...p, scope: undefined }));
+  const ticket = authorizeListener(f.home, p, review);
+  assert.throws(() => f.call("listenerstart", { ticket }, "observer"));
+  f.call("listenerstart", { ticket });
+  const status = async () => {
+    for (let i = 0; i < 24; i++) {
+      await f.step();
+      const r = f.call("status", { id: p.id });
+      if (r.done) return r;
+    }
+  };
+  assert.ok((await status()).ok);
+  assert.deepEqual(f.changes, ["coordinator", "lab98", "lab182"]);
+  for (const dir of Object.values(f.homes)) {
+    assert.equal(current(dir), f.target);
+    assert.equal(fs.readFileSync(path.join(dir, "HOLD"), "utf8"), "frozen");
+    assert.ok(!fs.existsSync(path.join(dir, "deployment.json")));
+  }
+  assert.equal(f.call("hosts").hold, "read-only");
+});
+test("U1 rejects work, stop switches, stale watchers and privileged bootstrap changes", async (t) => {
+  const f = await heldLab(t),
+    dir = f.homes.lab98;
+  const p = {
+    enabled: true,
+    job: null,
+    assignment_pending: false,
+    workers: { active: 0, waiting: 0 },
+    queue: { paused: true, run: null, scanning: null, counting: false },
+  };
+  const get = async (port, route) =>
+    route === "mesh-production" ? p : { status: "ready" };
+  await liveCheck(dir, catalog, get);
+  for (const change of [
+    { job: {} },
+    { assignment_pending: true },
+    { workers: { active: 1, waiting: 0 } },
+    { queue: { ...p.queue, run: {} } },
+    { queue: { ...p.queue, paused: undefined } },
+  ])
+    assert.equal(heldIdle({ ...p, ...change }), false);
+  for (const name of [
+    "LISTENER-HOLD",
+    "deployment.json",
+    "maintenance.json",
+    "outbox.json",
+  ]) {
+    fs.writeFileSync(path.join(dir, name), "{}");
+    await f.cycle();
+    assert.throws(f.draft);
+    fs.unlinkSync(path.join(dir, name));
+  }
+  await f.cycle();
+  const before = installed(dir, current(dir)),
+    target = verifyArtifact(
+      read(path.join(f.home, "available", f.target + ".json")),
+      pub.pub,
+    );
+  for (const name of [
+    "listener-watch.mjs",
+    "listener-launch.mjs",
+    "install.ps1",
+    "listener-task.ps1",
+    "boot-id.ps1",
+  ]) {
+    assert.throws(() =>
+      routineTarget(before, {
+        ...target,
+        files: { ...target.files, [name]: hash("tamper") },
+      }),
+    );
+  }
+  const plan = f.draft();
+  f.start(plan);
+  fs.writeFileSync(path.join(dir, "LISTENER-HOLD"), "");
+  await f.cycle();
+  assert.equal(f.call("status", { id: plan.id }).state, "blocked");
+  assert.deepEqual(f.changes, []);
+  fs.unlinkSync(path.join(dir, "HOLD"));
+  await assert.rejects(liveCheck(dir, catalog, get));
+});
+test("U3 an unacknowledged held coordinator restores the prior signed version once", async (t) => {
+  const f = await heldLab(t);
+  f.start();
+  for (let i = 0; i < 12 && !f.changes.length; i++) await f.step();
+  const r = localRecord(f.home),
+    calls = [];
+  assert.equal(r.state, "waiting");
+  await watchdog(f.home, (a) => calls.push(a), assert.fail, r.deadline + 1);
+  await watchdog(f.home, (a) => calls.push(a), assert.fail, r.deadline + 2);
+  assert.deepEqual(calls, ["Stop", "Start"]);
+  assert.equal(current(f.home), f.before);
+  assert.equal(localRecord(f.home).state, "rolled-back");
+  assert.ok(fs.existsSync(path.join(f.home, "HOLD")));
+});
+test(
+  "U4 Windows Enroll starts the managed limited agent and watchdog from one pairing ZIP",
+  { skip: process.platform !== "win32" },
+  async (t) => {
+    let server, window;
+    t.after(async () => {
+      if (window) {
+        window.close();
+        await window.done;
+      }
+      if (server) await new Promise((resolve) => server.close(resolve));
+    });
+    const root = temp(t),
+      home = child(root, "control"),
+      issuer = child(root, "issuer"),
+      tools = child(root, "tools");
+    const host = "127.0.0.2",
+      ip = "127.0.0.1";
+    const freePort = async () => {
+      const s = createServer();
+      s.listen(0, host);
+      await once(s, "listening");
+      const port = s.address().port;
+      await new Promise((resolve) => s.close(resolve));
+      return port;
+    };
+    const port = await freePort();
+    initialize(home, issuer, host, port, catalog);
+    fs.writeFileSync(path.join(home, "HOLD"), "");
+    const keys = { ...pins, scope: "listener-only", release };
+    write(path.join(home, "listener-keys.json"), keys);
+    server = coordinator(home);
+    server.listen(port, host);
+    await once(server, "listening");
+    const pairing = await freePort();
+    const mock = {
+      ...archive,
+      "sync-node.ps1": "param($Checkout)",
+      "enroll.mjs": archive["enroll.mjs"].replace(
+        "const pairingPort = 9444;",
+        "const pairingPort = " + pairing + ";",
+      ),
+      "install.ps1": archive["install.ps1"].replaceAll(
+        "-ScheduledTask",
+        "-FixtureTask",
+      ),
+    };
+    const artifact = buildArtifact(mock, commits, pub.key);
+    write(path.join(home, "active.json"), {
+      digest: stage(home, artifact, pub.pub).digest,
+    });
+    const profile = pairingProfile(home, { spare: ip }, bundleVersion);
+    const members = path.join(root, "members.json");
+    write(members, profile.members);
+    execFileSync(
+      process.execPath,
+      [path.join(source, "enroll.mjs"), "profile", home, tools, members],
+      { stdio: "pipe" },
+    );
+    window = await openPairing(
+      home,
+      issuer,
+      profile,
+      (entry) => entry.id === "spare" && entry.ip === ip,
+      { port: pairing },
+    );
+    const script = path.join(root, "join.ps1");
+    fs.writeFileSync(
+      script,
+      String.raw`
+$ErrorActionPreference='Stop'
+$env:PSModulePath="$PSHOME\Modules"
+$env:LOCALAPPDATA="$PSScriptRoot\user"
+New-Item -ItemType Directory -Path "$env:LOCALAPPDATA\checkout\.git" -Force | Out-Null
+$global:running=$false
+$global:watch=$false
+function Get-FixtureTask {if($global:running){[pscustomobject]@{Actions=$global:action;State='Running'}}}
+function New-FixtureTaskAction {param($Execute,$Argument) @{Execute=$Execute;Arguments=$Argument}}
+function New-FixtureTaskPrincipal {param($RunLevel) if($RunLevel -ne 'Limited'){throw 'Elevated'}; 'limited'}
+function New-FixtureTaskTrigger {'timer'}
+function New-FixtureTaskSettingsSet {'settings'}
+function Register-FixtureTask {param($Action) if($Action.Arguments -like '*listener-watch.mjs"'){$global:watch=$true}else{$global:action=$Action}}
+function Start-FixtureTask {$global:running=$true}
+function Start-Sleep {}
+& "$PSScriptRoot\tools\install.ps1" Enroll -Checkout "$env:LOCALAPPDATA\checkout" -Context fixture
+if(!$global:watch -or !$global:running){throw 'Missing tasks'}
+`,
+    );
+    const { stdout } = await promisify(execFile)(
+      "powershell.exe",
+      ["-NoProfile", "-NonInteractive", "-File", script],
+      { windowsHide: true, timeout: 30000 },
+    );
+    assert.match(stdout, /Running agent/);
+    const agent = path.join(root, "user", "FractoLabH1");
+    assert.equal(current(agent), current(home));
+    assert.ok(fs.existsSync(path.join(agent, "HOLD")));
+    assert.ok(!fs.existsSync(path.join(agent, "listener-operator.key")));
+  },
+);
+test("U4 enrollment binds the held authority and signed bundle to code verification and mutual TLS", async (t) => {
+  let server, window;
+  t.after(async () => {
+    if (window) {
+      window.close();
+      await window.done;
+    }
+    if (server) await new Promise((resolve) => server.close(resolve));
+  });
+  const root = temp(t),
+    home = child(root, "control"),
+    issuer = child(root, "issuer"),
+    dir = child(root, "agent");
+  const portServer = createServer();
+  portServer.listen(0, "127.0.0.1");
+  await once(portServer, "listening");
+  const port = portServer.address().port;
+  await new Promise((resolve) => portServer.close(resolve));
+  initialize(home, issuer, "127.0.0.1", port, catalog);
+  const bundle = buildArtifact(archive, commits, pub.key);
+  const keys = { ...pins, scope: "listener-only", release };
+  for (const folder of [home, dir]) {
+    fs.writeFileSync(path.join(folder, "HOLD"), "");
+    write(path.join(folder, "listener-keys.json"), keys);
+    write(path.join(folder, "active.json"), {
+      digest: stage(folder, bundle, pub.pub).digest,
+    });
+  }
+  server = coordinator(home);
+  server.listen(port, "127.0.0.1");
+  await once(server, "listening");
+
+  const id = "spare",
+    ip = "127.0.0.2",
+    profile = pairingProfile(home, { [id]: ip }, bundleVersion);
+  let code,
+    count = 0;
+  window = await openPairing(
+    home,
+    issuer,
+    profile,
+    (entry) => {
+      count++;
+      return entry.code === code;
+    },
+    { port: 0 },
+  );
+
+  const join = (p) =>
+    pairAgent(
+      dir,
+      p,
+      id,
+      ip,
+      (entry) => {
+        code = entry.code;
+      },
+      window.port,
+    );
+  const { listener, ...stripped } = profile;
+  assert.ok(listener);
+  await assert.rejects(join(stripped), /listener-binding/);
+  await assert.rejects(
+    join({ ...profile, listener: hash("different") }),
+    /listener-binding/,
+  );
+  await join(profile);
+  assert.equal(count, 1);
+  const probe = await client(dir, "agent")("probe", { version, release });
+  assert.equal(probe.listenerPins, hash(JSON.stringify(keys)));
+  assert.equal(probe.authenticated, true);
+  const operator = client(home, "operator");
+  for (const action of ["runtimestart", "releasestart", "rebootstart"])
+    await assert.rejects(operator(action, {}));
+  assert.equal((await operator("hosts")).hold, "read-only");
+  assert.ok(!fs.existsSync(path.join(dir, "listener-operator.key")));
+});
+test(
+  "U2/U4 Windows conversion preserves identity, rolls back and produces a pinned enrollment package",
+  { skip: process.platform !== "win32" },
+  (t) => {
+    const root = temp(t),
+      tools = child(root, "tools"),
+      admin = child(root, "operator"),
+      client = child(root, "client"),
+      home = child(admin, "FractoLabH1"),
+      agent = child(client, "FractoLabH1"),
+      issuer = child(root, "issuer");
+    const { authority } = initialize(home, issuer, "127.0.0.1", 9443, catalog);
+    const req = path.join(root, "req"),
+      grant = req + ".grant";
+    approve(
+      home,
+      issuer,
+      req,
+      request(agent, "lab98", flight.lab98, req).fingerprint,
+      grant,
+    );
+    accept(agent, grant, authority);
+    write(path.join(agent, "machine.json"), { survey: "preserved" });
+    const mock = { ...archive };
+    for (const f of ["install.ps1", "listener-task.ps1"]) {
+      mock[f] = mock[f]
+        .replaceAll("-ScheduledTask", "-FixtureTask")
+        .replaceAll(
+          /^( +)Confirm-LabConnection$/gm,
+          "$1Test-FixtureConnection",
+        );
+      assert.ok(!mock[f].includes("-ScheduledTask"));
+    }
+    const artifact = buildArtifact(mock, commits, pub.key);
+    for (const [file, data] of Object.entries(mock))
+      fs.writeFileSync(path.join(tools, file), data);
+    write(path.join(tools, "bundle.json"), artifact);
+    write(path.join(tools, "catalog.json"), catalog);
+    const keyfile = path.join(root, "publisher.json");
+    write(keyfile, pub.pub);
+    for (const dir of [home, agent]) {
+      fs.writeFileSync(path.join(dir, "HOLD"), "frozen");
+      for (const f of files)
+        fs.writeFileSync(
+          path.join(dir, f),
+          f === "labctl.mjs" ? "prior" : mock[f],
+        );
+    }
+    const preserve = () => [
+      ...[
+        "agent.key",
+        "agent.crt",
+        "identity.json",
+        "machine.json",
+        "policy.json",
+        "HOLD",
+      ].map((f) => hash(fs.readFileSync(path.join(agent, f)))),
+      ...["registry.json", "policy.json", "server.key", "HOLD"].map((f) =>
+        hash(fs.readFileSync(path.join(home, f))),
+      ),
+    ];
+    const initial = preserve();
+    const run = (base, ...args) =>
+      execFileSync(
+        "powershell.exe",
+        ["-NoProfile", "-NonInteractive", ...args],
+        {
+          env: { ...process.env, LOCALAPPDATA: base },
+          windowsHide: true,
+          stdio: "pipe",
+          encoding: "utf8",
+          timeout: 30000,
+        },
+      );
+    const convert = (base, src, ...args) =>
+      run(
+        base,
+        "-File",
+        path.resolve("test/fixtures/lab_convert.ps1"),
+        "-Source",
+        src,
+        ...args,
+      );
+    assert.match(
+      convert(admin, tools, "-Publisher", keyfile),
+      /PASS coordinator/,
+    );
+    const zip = path.join(root, "pair.zip"),
+      pair = path.join(root, "pair");
+    run(
+      admin,
+      "-File",
+      path.join(tools, "install.ps1"),
+      "PairPackage",
+      "-OutputFile",
+      zip,
+    );
+    run(
+      admin,
+      "-Command",
+      "Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::ExtractToDirectory('" +
+        zip.replaceAll("'", "''") +
+        "','" +
+        pair.replaceAll("'", "''") +
+        "')",
+    );
+    assert.ok(!fs.readdirSync(pair).some((f) => f.endsWith(".key")));
+    const pins = read(path.join(pair, "listener-keys.json"));
+    assert.equal(pins.scope, "listener-only");
+    assert.deepEqual(pins, read(path.join(home, "listener-keys.json")));
+    const launcher = path.join(pair, "listener-launch.mjs");
+    const validate = () =>
+      execFileSync(
+        process.execPath,
+        [launcher, "validate", pair, path.join(pair, "listener-keys.json")],
+        { stdio: "pipe" },
+      );
+    validate();
+    write(path.join(pair, "listener-keys.json"), {
+      ...pins,
+      approver: app.pub,
+    });
+    assert.throws(validate);
+    write(path.join(pair, "listener-keys.json"), pins);
+    assert.match(convert(client, pair, "-Rollback"), /Rolled back/);
+    assert.equal(
+      fs.readFileSync(path.join(agent, "labctl.mjs"), "utf8"),
+      "prior",
+    );
+    assert.ok(!fs.existsSync(path.join(agent, "listener-keys.json")));
+    assert.match(convert(client, pair), /PASS agent/);
+    assert.equal(current(agent), current(home));
+    assert.equal(
+      report(agent, randomUUID(), release).readiness,
+      "approval-required",
+    );
+    assert.deepEqual(preserve(), initial);
+    assert.throws(() => convert(client, pair));
+  },
+);
 test("H3a checks holds and approvals, stages the entire roster and switches once in order", async (t) => {
   const f = await lab(t);
   const windowPath = path.join(f.home, "listener-window.json"),

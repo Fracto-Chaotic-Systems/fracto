@@ -1,13 +1,109 @@
-# H3a managed listener updates
+# Listener updates
 
-**Isolated spare hosts only.** Leave Fracto-4's existing 1.0.0 installation,
-the two frozen lab servers, nginx, Docker and the mesh profile alone.
-The commands below describe the spare-host rehearsal after the reviewed
-tools are committed. Automatic installation on push is disabled.
+## Listener-only installations from 1.6.0
+
+The production HOLD stays in place. This mode permits inspection and
+signed listener maintenance. It provides no authority to change Node,
+deploy an application, reboot a host or operate mesh production. It
+does not change Docker, nginx, the catalog or the M3 survey. A paused
+idle queue is acceptable. Active workers, discovery, assignment changes,
+an unavailable API or conflicting maintenance stop an update. Create
+`LISTENER-HOLD` in the installation home to block even listener updates.
+Do not remove the production HOLD.
+
+The Windows tests use simulated tasks. U5 is the separate live handoff
+and recovery qualification. The following commands require an authorized
+installation window and a verified signed distribution outside Git.
+
+### Convert the existing read-only fleet once
+
+Use the enrolled Windows account with its running limited task. Close
+pairing windows and finish inspections before conversion. On Fracto-4
+verify the publisher public key independently and use the signed
+`npm run lab:package` output from the coordinated release. Check its
+reported `signed` value before copying it to private storage. Run the
+commands from that copy. A fresh coordinator can first use the existing
+read-only Initialize and Start procedure.
+
+```powershell
+$publisher = [Environment]::GetEnvironmentVariable('FRACTO_LISTENER_PUBLISHER','User')
+.\install.ps1 Convert -PublisherKey (Join-Path $publisher 'listener.key.pub.json')
+```
+
+After PASS, direct **future listener publications only** to the converted
+coordinator and produce the public conversion ZIP.
+
+```powershell
+$lab = Join-Path $env:LOCALAPPDATA 'FractoLabH1'
+$env:FRACTO_LISTENER_INBOX = $lab
+[Environment]::SetEnvironmentVariable('FRACTO_LISTENER_INBOX',$lab,'User')
+.\install.ps1 PairPackage -OutputFile "$env:USERPROFILE\Downloads\Fracto-Pair-1.6.0.zip"
+```
+
+Transfer that ZIP once to each existing agent. Verify the printed SHA-256
+over a separate trusted channel before extracting into a new private folder.
+Run `.\install.ps1 Convert` from that folder. Keep the Windows account
+signed in. Existing agents do not pair again. The registrar, enrollment
+certificates, machine settings, checked catalog, journal and survey paths
+stay in place. The agent verifies its roster, enrolled authority, endpoint,
+release, signed artifact and the coordinator's pin digest over mutual TLS.
+Do not distribute the coordinator home or its private keys.
+
+Conversion keeps rollback files under `conversion-*/rollback` in the private
+installation. A handled startup or reconnect failure restores the original
+files and task. After an interrupted conversion inspect the task, backup,
+active pointer and watchdog locally before retrying. Preserve all state.
+A partially converted roster cannot accept a fleet update.
+
+### Enroll additional machines
+
+Generate a fresh PairPackage from the matching tools with the intended
+`-Members` roster. Follow [device pairing](README.md#read-only-device-pairing-e1e4).
+The coordinator packages its verified active bundle, public pins and
+original catalog. Enroll installs the limited watchdog automatically.
+One code comparison binds the agent identity to the bundle and authority.
+An unmanaged coordinator still produces an unmanaged ZIP.
+
+### Approve a routine update from Fracto-4
+
+Use `npm run push:repos` as usual. Publication alone never starts a handoff.
+Check that the available digest matches the independently verified release.
+Wait for fresh watchdog heartbeats and every enabled agent to be online.
+
+```powershell
+$ctl = "$env:LOCALAPPDATA\FractoLabH1\labctl.ps1"
+$status = & $ctl hosts --json | ConvertFrom-Json
+$status.listener | ConvertTo-Json -Depth 8
+$plan = Join-Path $env:TEMP ("listener-" + [guid]::NewGuid() + ".json")
+& $ctl plan listener.update --group lab --bundle $status.listener.available.digest --out $plan --json
+```
+
+Review the roster, current and target digests, scope, sessions, policy,
+expiry and rollback. Skip a no-op. Once the operator authorizes that exact
+plan, use its printed plan digest for the following command.
+
+```powershell
+& $ctl run listener.update --group lab --confirm $plan --digest $reviewedPlanDigest --wait --json
+```
+
+The local CLI signs with a dedicated listener operator key. The publisher
+signature is independently required. The authorization expires within an
+hour. The watchdog changes only the active signed tool directory and
+restarts the limited task. The coordinator goes first, followed by one
+agent at a time. Check `hosts` for the target digest everywhere. If the
+connection drops use `status` with the printed run ID. See recovery below.
+Any executable bootstrap, watchdog, task, trust or contract change needs
+separate review and supervised installation. These tools run as the
+installation account. Treat both that account and the publisher as trusted.
+
+## Original H3a deployment-capable installations
+
+This separate mode still requires the independent approval and unfrozen
+maintenance window below. Do not use it to convert held machines.
 
 ## What is versioned
 
-Bundle 1.5.3 includes the coordinator, outbound agent and CLI. Protocol 1
+Bundle 1.6.0 includes the coordinator, outbound agent and CLI. Protocol 1
 uses the existing signed catalog 1.2.0. Its operations, workflows, checked
 application commits, script hashes, runtime helper and stored schema stay
 pinned. The signed bundle names one adjacent predecessor. The same schema
@@ -21,9 +117,9 @@ Since 1.5.1 the signed manifest records Windows support in `windowsNode`.
 The shared `contract.node` remains the Node 22 baseline for rollback to
 1.5.0. Complete any adjacent managed upgrade and rollback checks on
 Node 22 before adopting Node 24. A 1.5.0 installation cannot qualify a
-Node 24 host. Use the 1.5.3 installer for fresh Node 24 installations.
+Node 24 host. Use the 1.6.0 installer for fresh Node 24 installations.
 
-Version 1.5.3 follows 1.5.2. Upgrade the coordinator first, then both
+Version 1.6.0 follows 1.5.3. Upgrade the coordinator first, then both
 flight agents before using management-only mesh diagnostics. Older
 agents still block the inspection on root drift.
 

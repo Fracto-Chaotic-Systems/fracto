@@ -1,8 +1,17 @@
 import path from "node:path";
 import fs from "node:fs";
-import { createPublicKey } from "node:crypto";
+import { createPublicKey, generateKeyPairSync } from "node:crypto";
 import { pathToFileURL } from "node:url";
-import { bounded, check, localPath, write, hash, version } from "./common.mjs";
+import {
+  policy,
+  exact,
+  bounded,
+  check,
+  localPath,
+  write,
+  hash,
+  version,
+} from "./common.mjs";
 import {
   installed,
   current,
@@ -11,11 +20,53 @@ import {
   verifyArtifact,
   bundleVersion,
   files,
+  shared,
+  ensurePath,
 } from "./listener.mjs";
 
 const home = import.meta.dirname;
-if (["bootstrap", "validate"].includes(process.argv[2])) {
-  const source = process.argv[3],
+const converting = process.argv[2] === "convert";
+if (["bootstrap", "validate", "convert"].includes(process.argv[2])) {
+  const source = converting ? home : process.argv[3];
+  const dest = converting ? process.argv[4] : home;
+  let keys, operator, release;
+  if (converting) {
+    const base = process.argv[3];
+    const { catalog, ca, endpoint } = policy(base);
+    release = catalog.release;
+    check(
+      fs.lstatSync(localPath(base, "HOLD")).isFile() &&
+        fs.readdirSync(dest).length === 0,
+    );
+    if (fs.existsSync(path.join(base, "registry.json"))) {
+      check(
+        process.argv[5] && !fs.existsSync(path.join(base, "machine.json")),
+        "coordinator-only",
+      );
+      const pair = generateKeyPairSync("rsa", { modulusLength: 3072 });
+      operator = pair.privateKey.export({ format: "pem", type: "pkcs8" });
+      keys = {
+        scope: "listener-only",
+        release,
+        publisher: bounded(process.argv[5], 8192),
+        approver: pair.publicKey.export({ format: "jwk" }),
+      };
+    } else {
+      const profile = bounded(localPath(source, "pairing.json"));
+      const { id, ip } = bounded(localPath(base, "identity.json"));
+      check(
+        !process.argv[5] &&
+          profile.members[id] === ip &&
+          profile.ca === ca &&
+          profile.endpoint.ip === endpoint.ip &&
+          profile.endpoint.port === endpoint.port &&
+          profile.release === release &&
+          profile.bundle === bundleVersion,
+        "wrong-coordinator",
+      );
+      keys = bounded(localPath(source, "listener-keys.json"), 8192);
+    }
+  } else
     keys =
       process.argv[2] === "validate"
         ? bounded(process.argv[4], 8192)
@@ -42,10 +93,57 @@ if (["bootstrap", "validate"].includes(process.argv[2])) {
       hash(fs.readFileSync(localPath(source, f))) === m.files[f],
       "bootstrap-mismatch",
     );
-  if (process.argv[2] === "bootstrap") {
-    check(!fs.existsSync(path.join(home, "active.json")));
-    stage(home, artifact, keys.publisher);
-    write(path.join(home, "active.json"), { digest: m.digest });
+  if (converting || keys.scope !== undefined) {
+    exact(keys, ["scope", "release", "publisher", "approver"]);
+    check(
+      keys.scope === "listener-only" &&
+        keys.release ===
+          (release ?? bounded(localPath(source, "catalog.json")).release),
+    );
+    if (!operator) {
+      const profile = bounded(localPath(source, "pairing.json"));
+      check(
+        profile.listener === hash(JSON.stringify([keys, m.digest])) &&
+          profile.release === keys.release &&
+          profile.bundle === m.version,
+        "wrong-listener",
+      );
+    }
+  }
+  if (converting || process.argv[2] === "bootstrap") {
+    check(!fs.existsSync(path.join(dest, "active.json")));
+    stage(dest, artifact, keys.publisher);
+    write(path.join(dest, "active.json"), { digest: m.digest });
+    if (converting) {
+      write(path.join(dest, "listener-keys.json"), keys);
+      if (operator) {
+        fs.writeFileSync(path.join(dest, "listener-operator.key"), operator, {
+          flag: "wx",
+          mode: 0o600,
+        });
+        const inbox = ensurePath(dest, "available");
+        write(path.join(inbox, m.digest + ".json"), artifact);
+        write(path.join(inbox, "latest.json"), {
+          digest: m.digest,
+          version: m.version,
+        });
+      }
+      for (const f of [
+        ...shared,
+        "install.ps1",
+        "sync-node.ps1",
+        "listener-launch.mjs",
+        "listener-watch.mjs",
+        "listener-task.ps1",
+        "README.md",
+      ]) {
+        fs.writeFileSync(
+          path.join(dest, f),
+          artifact.archive[f === "labctl.mjs" ? "listener-launch.mjs" : f],
+          { flag: "wx" },
+        );
+      }
+    }
   }
 } else {
   check(process.argv[2] === home);

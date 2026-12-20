@@ -516,6 +516,7 @@ export class Journal {
       const head = this.work.head();
       check(
         !head ||
+          fleet.acceptsFrozenHead(head) ||
           (head.plan.operation === "mesh.audit" &&
             head.state === "succeeded") ||
           (head.plan.operation === "mesh.report" && head.state !== "succeeded"),

@@ -1,3 +1,13 @@
+import {
+  listenerOnly,
+  pinsAt,
+  verifyTicket,
+  verifyArtifact,
+  routineTarget,
+  installed,
+  current,
+  maintenanceOpen,
+} from "./listener.mjs";
 import { ListenerFleet } from "./listener-fleet.mjs";
 import { Reboots, signPermit, verifyReboot } from "./reboot.mjs";
 import { createInterface } from "node:readline/promises";
@@ -75,6 +85,9 @@ export function coordinator(home) {
       return gate;
     },
   );
+  const scoped =
+    fs.existsSync(path.join(home, "listener-keys.json")) &&
+    listenerOnly(home, catalog.release);
   if (fs.existsSync(path.join(home, "listener-keys.json"))) {
     journal.listener = new ListenerFleet(home, catalog);
     journal.listener.attach(journal.db);
@@ -114,7 +127,34 @@ export function coordinator(home) {
         );
         if (journal.deploy)
           journal.runtime.catalog = activeApplication(home, catalog);
+        if (scoped) {
+          check(
+            [
+              "hosts",
+              "status",
+              "events",
+              "results",
+              "probe",
+              "poll",
+              "finish",
+              "run",
+              "plan",
+              "cancel",
+              "listenerplan",
+              "listenerstart",
+              "listenerfailure",
+              "record",
+              "workflow",
+              "submit",
+            ].includes(req.url.slice(4)),
+            "listener-only",
+          );
+          if (req.url === "/v1/submit")
+            check(data.plan?.operation === "mesh.report");
+        }
         const reply = journal.dispatch(actor, registry, req.url.slice(4), data);
+        if (scoped && req.url === "/v1/probe")
+          reply.listenerPins = hash(JSON.stringify(pinsAt(home)));
         if (req.url === "/v1/rebootresult" && reply.permit)
           reply.permit = signPermit(home, reply.permit);
         if (
@@ -413,6 +453,38 @@ async function promptOperator(details) {
     prompt.close();
   }
 }
+// Sign only an explicitly reviewed, short-lived listener plan. Never
+// expose this local key through an RPC or reuse an application signing key.
+export function authorizeListener(home, plan, review) {
+  const { catalog } = policy(home);
+  check(
+    plan.scope === "listener-only" &&
+      plan.operation === "listener.update" &&
+      listenerOnly(home, catalog.release) &&
+      digest(review) &&
+      review === hash(JSON.stringify(plan)) &&
+      digest(plan.target) &&
+      plan.policy === hash(JSON.stringify(catalog)) &&
+      plan.expires <= maintenanceOpen(home, catalog.release).until,
+    "confirmation-required",
+  );
+  const keys = pinsAt(home);
+  const target = verifyArtifact(
+    bounded(localPath(home, "available", plan.target + ".json"), 2 ** 21),
+    keys.publisher,
+  );
+  check(
+    target.digest === plan.target && plan.hosts[0].before === current(home),
+  );
+  routineTarget(installed(home, current(home)), target);
+  const ticket = seal(
+    plan,
+    fs.readFileSync(localPath(home, "listener-operator.key")),
+  );
+  verifyTicket(ticket, keys);
+  return ticket;
+}
+
 export async function cli(home, args) {
   const observer = args.includes("--observer");
   const [action, value, ...flags] = args.filter(
@@ -561,11 +633,19 @@ export async function cli(home, args) {
         });
       return result;
     }
+    const central = flags[2] === "--confirm";
+    const count = central ? 6 : 4;
     check(
-      flags[2] === "--approval" &&
-        (flags.length === 4 || (flags.length === 5 && flags[4] === "--wait")),
+      !observer &&
+        (central
+          ? flags[4] === "--digest" && path.isAbsolute(flags[3])
+          : flags[2] === "--approval") &&
+        (flags.length === count ||
+          (flags.length === count + 1 && flags[count] === "--wait")),
     );
-    const ticket = bounded(flags[3]);
+    const ticket = central
+      ? authorizeListener(home, bounded(flags[3]), flags[5])
+      : bounded(flags[3]);
     const { id, expires } = JSON.parse(Buffer.from(ticket.body, "base64"));
     check(uuid(id));
     console.error("Run ID " + id);

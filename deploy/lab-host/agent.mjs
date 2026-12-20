@@ -5,6 +5,7 @@ import {
   localAction,
   liveCheck,
 } from "./listener-fleet.mjs";
+import { pinsAt } from "./listener.mjs";
 import { runtimeClient } from "./runtime-agent.mjs";
 import { isNodePhase, activeApplication } from "./release.mjs";
 import { verifiedStep } from "./cutover.mjs";
@@ -303,6 +304,17 @@ export function agent(home, send = client(home, "agent"), execute = worker) {
       deployment,
       reboot,
     } = await heartbeat();
+    if (
+      fs.existsSync(path.join(home, "listener-keys.json")) &&
+      pinsAt(home).scope === "listener-only"
+    )
+      check(
+        !repair &&
+          !deployment &&
+          !reboot &&
+          (!workflow || workflow.plan?.operation === "mesh.report"),
+        "listener-only",
+      );
     if (listener) {
       try {
         await liveCheck(home, activeApplication(home, catalog));

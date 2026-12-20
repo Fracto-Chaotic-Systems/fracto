@@ -19,6 +19,9 @@ import {
   compatible,
   inventoryAt,
   maintenanceOpen,
+  listenerOnly,
+  routineTarget,
+  installed,
   pinsAt,
   verifyArtifact,
   verifyTicket,
@@ -269,10 +272,19 @@ export class ListenerFleet {
       ),
     };
   }
+  acceptsFrozenHead(head) {
+    return (
+      head.state === "succeeded" &&
+      ["mesh.freeze", "mesh.report"].includes(head.plan.operation) &&
+      listenerOnly(this.home, this.catalog.release)
+    );
+  }
   plan(registry, host, id) {
     const { target } = this.available();
     check(target.digest === id, "unexpected-bundle");
     const window = maintenanceOpen(this.home, this.catalog.release);
+    if (window.scope)
+      routineTarget(installed(this.home, current(this.home)), target);
     const hosts = this.rows(registry, host).map(
       ({ id, cert, listener, online, busy }) => {
         const info = listener?.info;
@@ -295,6 +307,7 @@ export class ListenerFleet {
     );
     const plan = {
       operation: "listener.update",
+      ...(window.scope ? { scope: window.scope } : {}),
       id: randomUUID(),
       release: this.catalog.release,
       policy: hash(JSON.stringify(this.catalog)),
@@ -503,13 +516,36 @@ export class ListenerFleet {
 import { api, runtimeIdle } from "./inspect.mjs";
 import { runtimeHome } from "./runtime.mjs";
 import { jsonFile } from "./common.mjs";
-export async function liveCheck(home, catalog) {
+export function heldIdle(p) {
+  const q = p?.queue;
+  return (
+    p?.enabled === true &&
+    p.job === null &&
+    p.assignment_pending === false &&
+    typeof q?.paused === "boolean" &&
+    q.run === null &&
+    q.scanning === null &&
+    q.counting === false &&
+    p.workers?.active === 0 &&
+    p.workers.waiting === 0
+  );
+}
+export async function liveCheck(home, catalog, get = api) {
   if (!fs.existsSync(path.join(home, "machine.json"))) return;
   const { ip } = jsonFile(home, "identity");
   const [p, h] = await Promise.all([
-    api(3004, "mesh-production", ip),
-    api(3001, "readyz", ip),
+    get(3004, "mesh-production", ip),
+    get(3001, "readyz", ip),
   ]);
+  if (listenerOnly(home, catalog.release)) {
+    check(
+      !fs.existsSync(path.join(runtimeHome(), "maintenance.json")) &&
+        h.status === "ready" &&
+        heldIdle(p),
+      "work-active-or-unavailable",
+    );
+    return;
+  }
   check(
     !fs.existsSync(path.join(runtimeHome(), "HOLD")) &&
       !fs.existsSync(path.join(runtimeHome(), "maintenance.json")) &&

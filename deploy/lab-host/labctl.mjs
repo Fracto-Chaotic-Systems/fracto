@@ -1,4 +1,7 @@
 import path from "node:path";
+import fs from "node:fs";
+import { hash } from "./common.mjs";
+import { pinsAt, listenerOnly } from "./listener.mjs";
 import { check, policy, read, write } from "./common.mjs";
 import { coordinator, cli } from "./network.mjs";
 import { serveAgent, worker } from "./agent.mjs";
@@ -46,6 +49,14 @@ async function main() {
     const { version, release } = policy(home).catalog;
     const result = await client(home, "agent")("probe", { version, release });
     check(result.id === id && result.authenticated === true);
+    if (
+      fs.existsSync(path.join(home, "listener-keys.json")) &&
+      listenerOnly(home, release)
+    )
+      check(
+        result.listenerPins === hash(JSON.stringify(pinsAt(home))),
+        "wrong-listener-authority",
+      );
     return result;
   }
   // This flag never crosses the network or grants permission to operate.

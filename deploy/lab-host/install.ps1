@@ -2,12 +2,12 @@
 [CmdletBinding()]
 param(
  [Parameter(Mandatory=$true,Position=0)]
- [ValidateSet('DryRun','Initialize','ApprovalKeys','Request','Approve','Accept','Revoke','Doctor','Start','Stop','Uninstall','Purge','PairPackage','Pair','Enroll')]
+ [ValidateSet('DryRun','Initialize','ApprovalKeys','Request','Approve','Accept','Revoke','Doctor','Start','Stop','Uninstall','Purge','PairPackage','Pair','Enroll','Convert')]
  [string]$Mode,
  [string]$Address, [int]$Port=9443, [string]$Id, [string]$Checkout,
  [string]$Survey, [string]$BackupRoot, [string]$Context,
  [string]$Issuer, [string]$InputFile, [string]$OutputFile, [string]$Fingerprint,
- [string]$ListenerKeys, [string]$DeploymentPolicy, [switch]$Foreground,
+ [string]$PublisherKey,[string]$ListenerKeys, [string]$DeploymentPolicy, [switch]$Foreground,
  [hashtable]$Members=@{lab98='10.0.0.98';lab182='10.0.0.182'},[switch]$ReadOnly
 )
 $ErrorActionPreference='Stop'
@@ -77,12 +77,107 @@ function Require-ExchangePath([string]$File) {
  if (!$File -or $File -notmatch '^[a-zA-Z]:\\' -or (Test-Path -LiteralPath $File)) {throw 'Supply a new absolute -OutputFile'}
  Assert-LabPath (Split-Path -Parent $File)
 }
-if($Mode -in 'PairPackage','Pair','Enroll','DryRun','Request','Initialize','Start','Doctor'){
+if($Mode -in 'PairPackage','Pair','Enroll','DryRun','Request','Initialize','Start','Doctor','Convert'){
  $nodeVersion=& $node -p 'process.versions.node'
  if($LASTEXITCODE -ne 0 -or $nodeVersion -isnot [string] -or $nodeVersion -cnotmatch '^(22\.(1[6-9]|[2-9]\d|[1-9]\d{2})|24\.(1[2-9]|[2-9]\d|[1-9]\d{2}))\.(0|[1-9]\d{0,2})\z'){
    throw "Found Node $nodeVersion at $node. Use Windows Node 22.x from 22.16.0 or 24.x from 24.12.0."
  }
 }
+function Register-LabWatch {
+ $user=[Security.Principal.WindowsIdentity]::GetCurrent().Name
+ $principal=New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+ $watch=New-ScheduledTaskAction -Execute $node -Argument ('"'+$base+'\listener-watch.mjs"') -WorkingDirectory $base
+ $timer=New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 1)
+ $limits=New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 2) -MultipleInstances IgnoreNew
+ Register-ScheduledTask -TaskName $watchName -Action $watch -Trigger $timer -Principal $principal -Settings $limits | Out-Null
+}
+function Assert-ConversionIdle {
+ if(!(Test-Path -LiteralPath "$base\HOLD" -PathType Leaf)){throw 'Read-only hold required'}
+ foreach($item in 'deployment.json','runtime-trust.json','maintenance.json','applied-release.json','listener-window.json','listener-keys.json','listener-local.json','watchdog.json','outbox.json','active.json','listener-operator.key','available','versions','bundles','LISTENER-HOLD'){
+  if(Test-Path -LiteralPath "$base\$item"){throw "Existing management or pending work: $item"}
+ }
+}
+function Confirm-LabConnection {
+ if($role -eq 'agent'){Invoke-LabTool probe-tls | Out-Null}
+ else {
+   $status=Invoke-LabTool hosts --json | ConvertFrom-Json
+   if($status.hold -ne 'read-only' -or $status.runtimeUpdate -ne 'idle' -or @($status.hosts | Where-Object {$_.busy}).Count){throw 'Coordinator must be held and idle'}
+ }
+}
+if($Mode -eq 'Convert'){
+ Assert-LabPath $base
+ Assert-LabPath $PSScriptRoot
+ if($ListenerKeys -or $DeploymentPolicy -or $Foreground -or $PSScriptRoot -eq $base){throw 'Convert from the verified external package only'}
+ Assert-ConversionIdle
+ $role=if(Test-Path "$base\registry.json"){'coordinator'}else{'agent'}
+ if(($role -eq 'coordinator') -ne [bool]$PublisherKey){throw 'Supply -PublisherKey only on the coordinator'}
+ $task=Get-LabTask
+ $who=[Security.Principal.WindowsIdentity]::GetCurrent()
+ if(!$task){throw 'Missing listener task'}
+ $owner=$task.Principal.UserId
+ if($owner -ne $who.User.Value){$owner=([Security.Principal.NTAccount]::new($owner)).Translate([Security.Principal.SecurityIdentifier]).Value}
+ if(!$task -or $task.State -ne 'Running' -or $task.Actions.Count -ne 1 -or $task.Principal.RunLevel -ne 'Limited' -or $owner -ne $who.User.Value -or $task.Actions[0].Arguments -cne ('"'+$entry+'" "'+$base+'" '+$role)){throw 'Expected the running limited listener task for this user'}
+ if(Get-ScheduledTask -TaskName $watchName -ErrorAction SilentlyContinue){throw 'Existing watchdog'}
+ Confirm-LabConnection
+ $work=Join-Path $base ('conversion-'+[guid]::NewGuid().ToString('N'))
+ $stage=Join-Path $work 'stage'
+ $backup=Join-Path $work 'rollback'
+ New-LabPrivateDirectory $work
+ New-Item -ItemType Directory -Path $stage,$backup | Out-Null
+ $inputs=@('convert',$base,$stage)
+ if($PublisherKey){$inputs+=$PublisherKey}
+ & $node "$PSScriptRoot\listener-launch.mjs" @inputs
+ if($LASTEXITCODE){throw 'Listener conversion validation failed'}
+ $files=@(Get-ChildItem -LiteralPath $stage -File | Where-Object {$_.Extension -in '.ps1','.mjs','.md'})
+ $new=@(Get-ChildItem -LiteralPath $stage | Where-Object {$_.Name -notin $files.Name})
+ foreach($f in $files){
+    $existing=Get-Item -LiteralPath "$base\$($f.Name)"
+    if($existing.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Unexpected installation link'}
+    Copy-Item -LiteralPath $existing.FullName -Destination $backup
+    if((Get-FileHash -LiteralPath $existing.FullName).Hash -ne (Get-FileHash -LiteralPath "$backup\$($f.Name)").Hash){throw 'Backup verification failed'}
+ }
+ $moved=@()
+ $registered=$false
+ $stopped=$false
+ try{
+   & "$PSScriptRoot\listener-task.ps1" Stop $node -Convert
+   $stopped=$true
+   Assert-ConversionIdle
+   foreach($item in $new){
+     Move-Item -LiteralPath $item.FullName -Destination $base
+     $moved+=$item.Name
+   }
+   foreach($f in $files){
+     Copy-Item -LiteralPath $f.FullName -Destination $base -Force
+     if((Get-FileHash -LiteralPath "$base\$($f.Name)").Hash -ne (Get-FileHash -LiteralPath $f.FullName).Hash){throw 'Replacement verification failed'}
+   }
+   Register-LabWatch
+   $registered=$true
+   & $node "$base\listener-watch.mjs"
+   if($LASTEXITCODE){throw 'Watchdog failed'}
+   & "$PSScriptRoot\listener-task.ps1" Start $node -Convert
+   Start-Sleep -Seconds 4
+   if((Get-LabTask).State -ne 'Running'){throw 'Listener startup failed'}
+   Confirm-LabConnection
+   if(!(Test-Path "$base\HOLD")){throw 'Hold missing'}
+   Write-Output "PASS $role listener-only conversion. Rollback files $backup"
+ }catch{
+   if($stopped){
+     if($registered){
+       Stop-ScheduledTask -TaskName $watchName
+       Unregister-ScheduledTask -TaskName $watchName -Confirm:$false
+     }
+     & "$PSScriptRoot\listener-task.ps1" Stop $node -Convert
+     if(Test-Path "$base\watchdog.json"){Move-Item -LiteralPath "$base\watchdog.json" -Destination $work}
+     foreach($name in $moved){Move-Item -LiteralPath "$base\$name" -Destination $stage}
+     foreach($f in $files){Copy-Item -LiteralPath "$backup\$($f.Name)" -Destination $base -Force}
+     & "$PSScriptRoot\listener-task.ps1" Start $node -Convert
+   }
+   throw
+ }
+ return
+}
+if($ListenerKeys -and (Get-Content -Raw -LiteralPath $ListenerKeys | ConvertFrom-Json).psobject.Properties['scope']){throw 'Use Convert or Enroll for listener-only mode'}
 if($Mode -in 'PairPackage','Pair','Enroll'){
  if($ListenerKeys -or $DeploymentPolicy -or $Foreground){throw 'Pairing is read-only and requires scheduled agents'}
  $pairTool=Join-Path $PSScriptRoot 'enroll.mjs'
@@ -120,6 +215,11 @@ if($Mode -in 'PairPackage','Pair','Enroll'){
  }
  $profilePath=Join-Path $PSScriptRoot 'pairing.json'
  $pairPolicy=Get-Content -Raw -LiteralPath $profilePath | ConvertFrom-Json
+ if($pairPolicy.psobject.Properties['listener']){
+   $ListenerKeys=Join-Path $PSScriptRoot 'listener-keys.json'
+   & $node "$PSScriptRoot\listener-launch.mjs" validate $PSScriptRoot $ListenerKeys
+   if($LASTEXITCODE){throw 'Invalid managed enrollment package'}
+ }elseif(Test-Path "$PSScriptRoot\listener-keys.json"){throw 'Unexpected listener pins'}
  $localIps=@([Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() | ForEach-Object {$_.GetIPProperties().UnicastAddresses} | ForEach-Object {$_.Address.IPAddressToString})
  $matchesHere=@($pairPolicy.members.psobject.Properties | Where-Object {$localIps -contains $_.Value -and (!$Address -or $Address -ceq $_.Value)})
  if($matchesHere.Count -ne 1 -or ($Id -and $Id -cne $matchesHere[0].Name)){throw 'Expected one assigned lab identity. Check the pairing roster and local address'}
@@ -290,10 +390,7 @@ switch ($Mode) {
     $principal=New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
     $settings=New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew
     if($managed){
-      $watch=New-ScheduledTaskAction -Execute $node -Argument ('"'+$base+'\listener-watch.mjs"') -WorkingDirectory $base
-      $timer=New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 1)
-      $limits=New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 2) -MultipleInstances IgnoreNew
-      Register-ScheduledTask -TaskName $watchName -Action $watch -Trigger $timer -Principal $principal -Settings $limits | Out-Null
+      Register-LabWatch
     }
     Register-ScheduledTask -TaskName $taskName -Action $launch -Trigger $trigger -Principal $principal -Settings $settings | Out-Null
     Start-ScheduledTask -TaskName $taskName

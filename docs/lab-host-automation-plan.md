@@ -301,8 +301,8 @@ mesh membership or grant levels. A larger mesh group needs a separately
 reviewed membership and receipt protocol.
 
 **Current freeze.** Record a maintenance hold for both hosts before enabling
-any update automation. The hold blocks managed Node changes, listener and
-agent updates, catalog replacement, deployment, cold boot and reboot,
+any update automation. The hold blocks managed Node changes, legacy H3a
+updates, catalog replacement, deployment, cold boot and reboot,
 including manually submitted automation jobs. Leave
 both hosts in report-only mode. The first useful task is collecting the existing
 survey and source summaries read-only. Resolve them under each approved
@@ -376,6 +376,31 @@ has its own maintenance lifecycle and stays available during agent updates.
    If the effect is uncertain, a reboot is pending or recovery fails,
    retain the lock, mark the host blocked and provide local recovery
    instructions. Never start a second installer on lease expiry.
+
+## U1–U4 listener-only maintenance
+
+Follow the [conversion and operator guide](../deploy/lab-host/LISTENER.md).
+This separate mode starts with bundle 1.6.0 and retains the read-only
+production HOLD. It is the exception to H3a's freeze restriction for
+maintenance of the listener itself.
+
+* **U1** Keep the listener permission separate from application maintenance.
+  Require a held, idle installation with a current watchdog. Accept a paused
+  queue. Block conflicting work and honor a separate LISTENER-HOLD.
+* **U2** Convert each legacy read-only installation locally once. Preserve
+  the enrolled identity, catalog, application, journal and survey. Verify
+  signed files, retain rollback copies and check connectivity after restart.
+* **U3** Publish signed bundles through the coordinated push. Require the
+  operator to approve the exact fleet plan on Fracto-4. A separate scoped
+  key signs it locally. Apply adjacent compatible versions serially with
+  authenticated session checks, one rollback and a stop on any failure.
+  Changes to fixed executables, trust or capabilities require separate review.
+* **U4** Include the public pins and current signed tools in simplified
+  pairing. Bind both to the operator's code comparison. Install the watchdog
+  at enrollment without granting deployment or runtime authority.
+* **U5 remains open.** Qualify an actual subsequent release on Windows,
+  including successful handoff, loss of acknowledgement, rollback, an
+  unavailable session and unchanged production evidence.
 
 ## H3a managed listener and agent updates
 
