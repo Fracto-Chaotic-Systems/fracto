@@ -38,7 +38,7 @@ import {
   cleanGate,
   authorize,
   maintenance,
-  stages,
+  planSteps,
   validateStep,
   fingerprint,
 } from "./workflow.mjs";
@@ -75,9 +75,32 @@ export function checkTicket(home, ticket) {
       plan.context.authority || catalog.workflows.includes(plan.operation),
       "fresh-catalog-required",
     );
-  const step = stages[plan.operation][stage]?.find((s) => s.host === host);
+  const step = planSteps(plan)[stage]?.find((s) => s.host === host);
+  if (plan.context.reverify) verifyLocalStart(home, plan, host);
   check(step && (step.name === "track" ? uuid(job) : job === null));
   return step;
+}
+
+// Require this agent's durable receipts from the same startup, even after
+// an agent restart. No recovery ticket can run a start or write a store.
+export function verifyLocalStart(home, plan, host) {
+  const { reverify, preparation, receipts } = plan.context;
+  check(
+    plan.operation === "mesh.activate" && uuid(reverify) && uuid(preparation),
+  );
+  const seal = bounded(localPath(home, "fresh-" + preparation + ".json"));
+  check(
+    digest(seal.store) && same(seal.proof, receipts[host]),
+    "wrong-store-receipt",
+  );
+  for (const [stage, name] of ["receipts", "arm", "armed", "start"].entries()) {
+    const saved = jsonFile(home, "step-" + reverify + "-" + stage);
+    check(
+      saved.id === reverify && saved.stage === stage && saved.result,
+      "missing-start-receipt",
+    );
+    validateStep(plan, { host, name }, saved.result);
+  }
 }
 
 export async function frozenSummary(dir, info, commits, tools, m3, live) {
@@ -470,7 +493,13 @@ export async function runningStore(base = "/var/lib/fracto/tiles") {
       queue: get("mesh-targets", stamp.namespace),
       empty:
         !db.prepare("SELECT 1 FROM meshes LIMIT 1").get() &&
-        !db.prepare("SELECT 1 FROM mesh_level_claims LIMIT 1").get(),
+        !db.prepare("SELECT 1 FROM mesh_level_claims LIMIT 1").get() &&
+        (!db
+          .prepare(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='mesh_outbox'",
+          )
+          .get() ||
+          !db.prepare("SELECT 1 FROM mesh_outbox LIMIT 1").get()),
     };
   } finally {
     db.close();
@@ -627,9 +656,15 @@ export async function cleanLevel3({
     assigned,
   );
   check(
-    stamp.last === 3 &&
+    // In the pinned application a fresh flight store never mounts the
+    // replication router. Require its positive identity, never infer it
+    // from an HTTP failure or ask the legacy sharing API for v2 status.
+    stamp.release === cleanRelease &&
+      stamp.first === 3 &&
+      stamp.last === 3 &&
       !stamp.extensions?.length &&
-      (await sharing(ip, true, get)) === "ok",
+      same(p.fresh, stamp) &&
+      i.namespace === stamp.namespace,
     "wrong-flight-state",
   );
   const res = await peerRequest(peer + "/api/tiles/mesh-production", {
@@ -767,6 +802,12 @@ async function execute(home, ticket) {
       );
   } else {
     let r = await inspect(home, "host.inspect");
+    // Retry an unavailable Git read only before work. Never retry a
+    // mismatched revision, host action or submitted production job.
+    if (clean && r.git === "unavailable" && Date.now() + 60000 < plan.expires) {
+      await wait(3000);
+      r = await inspect(home, "host.inspect");
+    }
     if (
       ["mesh.start", "mesh.activate"].includes(plan.operation) &&
       name === "verify"
@@ -1050,7 +1091,8 @@ async function execute(home, ticket) {
               !p.fresh.extensions?.length,
           );
           check(
-            info.image === frozen.image && (await sharing(ip, true)) === "ok",
+            info.image === frozen.image &&
+              (clean || (await sharing(ip, true)) === "ok"),
           );
           const actual = JSON.parse(
             docker(

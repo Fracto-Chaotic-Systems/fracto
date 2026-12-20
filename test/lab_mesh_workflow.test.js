@@ -24,12 +24,15 @@ import {
 } from "../deploy/lab-host/listener.mjs";
 import { Journal, roots } from "../deploy/lab-host/jobs.mjs";
 import {
+  activationOrigin,
+  planSteps,
   cleanRelease,
   meshApproval,
   fingerprint,
   maintenance,
 } from "../deploy/lab-host/workflow.mjs";
 import {
+  verifyLocalStart,
   cleanLevel3,
   cleanAdapter,
   runningStore,
@@ -425,6 +428,101 @@ test("mesh-only clean start pins two paired inspections and separates each decis
   assert.throws(() => f.plan("probe"), /outside-mesh-authority/);
   assert.throws(() => f.plan("prepare"));
 });
+test("mesh-only recovery binds the signed 1.10.0 start and can only verify both running stores", (t) => {
+  const f = setup(t, true);
+  const next = f.identity.tools;
+  const old = activationOrigin(f.identity);
+  f.remote.fracto = old.tools.source;
+  assert.equal(marker(f.remote), old.tools.tools);
+  f.identity.tools = old.tools;
+  f.setBundle(old.tools.bundle);
+  f.readiness();
+  f.readiness();
+  f.run("prepare");
+  const original = f.plan("activate");
+  const recheck = (id = original.id) =>
+    f.call("operator", "workflow", {
+      operation: "mesh.activate",
+      reverify: id,
+    });
+  assert.throws(() => recheck());
+  let r = f.submit(f.ticket(original));
+  for (const [stage, group] of r.steps.entries()) {
+    const batch = hosts.map((h) => f.poll(h));
+    for (const [j, h] of hosts.entries()) {
+      const name = group[j].name;
+      if (name === "verify" && j) assert.throws(() => recheck());
+      const result =
+        name === "verify" ? null : f.answer(original, h, name, stage);
+      f.call(h, "record", {
+        id: original.id,
+        stage,
+        lease: batch[j].lease,
+        result,
+      });
+      write(path.join(f.home, "step-" + original.id + "-" + stage + ".json"), {
+        id: original.id,
+        stage,
+        result,
+      });
+    }
+  }
+  assert.equal(f.details(original.id).state, "uncertain");
+  f.identity.tools = next;
+  f.setBundle(next.bundle);
+  f.advance(3700000);
+  f.restart();
+  f.reconnect();
+  assert.throws(() => f.plan("assign"));
+  assert.throws(() => f.plan("activate"));
+  assert.throws(() => recheck(randomUUID()));
+  next.trust = hash("changed-pin");
+  assert.throws(() => recheck());
+  delete next.trust;
+  const { plan, steps } = recheck();
+  assert.deepEqual(steps, [hosts.map((host) => ({ host, name: "verify" }))]);
+  assert.equal(plan.context.reverify, original.id);
+  assert.equal(plan.context.authority, fingerprint(f.identity));
+  assert.notEqual(
+    plan.context.frozen[owner].session,
+    original.context.frozen[owner].session,
+  );
+  assert.throws(() => verifyLocalStart(f.home, plan, witness));
+  write(path.join(f.home, "fresh-" + plan.context.preparation + ".json"), {
+    proof: plan.context.receipts[witness],
+    store: hash("db"),
+  });
+  verifyLocalStart(f.home, plan, witness);
+  assert.throws(() => verifyLocalStart(f.home, plan, owner));
+  assert.throws(() =>
+    f.submit(
+      f.ticket({
+        ...plan,
+        context: { ...plan.context, reverify: randomUUID() },
+      }),
+    ),
+  );
+  const ticket = f.ticket(plan);
+  assert.deepEqual(
+    f.submit(ticket).steps.map((g) => g.map((s) => s.name)),
+    [["verify", "verify"]],
+  );
+  for (const h of hosts) {
+    const j = f.poll(h);
+    assert.equal(j.stage, 0);
+    assert.equal(planSteps(j.plan)[0][0].name, "verify");
+    f.call(h, "record", {
+      id: plan.id,
+      stage: 0,
+      lease: j.lease,
+      result: f.answer(plan, h, "verify", 0),
+    });
+  }
+  assert.ok(f.details(plan.id).ok);
+  assert.equal(f.details(original.id).state, "uncertain");
+  assert.throws(() => recheck());
+  for (const op of ["assign", "begin", "audit"]) assert.ok(f.run(op).ok);
+});
 test("mesh-only enrollment survives time and restarts, but evidence, signatures and sessions must be fresh", (t) => {
   const f = setup(t, true);
   f.readiness();
@@ -719,7 +817,10 @@ test("mesh-only installed bundles verify central approval without consent files 
   delete manifest.meshAuthority;
   const unsignedPolicy = {
     archive,
-    packet: seal(manifest, keys.privateKey.export({ format: "pem", type: "pkcs8" })),
+    packet: seal(
+      manifest,
+      keys.privateKey.export({ format: "pem", type: "pkcs8" }),
+    ),
   };
   const alternate = verifyArtifact(unsignedPolicy, publisher).digest;
   const dir = agents[owner];
@@ -801,6 +902,8 @@ test("mesh-only adapter arms a vacant bind once and P3 submits only level 3 on t
   const job = randomUUID(),
     calls = [];
   const get = async (port, route, ip, body) => {
+    if (route === "mesh-sharing/status" || route === "mesh-sync/peers")
+      throw Error("legacy replication router is absent on fresh v2");
     if (route === "mesh-levels/save") {
       assert.deepEqual(body.levels, [3]);
       return { operation: { phase: "committed" } };
@@ -848,6 +951,10 @@ test("mesh-only adapter arms a vacant bind once and P3 submits only level 3 on t
       peerRequest: async () => ({ ok: true, json: async () => other }),
       saveAudit: (x) => (audit = x),
     });
+  await run("verify");
+  inventory.namespace = "wrong";
+  await assert.rejects(run("verify"));
+  inventory.namespace = namespace;
   other.workers.active = 1;
   await assert.rejects(run("assign"), /peer-not-paused/);
   other.workers.active = 0;
@@ -1535,6 +1642,15 @@ test("P2 verifies HTTP inventory against the empty v2 database and level policy,
       server,
     );
   verify({});
+  const dirty = new DatabaseSync(path.join(dir, "inventory.sqlite"));
+  try {
+    dirty.exec(
+      "CREATE TABLE mesh_outbox(code); INSERT INTO mesh_outbox VALUES ('010')",
+    );
+    assert.equal((await runningStore(base)).empty, false);
+  } finally {
+    dirty.close();
+  }
   for (const patch of [
     { epoch: randomUUID() },
     { empty: false },

@@ -35,7 +35,7 @@ import {
   meshHeartbeat,
   cleanOperations,
   validateStep,
-  stages,
+  planSteps,
 } from "./workflow.mjs";
 
 export function workerEnvironment(env = process.env) {
@@ -167,7 +167,7 @@ export async function runStep(home, ticket, execute = worker) {
   const step = checkTicket(home, ticket);
   const { plan, stage, lease } = ticket;
   // A signed operation is not permission to skip this host's earlier checks.
-  for (const [i, group] of stages[plan.operation].slice(0, stage).entries()) {
+  for (const [i, group] of planSteps(plan).slice(0, stage).entries()) {
     const previous = group.find((s) => s.host === ticket.host);
     if (!previous) continue;
     const prior = jsonFile(home, "step-" + plan.id + "-" + i);

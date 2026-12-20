@@ -948,6 +948,11 @@ export async function cli(home, args) {
     const extra = flags.slice(2).filter((f) => f !== "--wait");
     if (action === "plan") {
       const input = {};
+      if (value === "mesh.activate" && extra[0] === "--reverify") {
+        check(!observer && uuid(extra[1]));
+        input.reverify = extra[1];
+        extra.splice(0, 2);
+      }
       if (value === "mesh.prepare") {
         if (extra[0] === "--inspect") {
           check(

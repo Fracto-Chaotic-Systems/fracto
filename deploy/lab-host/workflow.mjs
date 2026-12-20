@@ -75,6 +75,64 @@ export const stages = {
   ],
 };
 check(same(Object.keys(stages), workflows));
+// The same enrolled operator may verify an interrupted activation. Preserve
+// the original signed plan and journal, and never replay the startup stages.
+export function planSteps(plan) {
+  if (plan.operation === "mesh.activate" && plan.context.reverify) {
+    check(plan.context.authority && uuid(plan.context.reverify));
+    return [paired("verify")];
+  }
+  return stages[plan.operation];
+}
+
+// Only the audited 1.10.0 release may hand off across a change of bundle.
+// Reconstruct its authority with today's enrollment, CA and publisher pins.
+export function activationOrigin(clean) {
+  return {
+    tools: {
+      ...clean.tools,
+      bundle:
+        "b23a82f3b5105427d78339ffe9a46343d7285b61576e433c16054d706ee90fdd",
+      tools: "0a1825becc03233fe4f60e0462b4b998a0e1162a58c027b61d88a859c3b8960b",
+      source: "6e2848fa67d9be9e1dd340ef39d51c692e156e14",
+    },
+    policy: clean.policy,
+  };
+}
+function recoverActivation(prev, id, registryMembers, clean, key) {
+  const p = prev?.plan;
+  check(
+    clean &&
+      uuid(id) &&
+      p?.id === id &&
+      p.operation === "mesh.activate" &&
+      !p.context.reverify &&
+      same(p.members, registryMembers) &&
+      same(prev.context, p.context) &&
+      prev.state === "uncertain" &&
+      prev.issue === "inspect-before-retry" &&
+      prev.stage === 4 &&
+      prev.steps.length === 5,
+    "activation-not-recoverable",
+  );
+  const origin =
+    p.context.authority === fingerprint(clean)
+      ? clean
+      : activationOrigin(clean);
+  // Validate the historical signature at its recorded submission time.
+  // Only the newly signed verification plan will ever be dispatched.
+  authorize(p, prev.signature, () => ({ clean: origin, key }), prev.created);
+  for (const [i, group] of stages["mesh.activate"].entries()) {
+    check(prev.steps[i].length === group.length);
+    for (const [j, step] of group.entries()) {
+      const s = prev.steps[i][j];
+      check(s.name === step.name && s.host === step.host && count(s.finished));
+      if (s.state === "succeeded") validateStep(p, step, s.result);
+      else check(i === 4 && s.state === "uncertain" && s.result === null);
+    }
+  }
+  check(prev.steps[4].some((s) => s.state === "uncertain"));
+}
 const after = {
   "mesh.rehearse": ["mesh.report", "mesh.freeze"],
   "mesh.initialize": ["mesh.rehearse"],
@@ -312,6 +370,12 @@ export function authorize(plan, signature, gate, now) {
       check(digest(plan.previous) && plan.context.receipts);
   }
   const { key, until, clean } = gate();
+  if (Object.hasOwn(plan.context, "reverify"))
+    check(
+      clean &&
+        plan.operation === "mesh.activate" &&
+        uuid(plan.context.reverify),
+    );
   if (clean) cleanPlan(plan, clean);
   else
     check(
@@ -570,7 +634,7 @@ export function view(r) {
     ? ({
         "mesh.prepare": "inspect-both-hosts-keep-stopped-never-reinitialize",
         "mesh.activate":
-          r.stage < 3
+          !r.plan.context.reverify && r.stage < 3
             ? "keep-both-stopped-inspect-arming"
             : "inspect-partial-start-no-grants",
         "mesh.arm": "keep-both-stopped-review-disarm",
@@ -664,7 +728,7 @@ export class Workflows {
       return { state: "blocked", reason: reason(error) };
     }
   }
-  plan(operation, registry, inspection, host) {
+  plan(operation, registry, inspection, host, reverify) {
     check(workflows.includes(operation));
     const read = operation === "mesh.report";
     const prepare = operation === "mesh.prepare";
@@ -683,7 +747,16 @@ export class Workflows {
     if (clean && operation === "mesh.begin")
       check(prev?.plan.operation === "mesh.assign", "one-job-only");
     const level = (prev?.plan.level ?? 3) + Number(operation === "mesh.probe");
-    if (after[operation]) {
+    if (reverify !== undefined) {
+      check(operation === "mesh.activate" && clean, "wrong-recovery");
+      recoverActivation(
+        prev,
+        reverify,
+        this.members(registry),
+        clean,
+        this.gate().key,
+      );
+    } else if (after[operation]) {
       check(
         prev &&
           after[operation].includes(prev.plan.operation) &&
@@ -723,6 +796,11 @@ export class Workflows {
       fresh ??
       (operation === "mesh.freeze" ? {} : structuredClone(prev?.context ?? {}));
     if (clean) {
+      delete context.reverify;
+      if (reverify) {
+        context.reverify = reverify;
+        context.authority = fingerprint(clean);
+      }
       for (const id of both) {
         const current = host(id);
         meshPeer(current, clean, context.frozen[id]);
@@ -762,6 +840,7 @@ export class Workflows {
       registry,
       plan.context.inspection,
       host,
+      plan.context.reverify,
     );
     if (plan.operation === "mesh.report")
       check(plan.expires <= expected.expires, "stale-plan");
@@ -776,7 +855,7 @@ export class Workflows {
       created: this.clock(),
       stage: 0,
       state: "running",
-      steps: stages[plan.operation].map((stage) =>
+      steps: planSteps(plan).map((stage) =>
         stage.map((s) => ({ ...s, state: "queued" })),
       ),
     };

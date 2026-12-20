@@ -81,6 +81,7 @@ function git(dir, ...args) {
     "git",
     ["--no-optional-locks", "-c", "core.fsmonitor=false", "-C", dir, ...args],
     dir,
+    args[0] === "status" || args[0] === "ls-remote" ? 30000 : 12000,
   );
 }
 export function tree(root, catalog) {

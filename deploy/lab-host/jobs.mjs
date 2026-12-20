@@ -7,7 +7,13 @@ import {
   supportedWindows,
 } from "./runtime.mjs";
 import { RuntimeJournal, runtimeView } from "./runtime-journal.mjs";
-import { Workflows, stages, view, fingerprint } from "./workflow.mjs";
+import {
+  Workflows,
+  stages,
+  planSteps,
+  view,
+  fingerprint,
+} from "./workflow.mjs";
 import { cleanReadiness, readinessSummary } from "./inspect.mjs";
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual as same } from "node:util";
@@ -892,9 +898,17 @@ export class Journal {
         b,
         b.operation === "mesh.prepare"
           ? ["operation", "inspection"]
-          : ["operation"],
+          : b.operation === "mesh.activate" && Object.hasOwn(b, "reverify")
+            ? ["operation", "reverify"]
+            : ["operation"],
       );
-      const plan = this.work.plan(b.operation, registry, b.inspection, host);
+      const plan = this.work.plan(
+        b.operation,
+        registry,
+        b.inspection,
+        host,
+        b.reverify,
+      );
       const hosts = Object.keys(flight).map(host);
       let held = false;
       if (plan.operation !== "mesh.report")
@@ -907,7 +921,7 @@ export class Journal {
         plan,
         digest: fingerprint(plan),
         hosts,
-        steps: stages[b.operation],
+        steps: planSteps(plan),
         held,
         ok: !held && hosts.every((h) => h.online && !h.busy),
       };
