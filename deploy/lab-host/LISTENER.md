@@ -74,7 +74,7 @@ coordinator and produce the public conversion ZIP.
 $lab = Join-Path $env:LOCALAPPDATA 'FractoLabH1'
 $env:FRACTO_LISTENER_INBOX = $lab
 [Environment]::SetEnvironmentVariable('FRACTO_LISTENER_INBOX',$lab,'User')
-.\install.ps1 PairPackage -OutputFile "$env:USERPROFILE\Downloads\Fracto-Pair-1.6.2.zip"
+.\install.ps1 PairPackage -OutputFile "$env:USERPROFILE\Downloads\Fracto-Pair-1.6.3.zip"
 ```
 
 Transfer that ZIP once to each existing agent. Verify the printed SHA-256
@@ -140,7 +140,7 @@ maintenance window below. Do not use it to convert held machines.
 
 ## What is versioned
 
-Bundle 1.6.2 includes the coordinator, outbound agent and CLI. Protocol 1
+Bundle 1.6.3 includes the coordinator, outbound agent and CLI. Protocol 1
 uses the existing signed catalog 1.2.0. Its operations, workflows, checked
 application commits, script hashes, runtime helper and stored schema stay
 pinned. The signed bundle names one adjacent predecessor. The same schema
@@ -154,7 +154,11 @@ Since 1.5.1 the signed manifest records Windows support in `windowsNode`.
 The shared `contract.node` remains the Node 22 baseline for rollback to
 1.5.0. Complete any adjacent managed upgrade and rollback checks on
 Node 22 before adopting Node 24. A 1.5.0 installation cannot qualify a
-Node 24 host. Use the 1.6.2 installer for fresh Node 24 installations.
+Node 24 host. Use the 1.6.3 installer for fresh Node 24 installations.
+
+Version 1.6.3 follows 1.6.2 and adds optional current level-3 evidence
+to standalone inspection. Upgrade the coordinator first so it can validate
+both result formats. Wait for both agents before running `mesh.readiness`.
 
 Version 1.6.2 follows 1.6.1 and requires the supervised task refresh above.
 

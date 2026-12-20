@@ -1,10 +1,44 @@
 # M3 lab runbook · level-by-level flight production
 
 **Lab direction:** Follow the [v2 fresh-start plan](mesh-correction-plan.md#lab-priority--start-v2-from-numerical-tiles).
-P1 and P2 are pending implementation. The freeze, backup and initialization
+P1 is available in listener 1.6.3. P2 remains pending. The freeze, backup and initialization
 commands below describe the existing migration path. Do not run them to
 prepare the fresh start. The level-by-level workflow remains the intended
 production sequence after verified v2 activation.
+
+## P1 current level-3 readiness
+
+After the coordinator and both agents have upgraded, run from Fracto-4
+using the installed [listener CLI](../deploy/lab-host/README.md).
+
+```powershell
+& $ctl run mesh.readiness --group flight --wait --json --checkout D:\mediaplex\fracto
+```
+
+The CLI requests a new authenticated `mesh.check` for .98 and .182 and
+verifies checked revisions against local Git history. Read `ok` and both
+the group and host `issues`. Exit 2 means blocked. The underlying journal
+retains its strict migration verdict (`strictOk`). Old survey status and
+different v1 inventories do not decide P1. Disabled sharing with inactive
+backlog is acceptable. Both hosts must be paused, idle and free of active
+transfers and leases.
+
+Compare `codes` and `missingRoots` across all 32 possible centers. Matching
+nonempty subsets are valid. The probe reads cached numerical files, hashes
+every indexed neighbor window and encodes one v2 sample in memory per host.
+It writes no meshes and requests no tile downloads. A `cold` code needs
+separately authorized warming. Investigate `invalid` inputs before retrying.
+Space is in bytes. Only .98 budgets 1,250,000 bytes per indexed mesh.
+Both hosts allow 16 MiB per cold input, 2 GiB of temporary space and the
+configured free-space floor or 1 GiB, whichever is larger.
+
+Run again immediately before use. Each report expires five minutes after
+submission. Require a different run ID, two successful results and the same
+`binding` for level, agents, builds, live state and sources. If it changes,
+review the new evidence and repeat. Never use a saved journal result as
+current evidence. A pass grants no permission to start or switch profiles.
+
+## Existing migration path
 
 **Hold at the read-only check until the maintenance window is approved.**
 The current release defaults to v1. These instructions use Windows PowerShell,

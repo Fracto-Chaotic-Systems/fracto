@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual as same } from "node:util";
 import {
   check,
+  uuid,
   localPath,
   codeHash,
   hash,
@@ -192,6 +193,9 @@ function managementDiff(root, from, to) {
       /^test\/(lab_[a-z_]+\.test\.js|fixtures\/lab_[a-z_]+\.ps1)$/.test(name) ||
       [
         "docs/lab-host-automation-plan.md",
+        "docs/mesh-correction-plan.md",
+        "docs/mesh-m3-lab.md",
+        "deploy/RELEASE.md",
         "test/production_release.test.js",
         "scripts/push_repositories.js",
       ].includes(name)
@@ -394,19 +398,26 @@ export async function api(port, route, ip, body, headers = {}) {
   check(response.ok);
   return response.json();
 }
-export async function sharing(ip) {
+export async function sharing(ip, current = false, get = api) {
   try {
-    const { peers } = await api(3005, "mesh-sync/peers", ip);
+    const { peers } = await get(3005, "mesh-sync/peers", ip);
     check(Array.isArray(peers) && peers.length <= 64);
+    if (current)
+      check(
+        peers.includes(
+          "http://" + Object.values(flight).find((x) => x !== ip) + ":3000",
+        ),
+      );
     for (const server_url of peers) {
-      const { settings, stats } = await api(3005, "mesh-sharing/status", ip, {
+      const { settings, stats } = await get(3005, "mesh-sharing/status", ip, {
         server_url,
       });
       if (
         settings.enabled !== false ||
-        ["pending", "active", "retrying", "conflicts"].some(
-          (k) => stats[k] !== 0,
-        )
+        (current
+          ? ["active"]
+          : ["pending", "active", "retrying", "conflicts"]
+        ).some((k) => stats[k] !== 0)
       )
         return "mismatch";
     }
@@ -415,6 +426,424 @@ export async function sharing(ip) {
     return "unavailable";
   }
 }
+
+// Serialized into a fixed docker exec in the already verified running image.
+// Never call the numerical tile endpoint, initialize a store or download data.
+export async function cachedLevel3(base = "/var/lib/fracto", getIndex) {
+  const fs = await import("node:fs");
+  const { createHash } = await import("node:crypto");
+  const { gunzipSync } = await import("node:zlib");
+  const { DatabaseSync } = await import("node:sqlite");
+  const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
+  const dir = base + "/tiles",
+    index = base + "/index";
+  const roots = Array.from({ length: 32 }, (_, n) =>
+    n.toString(4).padStart(3, "0"),
+  );
+  const result = {
+    codes: [],
+    cold: [],
+    invalid: [],
+    windows: null,
+    generator: null,
+    source: null,
+    free: null,
+    issues: [],
+  };
+  const issue = (code) => {
+    if (!result.issues.includes(code)) result.issues.push(code);
+  };
+  const leases = () => {
+    try {
+      const file = dir + "/meshes/inventory.sqlite";
+      if (!fs.lstatSync(file).isFile()) throw Error();
+      // SQLite can create missing WAL sidecars even on a read-only connection.
+      const header = Buffer.alloc(20);
+      const fd = fs.openSync(file, "r");
+      try {
+        if (fs.readSync(fd, header) !== header.length) throw Error();
+      } finally {
+        fs.closeSync(fd);
+      }
+      if (
+        header[18] === 2 &&
+        !["-wal", "-shm"].every((s) => fs.lstatSync(file + s).isFile())
+      )
+        throw Error();
+      const db = new DatabaseSync(file, { readOnly: true });
+      try {
+        if (
+          db
+            .prepare(
+              "SELECT 1 FROM mesh_outbox WHERE lease IS NOT NULL AND due > ? LIMIT 1",
+            )
+            .get(Date.now())
+        )
+          issue("active-lease");
+      } finally {
+        db.close();
+      }
+    } catch {
+      issue("leases-unverified");
+    }
+  };
+  const snapshot = async () => {
+    if (fs.existsSync(index + "/REFRESH.lock")) throw Error();
+    const generation = fs.readFileSync(index + "/CURRENT", "utf8").trim();
+    if (
+      !/^[a-zA-Z0-9_-][\w.-]*$/.test(generation) ||
+      !fs.existsSync(index + "/generations/" + generation + "/COMPLETE")
+    )
+      throw Error();
+    if (!getIndex) {
+      const { validate_tile_index_cache } =
+        await import("@fracto/sdk/FractoTileIndexCache.js");
+      getIndex = async () => {
+        const response = await fetch(
+          "http://127.0.0.1:3004/tile_availability?short_codes=" +
+            roots.join(","),
+          { redirect: "error", signal: AbortSignal.timeout(5000) },
+        );
+        if (!response.ok) throw Error();
+        const data = await response.json();
+        const id = JSON.parse(data.source_id);
+        if (
+          id.source_generation !== "remote-default" ||
+          id.source_mode !== "remote-cache" ||
+          id.index_fingerprint !==
+            validate_tile_index_cache().metadata.fingerprint
+        )
+          throw Error();
+        return data;
+      };
+    }
+    const { source_id, availability } = await getIndex();
+    if (!source_id || !roots.every((c) => typeof availability[c] === "boolean"))
+      throw Error();
+    const codes = roots.filter((c) => availability[c]);
+    return {
+      codes,
+      source: sha(JSON.stringify([generation, source_id, codes])),
+    };
+  };
+  const stamp = (file) => {
+    const s = fs.lstatSync(file, { bigint: true, throwIfNoEntry: false });
+    if (!s) return null;
+    if (!s.isFile() || s.size > 16777216n) throw Error();
+    return [s.dev, s.ino, s.size, s.mtimeNs, s.ctimeNs].join("/");
+  };
+  leases();
+  try {
+    Object.assign(result, await snapshot());
+    const { codes } = result;
+    if (!codes.length) issue("empty-coverage");
+    const stamps = new Map();
+    try {
+      const { create_window_reader } =
+        await import("@fracto/sdk/terrain/Window.js");
+      const { validate_tile_data } =
+        await import("@fracto/sdk/FractoTileGeometry.js");
+      const { encode_window_mesh } =
+        await import("@fracto/sdk/terrain/Cache.js");
+      const { TERRAIN_MESH_PROFILE_V2: profile } =
+        await import("@fracto/sdk/terrain/Profile.js");
+      if (
+        profile.version !== 2 ||
+        profile.boundary_policy !== "neighbor-halo-v1" ||
+        profile.palette !== "nine-tile-tone-v1" ||
+        typeof encode_window_mesh !== "function"
+      )
+        throw Error();
+      const tiles = new Map();
+      const reader = create_window_reader({
+        source_generation: "remote-default",
+        capacity: 32,
+        has: (c) => codes.includes(c),
+        read_tile: (c) => {
+          const tile = tiles.get(c);
+          tiles.delete(c);
+          return tile;
+        },
+      });
+      const load = (c) => {
+        if (!codes.includes(c)) throw Error();
+        const file = dir + "/" + c + ".gz";
+        const bytes = fs.readFileSync(file);
+        const tile = JSON.parse(
+          gunzipSync(bytes, { maxOutputLength: 16777216 }),
+        );
+        validate_tile_data(tile);
+        return tile;
+      };
+      for (const c of codes) {
+        const file = dir + "/" + c + ".gz";
+        try {
+          const before = stamp(file);
+          stamps.set(file, before);
+          if (!before) result.cold.push(c);
+          else tiles.set(c, load(c));
+        } catch {
+          result.invalid.push(c);
+        }
+      }
+      if (codes.length && !result.cold.length && !result.invalid.length) {
+        const windows = createHash("sha256");
+        for (const c of codes) {
+          let window;
+          try {
+            window = await reader(c);
+          } catch {
+            result.invalid.push(c);
+            break;
+          }
+          windows.update(c + " " + window.metadata.window_sha256 + "\n");
+          if (!result.generator)
+            result.generator = sha(encode_window_mesh(window).compressed);
+        }
+        if (!result.invalid.length) result.windows = windows.digest("hex");
+      }
+    } catch {
+      issue("v2-generator-unavailable");
+    }
+    if (
+      result.source !== (await snapshot()).source ||
+      [...stamps].some(([file, before]) => stamp(file) !== before)
+    )
+      issue("source-changed");
+  } catch {
+    issue("index-unverified");
+  }
+  leases();
+  try {
+    const { bavail, bsize } = fs.statfsSync(dir);
+    result.free = bavail * bsize;
+  } catch {
+    issue("space-unverified");
+  }
+  return result;
+}
+
+export async function collectCurrent(
+  mesh,
+  info,
+  live,
+  probe,
+  unchanged,
+  get = api,
+) {
+  const issues = new Set();
+  const guard = async () => {
+    if ((await sharing(info.host, true, get)) !== "ok")
+      issues.add("sharing-active-or-unknown");
+    try {
+      const { local } = await get(3005, "mesh-levels/status", info.host, {});
+      check(
+        local.boot_id &&
+          [local.pending, local.membership_pending, local.busy].every(
+            (x) => typeof x === "boolean",
+          ),
+      );
+      if (local.busy || local.hold || local.pending || local.membership_pending)
+        issues.add("writer-active");
+      return [local.boot_id, local.revision, local.membership_revision];
+    } catch {
+      issues.add("writer-unverified");
+      return null;
+    }
+  };
+  const before = await guard();
+  const { codes, ...current } = await probe();
+  if (!same(codes, mesh.codes)) issues.add("coverage-changed");
+  if (
+    !same(before, await guard()) ||
+    !(await unchanged()) ||
+    live.paused !== mesh.paused
+  )
+    issues.add("live-changed");
+  current.reserve = Math.max(2 ** 30, info.minimum);
+  current.state = hash(JSON.stringify([info.id, live, before]));
+  current.issues.push(...issues);
+  return current;
+}
+
+// A separate verdict for a fresh start. The migration journal stays strict.
+export function readinessSummary(report, catalog, verify, now = Date.now()) {
+  check(
+    report.operation === "mesh.check" && uuid(report.id),
+    "paired-inspection-required",
+  );
+  const summary = inspectionSummary(report, catalog, verify);
+  const issues = report.issues.filter((x) => x !== "freeze-windows-mismatch");
+  if (summary.classification === "unverified")
+    issues.push("incompatible-revisions");
+  if (
+    !Number.isSafeInteger(report.created) ||
+    report.expires !== report.created + 300000 ||
+    now < report.created ||
+    now >= report.expires
+  )
+    issues.push("stale-run");
+  const hosts = summary.hosts
+    .map((h) => {
+      const r = h.result,
+        m = r?.mesh,
+        c = m?.current;
+      const failures = new Set(
+        h.issues.filter(
+          (i) =>
+            !["freeze-evidence-invalid", "sharing-not-confirmed-off"].includes(
+              i,
+            ),
+        ),
+      );
+      if (
+        !["blocked", "succeeded"].includes(h.strictState) ||
+        !(
+          report.created <= h.started &&
+          h.started <= h.finished &&
+          h.finished <= now
+        )
+      )
+        failures.add("incomplete-inspection");
+      if (r) {
+        validate(r);
+        for (const i of drift(r, catalog, "host.inspect")) {
+          if (
+            summary.classification === "management-only" &&
+            i.name === "fracto"
+          )
+            continue;
+          if (!h.issues.some((v) => same(v, i))) failures.add(i);
+        }
+        if (
+          !r.runtime.session ||
+          !r.runtime.running ||
+          r.runtime.running !== r.runtime.record ||
+          !r.runtime.imageNode
+        )
+          failures.add("unverified-runtime");
+      }
+      if (!m?.paused) failures.add("discovery-not-paused");
+      if (!m?.idle) failures.add("writer-active-or-unknown");
+      if (!m?.codes.length) failures.add("empty-or-unknown-coverage");
+      let space = null;
+      if (!c) failures.add("current-evidence-unavailable");
+      else {
+        for (const i of c.issues) failures.add(i);
+        if (c.cold.length) failures.add("warming-required");
+        if (c.invalid.length) failures.add("invalid-input");
+        if (!c.windows || !c.source || !c.generator)
+          failures.add("unverified-windows-or-generator");
+        const candidate = h.id === "lab98" ? m.codes.length * 1250000 : 0;
+        const growth = c.cold.length * 2 ** 24,
+          temporary = 2 ** 31;
+        const required = candidate + growth + temporary + c.reserve;
+        space = {
+          candidate,
+          growth,
+          temporary,
+          reserve: c.reserve,
+          required,
+          free: c.free,
+        };
+        if (
+          !Number.isSafeInteger(required) ||
+          c.free === null ||
+          c.free < required
+        )
+          failures.add("insufficient-space-or-unknown");
+      }
+      return {
+        id: h.id,
+        ip: flight[h.id],
+        survey: m?.survey ?? "unknown",
+        codes: m?.codes ?? null,
+        reason: r?.reason,
+        imageFailure: r?.imageFailure,
+        missingRoots: m
+          ? roots.filter((code) => !m.codes.includes(code))
+          : null,
+        paused: m?.paused,
+        idle: m?.idle,
+        windows: c?.windows,
+        generator: c?.generator,
+        source: c?.source,
+        cold: c?.cold,
+        invalid: c?.invalid,
+        space,
+        image: r?.runtime.running,
+        issues: [...failures],
+        warnings: h.warnings,
+      };
+    })
+    .sort((a, b) => a.id.localeCompare(b.id));
+  const [a, b] = hosts;
+  if (!same(a.codes, b.codes)) issues.push("coverage-mismatch");
+  if (a.windows !== b.windows) issues.push("current-windows-mismatch");
+  if (a.generator !== b.generator) issues.push("generator-proof-mismatch");
+  const ok = !issues.length && hosts.every((h) => !h.issues.length);
+  const level = 3;
+  const binding = ok
+    ? hash(
+        JSON.stringify([
+          level,
+          catalog.release,
+          hosts.map((h) => {
+            const r = report.hosts.find((x) => x.id === h.id).result;
+            return [
+              h.id,
+              h.ip,
+              r.runtime.session,
+              h.image,
+              marker(r.running),
+              marker(r.remote),
+              r.mesh.current.state,
+              h.codes,
+              h.source,
+              h.windows,
+              h.generator,
+              h.space.reserve,
+            ];
+          }),
+        ]),
+      )
+    : null;
+  return {
+    operation: "mesh.readiness",
+    id: report.id,
+    level,
+    release: catalog.release,
+    created: report.created,
+    expires: report.expires,
+    classification: summary.classification,
+    strictOk: report.ok,
+    issues,
+    hosts,
+    binding,
+    done: true,
+    ok,
+  };
+}
+
+export function recheckReadiness(
+  previous,
+  report,
+  catalog,
+  verify,
+  now = Date.now(),
+) {
+  const current = readinessSummary(report, catalog, verify, now);
+  check(
+    previous.ok &&
+      current.ok &&
+      previous.id !== current.id &&
+      previous.created < current.created &&
+      previous.binding === current.binding,
+    "repeat-readiness",
+  );
+  return current;
+}
+
 const surveyName = /^m3-[A-Za-z0-9_-]{1,128}$/;
 const metadataLimit = 4 * 1024 * 1024;
 const auditLimit = 256 * 1024 * 1024;
@@ -834,7 +1263,6 @@ export async function meshSnapshot(
       roots.every((c) => typeof index.availability[c] === "boolean"),
   );
   const codes = roots.filter((c) => index.availability[c]);
-  check(codes.length);
   return {
     profile: 1,
     codes,
@@ -968,7 +1396,7 @@ export async function inspect(home, operation, standalone = false) {
       import(pathToFileURL(localPath(root, "scripts", name)));
     const tools = await load("prepare_mesh.mjs");
     let m, live;
-    if (diagnostic) {
+    const snapshot = async () => {
       const { checkInstall } = await load("mesh_m3.mjs");
       const info = checkoutInstallation(root, tools);
       live = await tools.live(ip);
@@ -977,15 +1405,25 @@ export async function inspect(home, operation, standalone = false) {
         same(live, await tools.live(ip)) &&
           same(info, checkoutInstallation(root, tools)),
       );
-    } else {
-      const stdout = command(
-        process.execPath,
-        ["scripts/mesh_m3.mjs", "check"],
-        root,
-        70000,
-      );
-      m = parseCheck(stdout, ip, catalog);
-      live = await tools.live(ip);
+    };
+    if (diagnostic) await snapshot();
+    else {
+      try {
+        const stdout = command(
+          process.execPath,
+          ["scripts/mesh_m3.mjs", "check"],
+          root,
+          70000,
+        );
+        m = parseCheck(stdout, ip, catalog);
+        live = await tools.live(ip);
+      } catch (error) {
+        // M3 rejects an empty index before printing coverage. Only recover
+        // this specific blocked case for the standalone report.
+        if (!standalone || operation !== "mesh.check") throw error;
+        await snapshot();
+        if (m.codes.length) throw error;
+      }
     }
     m.idle =
       m.idle &&
@@ -1015,6 +1453,31 @@ export async function inspect(home, operation, standalone = false) {
           await load("mesh_m3.mjs"),
         ),
       );
+      try {
+        m.current = await collectCurrent(
+          m,
+          info,
+          live,
+          async () => {
+            const code =
+              "console.log(JSON.stringify(await (" +
+              cachedLevel3.toString() +
+              ")()))";
+            const output = command(
+              "docker",
+              ["exec", info.id, "node", "--input-type=module", "-e", code],
+              root,
+              60000,
+            );
+            return JSON.parse(output.split(/\r?\n/).at(-1));
+          },
+          async () =>
+            same(live, await tools.live(ip)) &&
+            same(info, checkoutInstallation(root, tools)),
+        );
+      } catch {
+        /* Missing current evidence blocks P1 independently of the survey. */
+      }
     } else if (survey) {
       try {
         m.windows = await evidence(

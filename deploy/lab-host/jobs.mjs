@@ -131,7 +131,62 @@ export function validate(result) {
             m.windows === null,
         );
     }
+    const hasCurrent = Object.hasOwn(m, "current");
+    if (hasCurrent) {
+      const c = m.current;
+      exact(c, [
+        "state",
+        "windows",
+        "generator",
+        "source",
+        "cold",
+        "invalid",
+        "issues",
+        "reserve",
+        "free",
+      ]);
+      check(
+        digest(c.state) &&
+          [c.windows, c.generator, c.source].every(
+            (x) => x === null || digest(x),
+          ),
+      );
+      check(
+        Number.isSafeInteger(c.reserve) &&
+          c.reserve >= 2 ** 30 &&
+          (c.free === null || (Number.isSafeInteger(c.free) && c.free >= 0)),
+      );
+      for (const list of [c.cold, c.invalid])
+        check(
+          Array.isArray(list) &&
+            same(
+              list,
+              m.codes.filter((code) => list.includes(code)),
+            ),
+        );
+      check(
+        Array.isArray(c.issues) &&
+          new Set(c.issues).size === c.issues.length &&
+          c.issues.every((x) =>
+            [
+              "active-lease",
+              "leases-unverified",
+              "empty-coverage",
+              "v2-generator-unavailable",
+              "source-changed",
+              "index-unverified",
+              "space-unverified",
+              "sharing-active-or-unknown",
+              "writer-active",
+              "writer-unverified",
+              "live-changed",
+              "coverage-changed",
+            ].includes(x),
+          ),
+      );
+    }
     exact(m, [
+      ...(hasCurrent ? ["current"] : []),
       ...(hasSurvey ? ["survey"] : []),
       "paused",
       "idle",
@@ -155,7 +210,8 @@ export function validate(result) {
           m.codes,
           roots.filter((c) => m.codes.includes(c)),
         ) &&
-        m.codes.length > 0,
+        (m.codes.length > 0 ||
+          (hasCurrent && m.current.issues.includes("empty-coverage"))),
     );
     check(
       Array.isArray(m.levels) &&
@@ -198,6 +254,7 @@ export function drift(r, catalog, op) {
   )
     issues.push("runtime-drift");
   if (op === "mesh.check") {
+    if (r.mesh && !r.mesh.codes.length) issues.push("empty-coverage");
     if (!r.mesh?.idle) issues.push("mesh-not-idle-or-unavailable");
     if (r.mesh?.sharing !== "ok") issues.push("sharing-not-confirmed-off");
     if (r.mesh && r.mesh.freeze !== "not-configured" && r.mesh.freeze !== "ok")

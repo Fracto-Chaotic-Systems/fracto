@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { sourceCheck } from "../scripts/mesh_m3_sources.mjs";
+import { DatabaseSync } from "node:sqlite";
+import { gzipSync } from "node:zlib";
 import path from "node:path";
 import os from "node:os";
 import { once } from "node:events";
@@ -57,6 +60,11 @@ import {
 } from "../deploy/lab-host/network.mjs";
 import {
   empty,
+  cachedLevel3,
+  collectCurrent,
+  readinessSummary,
+  recheckReadiness,
+  sharing,
   checkoutInstallation,
   runtimeIdle,
   matchesImageNode,
@@ -192,6 +200,236 @@ function setup(t, root = fixture(t)) {
     },
   };
 }
+test("P1 CLI requires a fresh paired run with a local checkout", (t) => {
+  const root = fixture(t);
+  for (const flags of [
+    ["--group", "flight", "--id", randomUUID(), "--checkout", root],
+    ["--host", "lab98", "--checkout", root],
+    ["--group", "flight"],
+  ]) {
+    assert.throws(
+      () =>
+        execFileSync(
+          process.execPath,
+          [
+            "deploy/lab-host/labctl.mjs",
+            root,
+            "run",
+            "mesh.readiness",
+            "--wait",
+            ...flags,
+          ],
+          { stdio: "pipe" },
+        ),
+      (e) => e.stderr.toString().includes("paired-inspection-required"),
+    );
+  }
+});
+
+test("P1 reads cached centers only, matches M3 windows and detects cold, invalid, changed and leased inputs", async (t) => {
+  const base = fixture(t);
+  const tiles = base + "/tiles";
+  fs.mkdirSync(tiles + "/meshes", { recursive: true });
+  fs.mkdirSync(base + "/index/generations/first", { recursive: true });
+  fs.writeFileSync(base + "/index/CURRENT", "first");
+  fs.writeFileSync(base + "/index/generations/first/COMPLETE", "");
+  const db = new DatabaseSync(tiles + "/meshes/inventory.sqlite");
+  t.cleanup = () => db.close();
+  db.exec(
+    "CREATE TABLE mesh_outbox(lease TEXT,due INTEGER); INSERT INTO mesh_outbox VALUES('expired',0),(NULL,9999999999999)",
+  );
+  const index = async () => ({
+    source_id: "index",
+    availability: Object.fromEntries(
+      roots.map((c) => [c, ["010", "011"].includes(c)]),
+    ),
+  });
+  const tile = (sample) =>
+    Array.from({ length: 256 }, () => Array(256).fill([1, sample]));
+  const put = (code, sample) =>
+    fs.writeFileSync(
+      tiles + "/" + code + ".gz",
+      gzipSync(JSON.stringify(tile(sample))),
+    );
+  put("010", 20);
+  const cold = await cachedLevel3(base, index);
+  assert.deepEqual(cold.cold, ["011"]);
+  assert.equal(fs.existsSync(tiles + "/011.gz"), false);
+  assert.equal(cold.windows, null);
+  put("011", 20);
+  const inventory = () =>
+    fs
+      .readdirSync(tiles, { recursive: true })
+      .map((p) => [p, fs.statSync(tiles + "/" + p).mtimeMs]);
+  const before = inventory();
+  const a = await cachedLevel3(base, index);
+  assert.deepEqual(inventory(), before);
+  assert.deepEqual(a.issues, []);
+  assert.ok(a.generator);
+  const m3 = await sourceCheck(
+    async (route) =>
+      route.startsWith("tile_availability")
+        ? index()
+        : {
+            source_id: "index",
+            short_code: route.split("=").at(-1),
+            tile_data: tile(20),
+          },
+    true,
+  );
+  assert.equal(a.windows, m3.windows);
+  put("011", 21);
+  assert.notEqual((await cachedLevel3(base, index)).windows, a.windows);
+  fs.writeFileSync(tiles + "/010.gz", "broken");
+  db.exec("INSERT INTO mesh_outbox VALUES('live',9999999999999)");
+  let n = 0;
+  const b = await cachedLevel3(base, async () => ({
+    ...(await index()),
+    source_id: String(++n),
+  }));
+  assert.deepEqual(b.invalid, ["010"]);
+  assert.equal(b.windows, null);
+  assert.deepEqual(b.issues, ["active-lease", "source-changed"]);
+});
+
+test("P1 ignores disabled legacy backlog but rejects transfers, writers and unstable snapshots", async () => {
+  const info = { host: flight.lab98, id: "container", minimum: 1 };
+  const local = {
+    boot_id: "boot",
+    pending: false,
+    membership_pending: false,
+    busy: false,
+  };
+  const stats = { pending: 3, conflicts: 1, retrying: 1, active: 0 };
+  const settings = { enabled: false };
+  const get = async (_, route) =>
+    route === "mesh-sync/peers"
+      ? { peers: ["http://10.0.0.182:3000"] }
+      : route === "mesh-levels/status"
+        ? { local }
+        : { settings, stats };
+  const m = pass().mesh;
+  const probe = async () => ({ codes: m.codes, issues: [] });
+  const collect = (stable = true) =>
+    collectCurrent(m, info, { paused: true }, probe, async () => stable, get);
+  assert.equal(await sharing(info.host, false, get), "mismatch");
+  assert.deepEqual((await collect()).issues, []);
+  local.busy = true;
+  stats.active = 1;
+  assert.deepEqual((await collect(false)).issues, [
+    "sharing-active-or-unknown",
+    "writer-active",
+    "live-changed",
+  ]);
+  stats.active = 0;
+  settings.enabled = true;
+  assert.equal(await sharing(info.host, true, get), "mismatch");
+});
+
+test("P1 paired current readiness is independent of legacy evidence and bound to both live builds and inputs", (t) => {
+  const { poll, run, finish, call } = setup(t);
+  for (const id of Object.keys(flight)) poll(id);
+  const { id } = run();
+  for (const host of Object.keys(flight)) {
+    const r = pass();
+    Object.assign(r.runtime, {
+      session: randomUUID(),
+      running: "sha256:" + hash(host),
+      record: "sha256:" + hash(host),
+      agentNode: "24.12.0",
+      windowsNode: "24.12.0",
+      imageNode: "22.24.0",
+    });
+    const owner = host === "lab98";
+    Object.assign(r.mesh, {
+      levels: owner ? [12] : [13],
+      survey: owner ? "stale" : "absent",
+      freeze: owner ? "mismatch" : "not-configured",
+      sharing: "mismatch",
+      windows: null,
+      current: {
+        state: hash(host),
+        source: hash(host),
+        windows: hash("live"),
+        generator: hash("v2"),
+        cold: [],
+        invalid: [],
+        free: 4 * 2 ** 30,
+        reserve: 2 ** 30,
+        issues: [],
+      },
+    });
+    finish(host, poll(host), r);
+  }
+  const report = call("operator", "results", { id });
+  const now = report.created;
+  const read = (r = report) => readinessSummary(r, catalog, () => false, now);
+  const proof = read();
+  const none = structuredClone(report);
+  for (const { result: r } of none.hosts) {
+    r.mesh.codes = [];
+    r.mesh.current.issues.push("empty-coverage");
+    r.mesh.current.windows = r.mesh.current.generator = null;
+    assert.ok(drift(r, catalog, "mesh.check").includes("empty-coverage"));
+  }
+  assert.equal(read(none).ok, false);
+  assert.deepEqual(read(none).hosts[0].missingRoots, roots);
+  const management = structuredClone(report);
+  for (const h of management.hosts) {
+    h.result.remote = { ...commits, fracto: "b".repeat(40) };
+    h.issues = drift(h.result, catalog, "mesh.check");
+  }
+  assert.equal(read(management).ok, false);
+  assert.ok(readinessSummary(management, catalog, () => true, now).ok);
+  assert.equal(report.ok, false);
+  assert.ok(proof.ok, JSON.stringify(proof));
+  for (const h of proof.hosts) {
+    assert.equal(h.missingRoots.length, 30);
+    assert.equal(h.space.candidate, h.id === "lab98" ? 2500000 : 0);
+  }
+  for (const change of [
+    (r) => r.mesh.codes.pop(),
+    (r) => (r.mesh.current.windows = hash("other")),
+    (r) => (r.mesh.current.generator = null),
+    (r) => (r.mesh.current.free = 1),
+    (r) => r.mesh.current.issues.push("active-lease"),
+    (r) => (r.mesh.idle = false),
+    (r) => (r.mesh.paused = false),
+    (r) => r.mesh.current.cold.push("010"),
+    (r) => r.mesh.current.invalid.push("011"),
+    (r) => (r.runtime.record = null),
+    (r) => (r.runtime.session = null),
+    (r) => (r.image = "failed"),
+    (r) => delete r.mesh.current,
+    (r) => (r.running = { ...commits, fracto: "a".repeat(40) }),
+  ]) {
+    const copy = structuredClone(report);
+    change(copy.hosts[0].result);
+    assert.equal(read(copy).binding, null, String(change));
+  }
+  const bad = structuredClone(report);
+  bad.hosts[0].result.mesh.current.extra = "unsafe";
+  assert.throws(() => read(bad));
+  assert.throws(() => read({ ...report, hosts: report.hosts.slice(1) }));
+  assert.equal(
+    readinessSummary(report, catalog, null, report.expires).ok,
+    false,
+  );
+  assert.throws(() => recheckReadiness(proof, report, catalog, null, now));
+  const next = structuredClone(report);
+  next.id = randomUUID();
+  next.created++;
+  next.expires++;
+  for (const h of next.hosts) {
+    h.started++;
+    h.finished++;
+    h.result.mesh.current.free--;
+  }
+  assert.ok(recheckReadiness(proof, next, catalog, null, now + 1).ok);
+  next.hosts[0].result.mesh.current.source = hash("new generation");
+  assert.throws(() => recheckReadiness(proof, next, catalog, null, now + 1));
+});
+
 test("release algorithm, offline members, caller isolation, fixed operations and exact request schemas", (t) => {
   const { call, poll, run } = setup(t);
   assert.equal(checked_ref(commits), "refs/tags/fracto-checked/" + release);
@@ -377,8 +615,11 @@ test("only checked management history can explain aligned root drift on a read-o
     return { ...commits, fracto: git("rev-parse", "HEAD") };
   };
   const local = commit("Dockerfile", "initial"),
-    expected = commit("deploy/lab-host/jobs.mjs", "listener"),
-    remote = commit("docs/lab-host-automation-plan.md", "docs");
+    expected = commit("deploy/lab-host/jobs.mjs", "listener");
+  commit("docs/mesh-m3-lab.md", "runbook");
+  commit("docs/mesh-correction-plan.md", "plan");
+  commit("deploy/RELEASE.md", "milestones");
+  const remote = commit("docs/lab-host-automation-plan.md", "docs");
   const c = { ...catalog, commits: expected, release: marker(expected) };
   const listing = [
     remote.fracto + "\trefs/heads/main",

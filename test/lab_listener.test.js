@@ -127,7 +127,7 @@ test("signed tool publication reuses application-only pushes and retries immutab
   fs.writeFileSync(path.join(dir, "listener.key"), pub.key);
   const first = prepareBundle(dir, archive, commits);
   assert.equal(first.publish(home), "available");
-  assert.equal(first.meta.version, "1.6.2");
+  assert.equal(first.meta.version, "1.6.3");
   assert.equal(first.meta.windowsNode, ">=22.16.0 <23 || >=24.12.0 <25");
   const changed = seal(
     { ...unseal(first.artifact.packet, pub.pub), windowsNode: ">=22" },
@@ -157,7 +157,7 @@ test("signed tool publication reuses application-only pushes and retries immutab
     );
   const info = {
     contract,
-    version: "1.6.1",
+    version: "1.6.2",
     session: randomUUID(),
     digest: hash("prior"),
   };
@@ -194,15 +194,15 @@ async function lab(t) {
   const oldArchive = {
     ...archive,
     "listener.mjs": archive["listener.mjs"]
-      .replace('predecessors = ["1.6.1"]', 'predecessors = ["1.6.0"]')
-      .replace('bundleVersion = "1.6.2"', 'bundleVersion = "1.6.1"'),
+      .replace('predecessors = ["1.6.2"]', 'predecessors = ["1.6.1"]')
+      .replace('bundleVersion = "1.6.3"', 'bundleVersion = "1.6.2"'),
   };
   const prior = buildArtifact(oldArchive, commits, pub.key);
   prior.packet = seal(
     {
       ...unseal(prior.packet, pub.pub),
-      version: "1.6.1",
-      predecessors: ["1.6.0"],
+      version: "1.6.2",
+      predecessors: ["1.6.1"],
     },
     pub.key,
   );
@@ -750,8 +750,8 @@ test(
     const previous = buildArtifact(mock, commits, pub.key);
     previous.packet = seal({
       ...unseal(previous.packet, pub.pub),
-      version: "1.6.1",
-      predecessors: ["1.6.0"],
+      version: "1.6.2",
+      predecessors: ["1.6.1"],
     }, pub.key);
     const prior = stage(agent, previous, pub.pub);
     write(path.join(agent, "active.json"), { digest: prior.digest });

@@ -373,7 +373,10 @@ flight mesh definition. Import no v1 meshes, inventory, jobs, ownership
 grants or outbox entries. Leave old files alone. Their preservation,
 reconciliation, backup, restore rehearsal and deletion are outside this work.
 
-**Planned, not yet available.** The existing [M3 scripts](mesh-m3-lab.md)
+**P1 implemented for listener 1.6.3, pending lab verification.** Use the
+[paired read-only check](mesh-m3-lab.md#p1-current-level-3-readiness)
+before planning P2. Fresh-start activation remains unimplemented.
+The existing [M3 scripts](mesh-m3-lab.md)
 require a historical survey and restore evidence. Implement a separate
 fresh-start path before activation. Keep the production hold and v1 pause
 until an authorized cutover. Do not bypass checks in the existing commands.
