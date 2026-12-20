@@ -21,6 +21,7 @@ import {
   signRelease,
 } from "./release.mjs";
 import https from "node:https";
+import { isIPv4 } from "node:net";
 import fs from "node:fs";
 import { bounded, digest, localPath, marker } from "./common.mjs";
 import { maintenance, stages } from "./workflow.mjs";
@@ -28,7 +29,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { createPublicKey } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
-import { check, hash, jsonFile, policy, tls, uuid } from "./common.mjs";
+import { check, hash, jsonFile, operations, policy, tls, uuid, workflows } from "./common.mjs";
 import { Journal } from "./jobs.mjs";
 import {
   trust,
@@ -61,7 +62,54 @@ export function principal(registry, endpoint, ip, cert) {
   }
   throw Error("denied");
 }
-export function coordinator(home) {
+// One short line per listener exchange. Never print raw paths, request
+// bodies, ticket contents, credentials, worker output or error messages.
+const routes = new Set([
+  "hosts", "status", "events", "results", "probe", "poll", "finish", "run",
+  "plan", "cancel", "listenerplan", "listenerstart", "listenerfailure",
+  "record", "workflow", "submit", "runtime", "runtimeplan", "runtimestart",
+  "releaseplan", "releasestart", "deploymentresult", "rebootplan",
+  "rebootstart", "rebootresult", "reconcile",
+]);
+const names = new Set([...operations, ...workflows, "listener.update",
+  "release.prepare", "release.update", "runtime.update", "host.reboot"]);
+const phases = new Set(["preflight","stage","switch","verify","ack","prepare",
+  "commit","rollback","restart","reboot","confirm","apply","check"]);
+
+function trace(log, start, direction, peer, ip, action, data, reply, failure) {
+  if (!log) return;
+  try {
+    const parts = [
+      new Date().toISOString().slice(11, 23) + "Z",
+      direction,
+      /^[a-z][a-z0-9-]{0,31}$/.test(peer) ? peer : "unknown",
+      isIPv4(ip) ? ip : "",
+      routes.has(action) ? action : "request",
+    ];
+    if (!failure) {
+      const work = reply?.job ?? reply?.workflow?.plan ?? reply?.plan ?? reply;
+      const op = work?.operation ?? data?.operation ?? data?.plan?.operation;
+      if (action === "poll") {
+        const kind = ["listener","deployment","reboot","runtime"].find(k => reply?.[k]);
+        if (kind) {
+          const phase = reply[kind].action ?? reply[kind].phase;
+          parts.push("->", kind, phases.has(phase) ? phase : "");
+        } else if (names.has(op)) parts.push("->", op);
+        else parts.push(data?.busy ? "busy" : "idle");
+      } else if (names.has(op)) parts.push(op);
+      const id = work?.id ?? data?.id;
+      if (typeof id === "string" && uuid(id)) parts.push("#" + id.slice(0,8));
+    }
+    const state = reply?.state;
+    parts.push(failure || (action === "listenerfailure" ? "failed" :
+      ["blocked","failed","succeeded","running","cancelled","expired"].includes(state)
+        ? state : reply?.ok === false ? "blocked" : reply?.accepted ? "accepted" : "ok"));
+    parts.push(Math.round(performance.now() - start) + "ms");
+    log(parts.filter(Boolean).join(" "));
+  } catch { /* Console output must never affect an operation. */ }
+}
+
+export function coordinator(home, log) {
   const { endpoint, catalog } = policy(home);
   const journal = new Journal(
     path.join(home, "jobs.sqlite"),
@@ -104,6 +152,25 @@ export function coordinator(home) {
       maxHeaderSize: 4096,
     },
     async (req, res) => {
+      const start = performance.now(), ip = req.socket.remoteAddress;
+      let actor = "unknown", data, reply;
+      res.once("close", () =>
+        trace(
+          log,
+          start,
+          "IN",
+          actor,
+          ip,
+          req.url.slice(4),
+          data,
+          reply,
+          !res.writableFinished
+            ? "disconnected"
+            : res.statusCode === 200
+              ? null
+              : "denied",
+        ),
+      );
       res.setHeader("content-type", "application/json");
       res.setHeader("cache-control", "no-store");
       try {
@@ -116,10 +183,10 @@ export function coordinator(home) {
             !req.headers["transfer-encoding"] &&
             /^\/v1\/[a-z]+$/.test(req.url),
         );
-        const data = await body(req);
+        data = await body(req);
         const registry = jsonFile(home, "registry");
         const peer = req.socket.getPeerCertificate();
-        const actor = principal(
+        actor = principal(
           registry,
           endpoint,
           req.socket.remoteAddress,
@@ -152,7 +219,7 @@ export function coordinator(home) {
           if (req.url === "/v1/submit")
             check(data.plan?.operation === "mesh.report");
         }
-        const reply = journal.dispatch(actor, registry, req.url.slice(4), data);
+        reply = journal.dispatch(actor, registry, req.url.slice(4), data);
         if (scoped && req.url === "/v1/probe")
           reply.listenerPins = hash(JSON.stringify(pinsAt(home)));
         if (req.url === "/v1/rebootresult" && reply.permit)
@@ -237,7 +304,7 @@ export function coordinator(home) {
   server.once("close", () => journal.close());
   return server;
 }
-export function client(home, role = "operator") {
+export function client(home, role = "operator", log) {
   const { endpoint } = policy(home);
   check(["agent", "operator", "observer"].includes(role));
   const opts = {
@@ -246,10 +313,9 @@ export function client(home, role = "operator") {
     port: endpoint.port,
     agent: false,
     method: "POST",
-    localAddress:
-      role === "agent" ? jsonFile(home, "identity").ip : endpoint.ip,
+    localAddress: role === "agent" ? jsonFile(home, "identity").ip : endpoint.ip,
   };
-  return (action, payload = {}) =>
+  const request = (action, payload = {}) =>
     new Promise((resolve, reject) => {
       const data = Buffer.from(JSON.stringify(payload));
       const req = https.request(
@@ -284,6 +350,35 @@ export function client(home, role = "operator") {
       req.on("error", reject);
       req.end(data);
     });
+  if (!log) return request;
+  return async (action, payload) => {
+    const start = performance.now();
+    let reply, failure;
+    try {
+      reply = await request(action, payload);
+      return reply;
+    } catch (error) {
+      failure =
+        error.message === "request-denied"
+          ? "denied"
+          : ["ECONNRESET", "ECONNREFUSED", "ETIMEDOUT", "ABORT_ERR"].includes(error.code)
+            ? error.code
+            : "failed";
+      throw error;
+    } finally {
+      trace(
+        log,
+        start,
+        "OUT",
+        "coordinator",
+        endpoint.ip,
+        action,
+        payload,
+        reply,
+        failure,
+      );
+    }
+  };
 }
 // Local CLI only. No HTTP route can request a signature or supply a key path.
 export async function routineDeployment(

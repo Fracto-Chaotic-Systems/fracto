@@ -66,6 +66,7 @@ export function validateListener(report, session) {
           "complete",
           "blocked",
           "rolled-back",
+          "recovered",
         ].includes(receipt.state) &&
         Number.isSafeInteger(receipt.at),
     );
@@ -110,7 +111,7 @@ export function localAction(home, id, session, catalog, message) {
     check(session === h.session && current(home) === h.before);
     if (r?.id === plan.id) return;
     check(
-      !r || ["complete", "rolled-back", "ready", "staged"].includes(r.state),
+      !r || ["complete", "rolled-back", "ready", "staged", "recovered"].includes(r.state),
       "local-recovery-required",
     );
     saveLocal(home, {
@@ -331,6 +332,27 @@ export class ListenerFleet {
       return view(old);
     }
     const prior = this.get();
+    const recovered = this.rows(registry, host).filter(
+      (row) => row.listener?.receipt?.state === "recovered",
+    );
+    if (prior?.state === "blocked" && recovered.length) {
+      check(
+        p.scope === "listener-only" &&
+          recovered.length === p.hosts.length &&
+          same(
+            prior.hosts.map((h) => [h.id, h.cert]),
+            p.hosts.map((h) => [h.id, h.cert]),
+          ) &&
+          p.hosts.every((h, i) => h.session !== prior.hosts[i].session) &&
+          recovered.every(
+            (row) =>
+              row.listener.receipt.id === prior.id &&
+              row.listener.info.digest === p.target,
+          ) &&
+          p.hosts.every((h) => h.before === p.target),
+        "reconcile-recovered-fleet",
+      );
+    }
     if (this.locked()) {
       check(
         prior.state === "blocked" &&
@@ -338,9 +360,13 @@ export class ListenerFleet {
           this.rows(registry, host).every(
             (row) =>
               !row.listener?.receipt ||
-              ["rolled-back", "complete", "ready", "staged"].includes(
-                row.listener.receipt.state,
-              ),
+              [
+                "rolled-back",
+                "complete",
+                "ready",
+                "staged",
+                "recovered",
+              ].includes(row.listener.receipt.state),
           ),
         "local-recovery-required",
       );

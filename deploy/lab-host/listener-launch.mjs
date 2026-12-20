@@ -10,6 +10,9 @@ import {
   localPath,
   write,
   hash,
+  pin,
+  jsonFile,
+  uuid,
   version,
 } from "./common.mjs";
 import {
@@ -24,6 +27,8 @@ import {
   ensurePath,
   maintenanceOpen,
   predecessors,
+  verifyTicket,
+  routineTarget,
 } from "./listener.mjs";
 
 const home = import.meta.dirname;
@@ -122,7 +127,60 @@ if (["bootstrap", "validate", "convert", "refresh-tasks"].includes(process.argv[
     // Local, supervised bootstrap replacement only. Never a remote operation.
     const base = process.argv[4];
     const before = installed(base, current(base));
-    check(keys.scope === "listener-only" && predecessors.includes(before.version));
+    check(keys.scope === "listener-only");
+    const run = process.argv[6];
+    if (run) {
+      // Supervised repair of a stopped 1.6.2 -> 1.6.3 handoff. The old
+      // ticket is historical evidence only. Never replay its operation.
+      const original = fs.readFileSync(localPath(base, "listener-local.json"));
+      const r = JSON.parse(original);
+      const agent = fs.existsSync(path.join(base, "machine.json"));
+      const host = agent ? jsonFile(base, "identity").id : "coordinator";
+      check(
+        uuid(run) &&
+          r.id === run &&
+          r.host === host &&
+          r.state === (agent ? "staged" : "blocked") &&
+          Number.isSafeInteger(r.at) &&
+          r.at <= Date.now() &&
+          r.before === before.digest &&
+          before.version === "1.6.2" &&
+          m.version === "1.6.4",
+        "wrong-recovery-state",
+      );
+      const plan = verifyTicket(r.ticket, keys, r.at);
+      const row = plan.hosts.find((h) => h.id === host);
+      const staged = installed(base, r.target);
+      check(
+        plan.id === run &&
+          plan.target === staged.digest &&
+          plan.policy === hash(JSON.stringify(policy(base).catalog)) &&
+          row?.before === before.digest &&
+          row.version === before.version &&
+          row.cert ===
+            pin(
+              fs.readFileSync(
+                localPath(base, agent ? "agent.crt" : "server.crt"),
+              ),
+            ) &&
+          predecessors.includes(staged.version),
+        "wrong-recovery-ticket",
+      );
+      routineTarget(before, staged);
+      const { liveCheck } = await import("./listener-fleet.mjs");
+      await liveCheck(base, policy(base).catalog);
+      fs.writeFileSync(path.join(process.argv[5], "original.json"), original, {
+        flag: "wx",
+      });
+      write(path.join(process.argv[5], "listener-local.json"), {
+        id: run,
+        host,
+        state: "recovered",
+        before: before.digest,
+        target: m.digest,
+        at: Date.now(),
+      });
+    } else check(predecessors.includes(before.version));
     stage(base, artifact, keys.publisher);
     write(path.join(process.argv[5], "active.json"), { digest: m.digest });
   } else if (converting || process.argv[2] === "bootstrap") {

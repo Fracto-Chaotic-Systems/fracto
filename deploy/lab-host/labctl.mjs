@@ -20,8 +20,9 @@ async function main() {
   if (mode === "admin") return admin(home, args);
   if (mode === "agent") return serveAgent(home);
   if (mode === "coordinator") {
+    process.title = "Fracto listener - coordinator";
     const { endpoint } = policy(home);
-    const server = coordinator(home);
+    const server = coordinator(home, console.log);
     server.on("error", () => {
       console.error("Coordinator bind failed");
       process.exitCode = 1;

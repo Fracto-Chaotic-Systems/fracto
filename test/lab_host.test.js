@@ -1563,7 +1563,9 @@ test("real mutual TLS, local enrollment, role checks, rotation, expiry, revocati
       pin(read(reply).grant.cert),
     ),
   );
-  const server = coordinator(control);
+  const inbound = [],
+    outbound = [];
+  const server = coordinator(control, (line) => inbound.push(line));
   server.listen(port, host);
   await once(server, "listening");
   t.cleanup = () => new Promise((resolve) => server.close(resolve));
@@ -1577,17 +1579,27 @@ test("real mutual TLS, local enrollment, role checks, rotation, expiry, revocati
       r.end("{}");
     }),
   );
-  const send = client(node, "agent"),
+  const send = client(node, "agent", (line) => outbound.push(line)),
     op = client(control);
   assert.deepEqual(await send("probe", { version, release }), {
     id,
     authenticated: true,
   });
-  assert.equal(
-    (await op("hosts")).hosts.find((h) => h.id === id).online,
-    false,
-  );
+  assert.equal((await op("hosts")).hosts.find((h) => h.id === id).online, false);
   await send("poll", heartbeat);
+  assert.equal(inbound.length, 3);
+  assert.equal(outbound.length, 2);
+  assert.match(inbound.at(-1), /Z IN fixture 127\.0\.0\.2 poll idle ok \d+ms$/);
+  assert.match(outbound.at(-1), /Z OUT coordinator 127\.0\.0\.1 poll idle ok \d+ms$/);
+  await assert.rejects(send("secret", { key: "private\npayload" }));
+  assert.match(inbound.at(-1), /request denied \d+ms$/);
+  assert.match(outbound.at(-1), /request denied \d+ms$/);
+  assert.deepEqual(
+    await client(node, "agent", () => {
+      throw Error("console unavailable");
+    })("poll", heartbeat),
+    {},
+  );
   assert.equal((await cli(control, ["hosts", "--observer"])).hosts.length, 3);
   const spec = {
     operation: "host.inspect",
@@ -1616,6 +1628,19 @@ test("real mutual TLS, local enrollment, role checks, rotation, expiry, revocati
     return pass();
   })();
   assert.equal(calls, 1);
+  for (const lines of [inbound, outbound]) {
+    const short = "#" + spec.id.slice(0, 8);
+    assert.equal(
+      lines.filter((line) => line.includes("poll -> host.inspect " + short)).length,
+      1,
+    );
+    assert.equal(
+      lines.filter((line) => line.includes("finish " + short + " accepted")).length,
+      2,
+    );
+    for (const line of lines)
+      assert.doesNotMatch(line, /[\r\n\x1b]|secret|private|payload|[0-9a-f]{32}/);
+  }
   const page = await cli(control, [
     "events",
     spec.id,

@@ -18,6 +18,7 @@ import {
   scripts,
   flight,
   hash,
+  pin,
   read,
   write,
 } from "../deploy/lab-host/common.mjs";
@@ -117,13 +118,17 @@ test("Windows hidden task host waits for each fixed role and propagates exit cod
       entry === "labctl.mjs"
         ? "assert.deepEqual(process.argv.slice(2), [import.meta.dirname, role]);"
         : "assert.equal(process.argv.length, 2);",
-      'setTimeout(() => { fs.writeFileSync("result", role); process.exitCode = 37; }, 100);',
+      'if (fs.existsSync("listen")) {',
+      '  const server = (await import("node:net")).createServer();',
+      '  server.listen(+fs.readFileSync("listen","utf8"),"127.0.0.1",()=>fs.writeFileSync("bound",process.pid+" "+server.address().port));',
+      '  setTimeout(()=>process.exit(1),45000);',
+      '} else setTimeout(() => { fs.writeFileSync("result", role); process.exitCode = 37; }, 100);',
     ].join("\n"));
   }
   execFileSync("powershell.exe", [
     "-NoProfile", "-NonInteractive", "-File",
     path.resolve("test/fixtures/lab_hidden.ps1"), source, dir,
-  ], { windowsHide: true, timeout: 20000 });
+  ], { windowsHide: true, timeout: 60000 });
 });
 test("signed tool publication reuses application-only pushes and retries immutable artifacts", (t) => {
   const root = temp(t),
@@ -132,7 +137,7 @@ test("signed tool publication reuses application-only pushes and retries immutab
   fs.writeFileSync(path.join(dir, "listener.key"), pub.key);
   const first = prepareBundle(dir, archive, commits);
   assert.equal(first.publish(home), "available");
-  assert.equal(first.meta.version, "1.6.3");
+  assert.equal(first.meta.version, "1.6.4");
   assert.equal(first.meta.windowsNode, ">=22.16.0 <23 || >=24.12.0 <25");
   const changed = seal(
     { ...unseal(first.artifact.packet, pub.pub), windowsNode: ">=22" },
@@ -162,7 +167,7 @@ test("signed tool publication reuses application-only pushes and retries immutab
     );
   const info = {
     contract,
-    version: "1.6.2",
+    version: "1.6.3",
     session: randomUUID(),
     digest: hash("prior"),
   };
@@ -199,15 +204,15 @@ async function lab(t) {
   const oldArchive = {
     ...archive,
     "listener.mjs": archive["listener.mjs"]
-      .replace('predecessors = ["1.6.2"]', 'predecessors = ["1.6.1"]')
-      .replace('bundleVersion = "1.6.3"', 'bundleVersion = "1.6.2"'),
+      .replace('predecessors = ["1.6.3"]', 'predecessors = ["1.6.2"]')
+      .replace('bundleVersion = "1.6.4"', 'bundleVersion = "1.6.3"'),
   };
   const prior = buildArtifact(oldArchive, commits, pub.key);
   prior.packet = seal(
     {
       ...unseal(prior.packet, pub.pub),
-      version: "1.6.2",
-      predecessors: ["1.6.1"],
+      version: "1.6.3",
+      predecessors: ["1.6.2"],
     },
     pub.key,
   );
@@ -298,6 +303,8 @@ async function lab(t) {
   return {
     homes,
     bundle,
+    restart,
+    sessions,
     home,
     call,
     draft,
@@ -487,6 +494,44 @@ test("automatic listener handoff stops on a blocked run without reissuing the ti
     /listener-handoff-blocked/,
   );
   assert.equal(starts, 1);
+  assert.deepEqual(f.changes, []);
+});
+
+test("supervised task recovery requires a signed all-current plan and preserves the blocked run", async (t) => {
+  const f = await heldLab(t);
+  const old = f.draft();
+  f.start(old);
+  f.call("listenerfailure", { id: old.id }, "lab98");
+  const status = () => f.call("status", { id: old.id });
+  assert.equal(status().state, "blocked");
+  for (const [host, dir] of Object.entries(f.homes)) {
+    stage(dir, f.bundle.artifact, pub.pub);
+    write(path.join(dir, "listener-local.json"), {
+      host,
+      id: old.id,
+      state: "recovered",
+      at: Date.now(),
+    });
+  }
+  await f.cycle();
+  assert.throws(() => f.start(), /reconcile-recovered-fleet/);
+  for (const dir of Object.values(f.homes))
+    write(path.join(dir, "active.json"), { digest: f.target });
+  for (const id of Object.keys(flight)) f.sessions[id] = randomUUID();
+  await f.restart();
+  const receipt = path.join(f.homes.lab182, "listener-local.json");
+  const correct = read(receipt);
+  write(receipt, { ...correct, id: randomUUID() });
+  await f.cycle();
+  assert.throws(() => f.start(), /reconcile-recovered-fleet/);
+  write(receipt, correct);
+  await f.cycle();
+  const plan = f.draft();
+  const ticket = authorizeListener(f.home, plan, hash(JSON.stringify(plan)));
+  const result = f.call("listenerstart", { ticket });
+  assert.ok(result.ok && result.done);
+  assert.ok(result.hosts.every((h) => h.state === "current"));
+  assert.equal(status().state, "blocked");
   assert.deepEqual(f.changes, []);
 });
 
@@ -799,9 +844,17 @@ test(
     );
     accept(agent, grant, authority);
     write(path.join(agent, "machine.json"), { survey: "preserved" });
-    const mock = { ...archive };
+    const mock = {
+      ...archive,
+      "listener-launch.mjs": archive["listener-launch.mjs"].replace(
+        "await liveCheck(base, policy(base).catalog);",
+        "check(process.env.FIXTURE_IDLE === 'yes', 'busy-fixture');",
+      ),
+    };
+    assert.ok(mock["listener-launch.mjs"].includes("busy-fixture"));
     for (const f of ["install.ps1", "listener-task.ps1"]) {
       mock[f] = mock[f]
+        .replaceAll("=Get-LabListenerPair ", "=Get-FixturePair ")
         .replaceAll("-ScheduledTask", "-FixtureTask")
         .replaceAll(
           /^( +)Confirm-LabConnection$/gm,
@@ -843,7 +896,7 @@ test(
         "powershell.exe",
         ["-NoProfile", "-NonInteractive", ...args],
         {
-          env: { ...process.env, LOCALAPPDATA: base },
+          env: { ...process.env, LOCALAPPDATA: base, FIXTURE_IDLE: "yes" },
           windowsHide: true,
           stdio: "pipe",
           encoding: "utf8",
@@ -916,23 +969,104 @@ test(
     assert.throws(() => convert(client, pair));
     // Simulate a signed preceding listener with the legacy direct Node tasks.
     const previous = buildArtifact(mock, commits, pub.key);
-    previous.packet = seal({
-      ...unseal(previous.packet, pub.pub),
-      version: "1.6.2",
-      predecessors: ["1.6.1"],
-    }, pub.key);
+    previous.packet = seal(
+      {
+        ...unseal(previous.packet, pub.pub),
+        version: "1.6.3",
+        predecessors: ["1.6.2"],
+      },
+      pub.key,
+    );
     const prior = stage(agent, previous, pub.pub);
     write(path.join(agent, "active.json"), { digest: prior.digest });
     const block = path.join(agent, "LISTENER-HOLD");
     fs.writeFileSync(block, "");
     assert.throws(() => convert(client, tools, "-Refresh"), /Check holds/);
     fs.unlinkSync(block);
-    assert.match(convert(client, tools, "-Refresh", "-Rollback"), /Rolled back/);
+    assert.match(
+      convert(client, tools, "-Refresh", "-Rollback"),
+      /Rolled back/,
+    );
     assert.equal(current(agent), prior.digest);
-    assert.match(convert(client, tools, "-Refresh"), /PASS agent hidden/);
+    assert.match(convert(client, tools, "-Refresh"), /PASS agent visible listener and hidden watchdog/);
     assert.equal(current(agent), current(home));
     assert.deepEqual(preserve(), initial);
     assert.throws(() => convert(client, tools, "-Refresh"));
+
+    // A supervised bootstrap refresh may bridge the interrupted 1.6.2
+    // handoff only with matching signed source, staged bundle and receipt.
+    const old = buildArtifact(mock, commits, pub.key);
+    old.packet = seal(
+      {
+        ...unseal(old.packet, pub.pub),
+        version: "1.6.2",
+        predecessors: ["1.6.1"],
+      },
+      pub.key,
+    );
+    const before = manifestId(old.packet);
+    const recoveryId = randomUUID();
+    const hosts = [home, agent].map((dir, i) => ({
+      id: i ? "lab98" : "coordinator",
+      session: randomUUID(),
+      version: "1.6.2",
+      before,
+      cert: pin(
+        fs.readFileSync(path.join(dir, i ? "agent.crt" : "server.crt")),
+      ),
+    }));
+    const plan = {
+      id: recoveryId,
+      scope: "listener-only",
+      operation: "listener.update",
+      hosts,
+      release,
+      policy: hash(
+        JSON.stringify(read(path.join(home, "policy.json")).catalog),
+      ),
+      target: prior.digest,
+      expires: Date.now() + 600000,
+      rollback: "once",
+    };
+    const ticket = seal(
+      plan,
+      fs.readFileSync(path.join(home, "listener-operator.key")),
+    );
+    for (const [i, dir] of [home, agent].entries()) {
+      const base = i ? client : admin;
+      stage(dir, old, pub.pub);
+      stage(dir, previous, pub.pub);
+      write(path.join(dir, "active.json"), { digest: before });
+      write(path.join(dir, "watchdog.json"), { at: Date.now() });
+      const local = path.join(dir, "listener-local.json");
+      const receipt = {
+        id: recoveryId,
+        host: hosts[i].id,
+        before,
+        target: prior.digest,
+        at: Date.now(),
+        state: i ? "staged" : "blocked",
+        ticket,
+      };
+      write(local, receipt);
+      const repair = (id, ...args) =>
+        convert(base, tools, "-Refresh", "-RecoverRun", id, ...args);
+      assert.throws(() => convert(base, tools, "-Refresh"), /Unresolved/);
+      assert.throws(() => repair(randomUUID()), /Unexpected recovery/);
+      write(local, { ...receipt, state: "switching" });
+      assert.throws(() => repair(recoveryId), /Unexpected recovery/);
+      write(local, { ...receipt, target: before });
+      assert.throws(() => repair(recoveryId), /wrong-recovery-ticket/);
+      write(local, receipt);
+      assert.match(repair(recoveryId, "-Rollback"), /Rolled back/);
+      assert.equal(current(dir), before);
+      assert.deepEqual(read(local), receipt);
+      assert.match(repair(recoveryId), /PASS/);
+      assert.equal(current(dir), manifestId(artifact.packet));
+      assert.equal(read(local).state, "recovered");
+      assert.equal(read(local).id, recoveryId);
+      assert.deepEqual(preserve(), initial);
+    }
   },
 );
 test("H3a checks holds and approvals, stages the entire roster and switches once in order", async (t) => {

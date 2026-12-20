@@ -421,17 +421,29 @@ export function agent(home, send = client(home, "agent"), execute = worker) {
   };
 }
 export async function serveAgent(home) {
-  const poll = agent(home);
+  const { id } = jsonFile(home, "identity");
+  process.title = "Fracto listener - " + id;
+  console.log("Agent " + id + " polling " + policy(home).endpoint.ip);
+  const send = client(home, "agent", console.log);
+  let reported;
+  const poll = agent(home, async (...args) => {
+    try {
+      return await send(...args);
+    } catch (error) {
+      reported = error;
+      throw error;
+    }
+  });
   let delay = 5000;
   for (;;) {
     try {
       await poll();
       delay = 5000;
-    } catch {
+    } catch (error) {
       delay = Math.min(delay * 2, 30000);
-      console.error(
-        "Poll failed. Check connectivity, certificate and enrollment.",
-      );
+      if (error !== reported) console.error("Local listener operation failed. Retrying.");
+    } finally {
+      reported = undefined;
     }
     await wait(delay + Math.random() * 500);
   }

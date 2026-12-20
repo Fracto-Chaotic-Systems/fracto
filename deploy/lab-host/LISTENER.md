@@ -1,8 +1,69 @@
 # Listener updates
 
-## Hidden Windows tasks in 1.6.2
+## Windows task repair in 1.6.4
 
-New installations and conversions use the Windows GUI script host for
+The coordinator and each agent run directly in a visible, persistent
+terminal in the enrolled user's desktop session. Minimize the window to
+keep it running. Closing it stops the listener. Only the periodic watchdog
+uses the hidden script host. No second console opens for a heartbeat.
+
+Each listener prints a UTC line for each management request and its reply.
+IN and OUT describe the request direction. A poll can return work from
+the coordinator. Match the short run ID to its result. For example,
+
+~~~text
+22:05:12.105Z IN lab98 10.0.0.98 poll -> mesh.check #9c21ee31 ok 8ms
+22:05:15.815Z IN lab98 10.0.0.98 finish #9c21ee31 accepted 4ms
+~~~
+
+Accepted means the coordinator recorded the result. Use the journal for
+the full verdict. Console summaries omit payloads and secrets and leave
+CLI JSON output unchanged.
+
+Stopping the Windows Script Host task can leave Node running. Before a
+switch or rollback the fixed task helper verifies the task, wrapper and
+Node child, including the user SID, session, executable, arguments, parent
+and process creation times. It retains the process handles, stops the task,
+waits for the wrapper to exit and terminates only the verified child if it
+survives. A missing or ambiguous running pair stops the handoff. Restart
+requires a matching new pair. Never stop every Node process on the host.
+
+The helper is outside the routine replacement set. Publish the signed
+1.6.4 tools with `FRACTO_LISTENER_AUTO_UPDATE=0` for this release. Leave
+application deployment off. Verify the external package independently and
+use it outside Git under each enrolled account. Keep production HOLD and
+the paused M3 state. Do not enroll again. Wait for an idle watchdog and
+listener, and suspend dispatch during repair.
+
+For an idle 1.6.3 installation with no unresolved handoff, run
+` .\install.ps1 RefreshTasks ` from the verified tools. For the interrupted
+1.6.2 to 1.6.3 handoff, first verify the blocked run, signed restoration
+to 1.6.2 on Fracto-4, staged agents and healthy original task sessions.
+Use the following command only for that run, first on Fracto-4, then on
+one agent at a time. Stop on any failure.
+
+~~~powershell
+.\install.ps1 RefreshTasks -RecoverRun 3f6a6bed-75c1-47fe-b6cf-07f56868adaf
+~~~
+
+The installer verifies the historical ticket, certificate, active and
+staged bundles and the signed replacement. It archives the old receipt and
+files in the private rollback directory. The old ticket never authorizes
+a new switch. The coordinator remains blocked during repair. Agents still
+on 1.6.2 may temporarily report incompatible until refreshed.
+
+After all hosts pass, check `& $ctl hosts --json` on Fracto-4. Require
+fresh watchdogs and new sessions on the same signed 1.6.4 digest. Use the
+[reviewed plan commands](#approve-a-routine-update-from-fracto-4) below
+to approve **only a no-op** for the full recovered roster. This special
+reconciliation records a new successful run without switching tasks and
+retains the blocked journal entry. Verify the read-only hold and observe
+two watchdog intervals. Restore the default listener update setting for
+future compatible releases.
+
+## Earlier hidden Windows tasks in 1.6.2
+
+Version 1.6.2 installations and conversions used the Windows GUI script host for
 the listener and its one-minute watchdog. The launcher starts Node hidden,
 waits for it and returns its exit code. The limited interactive account,
 logon trigger and recovery settings stay the same. Keep the account signed
@@ -74,7 +135,7 @@ coordinator and produce the public conversion ZIP.
 $lab = Join-Path $env:LOCALAPPDATA 'FractoLabH1'
 $env:FRACTO_LISTENER_INBOX = $lab
 [Environment]::SetEnvironmentVariable('FRACTO_LISTENER_INBOX',$lab,'User')
-.\install.ps1 PairPackage -OutputFile "$env:USERPROFILE\Downloads\Fracto-Pair-1.6.3.zip"
+.\install.ps1 PairPackage -OutputFile "$env:USERPROFILE\Downloads\Fracto-Pair-1.6.4.zip"
 ```
 
 Transfer that ZIP once to each existing agent. Verify the printed SHA-256
@@ -103,7 +164,9 @@ An unmanaged coordinator still produces an unmanaged ZIP.
 
 ### Approve a routine update from Fracto-4
 
-Use `npm run push:repos` as usual. Publication alone never starts a handoff.
+For routine compatible updates the coordinated publisher can perform this
+review automatically. For manual review or recovery, publish with
+`FRACTO_LISTENER_AUTO_UPDATE=0`.
 Check that the available digest matches the independently verified release.
 Wait for fresh watchdog heartbeats and every enabled agent to be online.
 
@@ -116,7 +179,8 @@ $plan = Join-Path $env:TEMP ("listener-" + [guid]::NewGuid() + ".json")
 ```
 
 Review the roster, current and target digests, scope, sessions, policy,
-expiry and rollback. Skip a no-op. Once the operator authorizes that exact
+expiry and rollback. Skip a no-op except for supervised recovery above.
+Once the operator authorizes that exact
 plan, use its printed plan digest for the following command.
 
 ```powershell
@@ -140,7 +204,7 @@ maintenance window below. Do not use it to convert held machines.
 
 ## What is versioned
 
-Bundle 1.6.3 includes the coordinator, outbound agent and CLI. Protocol 1
+Bundle 1.6.4 includes the coordinator, outbound agent and CLI. Protocol 1
 uses the existing signed catalog 1.2.0. Its operations, workflows, checked
 application commits, script hashes, runtime helper and stored schema stay
 pinned. The signed bundle names one adjacent predecessor. The same schema
@@ -154,7 +218,7 @@ Since 1.5.1 the signed manifest records Windows support in `windowsNode`.
 The shared `contract.node` remains the Node 22 baseline for rollback to
 1.5.0. Complete any adjacent managed upgrade and rollback checks on
 Node 22 before adopting Node 24. A 1.5.0 installation cannot qualify a
-Node 24 host. Use the 1.6.3 installer for fresh Node 24 installations.
+Node 24 host. Use the 1.6.4 installer for fresh Node 24 installations.
 
 Version 1.6.3 follows 1.6.2 and adds optional current level-3 evidence
 to standalone inspection. Upgrade the coordinator first so it can validate
