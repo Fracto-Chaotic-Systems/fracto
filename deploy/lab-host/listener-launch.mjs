@@ -22,15 +22,23 @@ import {
   files,
   shared,
   ensurePath,
+  maintenanceOpen,
+  predecessors,
 } from "./listener.mjs";
 
 const home = import.meta.dirname;
 const converting = process.argv[2] === "convert";
-if (["bootstrap", "validate", "convert"].includes(process.argv[2])) {
+const refresh = process.argv[2] === "refresh-tasks";
+if (["bootstrap", "validate", "convert", "refresh-tasks"].includes(process.argv[2])) {
   const source = converting ? home : process.argv[3];
   const dest = converting ? process.argv[4] : home;
   let keys, operator, release;
-  if (converting) {
+  if (refresh) {
+    const base = process.argv[4];
+    keys = pinsAt(base);
+    release = policy(base).catalog.release;
+    check(maintenanceOpen(base, release).scope === "listener-only");
+  } else if (converting) {
     const base = process.argv[3];
     const { catalog, ca, endpoint } = policy(base);
     release = catalog.release;
@@ -100,7 +108,7 @@ if (["bootstrap", "validate", "convert"].includes(process.argv[2])) {
         keys.release ===
           (release ?? bounded(localPath(source, "catalog.json")).release),
     );
-    if (!operator) {
+    if (!operator && !refresh) {
       const profile = bounded(localPath(source, "pairing.json"));
       check(
         profile.listener === hash(JSON.stringify([keys, m.digest])) &&
@@ -110,7 +118,14 @@ if (["bootstrap", "validate", "convert"].includes(process.argv[2])) {
       );
     }
   }
-  if (converting || process.argv[2] === "bootstrap") {
+  if (refresh) {
+    // Local, supervised bootstrap replacement only. Never a remote operation.
+    const base = process.argv[4];
+    const before = installed(base, current(base));
+    check(keys.scope === "listener-only" && predecessors.includes(before.version));
+    stage(base, artifact, keys.publisher);
+    write(path.join(process.argv[5], "active.json"), { digest: m.digest });
+  } else if (converting || process.argv[2] === "bootstrap") {
     check(!fs.existsSync(path.join(dest, "active.json")));
     stage(dest, artifact, keys.publisher);
     write(path.join(dest, "active.json"), { digest: m.digest });

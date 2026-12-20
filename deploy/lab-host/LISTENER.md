@@ -1,5 +1,42 @@
 # Listener updates
 
+## Hidden Windows tasks in 1.6.2
+
+New installations and conversions use the Windows GUI script host for
+the listener and its one-minute watchdog. The launcher starts Node hidden,
+waits for it and returns its exit code. The limited interactive account,
+logon trigger and recovery settings stay the same. Keep the account signed
+in. The installer checks Windows Script Host and JScript before registering
+the actions. If policy disables them, stop and retain the existing tasks.
+Do not change the machine policy. Explicit foreground diagnostics stay visible.
+
+### Existing listener-only installations on 1.6.1
+
+Task definitions and the fixed watchdog task validator are outside routine
+remote updates. This release requires one supervised local refresh per host.
+Do not use Convert again or issue new identities. Use the independently
+verified signed 1.6.2 tools outside Git, under the enrolled user. Keep HOLD
+in place. Wait for an idle fleet, current watchdogs and no pending handoff.
+Do not dispatch work during the refresh. Start with Fracto-4, then refresh
+one agent at a time. Run from the extracted tools directory on each host.
+
+~~~powershell
+.\install.ps1 RefreshTasks
+~~~
+
+The installer checks the signed bundle against the installed publisher and
+keeps the catalog, trust pins, certificates and journal. It backs up the
+replaced files, changes the two existing task actions, restarts the listener
+and checks connectivity. On handled startup failure it restores the original
+actions and files. After an interruption preserve the printed rollback
+directory and inspect both actions and active.json before retrying.
+
+After each host, verify its version and session with labctl hosts on
+Fracto-4. Observe two watchdog intervals. Check that the heartbeat advances,
+the watchdog returns zero, the listener session stays stable and no window
+appears. Future signed releases with identical fixed tools can again use
+the routine managed update.
+
 ## Listener-only installations from 1.6.0
 
 The production HOLD stays in place. This mode permits inspection and
@@ -37,7 +74,7 @@ coordinator and produce the public conversion ZIP.
 $lab = Join-Path $env:LOCALAPPDATA 'FractoLabH1'
 $env:FRACTO_LISTENER_INBOX = $lab
 [Environment]::SetEnvironmentVariable('FRACTO_LISTENER_INBOX',$lab,'User')
-.\install.ps1 PairPackage -OutputFile "$env:USERPROFILE\Downloads\Fracto-Pair-1.6.1.zip"
+.\install.ps1 PairPackage -OutputFile "$env:USERPROFILE\Downloads\Fracto-Pair-1.6.2.zip"
 ```
 
 Transfer that ZIP once to each existing agent. Verify the printed SHA-256
@@ -103,7 +140,7 @@ maintenance window below. Do not use it to convert held machines.
 
 ## What is versioned
 
-Bundle 1.6.1 includes the coordinator, outbound agent and CLI. Protocol 1
+Bundle 1.6.2 includes the coordinator, outbound agent and CLI. Protocol 1
 uses the existing signed catalog 1.2.0. Its operations, workflows, checked
 application commits, script hashes, runtime helper and stored schema stay
 pinned. The signed bundle names one adjacent predecessor. The same schema
@@ -117,12 +154,9 @@ Since 1.5.1 the signed manifest records Windows support in `windowsNode`.
 The shared `contract.node` remains the Node 22 baseline for rollback to
 1.5.0. Complete any adjacent managed upgrade and rollback checks on
 Node 22 before adopting Node 24. A 1.5.0 installation cannot qualify a
-Node 24 host. Use the 1.6.1 installer for fresh Node 24 installations.
+Node 24 host. Use the 1.6.2 installer for fresh Node 24 installations.
 
-Version 1.6.1 follows 1.6.0. Upgrade the coordinator first, then both
-flight agents before relying on read-only survey discovery. The coordinator
-accepts reports from 1.6.0 during rollout. Existing managed installations
-use the [routine update](#approve-a-routine-update-from-fracto-4).
+Version 1.6.2 follows 1.6.1 and requires the supervised task refresh above.
 
 ## Prepare a release
 

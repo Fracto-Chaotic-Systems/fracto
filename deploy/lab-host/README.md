@@ -17,7 +17,9 @@ disabled until H3 and H3a field acceptance. No changes on frozen hosts.
 For a fresh managed installation on spares, follow the
 [H3a bootstrap and recovery guide](LISTENER.md) **before** Initialize or
 Request. Supply the signed bundle and independent public pins at enrollment.
-Bundle 1.6.1 retains catalog 1.2.0. Omit the pins for the unmanaged pilot.
+Bundle 1.6.2 retains catalog 1.2.0. Omit the pins for the unmanaged pilot.
+For existing managed 1.6.1 installations, use the
+[supervised hidden task refresh](LISTENER.md#existing-listener-only-installations-on-161).
 For new read-only hosts use [one-command enrollment](#read-only-device-pairing-e1e4).
 See [graduated approvals](AUTOMATION.md#graduated-approvals) for optional
 post-push deployments and interactive patch and reboot confirmation.
@@ -148,11 +150,11 @@ or explicit certificate replacement. Automatic rotation is outside E1–E4.
 
 ### Prepare once on the coordinator
 
-From the verified 1.6.1 distribution in a normal PowerShell terminal, create
+From the verified 1.6.2 distribution in a normal PowerShell terminal, create
 one public enrollment package for the roster. Use an unused ZIP name.
 
 ```powershell
-$zip = "$env:USERPROFILE\Downloads\Fracto-Pair-1.6.1.zip"
+$zip = "$env:USERPROFILE\Downloads\Fracto-Pair-1.6.2.zip"
 .\install.ps1 PairPackage -OutputFile $zip
 ```
 

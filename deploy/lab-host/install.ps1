@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
  [Parameter(Mandatory=$true,Position=0)]
- [ValidateSet('DryRun','Initialize','ApprovalKeys','Request','Approve','Accept','Revoke','Doctor','Start','Stop','Uninstall','Purge','PairPackage','Pair','Enroll','Convert')]
+ [ValidateSet('DryRun','Initialize','ApprovalKeys','Request','Approve','Accept','Revoke','Doctor','Start','Stop','Uninstall','Purge','PairPackage','Pair','Enroll','Convert','RefreshTasks')]
  [string]$Mode,
  [string]$Address, [int]$Port=9443, [string]$Id, [string]$Checkout,
  [string]$Survey, [string]$BackupRoot, [string]$Context,
@@ -17,6 +17,19 @@ $taskName='FractoLabH1-'+[Security.Principal.WindowsIdentity]::GetCurrent().User
 $node=(Get-Command node.exe -CommandType Application | Select-Object -First 1).Source
 $watchName=$taskName+'-Watch'
 $entry=Join-Path $base 'labctl.mjs'
+. "$PSScriptRoot\listener-task.ps1" Library $node
+function New-LabHiddenAction($Kind) {
+ $spec=Get-LabActionSpec $base $node $Kind
+ if(!(Test-Path -LiteralPath $spec.HostPath -PathType Leaf)){throw 'Windows Script Host required'}
+ if(!(Test-Path -LiteralPath $spec.File)){
+   $stream=[IO.File]::Open($spec.File,[IO.FileMode]::CreateNew)
+   try{$bytes=[Text.Encoding]::ASCII.GetBytes((Get-LabHostSource));$stream.Write($bytes,0,$bytes.Length)}finally{$stream.Dispose()}
+ }
+ if(((Get-Item -LiteralPath $spec.File).Attributes -band [IO.FileAttributes]::ReparsePoint) -or [IO.File]::ReadAllText($spec.File) -cne (Get-LabHostSource)){throw 'Unexpected launcher'}
+ $probe=Start-Process -FilePath $spec.HostPath -ArgumentList ($spec.Args -replace ' [a-z]+$',' probe') -WindowStyle Hidden -Wait -PassThru
+ if($probe.ExitCode -ne 42){throw 'Windows Script Host JScript unavailable. No visible fallback.'}
+ New-ScheduledTaskAction -Execute $spec.HostPath -Argument $spec.Args -WorkingDirectory $base
+}
 $utf8=New-Object System.Text.UTF8Encoding($false)
 function Invoke-LabTool {
  & $node $entry $base @args
@@ -69,15 +82,19 @@ function Get-LabAddress {
  return $known[0]
 }
 function Get-LabTask {
- $task=Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
- if ($task -and ($task.Actions.Execute -ne $node -or $task.Actions.Arguments -notlike ('"'+$entry+'" *'))) {throw 'Task name already used by a different installation'}
+ $task=Get-ScheduledTask -TaskName $taskName -TaskPath '\' -ErrorAction SilentlyContinue
+ if ($task) {
+   $kind=if(Test-Path -LiteralPath "$base\machine.json"){'agent'}else{'coordinator'}
+   try{Assert-LabAction $task $base $node $kind}
+   catch{throw "Task name already used by a different installation. $($_.Exception.Message)"}
+ }
  return $task
 }
 function Require-ExchangePath([string]$File) {
  if (!$File -or $File -notmatch '^[a-zA-Z]:\\' -or (Test-Path -LiteralPath $File)) {throw 'Supply a new absolute -OutputFile'}
  Assert-LabPath (Split-Path -Parent $File)
 }
-if($Mode -in 'PairPackage','Pair','Enroll','DryRun','Request','Initialize','Start','Doctor','Convert'){
+if($Mode -in 'PairPackage','Pair','Enroll','DryRun','Request','Initialize','Start','Doctor','Convert','RefreshTasks'){
  $nodeVersion=& $node -p 'process.versions.node'
  if($LASTEXITCODE -ne 0 -or $nodeVersion -isnot [string] -or $nodeVersion -cnotmatch '^(22\.(1[6-9]|[2-9]\d|[1-9]\d{2})|24\.(1[2-9]|[2-9]\d|[1-9]\d{2}))\.(0|[1-9]\d{0,2})\z'){
    throw "Found Node $nodeVersion at $node. Use Windows Node 22.x from 22.16.0 or 24.x from 24.12.0."
@@ -86,7 +103,7 @@ if($Mode -in 'PairPackage','Pair','Enroll','DryRun','Request','Initialize','Star
 function Register-LabWatch {
  $user=[Security.Principal.WindowsIdentity]::GetCurrent().Name
  $principal=New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
- $watch=New-ScheduledTaskAction -Execute $node -Argument ('"'+$base+'\listener-watch.mjs"') -WorkingDirectory $base
+ $watch=New-LabHiddenAction watch
  $timer=New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 1)
  $limits=New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 2) -MultipleInstances IgnoreNew
  Register-ScheduledTask -TaskName $watchName -Action $watch -Trigger $timer -Principal $principal -Settings $limits | Out-Null
@@ -104,6 +121,71 @@ function Confirm-LabConnection {
    if($status.hold -ne 'read-only' -or $status.runtimeUpdate -ne 'idle' -or @($status.hosts | Where-Object {$_.busy}).Count){throw 'Coordinator must be held and idle'}
  }
 }
+if($Mode -eq 'RefreshTasks'){
+ Assert-LabPath $base
+ Assert-LabPath $PSScriptRoot
+ if($PSScriptRoot -eq $base -or $Foreground -or $ListenerKeys -or $DeploymentPolicy){throw 'Use the external signed listener package'}
+ $role=if(Test-Path "$base\machine.json"){'agent'}else{'coordinator'}
+ $task=Get-LabTask
+ $monitor=Get-ScheduledTask -TaskName $watchName -TaskPath '\'
+ Assert-LabAction $monitor $base $node watch
+ if($task.State -ne 'Running' -or $monitor.State -ne 'Ready'){throw 'Expected a running listener and idle watchdog'}
+ function Assert-RefreshIdle {
+   if(!(Test-Path -LiteralPath "$base\HOLD" -PathType Leaf) -or (Test-Path -LiteralPath "$base\LISTENER-HOLD")){throw 'Check holds'}
+   if(Test-Path -LiteralPath "$base\listener-local.json"){
+     $phase=(Get-Content -Raw -LiteralPath "$base\listener-local.json"|ConvertFrom-Json).state
+     if($phase -notin 'complete','rolled-back'){throw 'Unresolved listener handoff'}
+   }
+ }
+ Assert-RefreshIdle
+ Confirm-LabConnection
+ $work=Join-Path $base ('tasks-'+[guid]::NewGuid().ToString('N'))
+ New-LabPrivateDirectory $work
+ $backup=Join-Path $work 'rollback'
+ New-Item -ItemType Directory -Path $backup | Out-Null
+ & $node "$PSScriptRoot\listener-launch.mjs" refresh-tasks $PSScriptRoot $base $work
+ if($LASTEXITCODE){throw 'Listener package validation failed'}
+ $launch=New-LabHiddenAction $role
+ $watch=New-LabHiddenAction watch
+ $replace=@('install.ps1','listener-task.ps1','active.json')
+ foreach($file in $replace){
+   if((Get-Item -LiteralPath "$base\$file").Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Unexpected installation link'}
+   Copy-Item -LiteralPath "$base\$file" -Destination $backup
+ }
+ Write-Output "Task refresh rollback files $backup"
+ & "$PSScriptRoot\listener-task.ps1" Stop $node -Convert
+ try{
+   Assert-RefreshIdle
+   if((Get-FileHash "$base\active.json").Hash -ne (Get-FileHash "$backup\active.json").Hash){throw 'Active listener changed'}
+ }catch{
+   & "$PSScriptRoot\listener-task.ps1" Start $node -Convert
+   throw
+ }
+ try{
+   foreach($file in $replace){
+     $from=if($file -eq 'active.json'){$work}else{$PSScriptRoot}
+     Copy-Item -LiteralPath "$from\$file" -Destination $base -Force
+     if((Get-FileHash -LiteralPath "$base\$file").Hash -ne (Get-FileHash -LiteralPath "$from\$file").Hash){throw 'Replacement verification failed'}
+   }
+   Set-ScheduledTask -TaskName $watchName -TaskPath '\' -Action $watch | Out-Null
+   Set-ScheduledTask -TaskName $taskName -TaskPath '\' -Action $launch | Out-Null
+   Assert-LabAction (Get-ScheduledTask -TaskName $watchName -TaskPath '\') $base $node watch
+   & "$PSScriptRoot\listener-task.ps1" Start $node -Convert
+   Start-Sleep -Seconds 4
+   if((Get-LabTask).State -ne 'Running'){throw 'Listener startup failed'}
+   Confirm-LabConnection
+   Assert-RefreshIdle
+   Write-Output "PASS $role hidden listener and watchdog"
+ }catch{
+   & "$PSScriptRoot\listener-task.ps1" Stop $node -Convert
+   Set-ScheduledTask -TaskName $watchName -TaskPath '\' -Action $monitor.Actions | Out-Null
+   Set-ScheduledTask -TaskName $taskName -TaskPath '\' -Action $task.Actions | Out-Null
+   foreach($file in $replace){Copy-Item -LiteralPath "$backup\$file" -Destination $base -Force}
+   & "$PSScriptRoot\listener-task.ps1" Start $node -Convert
+   throw
+ }
+ return
+}
 if($Mode -eq 'Convert'){
  Assert-LabPath $base
  Assert-LabPath $PSScriptRoot
@@ -116,7 +198,7 @@ if($Mode -eq 'Convert'){
  if(!$task){throw 'Missing listener task'}
  $owner=$task.Principal.UserId
  if($owner -ne $who.User.Value){$owner=([Security.Principal.NTAccount]::new($owner)).Translate([Security.Principal.SecurityIdentifier]).Value}
- if(!$task -or $task.State -ne 'Running' -or $task.Actions.Count -ne 1 -or $task.Principal.RunLevel -ne 'Limited' -or $owner -ne $who.User.Value -or $task.Actions[0].Arguments -cne ('"'+$entry+'" "'+$base+'" '+$role)){throw 'Expected the running limited listener task for this user'}
+ if($task.State -ne 'Running' -or $owner -ne $who.User.Value){throw 'Expected the running limited listener task for this user'}
  if(Get-ScheduledTask -TaskName $watchName -ErrorAction SilentlyContinue){throw 'Existing watchdog'}
  Confirm-LabConnection
  $work=Join-Path $base ('conversion-'+[guid]::NewGuid().ToString('N'))
@@ -151,6 +233,7 @@ if($Mode -eq 'Convert'){
      Copy-Item -LiteralPath $f.FullName -Destination $base -Force
      if((Get-FileHash -LiteralPath "$base\$($f.Name)").Hash -ne (Get-FileHash -LiteralPath $f.FullName).Hash){throw 'Replacement verification failed'}
    }
+   Set-ScheduledTask -TaskName $taskName -TaskPath '\' -Action (New-LabHiddenAction $role) | Out-Null
    Register-LabWatch
    $registered=$true
    & $node "$base\listener-watch.mjs"
@@ -168,6 +251,7 @@ if($Mode -eq 'Convert'){
        Unregister-ScheduledTask -TaskName $watchName -Confirm:$false
      }
      & "$PSScriptRoot\listener-task.ps1" Stop $node -Convert
+     Set-ScheduledTask -TaskName $taskName -TaskPath '\' -Action $task.Actions | Out-Null
      if(Test-Path "$base\watchdog.json"){Move-Item -LiteralPath "$base\watchdog.json" -Destination $work}
      foreach($name in $moved){Move-Item -LiteralPath "$base\$name" -Destination $stage}
      foreach($f in $files){Copy-Item -LiteralPath "$backup\$($f.Name)" -Destination $base -Force}
@@ -385,7 +469,7 @@ switch ($Mode) {
     if ($managed -and $Foreground){throw 'Managed installations require scheduled tasks'}
     if ($Foreground) {Invoke-LabTool $role;return}
     $user=[Security.Principal.WindowsIdentity]::GetCurrent().Name
-    $launch=New-ScheduledTaskAction -Execute $node -Argument ('"'+$entry+'" "'+$base+'" '+$role) -WorkingDirectory $base
+    $launch=New-LabHiddenAction $role
     $trigger=New-ScheduledTaskTrigger -AtLogOn -User $user
     $principal=New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
     $settings=New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew
@@ -406,7 +490,7 @@ switch ($Mode) {
      }
      $monitor=Get-ScheduledTask -TaskName $watchName -TaskPath '\' -ErrorAction SilentlyContinue
      if($monitor){
-       if($monitor.Actions.Execute -ne $node -or $monitor.Actions.Arguments -cne ('"'+$base+'\listener-watch.mjs"')){throw 'Unexpected watchdog task'}
+       Assert-LabAction $monitor $base $node watch
        Stop-ScheduledTask -InputObject $monitor
        Unregister-ScheduledTask -InputObject $monitor -Confirm:$false
      }
@@ -416,6 +500,7 @@ switch ($Mode) {
      Unregister-ScheduledTask -TaskName $taskName -Confirm:$false
    }
    if ($Mode -ne 'Stop') {
+     if(Test-Path -LiteralPath "$base\listener-hidden.js"){Remove-Item -LiteralPath "$base\listener-hidden.js"}
      foreach ($file in 'labctl.ps1','labctl.mjs','agent.mjs','release.mjs','cutover.mjs','reboot.mjs','boot-id.ps1','runtime.mjs','runtime-journal.mjs','runtime-agent.mjs','listener.mjs','listener-fleet.mjs','listener-watch.mjs','listener-task.ps1','listener-launch.mjs','workflow.mjs','mesh-worker.mjs','network.mjs','inspect.mjs','jobs.mjs','enroll.mjs','common.mjs','install.ps1','sync-node.ps1') {
        $target=Join-Path $base $file
        if (Test-Path -LiteralPath $target) {Remove-Item -LiteralPath $target}

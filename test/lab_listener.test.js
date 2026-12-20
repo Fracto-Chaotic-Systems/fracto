@@ -100,6 +100,26 @@ const child = (base, name) => {
   fs.mkdirSync(d);
   return d;
 };
+test("Windows hidden task host waits for each fixed role and propagates exit codes", {
+  skip: process.platform !== "win32",
+}, (t) => {
+  const dir = child(temp(t), "listener space & punctuation");
+  for (const entry of ["labctl.mjs", "listener-watch.mjs"]) {
+    fs.writeFileSync(path.join(dir, entry), [
+      'import fs from "node:fs";',
+      'import assert from "node:assert/strict";',
+      'const role = process.argv[3] ?? "watch";',
+      entry === "labctl.mjs"
+        ? "assert.deepEqual(process.argv.slice(2), [import.meta.dirname, role]);"
+        : "assert.equal(process.argv.length, 2);",
+      'setTimeout(() => { fs.writeFileSync("result", role); process.exitCode = 37; }, 100);',
+    ].join("\n"));
+  }
+  execFileSync("powershell.exe", [
+    "-NoProfile", "-NonInteractive", "-File",
+    path.resolve("test/fixtures/lab_hidden.ps1"), source, dir,
+  ], { windowsHide: true, timeout: 20000 });
+});
 test("signed tool publication reuses application-only pushes and retries immutable artifacts", (t) => {
   const root = temp(t),
     dir = child(root, "publisher"),
@@ -107,7 +127,7 @@ test("signed tool publication reuses application-only pushes and retries immutab
   fs.writeFileSync(path.join(dir, "listener.key"), pub.key);
   const first = prepareBundle(dir, archive, commits);
   assert.equal(first.publish(home), "available");
-  assert.equal(first.meta.version, "1.6.1");
+  assert.equal(first.meta.version, "1.6.2");
   assert.equal(first.meta.windowsNode, ">=22.16.0 <23 || >=24.12.0 <25");
   const changed = seal(
     { ...unseal(first.artifact.packet, pub.pub), windowsNode: ">=22" },
@@ -137,7 +157,7 @@ test("signed tool publication reuses application-only pushes and retries immutab
     );
   const info = {
     contract,
-    version: "1.6.0",
+    version: "1.6.1",
     session: randomUUID(),
     digest: hash("prior"),
   };
@@ -174,15 +194,15 @@ async function lab(t) {
   const oldArchive = {
     ...archive,
     "listener.mjs": archive["listener.mjs"]
-      .replace('predecessors = ["1.6.0"]', 'predecessors = ["1.5.3"]')
-      .replace('bundleVersion = "1.6.1"', 'bundleVersion = "1.6.0"'),
+      .replace('predecessors = ["1.6.1"]', 'predecessors = ["1.6.0"]')
+      .replace('bundleVersion = "1.6.2"', 'bundleVersion = "1.6.1"'),
   };
   const prior = buildArtifact(oldArchive, commits, pub.key);
   prior.packet = seal(
     {
       ...unseal(prior.packet, pub.pub),
-      version: "1.6.0",
-      predecessors: ["1.5.3"],
+      version: "1.6.1",
+      predecessors: ["1.6.0"],
     },
     pub.key,
   );
@@ -487,12 +507,12 @@ $env:LOCALAPPDATA="$PSScriptRoot\user"
 New-Item -ItemType Directory -Path "$env:LOCALAPPDATA\checkout\.git" -Force | Out-Null
 $global:running=$false
 $global:watch=$false
-function Get-FixtureTask {if($global:running){[pscustomobject]@{Actions=$global:action;State='Running'}}}
-function New-FixtureTaskAction {param($Execute,$Argument) @{Execute=$Execute;Arguments=$Argument}}
+function Get-FixtureTask {if($global:running){[pscustomobject]@{Actions=@($global:action);State='Running';Principal=@{UserId=$env:USERNAME;RunLevel='Limited';LogonType='Interactive'}}}}
+function New-FixtureTaskAction {param($Execute,$Argument,$WorkingDirectory) @{Execute=$Execute;Arguments=$Argument;WorkingDirectory=$WorkingDirectory}}
 function New-FixtureTaskPrincipal {param($RunLevel) if($RunLevel -ne 'Limited'){throw 'Elevated'}; 'limited'}
 function New-FixtureTaskTrigger {'timer'}
 function New-FixtureTaskSettingsSet {'settings'}
-function Register-FixtureTask {param($Action) if($Action.Arguments -like '*listener-watch.mjs"'){$global:watch=$true}else{$global:action=$Action}}
+function Register-FixtureTask {param($Action) if($Action.Arguments -like '* watch'){$global:watch=$true}else{$global:action=$Action}}
 function Start-FixtureTask {$global:running=$true}
 function Start-Sleep {}
 & "$PSScriptRoot\tools\install.ps1" Enroll -Checkout "$env:LOCALAPPDATA\checkout" -Context fixture
@@ -726,6 +746,25 @@ test(
     );
     assert.deepEqual(preserve(), initial);
     assert.throws(() => convert(client, pair));
+    // Simulate a signed preceding listener with the legacy direct Node tasks.
+    const previous = buildArtifact(mock, commits, pub.key);
+    previous.packet = seal({
+      ...unseal(previous.packet, pub.pub),
+      version: "1.6.1",
+      predecessors: ["1.6.0"],
+    }, pub.key);
+    const prior = stage(agent, previous, pub.pub);
+    write(path.join(agent, "active.json"), { digest: prior.digest });
+    const block = path.join(agent, "LISTENER-HOLD");
+    fs.writeFileSync(block, "");
+    assert.throws(() => convert(client, tools, "-Refresh"), /Check holds/);
+    fs.unlinkSync(block);
+    assert.match(convert(client, tools, "-Refresh", "-Rollback"), /Rolled back/);
+    assert.equal(current(agent), prior.digest);
+    assert.match(convert(client, tools, "-Refresh"), /PASS agent hidden/);
+    assert.equal(current(agent), current(home));
+    assert.deepEqual(preserve(), initial);
+    assert.throws(() => convert(client, tools, "-Refresh"));
   },
 );
 test("H3a checks holds and approvals, stages the entire roster and switches once in order", async (t) => {

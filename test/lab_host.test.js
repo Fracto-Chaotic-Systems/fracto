@@ -1839,8 +1839,8 @@ $env:PSModulePath="$PSHOME\Modules"
 $env:LOCALAPPDATA="$PSScriptRoot\agent user"
 New-Item -ItemType Directory -Path "$env:LOCALAPPDATA\checkout\.git" -Force | Out-Null
 $global:started=$false
-function Get-ScheduledTask {if($global:started){[pscustomobject]@{Actions=$global:action;State='Running'}}}
-function New-ScheduledTaskAction {param($Execute,$Argument,$WorkingDirectory) @{Execute=$Execute;Arguments=$Argument}}
+function Get-ScheduledTask {if($global:started){[pscustomobject]@{Actions=@($global:action);State='Running';Principal=@{UserId=$env:USERNAME;RunLevel='Limited';LogonType='Interactive'}}}}
+function New-ScheduledTaskAction {param($Execute,$Argument,$WorkingDirectory) @{Execute=$Execute;Arguments=$Argument;WorkingDirectory=$WorkingDirectory}}
 function New-ScheduledTaskPrincipal {param($RunLevel) if($RunLevel -ne 'Limited'){throw 'Expected limited'}; 'limited'}
 function New-ScheduledTaskTrigger {'logon'}
 function New-ScheduledTaskSettingsSet {'limits'}

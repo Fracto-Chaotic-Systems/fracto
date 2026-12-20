@@ -29,7 +29,13 @@ foreach($key in $keys){
 Assert-Runtime ($task.Principal.RunLevel -eq 'Limited' -and $task.Principal.LogonType -eq 'Interactive' -and @($task.Actions).Count -eq 1)
 $user=$task.Principal.UserId
 if($user -notlike 'S-1-*'){$user=([Security.Principal.NTAccount]$user).Translate([Security.Principal.SecurityIdentifier]).Value}
-Assert-Runtime ($user -eq $AgentSid -and $task.Actions[0].Execute -eq $exe -and $task.Actions[0].Arguments -match 'labctl\.mjs" "[^"]+" agent$')
+. "$PSScriptRoot\listener-task.ps1" Library $exe
+$action=$task.Actions[0]
+$spec=Get-LabActionSpec $action.WorkingDirectory $exe agent
+Assert-Runtime ($user -eq $AgentSid -and (
+    ($action.Execute -eq $exe -and $action.Arguments -ceq $spec.Legacy) -or
+    ($action.Execute -eq $spec.HostPath -and $action.Arguments -ceq $spec.Args)
+))
 Assert-Runtime (!(Test-Path -LiteralPath $base) -and !(Get-ScheduledTask -TaskName FractoRuntime -ErrorAction SilentlyContinue))
 if (!$PSCmdlet.ShouldProcess($base,'Install isolated Windows MSI maintenance task')){return}
 $acl=New-Object Security.AccessControl.DirectorySecurity
