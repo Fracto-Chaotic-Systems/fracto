@@ -7,11 +7,13 @@ import { coordinator, cli, listenerConsole } from "./network.mjs";
 import { serveAgent, worker } from "./agent.mjs";
 import { admin } from "./enroll.mjs";
 import {
+  cleanReadiness,
   readinessSummary,
   inspectionSummary,
   checkedManagementOnly,
 } from "./inspect.mjs";
 import { drift } from "./jobs.mjs";
+import { cleanTools } from "./workflow.mjs";
 import { activeApplication } from "./release.mjs";
 
 async function main() {
@@ -64,6 +66,15 @@ async function main() {
         "wrong-listener-authority",
       );
     return result;
+  }
+  if (mode === "run" && args[0] === "mesh.clean-check") {
+    check(
+      args.filter((a) => a !== "--json").join(" ") ===
+        "mesh.clean-check --group flight --wait",
+    );
+    const tools = cleanTools(home);
+    const raw = await cli(home, ["run", "mesh.check", ...args.slice(1)]);
+    return cleanReadiness(raw, policy(home).catalog, tools);
   }
   // This flag never crosses the network or grants permission to operate.
   const index = args.indexOf("--checkout");

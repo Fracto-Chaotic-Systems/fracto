@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -19,6 +20,8 @@ import {
 } from "./common.mjs";
 import { drift } from "./jobs.mjs";
 import {
+  cleanCheckout,
+  cleanScripts,
   empty,
   cachedLevel3,
   collectCurrent,
@@ -30,6 +33,8 @@ import {
   matchesImageNode,
 } from "./inspect.mjs";
 import {
+  cleanRelease,
+  cleanGate,
   authorize,
   maintenance,
   stages,
@@ -46,21 +51,28 @@ export function checkTicket(home, ticket) {
     host === id &&
       Object.hasOwn(flight, id) &&
       flight[id] === ip &&
-      catalog.release === plan.release &&
+      (plan.context.consent ? cleanRelease : catalog.release) ===
+        plan.release &&
       uuid(lease) &&
       Number.isInteger(stage),
   );
   authorize(
     plan,
     signature,
-    () => maintenance(home, plan.release, Date.now()),
+    () =>
+      plan.context.consent
+        ? cleanGate(home)
+        : maintenance(home, plan.release, Date.now()),
     Date.now(),
   );
   check(
     plan.members[id] === pin(fs.readFileSync(path.join(home, "agent.crt"))),
   );
   if (["mesh.prepare", "mesh.activate"].includes(plan.operation))
-    check(catalog.workflows.includes(plan.operation), "fresh-catalog-required");
+    check(
+      plan.context.consent || catalog.workflows.includes(plan.operation),
+      "fresh-catalog-required",
+    );
   const step = stages[plan.operation][stage]?.find((s) => s.host === host);
   check(step && (step.name === "track" ? uuid(job) : job === null));
   return step;
@@ -482,6 +494,217 @@ export function verifyEmptyStore(db, inventory, stamp, roster, server) {
     "wrong-active-store",
   );
 }
+
+// The reviewed checkout predates the exported inspect/armPair functions.
+// Keep the adapter in the signed listener and resolve config from enrollment.
+export function cleanAdapter(root, m3, tools, docker, guard) {
+  return {
+    ...m3,
+    inspect(info) {
+      const [container] = JSON.parse(docker("container", "inspect", info.id));
+      m3.checkInstall(info, container);
+      const normalize = (p) => p.replaceAll("\\", "/").toLowerCase();
+      const target = normalize(localPath(root, "config"));
+      const linux = target.replace(/^([a-z]):\//, "$1/");
+      const bind = container.Mounts.find(
+        (m) => m.Destination === "/app/config",
+      );
+      check(
+        bind.Type === "bind" &&
+          bind.RW === false &&
+          [
+            target,
+            "/run/desktop/mnt/host/" + linux,
+            "/host_mnt/" + linux,
+          ].includes(normalize(bind.Source)),
+        "config-bind-drift",
+      );
+    },
+    armPair(local, peer, info, release) {
+      check(
+        release === cleanRelease &&
+          local.host === info.host &&
+          local.image === info.image,
+      );
+      const roster = m3.pair([local, peer], release);
+      const dest = path.join(localPath(root, "config"), "mesh-m3");
+      const vacant = () => {
+        guard();
+        tools.offline(info);
+        check(!fs.lstatSync(dest, { throwIfNoEntry: false }), "already-armed");
+      };
+      vacant();
+      const tmp = dest + "-" + randomUUID();
+      fs.mkdirSync(tmp);
+      exclusive(path.join(tmp, "roster.json"), roster);
+      exclusive(path.join(tmp, "launch.json"), {
+        host: info.host,
+        mode: "fresh-level-3",
+        release,
+        windows: local.windows,
+      });
+      vacant();
+      fs.renameSync(tmp, dest);
+    },
+  };
+}
+async function cleanRouting(info, commits, docker) {
+  const inside = JSON.parse(
+    docker(
+      "exec",
+      info.id,
+      "node",
+      "--input-type=module",
+      "-e",
+      "const get=async s=>(await fetch('http://127.0.0.1:'+s,{redirect:'error',signal:AbortSignal.timeout(5000)})).json();console.log(JSON.stringify([(await get('3001/readyz')).startup_id,(await get('3004/mesh_inventory')).inventory_epoch]))",
+    ),
+  );
+  const h = await api(3001, "readyz", info.host),
+    i = await api(3004, "mesh_inventory", info.host);
+  check(
+    h.status === "ready" &&
+      h.startup_id &&
+      i.inventory_epoch &&
+      same(inside, [h.startup_id, i.inventory_epoch]),
+    "routing-changed",
+  );
+  for (const ip of Object.values(flight)) {
+    const res = await fetch("http://" + ip + ":3000/api/main/healthz", {
+      redirect: "error",
+      signal: AbortSignal.timeout(10000),
+    });
+    check(res.ok);
+    const peer = await res.json();
+    check(
+      peer.status === "ready" &&
+        Object.entries(commits).every(
+          ([k, v]) =>
+            peer.build_info.repositories[k]?.revision === v &&
+            peer.build_info.repositories[k].dirty === false,
+        ),
+      "peer-application-changed",
+    );
+  }
+}
+export async function cleanLevel3({
+  name,
+  host,
+  roster,
+  m3,
+  frozen,
+  guard,
+  sample,
+  saveAudit,
+  get = api,
+  peerRequest = fetch,
+}) {
+  const ip = flight[host],
+    owner = host === "lab98",
+    peer = "http://" + (owner ? flight.lab182 : flight.lab98) + ":3000";
+  const headers = { "X-Fracto-Mesh-Client": randomUUID() };
+  const call = (route, body) =>
+    get(
+      3004,
+      route,
+      ip,
+      body,
+      headers,
+      route === "mesh-work/audit" ? 600000 : 120000,
+    );
+  const p = await call("mesh-production"),
+    i = await call("mesh_inventory"),
+    policy = await get(3005, "mesh-levels/status", ip, {});
+  const assigned = [policy.local, ...policy.members].some((m) =>
+    same(m.levels, [3]),
+  );
+  const stamp = m3.launchGate(
+    ip,
+    roster,
+    cleanRelease,
+    { p, i, policy },
+    assigned,
+  );
+  check(
+    stamp.last === 3 &&
+      !stamp.extensions?.length &&
+      (await sharing(ip, true, get)) === "ok",
+    "wrong-flight-state",
+  );
+  const res = await peerRequest(peer + "/api/tiles/mesh-production", {
+    headers: { Origin: peer, ...headers },
+    redirect: "error",
+    signal: AbortSignal.timeout(10000),
+  });
+  check(res.ok);
+  const other = await res.json();
+  check(
+    same(other.fresh, stamp) &&
+      other.enabled &&
+      !other.assignment_pending &&
+      !other.job &&
+      other.workers.active === 0 &&
+      other.workers.waiting === 0 &&
+      other.queue.paused === true &&
+      same(other.queue.targets, p.queue.targets) &&
+      !other.queue.run &&
+      !other.queue.counting &&
+      !other.queue.scanning &&
+      same(other.assigned_levels, owner || !assigned ? [] : [3]) &&
+      !other.invalid &&
+      !other.stale &&
+      (!owner || !other.ready),
+    "peer-not-paused",
+  );
+  if (["verify", "assigned"].includes(name)) return;
+  check(owner && ["assign", "begin", "audit"].includes(name), "wrong-owner");
+  const ready = i.levels.find((r) => r.level === 3)?.ready ?? 0,
+    count = stamp.counts[3];
+  check(count === frozen.codes.length);
+  guard();
+  if (name === "assign") {
+    check(!assigned && ready === 0);
+    const result = await get(
+      3005,
+      "mesh-levels/save",
+      ip,
+      {
+        levels: [3],
+        request_id: randomUUID(),
+        expected_revision: policy.local.revision,
+        membership_revision: policy.local.membership_revision,
+      },
+      headers,
+      120000,
+    );
+    check(result.operation?.phase === "committed", "assignment-incomplete");
+    return { ok: true };
+  }
+  check(assigned);
+  if (name === "begin") {
+    const disk = p.performance?.resources;
+    check(
+      ready < count &&
+        disk?.free > disk.reserve + 2 ** 31 + 1250000 * (count - ready),
+      "level-three-capacity",
+    );
+    matchInputs(frozen, sample());
+    guard();
+    const job = await m3.submitLevel(p, count - ready, call);
+    check(uuid(job));
+    return { job };
+  }
+  check(ready === count);
+  const audit = await call("mesh-work/audit", { level: 3 });
+  check(
+    audit.passed &&
+      audit.namespace === stamp.namespace &&
+      audit.level === 3 &&
+      audit.levels[0].indexed === count,
+    "audit-failed",
+  );
+  saveAudit(audit);
+  return { sha256: fingerprint(audit) };
+}
 async function execute(home, ticket) {
   const { host, plan, job } = ticket,
     { context: c, level, release } = plan;
@@ -503,9 +726,11 @@ async function execute(home, ticket) {
       timeout: Math.max(1, plan.expires - Date.now()),
     }).trim();
   const docker = (...args) => run("docker", args);
+  const clean = c.consent ? cleanGate(home).clean : null;
   const guard = () => {
     checkTicket(home, ticket);
-    tree(root, catalog);
+    if (clean) cleanScripts(root);
+    else tree(root, catalog);
   };
   const node = (file, ...args) => {
     guard();
@@ -527,14 +752,17 @@ async function execute(home, ticket) {
     "armed",
     "start",
   ].includes(name);
+  let application;
   if (offline) {
     const r = empty("ok");
     repositories(r, root, catalog);
-    check(
-      same(r.local, catalog.commits) &&
-        same(r.remote, catalog.commits) &&
-        [r.clean, r.git, r.deployment, r.marker].every((x) => x === "ok"),
-    );
+    if (clean) cleanCheckout(root, r, catalog, clean.tools);
+    else
+      check(
+        same(r.local, catalog.commits) &&
+          same(r.remote, catalog.commits) &&
+          [r.clean, r.git, r.deployment, r.marker].every((x) => x === "ok"),
+      );
   } else {
     let r = await inspect(home, "host.inspect");
     if (
@@ -547,7 +775,16 @@ async function execute(home, ticket) {
         r = await inspect(home, "host.inspect");
       }
     }
-    check(!drift(r, catalog, "host.inspect").length);
+    if (clean) {
+      cleanCheckout(root, r, catalog, clean.tools);
+      application = r.local;
+      check(
+        same(r.local, r.running) &&
+          r.runtime.imageNode === "22.24.0" &&
+          drift(r, catalog, "host.inspect").every((x) => x.name === "fracto"),
+        "application-drift",
+      );
+    } else check(!drift(r, catalog, "host.inspect").length);
   }
   guard();
   check(
@@ -558,7 +795,8 @@ async function execute(home, ticket) {
   );
   const load = (n) => import(pathToFileURL(localPath(root, "scripts", n)));
   const tools = await load("prepare_mesh.mjs"),
-    m3 = await load("mesh_m3.mjs");
+    original = await load("mesh_m3.mjs"),
+    m3 = clean ? cleanAdapter(root, original, tools, docker, guard) : original;
   const info = tools.installation(offline);
   check(
     info.host === ip &&
@@ -579,6 +817,11 @@ async function execute(home, ticket) {
       ),
   );
   const frozen = c.frozen?.[host];
+  if (clean) {
+    check(info.image === clean.images[host]);
+    if (!fresh || name === "verify") m3.inspect(info);
+    if (name === "recheck") await cleanRouting(info, application, docker);
+  }
   if (
     frozen &&
     plan.operation !== "mesh.freeze" &&
@@ -588,6 +831,15 @@ async function execute(home, ticket) {
   if (offline) tools.offline(info);
   const managed = fs.existsSync(path.join(root, ".fracto-production.json"));
   const service = (action) => {
+    if (clean) {
+      check(["start", "stop"].includes(action) && digest(info.id));
+      guard();
+      check(
+        same(tools.installation(action === "start"), info),
+        "container-changed",
+      );
+      return docker("container", action, info.id);
+    }
     if (managed) {
       const controller = localPath(
         root,
@@ -741,13 +993,50 @@ async function execute(home, ticket) {
         windows: frozen.windows,
       }),
   );
+  const level3 = () =>
+    cleanLevel3({
+      name,
+      host,
+      roster,
+      m3,
+      frozen,
+      guard,
+      saveAudit: (audit) =>
+        exclusive(
+          path.join(tmp(), "m3-audit-3-" + Date.now() + ".json"),
+          audit,
+        ),
+      sample: () =>
+        JSON.parse(
+          docker(
+            "exec",
+            info.id,
+            "node",
+            "--input-type=module",
+            "-e",
+            "console.log(JSON.stringify(await (" +
+              cachedLevel3.toString() +
+              ")(undefined,undefined,true)))",
+          )
+            .split("\n")
+            .at(-1),
+        ),
+    });
+  const route = () => cleanRouting(info, application, docker);
+  if (clean && ["assign", "begin", "audit"].includes(name)) {
+    await route();
+    return level3();
+  }
   if (name === "track")
     return track(job, level, roster[0].namespace, get, plan.expires);
   if (["verify", "assigned", "position"].includes(name)) {
     const deadline = Math.min(Date.now() + 120000, plan.expires);
     for (;;) {
       try {
-        if (name !== "position") mesh("verify");
+        if (clean) {
+          await route();
+          await level3();
+        } else if (name !== "position") mesh("verify");
         const p = await production(),
           i = await get("mesh_inventory"),
           policy = await api(3005, "mesh-levels/status", ip, {});

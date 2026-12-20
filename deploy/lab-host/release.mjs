@@ -106,6 +106,7 @@ function checkLocalScope(home, catalog, t, now) {
   check(
     listenerOnly(home, catalog.release) &&
       !fs.existsSync(path.join(home, "FREEZE-STOP")) &&
+      !fs.existsSync(path.join(home, "mesh-only.json")) &&
       maintenanceOpen(home, catalog.release, now).scope === "listener-only" &&
       current(home) === t.bundle &&
       matchesFrozenBundle(installed(home, t.bundle), t) &&
@@ -928,7 +929,7 @@ export function installFrozen(home, file, sha, backupRoot) {
   const { catalog } = policy(home);
   checkLocalScope(home, catalog, t, Date.now());
   check(
-    !["freeze-deployment.json", "frozen-application.json"].some((f) =>
+    !["mesh-only.json", "freeze-deployment.json", "frozen-application.json"].some((f) =>
       fs.existsSync(path.join(home, f)),
     ),
     "freeze-setup-held",

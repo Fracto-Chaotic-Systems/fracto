@@ -24,10 +24,14 @@ import https from "node:https";
 import { isIPv4 } from "node:net";
 import fs from "node:fs";
 import { bounded, digest, localPath, marker } from "./common.mjs";
-import { maintenance, stages } from "./workflow.mjs";
+import { cleanReadiness } from "./inspect.mjs";
+import { flight, pin } from "./common.mjs";
+import {
+  cleanGate, cleanTools, cleanPlan, cleanOperations, cleanRelease,
+  validateCleanGrant, authorize, fingerprint, maintenance, stages,
+} from "./workflow.mjs";
 import path from "node:path";
-import { randomUUID } from "node:crypto";
-import { createPublicKey } from "node:crypto";
+import { randomUUID, generateKeyPairSync, sign, createPublicKey } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
 import { check, hash, jsonFile, operations, policy, tls, uuid, workflows } from "./common.mjs";
 import { Journal } from "./jobs.mjs";
@@ -190,6 +194,10 @@ export function coordinator(home, log) {
   const scoped =
     fs.existsSync(path.join(home, "listener-keys.json")) &&
     listenerOnly(home, catalog.release);
+  if (scoped) {
+    journal.work.clean = () => cleanGate(home).clean;
+    journal.work.gate = () => cleanGate(home);
+  }
   if (fs.existsSync(path.join(home, "listener-keys.json"))) {
     journal.listener = new ListenerFleet(home, catalog);
     journal.listener.attach(journal.db);
@@ -277,7 +285,10 @@ export function coordinator(home, log) {
             "listener-only",
           );
           if (req.url === "/v1/submit")
-            check(data.plan?.operation === "mesh.report");
+            check(
+              data.plan?.operation === "mesh.report" ||
+                (cleanOperations.includes(data.plan?.operation) && data.plan.context?.consent),
+            );
         }
         reply = journal.dispatch(actor, registry, req.url.slice(4), data);
         if (scoped && req.url === "/v1/probe")
@@ -654,12 +665,130 @@ export function authorizeListener(home, plan, review) {
   return ticket;
 }
 
+// These local console commands are never RPC verbs. The private key stays in
+// the protected coordinator home. Only a public, expiring offer travels.
+const newFile = (name, bytes) =>
+  fs.writeFileSync(name, bytes, { flag: "wx", mode: 0o600, flush: true });
+export async function meshOffer(
+  home,
+  report,
+  destination,
+  confirm = promptOperator,
+) {
+  const tools = cleanTools(home),
+    { catalog } = policy(home);
+  const proof = cleanReadiness(report, catalog, tools);
+  check(
+    !fs.existsSync(path.join(home, "mesh-only.key")),
+    "existing-mesh-consent",
+  );
+  const agents = jsonFile(home, "registry").agents;
+  const members = {},
+    images = {};
+  for (const row of proof.hosts) {
+    const a = agents[row.id];
+    check(a.enabled && a.ip === row.ip && digest(a.cert));
+    members[row.id] = a.cert;
+    images[row.id] = row.image;
+  }
+  check(
+    path.isAbsolute(destination) &&
+      !fs.existsSync(destination) &&
+      !fs.existsSync(path.join(home, "mesh-only.json")),
+  );
+  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  const grant = {
+    scope: "mesh-only-level-3",
+    release: cleanRelease,
+    tools,
+    members,
+    images,
+    binding: proof.binding,
+    until: Date.now() + 4 * 3600000,
+    publicKey: publicKey.export({ type: "spki", format: "pem" }),
+  };
+  validateCleanGrant(grant, tools, Date.now());
+  const digestValue = fingerprint(grant);
+  check(
+    (await confirm({
+      grant,
+      digest: digestValue,
+      operations: cleanOperations,
+    })) === digestValue && Date.now() < proof.expires,
+    "confirmation-required",
+  );
+  newFile(
+    path.join(home, "mesh-only.key"),
+    privateKey.export({ type: "pkcs8", format: "pem" }),
+  );
+  newFile(destination, JSON.stringify(grant));
+  newFile(path.join(home, "mesh-only.json"), JSON.stringify(grant));
+  return { ok: true, sha256: digestValue, until: grant.until };
+}
+export function meshConsent(home, file, reviewed) {
+  const stat = fs.lstatSync(file);
+  check(stat.isFile() && stat.size <= 8192);
+  const bytes = fs.readFileSync(file);
+  check(
+    bytes.length <= 8192 && hash(bytes) === reviewed,
+    "verify-offer-independently",
+  );
+  const grant = JSON.parse(bytes);
+  validateCleanGrant(grant, cleanTools(home), Date.now());
+  const { id, ip } = jsonFile(home, "identity");
+  check(
+    flight[id] === ip &&
+      grant.members[id] ===
+        pin(fs.readFileSync(localPath(home, "agent.crt"))) &&
+      !fs.existsSync(path.join(home, "registry.json")) &&
+      fingerprint(grant) === reviewed,
+    "wrong-flight-member",
+  );
+  const root = jsonFile(home, "machine").root;
+  check(
+    bounded(localPath(root, ".git", "fracto-build.json")).image ===
+      grant.images[id],
+    "image-changed",
+  );
+  newFile(path.join(home, "mesh-only.json"), bytes);
+  return { ok: true, id, until: grant.until, operations: cleanOperations };
+}
+export async function confirmMeshOnly(
+  home,
+  operation,
+  plan,
+  confirm = promptOperator,
+) {
+  const gate = cleanGate(home);
+  check(plan.operation === operation && operation !== "mesh.report");
+  cleanPlan(plan, gate.clean);
+  const reviewed = fingerprint(plan);
+  check(
+    (await confirm({ operation, plan, digest: reviewed })) === reviewed,
+    "confirmation-required",
+  );
+  const signature = sign(
+    null,
+    Buffer.from(JSON.stringify(plan)),
+    fs.readFileSync(localPath(home, "mesh-only.key")),
+  ).toString("base64");
+  authorize(plan, signature, () => cleanGate(home), Date.now());
+  return { plan, signature };
+}
 export async function cli(home, args) {
   const observer = args.includes("--observer");
   const [action, value, ...flags] = args.filter(
     (a) => !["--observer", "--json"].includes(a),
   );
+  if (action === "mesh-consent") {
+    check(!observer && path.isAbsolute(value) && flags.length === 1);
+    return meshConsent(home, value, flags[0]);
+  }
   const send = client(home, observer ? "observer" : "operator");
+  if (action === "mesh-offer") {
+    check(!observer && uuid(value) && flags.length === 2 && flags[0] === "--out");
+    return meshOffer(home, await send("results", { id: value }), flags[1]);
+  }
   if (action === "routine") {
     check(!observer && !flags.length);
     return routineDeployment(home, policy(home).catalog, value, send);
@@ -899,8 +1028,10 @@ export async function cli(home, args) {
         signature: null,
       };
     } else {
-      check(extra.length === 2 && extra[0] === "--approval");
-      ticket = bounded(extra[1]);
+      check(!observer && extra.length === 2 && ["--approval", "--confirm"].includes(extra[0]));
+      if (extra[0] === "--confirm")
+        ticket = await confirmMeshOnly(home, value, bounded(extra[1]));
+      else ticket = bounded(extra[1]);
       check(ticket.plan.operation === value);
     }
     console.error("Run ID " + ticket.plan.id);

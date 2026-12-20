@@ -23,6 +23,7 @@ import {
   jsonFile,
 } from "./common.mjs";
 import { drift, validate, roots } from "./jobs.mjs";
+import { cleanRelease } from "./workflow.mjs";
 import { activeApplication } from "./release.mjs";
 import {
   inventory,
@@ -222,6 +223,75 @@ function readCheckedRefs(root, refs) {
   return git(root, "ls-remote", "--refs", "origin", "refs/heads/main", ...refs);
 }
 
+// Pin the reviewed 2c26f224 checkout, including the old host-side M3 script.
+// These pins are part of the signed listener. No inputs from a plan select code.
+export function cleanScripts(root) {
+  const sum = hash(
+    JSON.stringify(
+      scripts.map((n) => [n, codeHash(localPath(root, "scripts", n))]),
+    ),
+  );
+  check(
+    sum === "da5979baddb342a03693c7afdaeeb1e31553eb9d2f165fcf01aaa27e427ba456",
+    "unreviewed-mesh-scripts",
+  );
+}
+export function cleanRevisions(r, catalog, tools) {
+  check(
+    tools.enrollment === catalog.release &&
+      marker(r.local) === cleanRelease &&
+      marker(r.remote) === tools.tools &&
+      r.remote.fracto === tools.source &&
+      repos.every(
+        (n) =>
+          n === "fracto" ||
+          (r.local[n] === r.remote[n] && r.local[n] === catalog.commits[n]),
+      ) &&
+      ["git", "deployment", "marker", "clean"].every((k) => r[k] === "ok"),
+    "unreviewed-application-pair",
+  );
+}
+export function cleanCheckout(root, r, catalog, tools) {
+  cleanRevisions(r, catalog, tools);
+  check(
+    checkedSets(r.local, catalog.commits, r.remote, (refs) =>
+      readCheckedRefs(root, refs),
+    ),
+    "missing-release-marker",
+  );
+  cleanScripts(root);
+}
+export function cleanReadiness(report, catalog, tools, now = Date.now()) {
+  // Keep the original drift verdict. Only this dedicated proof recognizes
+  // the exact application and signed tools pair, never a management-only diff.
+  for (const { result: r } of report.hosts) {
+    cleanRevisions(r, catalog, tools);
+    check(
+      same(r.local, r.running) && r.runtime.imageNode === "22.24.0",
+      "unverified-application",
+    );
+  }
+  const proof = readinessSummary(
+    report,
+    catalog,
+    (local, enrolled, remote) =>
+      marker(local) === cleanRelease &&
+      marker(enrolled) === tools.enrollment &&
+      marker(remote) === tools.tools,
+    now,
+  );
+  check(
+    proof.classification === "management-only" && proof.ok,
+    "mesh-inputs-not-ready",
+  );
+  return {
+    ...proof,
+    classification: "mesh-only",
+    release: cleanRelease,
+    tools,
+    binding: hash(JSON.stringify([cleanRelease, tools, proof.binding])),
+  };
+}
 export function checkedManagementOnly(
   root,
   deployed,
@@ -383,7 +453,7 @@ export function inspectionSummary(report, catalog, verify) {
   };
 }
 
-export async function api(port, route, ip, body, headers = {}) {
+export async function api(port, route, ip, body, headers = {}, timeout = 5000) {
   const response = await fetch("http://127.0.0.1:" + port + "/" + route, {
     method: body ? "POST" : "GET",
     redirect: "error",
@@ -393,7 +463,7 @@ export async function api(port, route, ip, body, headers = {}) {
       "Content-Type": "application/json",
     },
     body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(5000),
+    signal: AbortSignal.timeout(timeout),
   });
   check(response.ok);
   return response.json();
@@ -1403,6 +1473,7 @@ export async function inspect(home, operation, standalone = false) {
   }
   try {
     verifyScripts(root, catalog, diagnostic);
+    if (diagnostic && marker(r.local) === cleanRelease) cleanScripts(root);
     const load = (name) =>
       import(pathToFileURL(localPath(root, "scripts", name)));
     const tools = await load("prepare_mesh.mjs");

@@ -4,6 +4,8 @@ import { randomUUID, verify, createPublicKey } from "node:crypto";
 import { isDeepStrictEqual as same } from "node:util";
 import {
   flight,
+  policy,
+  localPath,
   persistRun,
   check,
   exact,
@@ -15,6 +17,7 @@ import {
   workflows,
 } from "./common.mjs";
 
+import { installed, current, bundleVersion, pinsAt } from "./listener.mjs";
 const both = Object.keys(flight),
   [owner, witness] = both;
 const roots = Array.from({ length: 32 }, (_, i) =>
@@ -76,6 +79,130 @@ const after = {
   "mesh.admit": ["mesh.probe"],
   "mesh.resume": ["mesh.admit", "mesh.resume"],
 };
+
+// A narrowly reviewed installed application. This digest covers all seven
+// commits. The host adapter is distributed inside the signed listener.
+export const cleanRelease =
+  "6b95e6a51b7ce20275365f3e976060eddde1f5c5bf0d42a1dc28c22df3e0e4eb";
+export const cleanOperations = [
+  "mesh.prepare",
+  "mesh.activate",
+  "mesh.assign",
+  "mesh.begin",
+  "mesh.audit",
+];
+export function cleanTools(home) {
+  const { catalog } = policy(home),
+    pins = pinsAt(home);
+  // A workflow worker has an in-flight outbox. All other H1 restrictions
+  // remain in force, including the independent listener emergency stop.
+  exact(pins, ["scope", "release", "publisher", "approver"]);
+  check(
+    pins.publisher.n !== pins.approver.n &&
+      pins.scope === "listener-only" &&
+      pins.release === catalog.release &&
+      fs.lstatSync(localPath(home, "HOLD")).isFile() &&
+      ![
+        "LISTENER-HOLD",
+        "FREEZE-STOP",
+        "CLEAN-STOP",
+        "maintenance.json",
+        "listener-window.json",
+        "deployment.json",
+        "runtime-trust.json",
+        "applied-release.json",
+        "freeze-deployment.json",
+        "frozen-application.json",
+      ].some((f) => fs.existsSync(path.join(home, f))),
+    "mesh-only-held",
+  );
+  const watch = bounded(localPath(home, "watchdog.json")).at;
+  check(
+    Number.isSafeInteger(watch) &&
+      watch <= Date.now() &&
+      Date.now() - watch < 150000,
+    "watchdog-offline",
+  );
+  const meta = installed(home, current(home));
+  check(
+    meta.version === bundleVersion &&
+      meta.digest === path.basename(import.meta.dirname),
+    "wrong-mesh-tools",
+  );
+  return {
+    bundle: meta.digest,
+    tools: meta.release,
+    source: meta.source,
+    enrollment: catalog.release,
+  };
+}
+export function validateCleanGrant(g, tools, now) {
+  exact(g, [
+    "scope",
+    "release",
+    "tools",
+    "members",
+    "images",
+    "binding",
+    "until",
+    "publicKey",
+  ]);
+  check(
+    g.scope === "mesh-only-level-3" &&
+      g.release === cleanRelease &&
+      same(g.tools, tools) &&
+      digest(g.binding) &&
+      count(g.until) &&
+      g.until > now &&
+      g.until <= now + 4 * 3600000,
+    "invalid-mesh-consent",
+  );
+  exact(g.members, both);
+  exact(g.images, both);
+  check(
+    both.every(
+      (id) =>
+        digest(g.members[id]) && /^sha256:[a-f0-9]{64}$/.test(g.images[id]),
+    ) && g.members[owner] !== g.members[witness],
+  );
+  const key = createPublicKey(g.publicKey);
+  check(
+    key.asymmetricKeyType === "ed25519" &&
+      key.export({ format: "pem", type: "spki" }) === g.publicKey,
+  );
+  return { key, until: g.until, clean: g };
+}
+export function cleanGate(home) {
+  const g = bounded(localPath(home, "mesh-only.json"), 8192);
+  return validateCleanGrant(g, cleanTools(home), Date.now());
+}
+export function cleanPlan(plan, g) {
+  const c = plan.context;
+  check(
+    cleanOperations.includes(plan.operation) &&
+      plan.release === cleanRelease &&
+      plan.level === 3 &&
+      c.consent === fingerprint(g) &&
+      c.binding === g.binding &&
+      same(plan.members, g.members) &&
+      both.every(
+        (id) =>
+          c.frozen[id].image === g.images[id] &&
+          c.frozen[id].audit === g.binding &&
+          uuid(c.frozen[id].session),
+      ) &&
+      (plan.operation === "mesh.prepare"
+        ? !c.receipts && uuid(c.inspection) && count(c.validUntil)
+        : uuid(c.preparation) &&
+          digest(plan.previous) &&
+          both.every(
+            (id) =>
+              c.receipts[id].image === g.images[id] &&
+              c.receipts[id].receipt.release === cleanRelease,
+          )),
+    "outside-mesh-consent",
+  );
+}
 export function maintenance(home, release, now) {
   const gate = bounded(path.join(home, "maintenance.json"), 4096);
   exact(gate, ["release", "until", "publicKey"]);
@@ -134,7 +261,9 @@ export function authorize(plan, signature, gate, now) {
     if (plan.operation === "mesh.activate")
       check(digest(plan.previous) && plan.context.receipts);
   }
-  const { key, until } = gate();
+  const { key, until, clean } = gate();
+  if (clean) cleanPlan(plan, clean);
+  else check(!Object.hasOwn(plan.context, "consent"), "wrong-mesh-authority");
   check(
     plan.expires <= until &&
       typeof signature === "string" &&
@@ -454,19 +583,27 @@ export class Workflows {
     check(workflows.includes(operation));
     const read = operation === "mesh.report";
     const prepare = operation === "mesh.prepare";
+    const clean = !read && this.clean?.();
+    if (clean)
+      check(cleanOperations.includes(operation), "outside-mesh-consent");
+    const release = clean ? cleanRelease : this.catalog.release;
     if (prepare || operation === "mesh.activate")
       check(
-        this.catalog.workflows?.includes(operation),
+        clean || this.catalog.workflows?.includes(operation),
         "fresh-catalog-required",
       );
-    const fresh = prepare ? this.readiness(inspection, registry) : null;
+    const fresh = prepare ? this.readiness(inspection, registry, clean) : null;
+    if (clean && fresh) fresh.consent = fingerprint(clean);
     const prev = read ? null : this.head();
+    if (clean && operation === "mesh.begin")
+      check(prev?.plan.operation === "mesh.assign", "one-job-only");
     const level = (prev?.plan.level ?? 3) + Number(operation === "mesh.probe");
     if (after[operation]) {
       check(
         prev &&
           after[operation].includes(prev.plan.operation) &&
-          prev.plan.release === this.catalog.release &&
+          prev.plan.release === release &&
+          (!clean || prev.context.consent === fingerprint(clean)) &&
           same(prev.plan.members, this.members(registry)),
         "wrong-predecessor",
       );
@@ -500,7 +637,7 @@ export class Workflows {
     return {
       id: randomUUID(),
       operation,
-      release: this.catalog.release,
+      release,
       version,
       members: this.members(registry),
       previous: prev ? fingerprint(view(prev)) : null,

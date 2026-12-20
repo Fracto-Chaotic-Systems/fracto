@@ -30,7 +30,7 @@ import { validate, drift } from "./jobs.mjs";
 import { rebootBootId, rebootAgent } from "./reboot.mjs";
 import { client, listenerConsole } from "./network.mjs";
 import { checkTicket } from "./mesh-worker.mjs";
-import { validateStep, stages } from "./workflow.mjs";
+import { cleanOperations, validateStep, stages } from "./workflow.mjs";
 
 export function workerEnvironment(env = process.env) {
   const out = {};
@@ -312,7 +312,10 @@ export function agent(home, send = client(home, "agent"), execute = worker) {
         !repair &&
           (!deployment || !isNodePhase(deployment.phase)) &&
           !reboot &&
-          (!workflow || workflow.plan?.operation === "mesh.report"),
+          (!workflow ||
+            workflow.plan?.operation === "mesh.report" ||
+            (cleanOperations.includes(workflow.plan?.operation) &&
+              workflow.plan.context?.consent)),
         "listener-only",
       );
     if (listener) {
@@ -399,7 +402,10 @@ export function agent(home, send = client(home, "agent"), execute = worker) {
         write(spool, { id: plan.id, stage, lease, result: null });
         let receipt;
         try {
-          if (["mesh.prepare", "mesh.activate"].includes(plan.operation))
+          if (
+            plan.context.consent ||
+            ["mesh.prepare", "mesh.activate"].includes(plan.operation)
+          )
             check(
               plan.context.frozen[id].session === session,
               "inspection-session-changed",

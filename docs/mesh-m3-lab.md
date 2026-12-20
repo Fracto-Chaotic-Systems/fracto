@@ -6,6 +6,111 @@ commands below describe the existing migration path. Do not run them to
 prepare the fresh start. The level-by-level workflow remains the intended
 production sequence after verified v2 activation.
 
+## Mesh-only clean start on the installed images
+
+Use this section alone for the reviewed application at root `2c26f224`.
+Listener 1.9.0 must be active on Fracto-4 and both agents, with the same
+signed bundle, healthy watchdogs, listener-only enrollment and H1 HOLD
+intact. The remote checked release must match the signed tools and all
+six services must match the installed application. Leave both owners
+running paused on v1 until preparation. Keep sharing and automation off.
+Do not update any checkout or listener during the operation.
+
+### Read-only check on Fracto-4
+
+```powershell
+$ctl = "$env:LOCALAPPDATA\FractoLabH1\labctl.ps1"
+function Get-MeshProof {
+    $result = & $ctl run mesh.clean-check --group flight --wait --json
+    if ($LASTEXITCODE) { throw 'Readiness failed' }
+    $proof = $result | ConvertFrom-Json
+    if (!$proof.ok -or $proof.classification -ne 'mesh-only') { throw 'Check the paired report' }
+    $proof
+}
+$proof = Get-MeshProof
+$proof.hosts
+```
+
+The underlying mesh.check can show strict root drift or stale historical
+surveys. Only mesh.clean-check recognizes this specific pair. Review the
+images, indexed centers, gaps, windows, generator and space. If the check
+fails, use `& $ctl results <run-id>` for the underlying evidence and stop.
+
+### Local consent for one four-hour window
+
+After explicit authorization, run on Fracto-4 in an interactive console.
+Review the scope and enter the displayed digest. This step creates local
+authority without dispatching any operation.
+
+```powershell
+$offer = Join-Path $env:TEMP "mesh-only-$($proof.id).json"
+& $ctl mesh-offer $proof.id --out $offer
+```
+
+Copy only that public JSON file to each agent's Downloads folder as
+`mesh-only.json`. Keep the private key on Fracto-4. Verify the lowercase
+SHA-256 directly from the coordinator console over an independent channel.
+On **each agent**, as the enrolled user, run once.
+
+```powershell
+$ctl = "$env:LOCALAPPDATA\FractoLabH1\labctl.ps1"
+& $ctl mesh-consent "$env:USERPROFILE\Downloads\mesh-only.json" (Read-Host 'Verified SHA-256')
+```
+
+### Separate operator decisions on Fracto-4
+
+After both consents succeed, collect two consecutive matching checks
+within five minutes. Both must still match the offer, including agent
+sessions. Use a unique plan file each time. Do not redirect the interactive
+confirmation prompt or automate acceptance.
+
+```powershell
+$first = Get-MeshProof
+$second = Get-MeshProof
+if ($first.binding -ne $second.binding) { throw 'Evidence changed' }
+$plan = Join-Path $env:TEMP "prepare-$($second.id).json"
+& $ctl plan mesh.prepare --group flight --inspection $second.id --out $plan
+```
+
+Only if both hosts are online and the plan is correct, approve the stop
+and initialization of separate, empty v2 stores. This leaves both owners
+stopped. No launch directive is installed by preparation.
+
+```powershell
+& $ctl run mesh.prepare --group flight --confirm $plan --wait --json
+```
+
+Review both completed receipts before deciding to activate. To request
+one subsequent operation, set `$op` to that operation alone and review
+the new plan and its predecessor. Never continue after a blocked result.
+
+```powershell
+$op = 'mesh.activate'
+$plan = Join-Path $env:TEMP "$op-$([guid]::NewGuid()).json"
+& $ctl plan $op --group flight --out $plan
+```
+
+Only after review, explicitly confirm that one plan.
+
+```powershell
+& $ctl run $op --group flight --confirm $plan --wait --json
+```
+
+Activation installs the paired directives and starts the same two
+containers paused. Verify empty v2 stores and no assignments. Repeat the
+plan and confirmation separately for `mesh.assign` (.98 only),
+`mesh.begin` (one bounded job) and `mesh.audit`. Compare the audit hash
+with the level-3 report under the owner's checkout `tmp` directory.
+Verify simulator reads separately. No higher level is authorized.
+
+To block subsequent steps locally, create `CLEAN-STOP` in the installed
+FractoLabH1 directory. This does not terminate an in-flight command or
+reverse a completed step. On expiry, interruption or mismatch, inspect
+`& $ctl results <run-id>`, retain all receipts and keep stopped containers
+stopped. The workflow deliberately refuses replacement grants, automatic
+recovery and overwrites. Review partial state before any new authorization.
+Do not delete stores or remove HOLD.
+
 ## P1 current level-3 readiness
 
 After the coordinator and both agents have upgraded, run from Fracto-4

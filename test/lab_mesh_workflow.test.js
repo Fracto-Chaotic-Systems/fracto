@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url";
 import { test } from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import { gzipSync } from "node:zlib";
@@ -8,6 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import {
+  marker,
   flight,
   hash,
   version,
@@ -16,8 +18,15 @@ import {
   repos,
 } from "../deploy/lab-host/common.mjs";
 import { Journal, roots } from "../deploy/lab-host/jobs.mjs";
-import { fingerprint, maintenance } from "../deploy/lab-host/workflow.mjs";
 import {
+  cleanRelease,
+  validateCleanGrant,
+  fingerprint,
+  maintenance,
+} from "../deploy/lab-host/workflow.mjs";
+import {
+  cleanLevel3,
+  cleanAdapter,
   runningStore,
   verifyEmptyStore,
   freshStep,
@@ -27,8 +36,8 @@ import {
   track,
   frozenSummary,
 } from "../deploy/lab-host/mesh-worker.mjs";
-import { empty } from "../deploy/lab-host/inspect.mjs";
-import { pair } from "../scripts/mesh_m3.mjs";
+import { cleanReadiness, empty } from "../deploy/lab-host/inspect.mjs";
+import { launchGate, submitLevel, pair } from "../scripts/mesh_m3.mjs";
 import { terrain_namespace } from "@fracto/sdk/terrain/Cache.js";
 import { TERRAIN_MESH_PROFILE_V2 } from "@fracto/sdk/terrain/Profile.js";
 const release = hash("checked"),
@@ -48,7 +57,16 @@ function fixture(t) {
   });
   return dir;
 }
-function setup(t) {
+const app = {
+  fracto: "2c26f2242faf9ad0b9943e679e17ded7cdf378dd",
+  "fracto-data-server": "8e3b64271bf017f3568dd0673ffce10bb641d251",
+  "fracto-asset-server": "74791d4f482705f15e48a2eb0bb4b994dc369bb4",
+  "fracto-admin-server": "f5df1710a69cf0e16d9184acce8a4ee85745f2bc",
+  "fracto-ui": "fff808f425134f9891b0d2791ea594628e29844d",
+  "fracto-tiles-server": "8a0d6bccafad4f21654847ad7c8e47852532bdac",
+  "fracto-ai-server": "de4f190c367d2dcd1e2630a0ad8c5cfcc4c9e8c2",
+};
+function setup(t, clean = false) {
   const home = fixture(t),
     file = path.join(home, "runs.db");
   const { privateKey, publicKey } = generateKeyPairSync("ed25519");
@@ -56,10 +74,25 @@ function setup(t) {
   const commits = Object.fromEntries(
     repos.map((n) => [n, hash(n).slice(0, 40)]),
   );
+  if (clean)
+    Object.assign(commits, app, { fracto: hash("enrolled").slice(0, 40) });
+  const remote = { ...app, fracto: hash("signed").slice(0, 40) };
+  const catalog = {
+    release: clean ? marker(commits) : release,
+    commits,
+    workflows: clean ? [] : workflows,
+  };
+  const tools = {
+    bundle: hash("tools"),
+    tools: marker(remote),
+    source: remote.fracto,
+    enrollment: catalog.release,
+  };
+  const sessions = Object.fromEntries(hosts.map((h) => [h, randomUUID()]));
   const open = () =>
     new Journal(
       file,
-      { release, commits, workflows },
+      catalog,
       () => now,
       () => maintenance(home, release, now),
     );
@@ -77,7 +110,7 @@ function setup(t) {
   const poll = (h) =>
     call(h, "poll", {
       version,
-      release,
+      release: catalog.release,
       engine: "ok",
       boot: hash(h),
       busy: false,
@@ -90,27 +123,48 @@ function setup(t) {
       until: now + 86400000,
     });
   let inspection;
-  function readiness() {
+  function consent() {
+    const proof = cleanReadiness(
+      journal.report(journal.load(inspection)),
+      catalog,
+      tools,
+      now,
+    );
+    const grant = {
+      scope: "mesh-only-level-3",
+      release: cleanRelease,
+      tools,
+      binding: proof.binding,
+      until: now + 14400000,
+      publicKey: publicKey.export({ type: "spki", format: "pem" }),
+      members: Object.fromEntries(hosts.map((h) => [h, hash(h)])),
+      images: Object.fromEntries(hosts.map((h) => [h, "sha256:" + hash(h)])),
+    };
+    journal.work.gate = () => validateCleanGrant(grant, tools, now);
+    journal.work.clean = () => journal.work.gate().clean;
+    return grant;
+  }
+  function readiness(change = () => {}) {
     inspection = randomUUID();
     call("operator", "run", {
       operation: "mesh.check",
       group: "flight",
       id: inspection,
-      release,
+      release: catalog.release,
     });
     for (const h of hosts) {
       const { job } = call(h, "poll", {
         version,
-        release,
+        release: catalog.release,
         engine: "ok",
         boot: hash(h),
         busy: false,
       });
       const r = empty("ok");
       Object.assign(r, {
-        local: commits,
-        remote: commits,
-        running: commits,
+        local: clean ? app : commits,
+        remote: clean ? remote : commits,
+        running: clean ? app : commits,
         clean: "ok",
         deployment: "ok",
         image: "ok",
@@ -122,7 +176,7 @@ function setup(t) {
         mode: "compose",
       });
       Object.assign(r.runtime, {
-        session: randomUUID(),
+        session: sessions[h],
         running: "sha256:" + hash(h),
         record: "sha256:" + hash(h),
         agentNode: "24.12.0",
@@ -151,6 +205,7 @@ function setup(t) {
           issues: [],
         },
       };
+      change(r);
       call(h, "finish", { id: inspection, lease: job.lease, result: r });
     }
   }
@@ -221,7 +276,7 @@ function setup(t) {
           receipt: {
             server: servers[hosts.indexOf(h)],
             paused: true,
-            release,
+            release: p.release,
             source: "remote-default",
             layout: "shortcode",
             first: 3,
@@ -296,7 +351,16 @@ function setup(t) {
   }
   return {
     home,
+    consent,
     readiness,
+    catalog,
+    remote,
+    registry,
+    report: () => journal.report(journal.load(inspection)),
+    useGate: (gate) => {
+      journal.work.gate = gate;
+      journal.work.clean = () => gate().clean;
+    },
     unlock,
     call,
     poll,
@@ -313,6 +377,306 @@ function setup(t) {
     },
   };
 }
+test("mesh-only clean start pins two paired inspections and separates each decision", (t) => {
+  const f = setup(t, true);
+  f.readiness();
+  const g = f.consent();
+  assert.throws(() => f.plan("prepare"), /repeat-paired/);
+  f.readiness();
+  const p = f.plan("prepare");
+  assert.equal(p.release, cleanRelease);
+  assert.equal(p.context.consent, fingerprint(g));
+  for (const patch of [
+    { level: 4 },
+    { release: hash("wrong") },
+    { operation: "mesh.freeze" },
+    { members: { ...p.members, lab98: hash("another") } },
+  ])
+    assert.throws(() => f.submit(f.ticket({ ...p, ...patch })));
+  assert.throws(() => f.plan("activate"));
+  for (const op of ["prepare", "activate", "assign", "begin", "audit"]) {
+    const result = f.run(op);
+    assert.ok(result.ok, op);
+  }
+  assert.throws(() => f.plan("probe"), /outside-mesh-consent/);
+  f.advance(14400001);
+  assert.throws(() => f.plan("prepare"), /invalid-mesh-consent/);
+});
+test("mesh-only clean start rejects altered tools, image drift and stale evidence", (t) => {
+  const f = setup(t, true);
+  f.readiness();
+  const g = f.consent();
+  assert.throws(() =>
+    validateCleanGrant(g, { ...g.tools, bundle: hash("wrong") }, Date.now()),
+  );
+  f.readiness((r) => {
+    r.runtime.record = r.runtime.running = "sha256:" + hash("changed");
+  });
+  assert.throws(() => f.plan("prepare"));
+  f.readiness();
+  assert.throws(() => f.plan("prepare"));
+  f.readiness();
+  f.plan("prepare");
+  f.advance(300001);
+  assert.throws(() => f.plan("prepare"));
+});
+test("mesh-only installed bundles verify consent and the signed ticket on both agents", async (t) => {
+  const f = setup(t, true);
+  const { initialize, approve, request, accept } =
+    await import("../deploy/lab-host/enroll.mjs");
+  const { scripts, operations } = await import("../deploy/lab-host/common.mjs");
+  const { buildArtifact, stage, verifyArtifact, files } =
+    await import("../deploy/lab-host/listener.mjs");
+  const root = f.home;
+  const child = (n) => {
+    const d = path.join(root, n);
+    fs.mkdirSync(d);
+    return d;
+  };
+  const home = child("coord"),
+    issuer = child("issuer");
+  const { authority } = initialize(home, issuer, "127.0.0.1", 9443, {
+    ...f.catalog,
+    workflows,
+    version,
+    operations,
+    scripts: Object.fromEntries(scripts.map((n) => [n, hash(n)])),
+  });
+  const keys = generateKeyPairSync("rsa", { modulusLength: 3072 });
+  const publisher = keys.publicKey.export({ format: "jwk" });
+  const archive = Object.fromEntries(
+    files.map((n) => [
+      n,
+      fs.readFileSync(path.resolve("deploy/lab-host", n), "utf8"),
+    ]),
+  );
+  const bundle = buildArtifact(
+    archive,
+    f.remote,
+    keys.privateKey.export({ format: "pem", type: "pkcs8" }),
+  );
+  const { digest } = verifyArtifact(bundle, publisher);
+  const install = (dir) => {
+    write(path.join(dir, "listener-keys.json"), {
+      scope: "listener-only",
+      release: f.catalog.release,
+      publisher,
+      approver: { n: "different" },
+    });
+    write(path.join(dir, "watchdog.json"), { at: Date.now() });
+    fs.writeFileSync(path.join(dir, "HOLD"), "frozen");
+    stage(dir, bundle, publisher);
+    write(path.join(dir, "active.json"), { digest });
+  };
+  install(home);
+  const agents = {};
+  for (const id of hosts) {
+    const dir = (agents[id] = child(id)),
+      req = dir + ".req",
+      file = req + ".grant";
+    approve(
+      home,
+      issuer,
+      req,
+      request(dir, id, flight[id], req).fingerprint,
+      file,
+    );
+    accept(dir, file, authority);
+    install(dir);
+    fs.mkdirSync(path.join(dir, ".git"));
+    write(path.join(dir, ".git", "fracto-build.json"), {
+      image: "sha256:" + hash(id),
+    });
+    write(path.join(dir, "machine.json"), { root: dir });
+  }
+  const load = (dir, n) =>
+    import(pathToFileURL(path.join(dir, "versions", digest, n + ".mjs")));
+  const net = await load(home, "network"),
+    flow = await load(home, "workflow");
+  const file = path.join(root, "public.json");
+  const confirm = async (x) => x.digest;
+  const registry = JSON.parse(
+    fs.readFileSync(path.join(home, "registry.json")),
+  );
+  Object.assign(f.registry.agents, registry.agents);
+  hosts.forEach(f.poll);
+  f.readiness();
+  const report = f.report();
+  await assert.rejects(
+    net.meshOffer(home, report, file, async () => ""),
+    /confirmation/,
+  );
+  const offer = await net.meshOffer(home, report, file, confirm);
+  assert.equal(hash(fs.readFileSync(file)), offer.sha256);
+  assert.ok(!fs.readFileSync(file, "utf8").includes("PRIVATE"));
+  f.useGate(() => flow.cleanGate(home));
+  f.readiness();
+  const plan = f.plan("prepare");
+  const ticket = await net.confirmMeshOnly(home, plan.operation, plan, confirm);
+  for (const id of hosts) {
+    const dir = agents[id],
+      cli = await load(dir, "network"),
+      worker = await load(dir, "mesh-worker");
+    const task = {
+      ...ticket,
+      host: id,
+      stage: 0,
+      job: null,
+      lease: randomUUID(),
+    };
+    assert.throws(() => worker.checkTicket(dir, task));
+    await assert.rejects(cli.cli(dir, ["mesh-consent", file, hash("wrong")]));
+    await cli.cli(dir, ["mesh-consent", file, offer.sha256]);
+    assert.equal(worker.checkTicket(dir, task).name, "recheck");
+    assert.throws(() => worker.checkTicket(dir, { ...task, signature: "" }));
+    fs.writeFileSync(path.join(dir, "CLEAN-STOP"), "");
+    assert.throws(() => worker.checkTicket(dir, task), /mesh-only-held/);
+  }
+  fs.appendFileSync(path.join(home, "versions", digest, "workflow.mjs"), " ");
+  assert.throws(() => flow.cleanGate(home), /installed-integrity/);
+});
+test("mesh-only adapter arms a vacant bind once and P3 submits only level 3 on the owner", async (t) => {
+  const f = setup(t, true);
+  f.readiness();
+  f.consent();
+  f.readiness();
+  const plan = f.plan("prepare"),
+    frozen = plan.context.frozen[owner];
+  const [a, b] = hosts.map((h) => f.answer(plan, h, "initialize"));
+  const info = { host: a.host, image: a.image };
+  const config = path.join(f.home, "config");
+  fs.mkdirSync(config);
+  const bind = {
+    Source: config,
+    Destination: "/app/config",
+    Type: "bind",
+    RW: false,
+  };
+  const m3 = cleanAdapter(
+    f.home,
+    { pair, launchGate, submitLevel, checkInstall: () => {} },
+    { offline: () => {} },
+    () => JSON.stringify([{ Mounts: [bind] }]),
+    () => {},
+  );
+  m3.inspect(info);
+  bind.Source = f.home;
+  assert.throws(() => m3.inspect(info), /config-bind/);
+  bind.Source = config;
+  assert.throws(() =>
+    m3.armPair(a, { ...b, windows: hash("mixed") }, info, cleanRelease),
+  );
+  m3.armPair(a, b, info, cleanRelease);
+  assert.throws(() => m3.armPair(a, b, info, cleanRelease), /already-armed/);
+  const roster = JSON.parse(
+    fs.readFileSync(path.join(config, "mesh-m3", "roster.json")),
+  );
+  const { server, paused, ...fresh } = roster[0];
+  const queue = {
+    paused,
+    targets: [{ id: "flight", first: 3, last: 3, region: null }],
+    revision: 1,
+  };
+  const p = {
+    fresh,
+    queue,
+    enabled: true,
+    workers: { active: 0, waiting: 0 },
+    assigned_levels: [],
+    performance: { resources: { free: 5 * 2 ** 30, reserve: 2 ** 30 } },
+  };
+  const other = structuredClone(p);
+  const local = {
+    id: server,
+    revision: 2,
+    group_id: "flight-" + cleanRelease,
+    members: roster.map((r) => r.server).sort(),
+    membership_revision: "rev",
+    levels: [],
+    effective_levels: [],
+  };
+  const policy = {
+    local,
+    members: [{ ...local, id: roster[1].server, reachable: true }],
+  };
+  const inventory = { namespace, total: 0, ready: 0, levels: [] };
+  const job = randomUUID(),
+    calls = [];
+  const get = async (port, route, ip, body) => {
+    if (route === "mesh-levels/save") {
+      assert.deepEqual(body.levels, [3]);
+      return { operation: { phase: "committed" } };
+    }
+    if (route === "mesh-work/targets") {
+      calls.push(body.action);
+      return {
+        ...queue,
+        revision: body.revision + 1,
+        paused: body.action === "pause",
+      };
+    }
+    if (route === "mesh-transforms/jobs") {
+      assert.equal(body.level, 3);
+      return { job: { id: job, level: 3, total: 2, namespace } };
+    }
+    return {
+      "mesh-production": p,
+      mesh_inventory: inventory,
+      "mesh-levels/status": policy,
+      "mesh-sync/peers": { peers: ["http://" + flight[witness] + ":3000"] },
+      "mesh-sharing/status": {
+        settings: { enabled: false },
+        stats: { active: 0 },
+      },
+      "mesh-work/audit": {
+        passed: true,
+        level: 3,
+        namespace,
+        levels: [{ indexed: 2 }],
+      },
+    }[route];
+  };
+  let audit;
+  const run = (name, sample) =>
+    cleanLevel3({
+      name,
+      host: owner,
+      roster,
+      m3,
+      frozen,
+      guard: () => {},
+      sample,
+      get,
+      peerRequest: async () => ({ ok: true, json: async () => other }),
+      saveAudit: (x) => (audit = x),
+    });
+  other.workers.active = 1;
+  await assert.rejects(run("assign"), /peer-not-paused/);
+  other.workers.active = 0;
+  assert.ok((await run("assign")).ok);
+  local.levels = local.effective_levels = p.assigned_levels = [3];
+  const input = {
+    ...frozen,
+    free: frozen.required,
+    cold: [],
+    issues: [],
+    invalid: [],
+  };
+  await assert.rejects(
+    run("begin", () => ({ ...input, windows: hash("changed") })),
+    /inputs-changed/,
+  );
+  assert.deepEqual(calls, []);
+  assert.deepEqual(await run("begin", () => input), { job });
+  assert.deepEqual(calls, ["resume", "pause"]);
+  await assert.rejects(run("audit"));
+  Object.assign(inventory, {
+    total: 2,
+    ready: 2,
+    levels: [{ level: 3, ready: 2 }],
+  });
+  assert.equal((await run("audit")).sha256, fingerprint(audit));
+});
 test("H2 offline approval signs only the reviewed plan, with no private material in the grant", (t) => {
   const f = setup(t),
     dir = f.home;

@@ -380,6 +380,64 @@ has isolated tests and awaits supervised qualification. Keep the production
 hold and v1 pause until an approved maintenance window. The original M3
 migration path still requires historical survey and restore evidence.
 
+#### Clean start on the installed images
+
+Prefer a mesh-only operation for this lab outage. Defer general H4 release
+alignment, Windows Node servicing and v1 recovery work. Do not run the
+freeze-deployment preview or install its policy for this path. Those
+controls protect a deployment that can replace the application and affect
+shared storage. The mesh task needs neither a new database nor a new image.
+
+**Feasibility evidence, not authorization.** Coordinator inspection
+`1b504f77-9af8-482c-a951-8200eb7ea6bc` found both v1 owners paused and
+idle, the same 20 indexed centers, no cold or invalid inputs, matching
+numerical windows and generator output, and adequate space. The P1 verdict
+was blocked by incompatible revisions. Recheck before use. The installed
+v1 release is the checked seven-repository set
+`6b95e6a51b7ce20275365f3e976060eddde1f5c5bf0d42a1dc28c22df3e0e4eb`
+(root `2c26f224`). All six service revisions match the checked
+`82e2c622` release. The root diff leaves the SDK, service launcher,
+mesh launch module, Dockerfile and Compose configuration unchanged.
+The older host tool lacks the exported inspect and armPair helpers used
+by the newer worker. The installed 1.8.0 workflow still requires exact
+revision alignment and separate mesh authority. The [mesh-only listener workflow](mesh-m3-lab.md#mesh-only-clean-start-on-the-installed-images)
+in 1.9.0 has isolated tests and awaits lab qualification. It requires
+local consent under HOLD and separate confirmations for both P2 operations
+and for assignment, one job and audit. General deployment and migration
+checks remain in effect outside this scope.
+
+1. **Qualify the existing application separately from the operator tools.**
+   Bind the exact checked seven commits and the per-host running image IDs
+   to a reviewed mesh-only plan. Verify the running and local sets on both
+   hosts, the checked marker, each image record, mounts and routing. Require
+   fresh source and generator proofs. Verify the operator tools against
+   their own signed release. Reject unreviewed combinations and missing
+   remote evidence. Do not broadly classify changes to deployment or mesh
+   scripts as management-only.
+2. **Provide the missing host functions with the reviewed tools.**
+   Package the inspection, paired receipt and launch helpers independently
+   from the installed checkout. Resolve the config directory from the
+   enrolled checkout and verify its read-only container bind. Keep the
+   installed application digest as the store and membership release.
+   Rehearse preparation, activation, assignment and audit against the
+   installed version, including P3's current exact-main check. Do not
+   change the general release gate or grant arbitrary command access.
+3. **Keep the two decisions separate.** Use the existing read-only fleet
+   for evidence. Require explicit local consent to any new mesh-only
+   authority, limited to this pair, operation and proof. Preparation may
+   stop the owners and create vacant paused level-3 stores only. Preserve
+   configuration, numerical tiles, index, database and v1 trees. Never
+   reset a volume or overwrite a partial store. Activation needs a separate
+   decision after both receipts agree. Keep both stopped on partial work.
+   Keep the existing authorization rules for all other workflows.
+4. **Prove isolation before generation.** Reject altered tools, stale
+   evidence, changed images or input windows, active writers, occupied
+   stores and mixed receipts in tests. Verify an interrupted run cannot
+   silently resume or enable v2. After authorized activation, verify
+   paused v2-only reads and writes, then follow P3 with .98 as the sole
+   producer. If installed-image compatibility cannot be proved, stop and
+   reconsider deployment separately.
+
 #### P1 — Prove current level-3 readiness
 
 Use the coordinator to collect and compare current evidence from both

@@ -8,7 +8,7 @@ import {
 } from "./runtime.mjs";
 import { RuntimeJournal, runtimeView } from "./runtime-journal.mjs";
 import { Workflows, stages, view, fingerprint } from "./workflow.mjs";
-import { readinessSummary } from "./inspect.mjs";
+import { cleanReadiness, readinessSummary } from "./inspect.mjs";
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual as same } from "node:util";
 import {
@@ -278,43 +278,82 @@ export class Journal {
     this.catalog = catalog;
     this.clock = clock;
     this.db = new DatabaseSync(file);
-    this.work = new Workflows(this.db, catalog, gate, clock, (id, registry) => {
-      check(uuid(id), "inspection-required");
-      const raw = this.load(id);
-      const report = this.report(raw);
-      const proof = readinessSummary(report, catalog, () => false, clock());
-      // A diagnostic management-only exception must never authorize a write.
-      check(
-        proof.ok && proof.classification === "exact",
-        "fresh-exact-readiness-required",
-      );
-      const frozen = {};
-      for (const h of proof.hosts) {
-        const row = raw.hosts.find((x) => x.id === h.id);
+    this.work = new Workflows(
+      this.db,
+      catalog,
+      gate,
+      clock,
+      (id, registry, clean) => {
+        check(uuid(id), "inspection-required");
+        const raw = this.load(id);
+        const report = this.report(raw);
+        const proof = clean
+          ? cleanReadiness(report, catalog, clean.tools, clock())
+          : readinessSummary(report, catalog, () => false, clock());
+        if (clean) {
+          check(
+            proof.binding === clean.binding &&
+              same(this.work.members(registry), clean.members),
+            "consent-proof-changed",
+          );
+          const pair = this.db
+            .prepare(
+              "SELECT body FROM runs WHERE created>? ORDER BY created DESC,rowid DESC",
+            )
+            .all(clock() - 300000)
+            .map((row) => JSON.parse(row.body))
+            .filter((r) => r.operation === "mesh.check")
+            .slice(0, 2);
+          check(
+            pair.length === 2 &&
+              pair[0].id === id &&
+              pair[1].id !== id &&
+              pair[1].hosts.every(
+                (h) =>
+                  h.cert === clean.members[h.id] && h.finished <= raw.created,
+              ) &&
+              cleanReadiness(
+                this.report(pair[1]),
+                catalog,
+                clean.tools,
+                clock(),
+              ).binding === proof.binding,
+            "repeat-paired-readiness",
+          );
+        }
+        // A diagnostic management-only exception must never authorize a write.
         check(
-          row.cert === registry.agents[h.id].cert,
-          "inspection-member-changed",
+          proof.ok && proof.classification === (clean ? "mesh-only" : "exact"),
+          "fresh-exact-readiness-required",
         );
-        const { codes, windows, source, generator, image, space } = h;
-        frozen[h.id] = {
-          codes,
-          windows,
-          source,
-          generator,
-          image,
-          required: space.required,
-          state: row.result.mesh.current.state,
-          session: row.result.runtime.session,
-          audit: proof.binding,
+        const frozen = {};
+        for (const h of proof.hosts) {
+          const row = raw.hosts.find((x) => x.id === h.id);
+          check(
+            row.cert === registry.agents[h.id].cert,
+            "inspection-member-changed",
+          );
+          const { codes, windows, source, generator, image, space } = h;
+          frozen[h.id] = {
+            codes,
+            windows,
+            source,
+            generator,
+            image,
+            required: space.required,
+            state: row.result.mesh.current.state,
+            session: row.result.runtime.session,
+            audit: proof.binding,
+          };
+        }
+        return {
+          inspection: id,
+          binding: proof.binding,
+          frozen,
+          validUntil: proof.expires,
         };
-      }
-      return {
-        inspection: id,
-        binding: proof.binding,
-        frozen,
-        validUntil: proof.expires,
-      };
-    });
+      },
+    );
     this.runtime = new RuntimeJournal(
       this.db,
       catalog,
@@ -900,8 +939,9 @@ export class Journal {
         workflows: this.catalog.workflows ?? Object.keys(stages),
         hold: (() => {
           try {
-            this.work.gate();
-            return "approval-required";
+            return this.work.gate()?.clean
+              ? "mesh-only-approval-required"
+              : "approval-required";
           } catch {
             return "read-only";
           }
