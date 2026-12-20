@@ -40,7 +40,9 @@ import {
   address,
   identity,
 } from "../deploy/lab-host/common.mjs";
-import { Journal, validate, drift } from "../deploy/lab-host/jobs.mjs";
+import * as prepare from "../scripts/prepare_mesh.mjs";
+import * as m3 from "../scripts/mesh_m3.mjs";
+import { Journal, validate, drift, roots } from "../deploy/lab-host/jobs.mjs";
 import {
   agent,
   runStep,
@@ -66,6 +68,7 @@ import {
   checkedManagementOnly,
   parseCheck,
   evidence,
+  inspectSurvey,
   tree,
 } from "../deploy/lab-host/inspect.mjs";
 import { checked_ref } from "../scripts/push_check.js";
@@ -160,9 +163,9 @@ function pass() {
     },
   };
 }
-function setup(t) {
+function setup(t, root = fixture(t)) {
   let now = Date.now();
-  const file = path.join(fixture(t), "state.db");
+  const file = path.join(root, "state.db");
   let j = new Journal(file, catalog, () => now);
   t.cleanup = () => j.close();
   const call = (actor, action, b = {}) =>
@@ -735,6 +738,296 @@ test("only bounded results leave the host and stale service commits identify the
     SECRET: "no",
   });
   assert.ok(!env.NODE_OPTIONS && !env.GIT_SSH_COMMAND && !env.SECRET);
+});
+function surveyFixture(t) {
+  const root = fixture(t),
+    tmp = path.join(root, "tmp");
+  const info = {
+    id: hash("container"),
+    image: "sha256:" + hash("image"),
+    host: flight.lab98,
+    minimum: 1024,
+  };
+  const mesh = pass().mesh;
+  const live = {
+    startup: "current",
+    revisions: Object.fromEntries(
+      Object.entries(commits).map(([key, revision]) => [
+        key,
+        { revision, branch: "main", dirty: false },
+      ]),
+    ),
+    inventory: {
+      inventory_epoch: "epoch",
+      revision: 7,
+      total: 1,
+      compressed_bytes: 42,
+      invalid: 0,
+    },
+    levels: mesh.levels,
+    hold: false,
+    job: false,
+    workers: { active: 0, waiting: 0 },
+    paused: true,
+    targets: [],
+    discovery: false,
+  };
+  const snapshot = {
+    summary: {
+      namespace: "6dc74a0dea24f3b04e50e984402c821f",
+      layout: "shortcode",
+      meta: { epoch: "epoch", revision: 7 },
+      total: 1,
+      bytes: 42,
+      pending: [],
+      missing: [],
+      unindexed: [],
+      samples: [],
+    },
+    records: [{}],
+  };
+  const rows = [
+    [
+      "003",
+      "57839136931f8ce1c1615ee7d25a7edd9cf9263dddb032499b4e309c1565f099",
+      "095ead668c13a9f50d2c8745f2617a91c1a0bc90e570e93a89233df5b8b863ba",
+      203484,
+    ],
+    [
+      "023",
+      "00c8be2ed7ea005604d8672caeee64303cee1edb8891c05e351bc09892abda13",
+      "f8b296c379073e39f5666a037ca64fd1f2dbf38ea5727451c3ad00dbef2a66b1",
+      202395,
+    ],
+  ].map(([code, raw_sha256, gzip_sha256, gzip_bytes]) => ({
+    code,
+    raw_sha256,
+    gzip_sha256,
+    gzip_bytes,
+    header: "1f8b08000000000000ff",
+    node: "22",
+    zlib: "1",
+  }));
+  const report = {
+    schema: 1,
+    info,
+    before: live,
+    after: live,
+    issues: [],
+    qualification: {
+      host: info.host,
+      image: info.image,
+      reference: false,
+      passed: true,
+      fixture_sha256:
+        "1a4564b7111b2c15797b072f5d996f92af5e1ba09ba2eff9f6529f7d01fbad33",
+      runs: [
+        { passed: true, rows },
+        { passed: true, rows },
+      ],
+    },
+    state: {
+      epoch: "epoch",
+      revision: 7,
+      integrity: ["ok"],
+      server: "member",
+      group: "group",
+      index_sha256: hash("index"),
+      levels: live.levels,
+      operation: false,
+      running: 0,
+      targets: { paused: true, targets: [] },
+      settings: [],
+      outbox: [],
+      roots: [...mesh.codes].reverse(),
+      indexed: { 3: mesh.codes.length },
+      storage: {
+        "tiles/meshes": { free: 1e11 },
+        index: { bytes: 1 },
+        configuration: { bytes: 1 },
+      },
+      meshMetadata: 0,
+    },
+  };
+  const sources = {
+    codes: mesh.codes,
+    missing: roots.filter((c) => !mesh.codes.includes(c)),
+    frozen: live,
+    windows: hash("windows"),
+  };
+  const put = (name = "m3-current", edit = () => {}) => {
+    const dir = path.join(tmp, name);
+    fs.mkdirSync(dir, { recursive: true });
+    const data = structuredClone({ report, sources, snapshot });
+    edit(data);
+    const bytes = JSON.stringify(data.snapshot);
+    fs.writeFileSync(path.join(dir, "audit.json"), bytes);
+    data.report.audit_sha256 = hash(bytes);
+    write(path.join(dir, "survey.json"), data.report);
+    write(path.join(dir, "sources.json"), data.sources);
+    return dir;
+  };
+  const tools = {
+    ...prepare,
+    live: async () => live,
+    installation: () => info,
+  };
+  const probe = (name = null, expected = commits) =>
+    inspectSurvey(root, name, mesh, info, live, expected, tools, m3);
+  return { root, tmp, put, probe, tools, mesh, live, info };
+}
+test("standalone inspection finds one matching M3 freeze, skips incomplete and stale attempts and writes nothing", async (t) => {
+  const { tmp, put, probe } = surveyFixture(t);
+  assert.deepEqual(await probe(), {
+    survey: "absent",
+    freeze: "not-configured",
+    windows: null,
+  });
+  fs.mkdirSync(path.join(tmp, "m3-interrupted"), { recursive: true });
+  put("other");
+  put("m3-zzz", ({ report }) => (report.before.startup = "old"));
+  assert.equal((await probe()).survey, "stale");
+  const dir = put();
+  const hashes = () =>
+    fs.readdirSync(dir).map((f) => hash(fs.readFileSync(path.join(dir, f))));
+  const before = hashes();
+  const answer = await probe();
+  assert.deepEqual(answer, {
+    survey: "discovered",
+    freeze: "ok",
+    windows: hash("windows"),
+  });
+  assert.deepEqual(hashes(), before);
+  assert.deepEqual(fs.readdirSync(tmp).sort(), [
+    "m3-current",
+    "m3-interrupted",
+    "m3-zzz",
+    "other",
+  ]);
+  const r = pass();
+  Object.assign(r.mesh, answer);
+  assert.equal(validate(r).mesh.survey, "discovered");
+  assert.throws(() =>
+    validate({ ...r, mesh: { ...r.mesh, survey: "m3-current" } }),
+  );
+  assert.throws(() => validate({ ...r, mesh: { ...r.mesh, paused: false } }));
+  assert.throws(() => validate({ ...r, mesh: { ...r.mesh, windows: null } }));
+});
+test("paired reports only confirm matching verified window digests and never disclose the local selection", async (t) => {
+  const f = surveyFixture(t);
+  f.put("m3-local-private");
+  const { poll, run, finish, call } = setup(t, f.root);
+  poll("lab98");
+  poll("lab182");
+  const compare = async (second) => {
+    const { id } = run();
+    for (const host of ["lab98", "lab182"]) {
+      const r = pass();
+      Object.assign(
+        r.mesh,
+        await f.probe(host === "lab98" ? null : "m3-local-private"),
+      );
+      if (host === "lab182") Object.assign(r.mesh, second);
+      finish(host, poll(host), r);
+    }
+    const report = call("operator", "results", { id });
+    assert.ok(!JSON.stringify(report).includes("m3-local-private"));
+    return report;
+  };
+  const verified = await compare({});
+  assert.ok(verified.ok && verified.evidence.matchingFrozenWindows);
+  for (const change of [
+    { windows: hash("different") },
+    { survey: "absent", windows: null, freeze: "not-configured" },
+    { survey: "invalid", windows: null, freeze: "mismatch" },
+    { codes: ["010"] },
+  ]) {
+    const report = await compare(change);
+    assert.ok(!report.ok && !report.evidence.matchingFrozenWindows);
+  }
+});
+
+test("multiple current surveys block discovery, and explicit selection never falls back", async (t) => {
+  const { put, probe } = surveyFixture(t);
+  put();
+  put("m3-duplicate");
+  assert.deepEqual(await probe(), {
+    survey: "ambiguous",
+    freeze: "mismatch",
+    windows: null,
+  });
+  assert.equal((await probe("m3-current")).survey, "configured");
+  put("m3-duplicate", ({ sources }) => (sources.windows = hash("other")));
+  assert.equal((await probe()).survey, "ambiguous");
+  for (const name of ["m3-missing", "../m3-current", "m3-current/.."]) {
+    assert.equal((await probe(name)).survey, "invalid");
+  }
+  put("m3-duplicate", ({ report }) => (report.info.id = "different"));
+  assert.equal((await probe("m3-duplicate")).survey, "stale");
+  assert.equal((await probe()).survey, "discovered");
+});
+test("survey verification recomputes audit issues, matches deployed commits and rejects invalid evidence", async (t) => {
+  const { put, probe, mesh } = surveyFixture(t);
+  for (const edit of [
+    ({ report }) => (report.qualification.passed = false),
+    ({ report }) => report.state.outbox.push({ leases: 1 }),
+    ({ report }) => (report.state.levels = [10]),
+    ({ report }) => (report.state.roots = ["010"]),
+    ({ report }) => (report.state.indexed[3] = 3),
+    ({ snapshot }) => snapshot.summary.missing.push("010"),
+    ({ snapshot }) => (snapshot.summary.meta.epoch = "other"),
+    ({ sources }) => (sources.codes = ["010"]),
+    ({ sources }) => (sources.missing = []),
+    ({ sources }) => (sources.windows = "bad"),
+    ({ sources }) => (sources.frozen = {}),
+    ({ report }) => (report.after = {}),
+  ]) {
+    put("m3-current", edit);
+    const result = await probe();
+    assert.equal(result.freeze, "mismatch", String(edit));
+    assert.equal(result.windows, null);
+  }
+  const dir = put();
+  assert.equal(
+    (await probe(null, { ...commits, fracto: "a".repeat(40) })).survey,
+    "invalid",
+  );
+  for (const field of [
+    { idle: false },
+    { paused: false },
+    { sharing: "unavailable" },
+  ]) {
+    const original = { ...mesh };
+    Object.assign(mesh, field);
+    assert.equal((await probe()).freeze, "mismatch");
+    Object.assign(mesh, original);
+  }
+  fs.appendFileSync(path.join(dir, "audit.json"), " ");
+  assert.equal((await probe()).survey, "invalid");
+  fs.writeFileSync(path.join(dir, "sources.json"), "bad");
+  assert.equal((await probe()).survey, "invalid");
+});
+test("discovery fails closed on linked directories, excessive scans and evidence changes", async (t) => {
+  const { tmp, put, probe, tools, live } = surveyFixture(t);
+  const dir = put();
+  tools.live = async () => ({ ...live, startup: "restarted" });
+  assert.equal((await probe()).survey, "changed");
+  tools.live = async () => {
+    put("m3-current", ({ sources }) => (sources.windows = hash("new")));
+    return live;
+  };
+  assert.equal((await probe()).survey, "changed");
+  const audit = path.join(dir, "audit.json");
+  fs.truncateSync(audit, 256 * 1024 * 1024 + 1);
+  assert.equal((await probe()).survey, "limit");
+  put();
+  const link = path.join(tmp, "m3-linked");
+  fs.symlinkSync(dir, link, "junction");
+  assert.equal((await probe()).survey, "invalid");
+  assert.equal((await probe("m3-linked")).survey, "invalid");
+  fs.unlinkSync(link);
+  for (let i = 0; i < 64; i++) fs.mkdirSync(path.join(tmp, "m3-" + i));
+  assert.equal((await probe()).survey, "limit");
 });
 test("freeze summary binds installation, startup, audit digest and current paused state", async (t) => {
   const root = fixture(t),

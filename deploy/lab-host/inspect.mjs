@@ -9,6 +9,7 @@ import {
   check,
   localPath,
   codeHash,
+  hash,
   scripts,
   repos,
   revision,
@@ -414,27 +415,189 @@ export async function sharing(ip) {
     return "unavailable";
   }
 }
-export async function evidence(root, survey, m, info, live, tools) {
-  check(/^m3-[A-Za-z0-9_-]+$/.test(survey));
-  const dir = localPath(root, "tmp", survey);
-  const report = bounded(localPath(dir, "survey.json"), 4 * 1024 * 1024);
-  const sources = bounded(localPath(dir, "sources.json"), 4 * 1024 * 1024);
+const surveyName = /^m3-[A-Za-z0-9_-]{1,128}$/;
+const metadataLimit = 4 * 1024 * 1024;
+const auditLimit = 256 * 1024 * 1024;
+
+function surveyDirectory(root, name) {
+  check(typeof name === "string" && surveyName.test(name));
+  const tmp = localPath(root, "tmp");
+  const dir = localPath(tmp, name);
+  check(fs.lstatSync(dir).isDirectory());
+  return dir;
+}
+function metadata(dir, name) {
+  return bounded(localPath(dir, name + ".json"), metadataLimit);
+}
+function verifyMetadata(report, sources, m, info, live, tools) {
   check(
     report.schema === 1 &&
       same(report.info, info) &&
       same(report.before, report.after) &&
       same(sources.frozen, report.before) &&
       same(report.before, live) &&
-      live.paused &&
+      live.paused === true &&
       same(sources.codes, m.codes) &&
       digest(sources.windows) &&
+      digest(report.audit_sha256) &&
       tools.qualified(report.qualification, info) &&
       report.issues.every((x) => x === "unsettled outbox") &&
-      !report.state.outbox.some((o) => o.leases) &&
-      report.audit_sha256 ===
-        (await tools.hashFile(localPath(dir, "audit.json"))),
+      !report.state.outbox.some((o) => o.leases),
+  );
+}
+
+// Workflow callers still require the operator's explicit selection.
+export async function evidence(root, survey, m, info, live, tools) {
+  const dir = surveyDirectory(root, survey);
+  const report = metadata(dir, "survey"),
+    sources = metadata(dir, "sources");
+  verifyMetadata(report, sources, m, info, live, tools);
+  check(
+    report.audit_sha256 ===
+      (await tools.hashFile(localPath(dir, "audit.json"))),
   );
   return sources.windows;
+}
+
+// Only enumerate immediate children. M3 writes sources.json last, so an
+// interrupted survey without that file cannot compete with a finished freeze.
+function candidates(root) {
+  if (!fs.lstatSync(path.join(root, "tmp"), { throwIfNoEntry: false }))
+    return [];
+  const tmp = localPath(root, "tmp");
+  check(fs.lstatSync(tmp).isDirectory());
+  const scan = fs.opendirSync(tmp);
+  const names = [];
+  try {
+    let count = 0,
+      entry;
+    while ((entry = scan.readSync())) {
+      check(++count <= 8192, "survey-limit");
+      if (!surveyName.test(entry.name)) continue;
+      check(!entry.isSymbolicLink());
+      if (!entry.isDirectory()) continue;
+      check(names.length < 64, "survey-limit");
+      names.push(entry.name);
+    }
+  } finally {
+    scan.closeSync();
+  }
+  return names.sort();
+}
+function selectSurvey(root, configured, info, live) {
+  check(configured == null || typeof configured === "string");
+  let match,
+    stale = false,
+    remaining = 16 * 1024 * 1024;
+  for (const name of configured ? [configured] : candidates(root)) {
+    const dir = surveyDirectory(root, name);
+    const proof = fs.lstatSync(path.join(dir, "sources.json"), {
+      throwIfNoEntry: false,
+    });
+    if (!proof && !configured) continue;
+    check(proof?.isFile());
+    const file = localPath(dir, "survey.json");
+    remaining -= fs.lstatSync(file).size;
+    check(remaining >= 0, "survey-limit");
+    const report = bounded(file, metadataLimit);
+    check(report.schema === 1 && report.info && report.before);
+    if (!same(report.info, info) || !same(report.before, live)) {
+      stale = true;
+      continue;
+    }
+    check(!match, "survey-ambiguous");
+    match = { dir, report, sources: metadata(dir, "sources") };
+  }
+  if (!match && stale) throw Error("survey-stale");
+  return match;
+}
+
+// Only the standalone mesh.check worker may discover a survey. No name or
+// path is returned to the coordinator or saved as an input to a workflow.
+export async function inspectSurvey(
+  root,
+  configured,
+  m,
+  info,
+  live,
+  commits,
+  tools,
+  m3,
+) {
+  const failure = (survey) => ({ survey, freeze: "mismatch", windows: null });
+  try {
+    const selected = selectSurvey(root, configured, info, live);
+    if (!selected)
+      return { survey: "absent", freeze: "not-configured", windows: null };
+    const { dir, report, sources } = selected;
+    check(
+      m.paused &&
+        m.idle &&
+        m.sharing === "ok" &&
+        live.startup &&
+        live.inventory.inventory_epoch &&
+        same(m.levels, live.levels) &&
+        same(sources.codes, [...report.state.roots].sort()) &&
+        same(
+          sources.missing,
+          roots.filter((c) => !m.codes.includes(c)),
+        ),
+    );
+    verifyMetadata(report, sources, m, info, live, tools);
+    // Parse the exact bytes we hashed. Recompute audit findings instead of
+    // relying on the stored issues list, and use the installed seven commits.
+    const file = localPath(dir, "audit.json");
+    const stat = fs.lstatSync(file, { bigint: true });
+    check(stat.isFile());
+    check(stat.size <= BigInt(auditLimit), "survey-limit");
+    const fd = fs.openSync(file, "r");
+    let bytes;
+    try {
+      const opened = fs.fstatSync(fd, { bigint: true });
+      check(
+        opened.dev === stat.dev &&
+          opened.ino === stat.ino &&
+          opened.size === stat.size,
+      );
+      bytes = Buffer.alloc(Number(stat.size));
+      for (let offset = 0; offset < bytes.length;) {
+        const n = fs.readSync(fd, bytes, offset, bytes.length - offset, null);
+        check(n > 0);
+        offset += n;
+      }
+    } finally {
+      fs.closeSync(fd);
+    }
+    check(hash(bytes) === report.audit_sha256);
+    const snapshot = JSON.parse(bytes.toString("utf8"));
+    check(Array.isArray(snapshot.records));
+    const issues = tools.auditIssues(report, snapshot);
+    check(same(issues, report.issues));
+    m3.frozenEvidence({ report, issues }, info, commits);
+    if (
+      !same(live, await tools.live(info.host)) ||
+      !same(info, checkoutInstallation(root, tools)) ||
+      !same(selected, selectSurvey(root, configured, info, live))
+    )
+      return failure("changed");
+    const after = fs.lstatSync(localPath(dir, "audit.json"), { bigint: true });
+    if (
+      ["dev", "ino", "size", "mtimeNs", "ctimeNs"].some(
+        (k) => stat[k] !== after[k],
+      )
+    )
+      return failure("changed");
+    return {
+      survey: configured ? "configured" : "discovered",
+      freeze: "ok",
+      windows: sources.windows,
+    };
+  } catch (e) {
+    if (e.message === "survey-ambiguous") return failure("ambiguous");
+    if (e.message === "survey-limit") return failure("limit");
+    if (e.message === "survey-stale") return failure("stale");
+    return failure("invalid");
+  }
 }
 export function parseCheck(stdout, ip, catalog) {
   const start = stdout.indexOf("\n{");
@@ -832,7 +995,27 @@ export async function inspect(home, operation, standalone = false) {
       !live.workers.active &&
       !live.workers.waiting;
     m.sharing = await sharing(ip);
-    if (survey) {
+    if (standalone && operation === "mesh.check") {
+      const info = checkoutInstallation(root, tools);
+      check(
+        info.host === ip &&
+          info.image === r.runtime.running &&
+          r.runtime.record === info.image,
+      );
+      Object.assign(
+        m,
+        await inspectSurvey(
+          root,
+          survey,
+          m,
+          info,
+          live,
+          r.local,
+          tools,
+          await load("mesh_m3.mjs"),
+        ),
+      );
+    } else if (survey) {
       try {
         m.windows = await evidence(
           root,

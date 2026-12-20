@@ -17,7 +17,7 @@ disabled until H3 and H3a field acceptance. No changes on frozen hosts.
 For a fresh managed installation on spares, follow the
 [H3a bootstrap and recovery guide](LISTENER.md) **before** Initialize or
 Request. Supply the signed bundle and independent public pins at enrollment.
-Bundle 1.6.0 retains catalog 1.2.0. Omit the pins for the unmanaged pilot.
+Bundle 1.6.1 retains catalog 1.2.0. Omit the pins for the unmanaged pilot.
 For new read-only hosts use [one-command enrollment](#read-only-device-pairing-e1e4).
 See [graduated approvals](AUTOMATION.md#graduated-approvals) for optional
 post-push deployments and interactive patch and reboot confirmation.
@@ -148,11 +148,11 @@ or explicit certificate replacement. Automatic rotation is outside E1–E4.
 
 ### Prepare once on the coordinator
 
-From the verified 1.6.0 distribution in a normal PowerShell terminal, create
+From the verified 1.6.1 distribution in a normal PowerShell terminal, create
 one public enrollment package for the roster. Use an unused ZIP name.
 
 ```powershell
-$zip = "$env:USERPROFILE\Downloads\Fracto-Pair-1.6.0.zip"
+$zip = "$env:USERPROFILE\Downloads\Fracto-Pair-1.6.1.zip"
 .\install.ps1 PairPackage -OutputFile $zip
 ```
 
@@ -203,8 +203,8 @@ the user who operates the local Docker context.
 Discovery requires a unique roster match and one fixed drive with a
 `\mediaplex\fracto\.git` directory. Specify `-Address` or `-Checkout`
 for ambiguous or nonstandard installations. Optionally pass the verified
-`-Survey` directory name for later read-only freeze evidence. No survey is
-selected implicitly. The installer checks Node and the existing local
+`-Survey` directory name for later read-only freeze evidence. Without it, standalone `mesh.check` can discover a unique
+current freeze locally. The choice is never saved. The installer checks Node and the existing local
 image without installing a runtime, pulling, rebuilding or restarting it.
 
 Compare the **eight digits**, hostname, assigned ID and address with the
@@ -253,8 +253,8 @@ Run from the extracted folder, using the account that owns the working
 Docker context. The installer detects the two lab IPs, IDs and drives.
 Supply the existing survey **directory name** under the checkout's tmp.
 The names below are the successful December freezes. If you made a more
-recent freeze, substitute its exact name. An absent survey parameter
-allows a generic readiness check but provides no freeze proof. Optional
+recent freeze, substitute its exact name. Omitting the survey enables local discovery for
+standalone inspection only. Workflows still need an explicit selection. Optional
 `-BackupRoot` records an existing private directory and checks access
 without writing. Use a new output filename for each request.
 
@@ -371,9 +371,10 @@ and is never automatically reassigned.
   This path checks the installation, container routing, v1 status and
   level-3 availability directly. The journal remains blocked on drift.
   Only the local CLI can verify the history and qualify the report.
-  Neither path selects a survey automatically. An unconfigured survey
-  leaves `matchingFrozenWindows` false. Both paths read sharing through local
-  status endpoints, never requests numerical tiles and never calls freeze.
+  From 1.6.1, standalone inspection uses the configured survey if supplied.
+  Otherwise it looks for a single matching freeze under the local checkout's
+  `tmp/m3-*` directories. Both paths read local sharing status. Neither
+  requests numerical tiles, writes a selection nor calls freeze.
   A matching index is distinct from matching frozen data. Require
   `ok: true` **and** `evidence.matchingFrozenWindows: true` to confirm both
   stored window digests with their current installation and paused startup.
@@ -381,6 +382,17 @@ and is never automatically reassigned.
   image, inventory, checksum or active work blocks acceptance. Local evidence
   is trusted as operator-owned data, not a new computation of numerical
   windows or proof of an independently signed survey.
+* Inspect `hosts[].result.mesh.survey` for the local outcome. `configured`
+  and `discovered` indicate verified evidence. `absent` permits a readiness
+  report without proof. `stale`, `ambiguous`, `invalid`, `changed` and `limit`
+  block acceptance. A configured path never falls back to discovery.
+  Interrupted directories without `sources.json` are skipped in discovery.
+  Two matching snapshots require explicit selection even if hashes agree.
+  Scan limits are 8,192 entries, 64 candidate directories, 16 MiB of
+  survey metadata per scan, 4 MiB per metadata file and 256 MiB per audit.
+  Only direct directories with 1–128 letters, digits, underscores or hyphens
+  after `m3-` are eligible. No filenames or raw evidence leave the host.
+  Automatic selection never supplies a workflow prerequisite.
 * For the original H1 checks a five-minute run deadline, 150-second child limit and bounded output
   protect the host. The agent sends typed summaries only. Shell input,
   arbitrary task names, free-form arguments, environment overrides, uploads

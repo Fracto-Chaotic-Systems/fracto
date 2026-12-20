@@ -110,7 +110,29 @@ export function validate(result) {
   );
   if (result.mesh) {
     const m = result.mesh;
+    const hasSurvey = Object.hasOwn(m, "survey");
+    if (hasSurvey) {
+      if (["configured", "discovered"].includes(m.survey))
+        check(
+          m.freeze === "ok" &&
+            m.paused &&
+            m.idle &&
+            m.sharing === "ok" &&
+            digest(m.windows),
+        );
+      else if (m.survey === "absent")
+        check(m.freeze === "not-configured" && m.windows === null);
+      else
+        check(
+          ["stale", "invalid", "ambiguous", "limit", "changed"].includes(
+            m.survey,
+          ) &&
+            m.freeze === "mismatch" &&
+            m.windows === null,
+        );
+    }
     exact(m, [
+      ...(hasSurvey ? ["survey"] : []),
       "paused",
       "idle",
       "codes",
@@ -266,9 +288,12 @@ export class Journal {
               : null,
             matchingFrozenWindows:
               done &&
+              !issues.length &&
+              hosts.every((h) => h.state === "succeeded") &&
               mesh.every(
                 (m) =>
-                  m?.freeze === "ok" &&
+                  m?.paused &&
+                  m.freeze === "ok" &&
                   digest(m.windows) &&
                   m.windows === mesh[0].windows,
               ),

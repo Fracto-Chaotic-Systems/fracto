@@ -247,6 +247,13 @@ image distribution or duplicate server test suite.
   and any configured frozen windows. Missing surveys cannot prove a freeze.
   Only the operator's local report may downgrade verified root drift.
   The journal and all workflow steps including `mesh.report` remain strict.
+* From listener 1.6.1 standalone `mesh.check` can locate one current
+  M3 freeze within the checkout's local tmp directory. Explicit settings
+  take precedence. Verify the stored audit bytes, recompute the findings,
+  check qualification, deployed commits, disk and live root coverage,
+  then recheck the paused startup and installation. Require both verified
+  window digests to agree. Report bounded statuses without local paths.
+  Do not write configuration, warm sources or select inputs for workflows.
 * **Observe** can always report drift. **Operate** requires a clean,
   deployment-only checkout and the exact expected seven revisions on every
   required server. Compare remote tips, checked tag, local commits, installed
