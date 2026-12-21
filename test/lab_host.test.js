@@ -973,13 +973,24 @@ test("only bounded results leave the host and stale service commits identify the
     { release: "wrong" },
   ])
     assert.throws(() => validateJob({ ...job, ...bad }, "lab98", release));
+  // A plain object copied from Windows process.env loses case-insensitive lookup.
   const env = workerEnvironment({
-    ...process.env,
+    ProgramFiles: "C:/Program Files",
+    LOCALAPPDATA: "C:/Users/operator/AppData/Local",
+    SystemRoot: "C:/Windows",
+    PATH: "untrusted-bin",
     NODE_OPTIONS: "--require bad",
     GIT_SSH_COMMAND: "no",
     SECRET: "no",
   });
   assert.ok(!env.NODE_OPTIONS && !env.GIT_SSH_COMMAND && !env.SECRET);
+  const bins = env.PATH.split(path.delimiter);
+  assert.equal(bins[0], path.dirname(process.execPath));
+  assert.ok(!bins.includes("untrusted-bin"));
+  if (process.platform === "win32") {
+    assert.ok(bins.includes(path.join("C:/Program Files", "Git", "cmd")));
+    assert.ok(bins.includes(path.join("C:/Windows", "System32")));
+  }
 });
 function surveyFixture(t) {
   const root = fixture(t),
