@@ -59,5 +59,11 @@ flowchart TD
 
 ## Notes
 
+- 2026-12-20: world 1, the main cardioid, is the home base with a single challenge; it is the
+  likely place where play begins after PP-13.
+
+- 2026-12-20: per the main arc, choosing a destination happens during flight (MA-02), which
+  is active play, so PP-08 may be retired; the first torch (MA-01) is a candidate for PP-06.
+
 - Development startup currently enters at PP-13 directly; Reset game enters at PP-10.
 - Ids are stable. A removed step keeps its id with status `retired`.

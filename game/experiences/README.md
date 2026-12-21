@@ -14,3 +14,5 @@ name the experience in their `experiences:` header; `STATE.md` links the importa
 | Key | Title | State |
 | --- | --- | --- |
 | [pre-play](pre-play/STATE.md) | Before active play | active |
+| [main-arc](main-arc/STATE.md) | Main arc: flight, torch room, realm | exploring |
+| [torch-room](torch-room/STATE.md) | Torch room complex | exploring |

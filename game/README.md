@@ -87,6 +87,8 @@ Experiences use `exploring`, `active`, `parked`, `shipped`. Flow steps use
   only what the user decided; an agent's proposals go under "Suggestions" until accepted.
 - **Mark placeholders.** Anything invented to fill a gap is labelled `placeholder`.
 - **Keep STATE.md current and short.** It is what lets a chat switch context quickly.
+- **Use precise terms.** Check `GLOSSARY.md` before using a term; avoid words that already
+  mean something else in Fracto, and record any new term there.
 - **Mathematics goes in the card.** Name the SDK module or document that defines it.
 - Significant, hard-to-reverse choices also get an ADR in `docs/decisions/`. Reserve the
   number in this thread's row of `memory/THREADS.md` before writing the record.

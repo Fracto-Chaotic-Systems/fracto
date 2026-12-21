@@ -6,4 +6,4 @@ stays one file for its whole life; its `state` changes and its sections fill in.
 Ideas are not grouped into subfolders: the `experiences:` header and the register
 do the grouping, so one idea can belong to several experiences.
 
-_No ideas yet._
+See [../REGISTER.md](../REGISTER.md) for the list.
