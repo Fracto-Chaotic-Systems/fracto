@@ -256,8 +256,8 @@ The proposed new group consists of **10.0.0.98** as the sole production owner an
 peer outside this group. The existing v1 membership stays in its original
 database. Freeze and isolate its writers and sharing on all participants,
 including development, before the outage. Preserve old outbox entries offline.
-The second lab server will have no meshes until controlled replication is
-introduced. Point simulator tests at .98.
+Point simulator tests at .98 until the [replica check](#verify-level-3-replication)
+passes on the updated pair.
 
 ## Read-only readiness check
 
@@ -352,7 +352,7 @@ node scripts/mesh_m3.mjs arm $survey "$survey\peer.json" --next-start-v2
 The tool compares the two identities, source proofs, bounded coverage,
 namespace and release, then installs an explicit `config/mesh-m3` directive
 and roster under the existing read-only config bind. The launcher limits
-level peers to the other lab member and disables replication. Only tiles
+level and replication peers to the other lab member. Only tiles
 receives v2 arguments. If either side fails, keep both stopped and disarm
 any prepared launch directive. Never cold boot an armed host in isolation.
 
@@ -414,8 +414,49 @@ node scripts/mesh_m3.mjs audit --level-3
 Keep the local `tmp/m3-audit-*.json` report. A pass means the indexed
 level-3 subset on the owner passed numerical reconstruction, inventory,
 receipt and seam checks. Record uncovered roots separately. Verify a real
-unwelded flight and first-draw stalls before expanding. Admission, assignment and production each require explicit commands. Replication
-stays disabled and recovery remains available.
+unwelded flight and first-draw stalls before expanding. Admission, assignment and production
+each require explicit commands.
+
+## Verify level-3 replication
+
+Use the updated application on **both** hosts with their existing v2 volumes,
+launch directives and original roster. The older pinned application lacks the
+flight replication routes. A listener update alone cannot enable transfers.
+Keep the seed release, namespace and identities unchanged. Do not initialize,
+arm, reassign, resume discovery or repeat the production job for backfill.
+
+On startup .98 checks the 32 possible northern roots against its admitted
+index and durable validation receipts. It queues the 20 existing ready meshes
+in this flight, preserving prior acknowledgements, outstanding leases, retries
+and conflicts. Each new local validation adds its delivery in the same SQLite
+transaction. The admin worker transfers batches asynchronously using the
+existing authenticated peer transport. Only .98 sends and only .182 receives.
+The witness checks the owner's committed grant, flight identity, window,
+validation receipt, checksum and available space. It keeps zero production
+grants. Incoming meshes do not trigger a return transfer. Both discovery
+queues can stay paused.
+
+From Fracto-4 run the following read-only check after both services restart.
+
+```powershell
+node scripts/verify_mesh_replicas.mjs
+```
+
+Expect 20 matching files and 1,631,357 compressed bytes for the original
+audited run. The check reads both production summaries and compares every
+indexed level-3 gzip byte for byte, decodes v2 metadata and prints a combined
+SHA-256. It exits unsuccessfully if incomplete. It does not generate meshes.
+The owner's `/api/tiles/mesh-production` response includes
+`replication.stats` with pending and active counts, retrying deliveries,
+conflicts, stored files, duplicates, bytes, rolling bytes per second (rate),
+last sync and failure times, and reconciliation results. Offline or full
+destinations retry automatically. Periodic checks repair missing deliveries.
+Investigate conflicts before replacing any differing bytes.
+
+The optional `replicaMaxLevel` in each `config/mesh-m3/launch.json` defaults
+to 3. Leave it unchanged for this run. For future levels set the same ceiling
+on both hosts before production. The ceiling grants no production rights,
+admits no new levels and deletes no files. Startup backfill covers level 3 only.
 
 ## Advance one level at a time
 

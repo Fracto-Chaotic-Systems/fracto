@@ -97,16 +97,30 @@ export function configure_mesh_launch(
     throw e;
   }
   ensure(stat.isDirectory(), "Invalid M3 configuration directory");
-  const { host, release, mode } = read(path.join(dir, "launch.json"));
+  const {
+    host,
+    release,
+    mode,
+    replicaMaxLevel = 3,
+  } = read(path.join(dir, "launch.json"));
   ensure(
     mode === "fresh-level-3" && env.FRACTO_MESH_PRODUCTION === "true",
     "Invalid M3 launch mode",
   );
   const file = path.join(dir, "roster.json");
-  verifyRoster(read(file), release);
+  const roster = read(file);
+  verifyRoster(roster, release);
+  ensure(
+    Number.isInteger(replicaMaxLevel) &&
+      replicaMaxLevel >= 3 &&
+      replicaMaxLevel <= 34,
+    "Invalid replica level limit",
+  );
   env.FRACTO_MESH_LEVEL_PEERS = JSON.stringify([labPeer(host, env)]);
   env.FRACTO_MESH_GROUP_ID = "flight-" + release;
-  env.FRACTO_MESH_REPLICATION_PEERS = "[]";
+  env.FRACTO_MESH_REPLICATION_PEERS = env.FRACTO_MESH_LEVEL_PEERS;
+  env.FRACTO_MESH_FLIGHT_MEMBER = roster[labs.indexOf(host)].server;
+  env.FRACTO_MESH_REPLICA_MAX_LEVEL = String(replicaMaxLevel);
   if (service === SERVICE_NAME_TILES)
     args.push("--mesh-v2=" + release + ":3:3", "--mesh-roster=" + file);
 }

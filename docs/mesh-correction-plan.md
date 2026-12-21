@@ -492,8 +492,17 @@ and failures. An incomplete job or failed audit must not advance the target.
 
 Then use the existing probe, admit, assign, begin and audit sequence for
 one additional level at a time. Stop at a source mismatch or capacity limit.
-Defer replication, multiple producers, throughput tuning, expanded telemetry,
+Defer multiple producers, throughput tuning, expanded telemetry,
 legacy cleanup and full-depth storage planning. None gates the first run.
+
+#### Replicate the accepted level-3 flight
+
+Use the [paired replication check](mesh-m3-lab.md#verify-level-3-replication)
+after deploying the replication-capable application. The durable outbox on
+.98 seeds previously validated roots and follows new publications. Keep .182
+receive-only and both production queues paused during backfill. Compare all
+indexed v2 bytes before relying on .182 for simulator reads. Replication does
+not authorize a level change.
 
 ### Legacy migration reference
 

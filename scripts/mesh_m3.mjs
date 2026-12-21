@@ -262,6 +262,35 @@ export function extension(stamp, proof) {
   };
 }
 
+// A witness may hold replicas after assignment, but never a production grant.
+export function replicaInventory(p, stamp, grants, i) {
+  const ready = i?.ready ?? p.ready ?? 0;
+  if (ready === 0) return true;
+  const settings = p.replication?.settings;
+  if (
+    !Number.isInteger(ready) ||
+    ready < 0 ||
+    settings?.enabled !== true ||
+    settings.direction !== "receive" ||
+    settings.revision !== "flight" ||
+    !Number.isInteger(settings.maxLevel) ||
+    settings.maxLevel < 3 ||
+    settings.maxLevel > 34
+  )
+    return false;
+  const allowed = grants.filter((level) => level <= settings.maxLevel);
+  if (ready > allowed.reduce((sum, level) => sum + stamp.counts[level], 0))
+    return false;
+  return (
+    !i ||
+    (i.levels.every(
+      (row) =>
+        allowed.includes(row.level) && row.ready <= stamp.counts[row.level],
+    ) &&
+      i.levels.reduce((n, row) => n + row.ready, 0) === ready)
+  );
+}
+
 export function launchGate(host, roster, release, { policy, p, i }, assigned) {
   const base = verifyRoster(roster, release);
   const stamp = (p.fresh?.extensions ?? []).reduce(extension, base);
@@ -305,7 +334,7 @@ export function launchGate(host, roster, release, { policy, p, i }, assigned) {
             (n) =>
               i.levels.find((r) => r.level === n)?.ready === stamp.counts[n],
           )
-        : !i.total),
+        : replicaInventory(p, stamp, grants, i)),
     "Expected clean, paused flight levels with all prior levels complete",
   );
   return stamp;
@@ -320,10 +349,10 @@ export function approval(stamp, level, localProof, remote, ids, host) {
       same(remote.assigned_levels, advanced ? [] : levels(stamp.last)) &&
       !remote.stale &&
       !remote.invalid &&
-      remote.ready ===
-        (advanced
-          ? 0
-          : Object.values(stamp.counts).reduce((a, b) => a + b, 0)) &&
+      (advanced
+        ? replicaInventory(remote, stamp, levels(stamp.last))
+        : remote.ready ===
+          Object.values(stamp.counts).reduce((a, b) => a + b, 0)) &&
       (advanced || same(remote.flight_preview, localProof)),
     "Both probes must match. Admit on .182 before .98.",
   );
@@ -632,7 +661,8 @@ async function operate(action, info, requested) {
       ) &&
       !remote.invalid &&
       !remote.stale &&
-      (host !== owner || !remote.ready),
+      (host !== owner ||
+        replicaInventory(remote, stamp, levels(n - (assigned ? 0 : 1)))),
     "Wait for both hosts to agree on the paused level and grants",
   );
   if (action === "verify")

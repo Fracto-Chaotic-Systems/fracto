@@ -656,9 +656,7 @@ export async function cleanLevel3({
     assigned,
   );
   check(
-    // In the pinned application a fresh flight store never mounts the
-    // replication router. Require its positive identity, never infer it
-    // from an HTTP failure or ask the legacy sharing API for v2 status.
+    // Require the pinned store identity independently of legacy sharing.
     stamp.release === cleanRelease &&
       stamp.first === 3 &&
       stamp.last === 3 &&
@@ -689,7 +687,11 @@ export async function cleanLevel3({
       same(other.assigned_levels, owner || !assigned ? [] : [3]) &&
       !other.invalid &&
       !other.stale &&
-      (!owner || !other.ready),
+      (!owner ||
+        !other.ready ||
+        (assigned &&
+          m3.replicaInventory(other, stamp, [3]) &&
+          other.ready <= i.ready)),
     "peer-not-paused",
   );
   if (["verify", "assigned"].includes(name)) return;

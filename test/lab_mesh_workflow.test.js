@@ -46,7 +46,12 @@ import {
   frozenSummary,
 } from "../deploy/lab-host/mesh-worker.mjs";
 import { empty } from "../deploy/lab-host/inspect.mjs";
-import { launchGate, submitLevel, pair } from "../scripts/mesh_m3.mjs";
+import {
+  launchGate,
+  replicaInventory,
+  submitLevel,
+  pair,
+} from "../scripts/mesh_m3.mjs";
 import { terrain_namespace } from "@fracto/sdk/terrain/Cache.js";
 import { TERRAIN_MESH_PROFILE_V2 } from "@fracto/sdk/terrain/Profile.js";
 const operator = generateKeyPairSync("rsa", { modulusLength: 3072 });
@@ -490,7 +495,8 @@ test("mesh-only recovery binds the signed 1.10.0 start and can only verify both 
   }
   assert.equal(f.details(original.id).state, "uncertain");
   f.identity.tools = next;
-  f.setBundle(old.tools.bundle, "1.10.0");
+  assert.throws(() => f.setBundle(old.tools.bundle, "1.10.0"), /invalid-request/);
+  f.setBundle(hash("prior"), "1.10.2");
   const head = { plan: original, state: "uncertain" };
   const probe = (patch = {}) =>
     pausedStartup(head, async (url) => {
@@ -542,7 +548,8 @@ test("mesh-only recovery binds the signed 1.10.0 start and can only verify both 
   assert.throws(() => f.recoveryPlan(next.bundle));
   assert.throws(() => f.recoveryPlan(next.bundle, randomUUID()));
   assert.throws(() => f.recoveryPlan(hash("wrong"), observed));
-  assert.ok(f.recoveryPlan(next.bundle, observed).ok);
+  // The exceptional supervised handoff was restricted to 1.10.2.
+  assert.throws(() => f.recoveryPlan(next.bundle, observed), /mesh-maintenance/);
   f.useTrust((id) => ({ ...info(id), image: "sha256:" + hash("wrong") }));
   assert.throws(() => f.recoveryPlan(next.bundle, observed));
   f.useTrust((id) => ({ ...info(id), authority: fingerprint(f.identity) }));
@@ -930,7 +937,7 @@ test("mesh-only adapter arms a vacant bind once and P3 submits only level 3 on t
   };
   const m3 = cleanAdapter(
     f.home,
-    { pair, launchGate, submitLevel, checkInstall: () => {} },
+    { pair, launchGate, replicaInventory, submitLevel, checkInstall: () => {} },
     { offline: () => {} },
     () => JSON.stringify([{ Mounts: [bind] }]),
     () => {},
@@ -1058,6 +1065,19 @@ test("mesh-only adapter arms a vacant bind once and P3 submits only level 3 on t
     levels: [{ level: 3, ready: 2 }],
   });
   assert.equal((await run("audit")).sha256, fingerprint(audit));
+  other.ready = 1;
+  await assert.rejects(run("audit"));
+  other.replication = {
+    settings: {
+      enabled: true,
+      direction: "receive",
+      revision: "flight",
+      maxLevel: 3,
+    },
+  };
+  assert.equal((await run("audit")).sha256, fingerprint(audit));
+  other.ready = 3;
+  await assert.rejects(run("audit"));
 });
 test("H2 offline approval signs only the reviewed plan, with no private material in the grant", (t) => {
   const f = setup(t),

@@ -581,7 +581,7 @@ export function validateStep(plan, { host, name }, x) {
         count(x.total) &&
         x.total > 0 &&
         x.ready <= x.total &&
-        (!x.ready || host === owner) &&
+        (!x.ready || host === owner || x.assigned) &&
         x.coverage ===
           (prior ? c.coverage : (c.proof?.coverage ?? c.coverage)) &&
         x.total === (prior ? c.total : (c.proof?.count ?? c.total)),
@@ -657,6 +657,7 @@ function advance(r) {
       }
       break;
     case "assigned":
+      check(b.ready <= a.ready, "replica-ahead-of-owner");
       if (p.operation === "mesh.begin") {
         if (r.stage === 0)
           check(

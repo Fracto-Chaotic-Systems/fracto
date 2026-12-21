@@ -1,3 +1,7 @@
+import { verifyReplicas } from "../scripts/verify_mesh_replicas.mjs";
+import { gzipSync } from "node:zlib";
+import { create_window_reader } from "@fracto/sdk/terrain/Window.js";
+import { pack_terrain_mesh_v2 } from "@fracto/sdk/terrain/MeshV2.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -106,8 +110,36 @@ test("normal launch is unchanged, incomplete directives fail closed and only the
   fs.writeFileSync(path.join(dir, "roster.json"), JSON.stringify(roster));
   configure_mesh_launch("fracto-admin-server", e, args, dir);
   assert.equal(e.FRACTO_MESH_LEVEL_PEERS, JSON.stringify([peer]));
-  assert.equal(e.FRACTO_MESH_REPLICATION_PEERS, "[]");
+  assert.equal(e.FRACTO_MESH_REPLICATION_PEERS, JSON.stringify([peer]));
+  assert.equal(e.FRACTO_MESH_FLIGHT_MEMBER, roster[0].server);
+  assert.equal(e.FRACTO_MESH_REPLICA_MAX_LEVEL, "3");
   assert.equal(e.FRACTO_DATABASE_SYNC_PEERS, env.FRACTO_DATABASE_SYNC_PEERS);
+  const second = {
+    ...env,
+    FRACTO_UI_ORIGIN: peer,
+    FRACTO_DATABASE_SYNC_PEERS: JSON.stringify({
+      [web(owner)]: {
+        token: "y".repeat(32),
+        endpoint: web(owner) + "/api/admin",
+      },
+    }),
+  };
+  const launch = path.join(dir, "launch.json");
+  const original = fs.readFileSync(launch);
+  const config = { ...JSON.parse(original), host: labs[1] };
+  fs.writeFileSync(launch, JSON.stringify({ ...config, replicaMaxLevel: 2 }));
+  assert.throws(
+    () => configure_mesh_launch("fracto-admin-server", second, [], dir),
+    /level limit/,
+  );
+  fs.writeFileSync(launch, JSON.stringify(config));
+  configure_mesh_launch("fracto-admin-server", second, [], dir);
+  assert.equal(second.FRACTO_MESH_FLIGHT_MEMBER, roster[1].server);
+  assert.equal(
+    second.FRACTO_MESH_REPLICATION_PEERS,
+    JSON.stringify([web(owner)]),
+  );
+  fs.writeFileSync(launch, original);
   assert.deepEqual(args, ["index.js"]);
   configure_mesh_launch("fracto-tiles-server", e, args, dir);
   assert.deepEqual(args, [
@@ -465,4 +497,98 @@ test("higher levels submit bounded jobs for just the current level", async () =>
       },
     );
   }
+});
+
+test("M3 accepts bounded partial replicas only under a receive-only policy and an owner grant", () => {
+  const replica = {
+    ...state,
+    p: {
+      ...p,
+      assigned_levels: [],
+      replication: {
+        settings: {
+          enabled: true,
+          direction: "receive",
+          revision: "flight",
+          maxLevel: 3,
+        },
+      },
+    },
+    i: { ...state.i, total: 1, ready: 1, levels: [{ level: 3, ready: 1 }] },
+    policy: {
+      local: state.policy.members[0],
+      members: [{ ...member, reachable: true }],
+    },
+  };
+  const check = (s, assigned = true) =>
+    launchGate(labs[1], roster, release, s, assigned);
+  assert.deepEqual(check(replica), stamp);
+  assert.throws(() =>
+    check({ ...replica, p: { ...replica.p, replication: undefined } }),
+  );
+  assert.throws(() =>
+    check({
+      ...replica,
+      i: { ...replica.i, levels: [{ level: 4, ready: 1 }] },
+    }),
+  );
+  assert.throws(() =>
+    check(
+      {
+        ...replica,
+        policy: {
+          ...replica.policy,
+          members: [
+            { ...member, reachable: true, levels: [], effective_levels: [] },
+          ],
+        },
+      },
+      false,
+    ),
+  );
+});
+
+test("workstation verification checks both served assets, namespace and queue without writes", async () => {
+  const code = "030";
+  const window = await create_window_reader({
+    source_generation: "test",
+    has: (c) => c === code,
+    read_tile: () =>
+      Array.from({ length: 256 }, () => Array(256).fill([0, 300])),
+  })(code);
+  const bytes = gzipSync(pack_terrain_mesh_v2(window));
+  let copy = bytes;
+  const fresh = {
+    ...stamp,
+    source: "test",
+    namespace: window.metadata.namespace,
+    missing_roots: roots.filter((c) => c !== code),
+    counts: { 3: 1 },
+  };
+  const stats = { pending: 0, conflicts: 0 };
+  const request = async (url, opts) => {
+    assert.equal(opts.method, undefined);
+    const receiving = url.startsWith(peer + "/");
+    if (url.endsWith("/mesh-production"))
+      return Response.json({
+        ...p,
+        fresh,
+        ready: 1,
+        assigned_levels: receiving ? [] : [3],
+        replication: {
+          settings: {
+            enabled: true,
+            direction: receiving ? "receive" : "send",
+          },
+          stats,
+        },
+      });
+    assert.ok(url.endsWith("/meshes/" + code));
+    return new Response(receiving ? copy : bytes);
+  };
+  assert.equal((await verifyReplicas(request)).bytes, bytes.length);
+  copy = Buffer.from("wrong");
+  await assert.rejects(verifyReplicas(request), /differs at 030/);
+  stats.pending = 1;
+  await assert.rejects(verifyReplicas(request), /incomplete/);
 });
