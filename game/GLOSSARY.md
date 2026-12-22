@@ -34,6 +34,7 @@ sense `provisional` here until a distinct name is chosen, and say which sense is
 | experience | A player-facing part of the game with its own state file, e.g. `pre-play` | `game/experiences/` |
 | feature tests page | Games sidebar item "test", where features are played before Play changes | ui `GamesTest.jsx` |
 | home base | World 1, the main cardioid. It has a single challenge. | user, 2026-12-20 |
+| governor | In Boxing Day chess, any piece that is not a pawn, the king included. Governors capture only governors and can block pawns. | user, 2026-12-22; I-0016 |
 | harmonic | Any multiple of a base cardinality. A world encompasses every harmonic of its base, which is how worlds intersect (15 lies in worlds 3 and 5, and is also its own world). | user, 2026-12-20 |
 | hyper-transit | Quick but costly travel from one torch room to another of the same world: The Concierge opens a channel, the remote docent grants passage on the emblem's display, and the player steps onto the transport disk. | user, 2026-12-21; I-0011 |
 | level | **Do not use for gameplay.** In Fracto, "level" is tile zoom depth. For a gameplay stage say `challenge`. | user, 2026-12-20 |

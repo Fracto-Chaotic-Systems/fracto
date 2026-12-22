@@ -17,6 +17,7 @@
     "./chat/*.js": "./chat/*.js",
     "./music/*.js": "./music/*.js",
     "./flight/*.js": "./flight/*.js",
+    "./game/*.js": "./game/*.js",
     "./testing/*.js": "./testing/*.js",
     "./audio/*.js": "./audio/*.js",
     "./orbitals/data/*.json": "./orbitals/data/*.json"

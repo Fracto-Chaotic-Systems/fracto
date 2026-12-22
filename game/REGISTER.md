@@ -38,6 +38,8 @@ edit as the item. Sorted by id within each table.
 | [I-0013](ideas/I-0013-torches-one-to-eight.md) | Torch configurations: A odd torches, B torches 1 to 8, C hybrid (odd torches, about 12 rooms per world) | concept (direction) | main-arc, torch-room | 2026-12-21 |
 | [I-0014](ideas/I-0014-segmented-rollout.md) | Segmented rollout: a modest first batch, then worlds added in sequence | concept (direction) | main-arc | 2026-12-21 |
 | [I-0015](ideas/I-0015-emblems-as-holograms.md) | Emblems as floor-standing holograms on pedestals, in rising concentric rings | concept | torch-room | 2026-12-21 |
+| [I-0016](ideas/I-0016-boxing-day-chess.md) | Boxing Day chess: pawns start behind the governing pieces; governors cannot capture pawns; most pawns across wins | prototyped | — | 2026-12-22 |
+| [I-0017](ideas/I-0017-skills-that-limit-governors.md) | Skills that limit governors: each guardrail of Boxing Day chess is a player skill | concept | — | 2026-12-22 |
 
 ## Working documents
 
@@ -50,7 +52,7 @@ edit as the item. Sorted by id within each table.
 
 | Id | Title | Revision | State | Experiences | Updated |
 | --- | --- | --- | --- | --- | --- |
-| _none yet_ | | | | | |
+| [S-0001](specs/S-0001-boxing-day-chess.md) | Boxing Day chess: rules and engine (`sdk/game/BoxingDayRules.js`, `BoxingDayEngine.js`) | 3 | prototyped (rules tested and simulated; not yet playable) | — | 2026-12-22 |
 
 ## Briefs
 

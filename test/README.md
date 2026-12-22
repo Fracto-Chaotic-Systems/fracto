@@ -427,3 +427,6 @@ reuse, exact UTF-8 body bytes, bounded/malformed/truncated ACKs, wall timeouts,
 single-flight admission and cancellation on close. A real HTTP durable retry test
 requires a durable ACK, verifies FULL synchronous mode, and compares replayed
 records including original timestamps and causal IDs before spool reclamation.
+
+`game/` holds tests for the game rules in `sdk/game/` (`npm run test:game`) and a
+self-play simulation script; see [game/README.md](game/README.md).

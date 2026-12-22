@@ -464,3 +464,8 @@ all rendering regardless of these authored rates.
 distinct pinned material revisions, allowing complete unique-part collections
 such as the 84 extracted rocks. The UI uses that same limit and resolves pins
 four at a time; the 1,000-instance document bound remains in force.
+
+`game/` holds executable game rules shared by the UI, the AI service and tests
+(`@fracto/sdk/game/*.js`); design lives in the root `game/` folder (ADR-0024). The first
+modules are `BoxingDayRules.js` and `BoxingDayEngine.js`: the rules of Boxing Day chess and
+a computer opponent with five difficulty levels. See [game/README.md](game/README.md).

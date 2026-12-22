@@ -8,8 +8,7 @@ the overall process is in [docs/game-development-plan.md](../docs/game-developme
 Files are Markdown, written for agents first and kept readable for people: a small
 YAML header for the facts an agent filters on, then short sections under fixed
 headings. Game code does not live here (a small script that generates one of these documents may).
-Executable rules go in `sdk/game/` (not created
-until the first rule exists) and are tested from `test/game/`.
+Executable rules go in `sdk/game/` and are tested from `test/game/` (`npm run test:game`).
 
 ## Read order for an agent
 

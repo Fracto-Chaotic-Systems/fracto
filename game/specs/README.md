@@ -5,4 +5,4 @@ One file per specification, named `S-NNNN-short-slug.md`, started from
 enough to test: states, transitions, numbers and worked examples. Editing a
 specification after a playtest raises its `revision` and notes why.
 
-_No specifications yet._
+See [../REGISTER.md](../REGISTER.md) for the list.
