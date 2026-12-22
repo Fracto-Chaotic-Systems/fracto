@@ -24,10 +24,11 @@ import https from "node:https";
 import { isIPv4 } from "node:net";
 import fs from "node:fs";
 import { bounded, digest, localPath, marker } from "./common.mjs";
+import { isDeepStrictEqual as same } from "node:util";
 import { flight } from "./common.mjs";
 import { cleanReadiness } from "./inspect.mjs";
 import {
-  cleanGate, cleanPlan, cleanOperations, meshApproval, pausedStartup,
+  automatic, cleanGate, cleanPlan, cleanOperations, meshApproval, pausedStartup,
   authorize, fingerprint, maintenance, stages,
 } from "./workflow.mjs";
 import path from "node:path";
@@ -75,7 +76,7 @@ const routes = new Set([
   "releaseplan", "releasestart", "deploymentresult", "rebootplan",
   "rebootstart", "rebootresult", "reconcile",
 ]);
-const names = new Set([...operations, ...workflows, "listener.update",
+const names = new Set([automatic, ...operations, ...workflows, "listener.update",
   "release.prepare", "release.update", "runtime.update", "host.reboot"]);
 const phases = new Set(["preflight","stage","switch","verify","ack","prepare",
   "commit","rollback","restart","reboot","confirm","apply","check"]);
@@ -287,7 +288,7 @@ export function coordinator(home, log) {
           if (req.url === "/v1/submit")
             check(
               data.plan?.operation === "mesh.report" ||
-                (cleanOperations.includes(data.plan?.operation) && data.plan.context?.authority),
+                ((data.plan?.operation===automatic||cleanOperations.includes(data.plan?.operation)) && data.plan.context?.authority),
             );
         }
         let observed;
@@ -740,6 +741,50 @@ export async function cli(home, args) {
     (a) => !["--observer", "--json"].includes(a),
   );
   const send = client(home, observer ? "observer" : "operator");
+  if (action === "auto") {
+    check(!observer || value === "status");
+    const control = (control) =>
+      send("workflow", { operation: automatic, control });
+    if (value !== "start") {
+      check(
+        !flags.length &&
+          ["status", "pause", "resume", "stop-after-level"].includes(value),
+      );
+      return control(value);
+    }
+    check(
+      flags.length === 1 && ["4", "5"].includes(flags[0]),
+      "expected-ceiling-4-or-5",
+    );
+    const active = await control("status");
+    if (active.state === "running") {
+      check(active.level === Number(flags[0]), "different-ceiling-running");
+      return active;
+    }
+    const { hosts } = await send("hosts", {});
+    const origin = "http://" + flight.lab98 + ":3000";
+    const res = await fetch(origin + "/api/tiles/mesh-production", {
+      headers: { Origin: origin },
+      signal: AbortSignal.timeout(10000),
+      redirect: "error",
+    });
+    check(res.ok, "owner-unavailable");
+    const scope = {
+      namespace: (await res.json()).fresh.namespace,
+      application: hosts.find((h) => h.id === "lab98").meshTrust?.application,
+      owner: "lab98",
+      ceiling: Number(flags[0]),
+    };
+    const { plan } = await send("workflow", { operation: automatic, scope });
+    check(
+      same(plan.context.scope, scope) && plan.level === scope.ceiling,
+      "unexpected-production-plan",
+    );
+    return send(
+      "submit",
+      await confirmMeshOnly(home, automatic, plan, fingerprint(plan)),
+    );
+  }
   if (action === "routine") {
     check(!observer && !flags.length);
     return routineDeployment(home, policy(home).catalog, value, send);

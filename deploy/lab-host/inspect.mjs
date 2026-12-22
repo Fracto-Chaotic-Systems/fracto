@@ -226,14 +226,17 @@ function readCheckedRefs(root, refs) {
 
 // Pin the reviewed 2c26f224 checkout, including the old host-side M3 script.
 // These pins are part of the signed listener. No inputs from a plan select code.
-export function cleanScripts(root) {
+export function cleanScripts(root, flightProduction = false) {
   const sum = hash(
     JSON.stringify(
       scripts.map((n) => [n, codeHash(localPath(root, "scripts", n))]),
     ),
   );
   check(
-    sum === "da5979baddb342a03693c7afdaeeb1e31553eb9d2f165fcf01aaa27e427ba456",
+    sum ===
+      (flightProduction
+        ? "3adb737784b637393099395b9c0d7406d1b7610afe5b6551c6889ce6f6a24201"
+        : "da5979baddb342a03693c7afdaeeb1e31553eb9d2f165fcf01aaa27e427ba456"),
     "unreviewed-mesh-scripts",
   );
 }

@@ -1,3 +1,6 @@
+import { randomUUID } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
+import { hash } from "../deploy/lab-host/common.mjs";
 import { verifyReplicas } from "../scripts/verify_mesh_replicas.mjs";
 import { gzipSync } from "node:zlib";
 import { create_window_reader } from "@fracto/sdk/terrain/Window.js";
@@ -591,4 +594,360 @@ test("workstation verification checks both served assets, namespace and queue wi
   await assert.rejects(verifyReplicas(request), /differs at 030/);
   stats.pending = 1;
   await assert.rejects(verifyReplicas(request), /incomplete/);
+});
+
+test("automatic paired production carries a paused level 3 through 5 and reuses committed results", async () => {
+  const { automaticStep, flightBudget } =
+    await import("../deploy/lab-host/mesh-worker.mjs");
+  const { automaticSteps, cleanRelease } =
+    await import("../deploy/lab-host/workflow.mjs");
+  const m3 = await import("../scripts/mesh_m3.mjs");
+  const list = roster.map((r) => ({ ...r, release: cleanRelease }));
+  const seed = verifyRoster(list, cleanRelease);
+  const plan = {
+    id: randomUUID(),
+    level: 5,
+    context: { scope: { namespace: seed.namespace } },
+  };
+  const grants = [3],
+    issued = new Set(),
+    events = [];
+  const env = ["lab98", "lab182"].map((host, j) => ({
+    host,
+    ready: { 3: 2 },
+    fresh: seed,
+    paused: true,
+    limit: 3,
+    rev: 2,
+    preview: null,
+    audit: { level: 3, revision: 2, coverage: seed.coverage },
+    resources: { free: 8 * 2 ** 30, reserve: 2 ** 30 },
+    stat: { free: 9 * 2 ** 30, inodes: 1000000 },
+    status() {
+      const last = this.fresh.last;
+      return {
+        ...p,
+        ready: Object.values(this.ready).reduce((a, b) => a + b),
+        job: this.job,
+        assigned_levels: j ? [] : [...grants],
+        fresh: this.fresh,
+        flight_preview: this.preview,
+        performance: { resources: this.resources },
+        queue: {
+          ...queue,
+          paused: this.paused,
+          targets: [{ id: "flight", first: last, last, region: null }],
+        },
+        replication: {
+          settings: {
+            maxLevel: this.limit,
+            enabled: true,
+            direction: j ? "receive" : "send",
+            revision: "flight",
+          },
+          stats: { pending: 0, conflicts: 0 },
+        },
+      };
+    },
+    read() {
+      const m = ids.map((id, k) => ({
+        ...member,
+        revision: "r",
+        group_id: "flight-" + cleanRelease,
+        id,
+        reachable: true,
+        levels: k ? [] : [...grants],
+        effective_levels: k ? [] : [...grants],
+      }));
+      const p = this.status();
+      return {
+        p,
+        policy: { local: m[j], members: [m[1 - j]] },
+        i: {
+          namespace: seed.namespace,
+          total: p.ready,
+          ready: p.ready,
+          revision: this.rev,
+          levels: Object.entries(this.ready).map(([level, ready]) => ({
+            level: +level,
+            ready,
+          })),
+        },
+      };
+    },
+  }));
+  const run = (step, extra = {}) => {
+    const a = env.find((o) => o.host === step.host),
+      b = env.find((o) => o !== a),
+      n = step.level;
+    const coverage = String(n).repeat(64);
+    const next = {
+      namespace: seed.namespace,
+      level: n,
+      count: 2,
+      coverage,
+      previous: a.fresh.coverage,
+      release: cleanRelease,
+    };
+    return automaticStep({
+      step,
+      plan,
+      roster: list,
+      m3,
+      read: () => a.read(),
+      remote: () => b.status(),
+      guard: () => {},
+      snapshot: (l, mode) =>
+        mode === "manifest"
+          ? {
+              count: 2,
+              digest: coverage,
+              bytes: 888,
+              coverage: l === 3 ? seed.coverage : coverage,
+              windows,
+              revision: a.rev,
+            }
+          : { ...a.stat, audit: a.audit },
+      setLimit: (limit) => {
+        a.limit = limit;
+      },
+      saveProof: () => {},
+      saveAudit: () => {},
+      call: (route, body) => {
+        events.push([step.host, n, route]);
+        if (route === "mesh-work/next-index") return next;
+        if (route === "mesh-work/probe")
+          return (a.preview = { ...next, windows });
+        if (route === "mesh-work/admit") {
+          a.fresh = extension(a.fresh, a.preview);
+          a.preview = null;
+          return a.fresh;
+        }
+        assert.equal(step.host, "lab98");
+        if (route === "mesh-levels/save") {
+          assert.ok(!issued.has(body.request_id));
+          issued.add(body.request_id);
+          grants.push(n);
+          return { operation: { phase: "committed" } };
+        }
+        if (route === "mesh-work/verify-windows") return { level: n, windows };
+        if (route === "mesh-work/targets") {
+          a.paused = body.action === "pause";
+          return { ...a.status().queue, revision: body.revision + 1 };
+        }
+        if (route === "mesh-transforms/jobs") {
+          assert.equal(a.paused, false);
+          assert.equal(n, grants.at(-1));
+          return {
+            job: (a.job = {
+              id: randomUUID(),
+              level: n,
+              namespace: seed.namespace,
+              total: body.count,
+            }),
+          };
+        }
+        assert.equal(route, "mesh-work/audit");
+        a.audit = { level: n, revision: a.rev, coverage };
+        return {
+          passed: true,
+          level: n,
+          namespace: seed.namespace,
+          levels: [{ indexed: 2 }],
+        };
+      },
+      trackJob: (id) => {
+        assert.ok(a.paused);
+        assert.equal(id, a.job.id);
+        a.job = null;
+        for (const host of env) {
+          host.ready[n] = (host.ready[n] ?? 0) + 1;
+          host.rev++;
+        }
+      },
+      ...extra,
+    });
+  };
+  const steps = automaticSteps(5);
+  assert.throws(() =>
+    flightBudget(env[0].resources, { ...env[0].stat, inodes: 1 }, 1),
+  );
+  assert.throws(() =>
+    flightBudget(env[0].resources, env[0].stat, 1, 1, 9 * 2 ** 30),
+  );
+  for (const stage of steps) {
+    for (const step of stage) {
+      if (step.name === "index" && step.level === 4) {
+        env[0].resources.free = 10;
+        await assert.rejects(run({ ...step, host: "lab98" }), /capacity/);
+        env[0].resources.free = 8 * 2 ** 30;
+      }
+      if (step.name === "extend" && step.host === "lab182") {
+        const saved = env[0].preview;
+        env[0].preview = null;
+        assert.deepEqual(await run(step), {
+          issue: "preview-lost",
+          retry: true,
+        });
+        env[0].preview = saved;
+      }
+      if (step.name === "extend" && step.host === "lab98")
+        env[0].preview = null;
+      if (step.name === "produce" && step.level === 4) {
+        await assert.rejects(
+          run(step, {
+            trackJob: () => {
+              env[0].job = null;
+            },
+          }),
+          /no-progress/,
+        );
+        assert.equal(env[0].paused, true);
+      }
+      if (step.name === "produce" && step.level === 5) {
+        env[0].job = { id: randomUUID(), level: 5, namespace: seed.namespace };
+        env[0].paused = false;
+      }
+      const result = await run(step);
+      assert.ok(!result.issue, result.issue);
+      if (step.name === "produce" || step.name === "extend") await run(step);
+    }
+  }
+  assert.deepEqual(grants, [3, 4, 5]);
+  assert.deepEqual(
+    events.filter((e) => e[2] === "mesh-work/admit").map((e) => e[0]),
+    ["lab182", "lab98", "lab182", "lab98"],
+  );
+  assert.equal(events.filter((e) => e[2] === "mesh-transforms/jobs").length, 4);
+  assert.deepEqual(
+    events.filter((e) => e[2] === "mesh-work/audit").map((e) => e[1]),
+    [4, 5],
+  );
+  assert.ok(env.every((e) => e.paused && e.limit === 5 && e.ready[5] === 2));
+  const compare = steps.at(-1)[1];
+  await assert.rejects(
+    run(compare, { snapshot: () => ({ issue: "invalid-mesh-03000" }) }),
+    /invalid-mesh/,
+  );
+  env[1].ready[5] = 1;
+  assert.equal((await run(compare)).issue, "waiting-replication");
+});
+
+test("flight manifests check SQLite receipts, served gzip and exact admitted numerical windows", async (t) => {
+  const { flightSnapshot } = await import("../deploy/lab-host/mesh-worker.mjs");
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), "auto-snapshot-"));
+  const dir = path.join(base, "meshes-v2");
+  fs.mkdirSync(dir);
+  const db = new DatabaseSync(path.join(dir, "inventory.sqlite"));
+  t.after(() => {
+    db.close();
+    fs.rmSync(base, { recursive: true, force: true });
+  });
+  const code = "0300";
+  const window = await create_window_reader({
+    source_generation: "remote-default",
+    has: (c) => c === code,
+    read_tile: () =>
+      Array.from({ length: 256 }, () => Array(256).fill([0, 300])),
+  })(code);
+  const m = window.metadata,
+    data = gzipSync(pack_terrain_mesh_v2(window)),
+    sha = hash(data);
+  const coverage = hash(code + "\n"),
+    windows = hash(code + " " + m.window_sha256 + "\n");
+  const fresh = {
+    ...stamp,
+    namespace: m.namespace,
+    last: 4,
+    counts: { 3: 2, 4: 1 },
+    extensions: [{ level: 4, coverage, windows }],
+  };
+  db.exec(
+    "CREATE TABLE inventory_values(collection TEXT,key TEXT,value TEXT); CREATE TABLE meshes(code TEXT,level INTEGER,status TEXT,bytes INTEGER,sha256 TEXT,namespace TEXT,neighbor_mask INTEGER,window_sha256 TEXT)",
+  );
+  const put = db.prepare("INSERT INTO inventory_values VALUES(?,?,?)");
+  put.run("meta", "revision", "3");
+  put.run("meta", "fresh-v2", JSON.stringify(fresh));
+  put.run(
+    "validations",
+    code,
+    JSON.stringify({
+      version: 2,
+      namespace: m.namespace,
+      sha256: sha,
+      window_sha256: m.window_sha256,
+      neighbor_mask: m.neighbor_mask,
+    }),
+  );
+  db.prepare("INSERT INTO meshes VALUES(?,4,'ready',?,?,?,?,?)").run(
+    code,
+    data.length,
+    sha,
+    m.namespace,
+    m.neighbor_mask,
+    m.window_sha256,
+  );
+  let file = data,
+    wrong = false;
+  const request = async (url) => {
+    if (url.includes("/tile_availability?")) {
+      const list = new URL(url).searchParams.get("short_codes").split(",");
+      return Response.json({
+        availability: Object.fromEntries(
+          list.map((c) => [c, c === code && !(wrong && url.startsWith(peer))]),
+        ),
+      });
+    }
+    if (url.endsWith("mesh-production")) {
+      const receiver = url.startsWith(peer);
+      return Response.json({
+        ...p,
+        fresh,
+        ready: 3,
+        assigned_levels: receiver ? [] : [3, 4],
+        replication: {
+          settings: { direction: receiver ? "receive" : "send", enabled: true },
+          stats: { pending: 0, conflicts: 0 },
+        },
+      });
+    }
+    assert.ok(url.endsWith("/meshes/" + code));
+    return new Response(file);
+  };
+  const snapshot = () => flightSnapshot(4, "manifest", base, request);
+  const a = await snapshot(),
+    b = await verifyReplicas(request, 4);
+  assert.equal(a.count, 1);
+  assert.equal(a.digest, b.sha256);
+  assert.equal(a.bytes, data.length);
+  assert.equal(a.coverage, coverage);
+  assert.equal(a.windows, windows);
+  wrong = true;
+  await assert.rejects(verifyReplicas(request, 4), /Index differs at 0300/);
+  wrong = false;
+  await assert.rejects(verifyReplicas(request, 6));
+  file = Buffer.from("bad gzip");
+  assert.equal((await snapshot()).issue, "invalid-mesh-0300");
+  file = data;
+  db.exec("DELETE FROM inventory_values WHERE collection='validations'");
+  assert.equal((await snapshot()).issue, "invalid-mesh-0300");
+});
+
+test("equal sized numerical indexes still identify every differing code", async () => {
+  const { differingCodes } = await import("../deploy/lab-host/mesh-worker.mjs");
+  const available = (only) => (route) => {
+    const codes = route.split("=")[1].split(",");
+    assert.equal(codes.length, 32);
+    return {
+      availability: Object.fromEntries(codes.map((c) => [c, c === only])),
+    };
+  };
+  assert.deepEqual(
+    await differingCodes(5, available("00001"), available("13333")),
+    ["owner-00001", "replica-13333"],
+  );
+  await assert.rejects(
+    differingCodes(4, available("0000"), () => ({})),
+    /bad-index-0000/,
+  );
 });

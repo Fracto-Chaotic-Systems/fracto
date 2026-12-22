@@ -9,6 +9,7 @@ import {
 import { RuntimeJournal, runtimeView } from "./runtime-journal.mjs";
 import {
   Workflows,
+  automatic,
   stages,
   planSteps,
   view,
@@ -679,6 +680,7 @@ export class Journal {
       check(
         !head ||
           fleet.acceptsFrozenHead(head) ||
+          (head.plan.operation === automatic && head.state === "succeeded") ||
           (observed &&
             this.work.checkListenerRecovery(
               head,
@@ -790,7 +792,10 @@ export class Journal {
       if (Object.hasOwn(b, "meshTrust")) {
         check(Object.hasOwn(flight, actor) && b.listener);
         if (b.meshTrust !== null) {
-          exact(b.meshTrust, ["authority", "image"]);
+          if (Object.hasOwn(b.meshTrust, "application")) {
+            exact(b.meshTrust, ["authority", "image", "application"]);
+            check(digest(b.meshTrust.application));
+          } else exact(b.meshTrust, ["authority", "image"]);
           check(
             digest(b.meshTrust.authority) &&
               /^sha256:[a-f0-9]{64}$/.test(b.meshTrust.image),
@@ -900,6 +905,17 @@ export class Journal {
         this.load(b.inspection),
         b.ticket,
       );
+    }
+    if (action === "workflow" && b.operation === automatic) {
+      if (b.control) {
+        exact(b, ["operation", "control"]);
+        check(actor === "operator" || b.control === "status");
+        return this.work.control(b.control);
+      }
+      exact(b, ["operation", "scope"]);
+      check(actor === "operator");
+      const plan = this.work.automaticPlan(registry, host, b.scope);
+      return { plan, digest: fingerprint(plan) };
     }
     if (action === "workflow") {
       exact(

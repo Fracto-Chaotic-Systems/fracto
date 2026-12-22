@@ -504,6 +504,12 @@ receive-only and both production queues paused during backfill. Compare all
 indexed v2 bytes before relying on .182 for simulator reads. Replication does
 not authorize a level change.
 
+#### Automate consecutive levels
+
+Follow the [paired production plan](mesh-automatic-production.md) for levels
+4 and 5, early flight rendering, the level-6 index comparison and measured
+worker scaling. Keep the current ceiling until the pair is ready.
+
 ### Legacy migration reference
 
 The [migration preparation runbook](mesh-migration-preparation.md) and

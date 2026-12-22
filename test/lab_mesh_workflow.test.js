@@ -495,8 +495,11 @@ test("mesh-only recovery binds the signed 1.10.0 start and can only verify both 
   }
   assert.equal(f.details(original.id).state, "uncertain");
   f.identity.tools = next;
-  assert.throws(() => f.setBundle(old.tools.bundle, "1.10.0"), /invalid-request/);
-  f.setBundle(hash("prior"), "1.10.2");
+  assert.throws(
+    () => f.setBundle(old.tools.bundle, "1.10.0"),
+    /invalid-request/,
+  );
+  f.setBundle(hash("prior"), "1.10.3");
   const head = { plan: original, state: "uncertain" };
   const probe = (patch = {}) =>
     pausedStartup(head, async (url) => {
@@ -549,7 +552,10 @@ test("mesh-only recovery binds the signed 1.10.0 start and can only verify both 
   assert.throws(() => f.recoveryPlan(next.bundle, randomUUID()));
   assert.throws(() => f.recoveryPlan(hash("wrong"), observed));
   // The exceptional supervised handoff was restricted to 1.10.2.
-  assert.throws(() => f.recoveryPlan(next.bundle, observed), /mesh-maintenance/);
+  assert.throws(
+    () => f.recoveryPlan(next.bundle, observed),
+    /mesh-maintenance/,
+  );
   f.useTrust((id) => ({ ...info(id), image: "sha256:" + hash("wrong") }));
   assert.throws(() => f.recoveryPlan(next.bundle, observed));
   f.useTrust((id) => ({ ...info(id), authority: fingerprint(f.identity) }));
@@ -1761,4 +1767,131 @@ test("P2 verifies HTTP inventory against the empty v2 database and level policy,
     fs.readFileSync(path.join(base, "meshes", "inventory.sqlite"), "utf8"),
     "legacy",
   );
+});
+
+function autoLab(t) {
+  const f = setup(t, true);
+  const operation = "mesh.auto";
+  const scope = {
+    namespace: "a".repeat(32),
+    owner: "lab98",
+    ceiling: 5,
+    application: hash("running-app"),
+  };
+  f.useTrust((h) => ({
+    authority: fingerprint(f.identity),
+    application: scope.application,
+    image: "sha256:" + hash(h),
+  }));
+  const draft = (s = scope) =>
+    f.call("operator", "workflow", { operation, scope: s }).plan;
+  const ctl = (control) =>
+    f.call("operator", "workflow", { operation, control });
+  const record = (ticket, result) =>
+    f.call(ticket.host, "record", {
+      id: ticket.plan.id,
+      stage: ticket.stage,
+      lease: ticket.lease,
+      result,
+    });
+  return { ...f, draft, ctl, record, scope };
+}
+test("automatic flight uses one signed run, survives a coordinator restart and rejects drift and over-limit work", (t) => {
+  const f = autoLab(t);
+  for (const patch of [
+    { ceiling: 6 },
+    { ceiling: 3 },
+    { owner: witness },
+    { application: hash("wrong") },
+  ])
+    assert.throws(() => f.draft({ ...f.scope, ...patch }));
+  const plan = f.draft();
+  const ticket = f.ticket(plan);
+  assert.throws(() => f.submit({ ...ticket, plan: { ...plan, level: 4 } }));
+  f.submit(ticket);
+  assert.equal(f.ctl("status").state, "running");
+  f.ctl("pause");
+  assert.equal(f.poll(owner), undefined);
+  f.restart();
+  assert.equal(f.ctl("status").context.paused, true);
+  f.ctl("resume");
+  const lost = f.poll(owner);
+  f.record(lost, { issue: "peer-offline", retry: true });
+  assert.ok(f.record(lost, { issue: "peer-offline", retry: true }).accepted);
+  assert.equal(f.poll(owner), undefined);
+  f.advance(3000);
+  const retry = f.poll(owner);
+  assert.notEqual(retry.lease, lost.lease);
+  const result = {
+    count: 20,
+    digest: hash("manifest"),
+    revision: hash("rev"),
+    bytes: 400,
+    job: null,
+  };
+  f.record(retry, result);
+  const second = f.poll(witness);
+  f.record(second, { ...result, digest: hash("different") });
+  assert.ok(
+    f.record(second, { ...result, digest: hash("different") }).accepted,
+  );
+  assert.equal(f.ctl("status").context.paused, true);
+  assert.match(f.ctl("status").issue, /mismatch/);
+  f.ctl("resume");
+  for (let i = 0; i < 60 && !f.details(plan.id).done; i++) {
+    for (const id of hosts) {
+      const w = f.poll(id);
+      if (!w) continue;
+      const step = planSteps(plan)[w.stage].find((s) => s.host === id);
+      f.record(w, {
+        ...result,
+        job: step.name === "produce" ? randomUUID() : null,
+      });
+    }
+  }
+  const done = f.details(plan.id);
+  assert.equal(done.state, "succeeded");
+  assert.equal(done.context.replica.level, 5);
+  assert.equal(done.context.audit.level, 5);
+  assert.deepEqual(
+    done.steps
+      .flat()
+      .filter((s) => s.name === "produce")
+      .map((s) => [s.host, s.level]),
+    [
+      [owner, 4],
+      [owner, 5],
+    ],
+  );
+});
+test("automatic flight stops at an accepted level and prevents a second run", (t) => {
+  const f = autoLab(t),
+    p = f.draft();
+  f.submit(f.ticket(p));
+  assert.throws(() => f.draft());
+  f.ctl("stop-after-level");
+  let lostPreview = false;
+  for (let i = 0; i < 40 && !f.details(p.id).done; i++) {
+    for (const h of hosts) {
+      const w = f.poll(h);
+      if (w && !lostPreview && planSteps(p)[w.stage][0].name === "extend") {
+        f.record(w, { issue: "preview-lost", retry: true });
+        lostPreview = true;
+        assert.equal(f.ctl("status").stage, w.stage - 2);
+        f.advance(3000);
+        continue;
+      }
+      if (w)
+        f.record(w, {
+          count: 1,
+          digest: hash("ok"),
+          revision: hash("rev"),
+          bytes: 1,
+          job: null,
+        });
+    }
+  }
+  assert.ok(lostPreview);
+  assert.equal(f.ctl("status").context.replica.level, 4);
+  assert.equal(f.ctl("status").state, "succeeded");
 });

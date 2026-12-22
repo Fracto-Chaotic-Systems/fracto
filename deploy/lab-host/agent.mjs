@@ -34,6 +34,7 @@ import { checkTicket } from "./mesh-worker.mjs";
 import {
   meshHeartbeat,
   cleanOperations,
+  automatic,
   validateStep,
   planSteps,
 } from "./workflow.mjs";
@@ -166,6 +167,16 @@ export function validateJob(job, id, release, now = Date.now()) {
 export async function runStep(home, ticket, execute = worker) {
   const step = checkTicket(home, ticket);
   const { plan, stage, lease } = ticket;
+  if (plan.operation === automatic) {
+    // Each stage reconciles the actual state on both servers. Reclaimed leases
+    // retry that check, including after an agent restart or a lost reply.
+    return {
+      id: plan.id,
+      stage,
+      lease,
+      result: validateStep(plan, step, await execute(home, null, ticket)),
+    };
+  }
   // A signed operation is not permission to skip this host's earlier checks.
   for (const [i, group] of planSteps(plan).slice(0, stage).entries()) {
     const previous = group.find((s) => s.host === ticket.host);
@@ -324,7 +335,8 @@ export function agent(home, send = client(home, "agent"), execute = worker) {
           !reboot &&
           (!workflow ||
             workflow.plan?.operation === "mesh.report" ||
-            (cleanOperations.includes(workflow.plan?.operation) &&
+            ((workflow.plan?.operation === automatic ||
+              cleanOperations.includes(workflow.plan?.operation)) &&
               workflow.plan.context?.authority)),
         "listener-only",
       );
@@ -413,7 +425,7 @@ export function agent(home, send = client(home, "agent"), execute = worker) {
         let receipt;
         try {
           if (
-            plan.context.authority ||
+            (plan.operation !== automatic && plan.context.authority) ||
             ["mesh.prepare", "mesh.activate"].includes(plan.operation)
           )
             check(

@@ -6,7 +6,8 @@ import { ensure, labs, roots, web, digest } from "./mesh_m3_launch.js";
 
 // Operator check from any lab workstation. GETs only, no Docker or checkout
 // access on either server. Read each asset exactly as a simulator would.
-export async function verifyReplicas(request = fetch) {
+export async function verifyReplicas(request = fetch, level = 3) {
+  ensure([3, 4, 5].includes(level), "Expected level 3, 4 or 5");
   async function get(host, path) {
     const origin = web(host);
     const res = await request(origin + "/api/tiles/" + path, {
@@ -24,17 +25,52 @@ export async function verifyReplicas(request = fetch) {
   const s = a.fresh;
   ensure(
     s?.first === 3 &&
-      s.last === 3 &&
+      s.last >= level &&
+      s.last <= 5 &&
       digest(s.release) &&
       same(s, b.fresh) &&
-      same(a.assigned_levels, [3]) &&
+      same(
+        a.assigned_levels,
+        Array.from({ length: s.last - 2 }, (_, i) => i + 3),
+      ) &&
       same(b.assigned_levels, []),
-    "Expected the same level-3 flight with .98 as owner",
+    "Expected the same admitted flight with .98 as owner",
   );
-  const codes = roots.filter((code) => !s.missing_roots.includes(code));
+  const proof = s.extensions?.find((x) => x.level === level);
+  const codes =
+    level === 3 ? roots.filter((code) => !s.missing_roots.includes(code)) : [];
+  if (level > 3) {
+    const all = Array.from({ length: 2 * 4 ** (level - 1) }, (_, n) =>
+      n.toString(4).padStart(level, "0"),
+    );
+    for (let start = 0; start < all.length; start += 32) {
+      const page = all.slice(start, start + 32);
+      const [x, y] = await Promise.all(
+        labs.map(async (ip) =>
+          (
+            await get(ip, "tile_availability?short_codes=" + page.join(","))
+          ).json(),
+        ),
+      );
+      for (const code of page) {
+        ensure(
+          typeof x.availability?.[code] === "boolean" &&
+            x.availability[code] === y.availability?.[code],
+          "Index differs at " + code,
+        );
+        if (x.availability[code]) codes.push(code);
+      }
+    }
+    ensure(
+      createHash("sha256")
+        .update(codes.join("\n") + "\n")
+        .digest("hex") === proof?.coverage,
+      "Index coverage differs",
+    );
+  }
   ensure(
-    codes.length > 0 && codes.length === s.counts[3],
-    "Unexpected level-3 coverage",
+    codes.length > 0 && codes.length === s.counts[level],
+    "Unexpected level coverage",
   );
   for (const [i, p] of [a, b].entries()) {
     ensure(
@@ -52,15 +88,18 @@ export async function verifyReplicas(request = fetch) {
   ensure(
     stats.pending === 0 &&
       stats.conflicts === 0 &&
-      [a, b].every((p) => p.ready === codes.length),
+      [a, b].every(
+        (p) => p.ready === Object.values(s.counts).reduce((x, y) => x + y, 0),
+      ),
     "Replication incomplete " +
       JSON.stringify({
         owner: a.ready,
         replica: b.ready,
-        expected: codes.length,
+        expected: Object.values(s.counts).reduce((x, y) => x + y, 0),
         stats,
       }),
   );
+  const windows = createHash("sha256");
   let bytes = 0;
   const hash = createHash("sha256");
   for (const code of codes) {
@@ -79,11 +118,14 @@ export async function verifyReplicas(request = fetch) {
         metadata.source_generation === s.source,
       "Unexpected mesh " + code,
     );
+    windows.update(code + " " + metadata.window_sha256 + "\n");
     hash.update(code).update(createHash("sha256").update(left).digest());
     bytes += left.length;
   }
+  if (level > 3)
+    ensure(windows.digest("hex") === proof.windows, "Window digest differs");
   return {
-    level: 3,
+    level,
     matched: codes.length,
     bytes,
     sha256: hash.digest("hex"),
@@ -91,7 +133,7 @@ export async function verifyReplicas(request = fetch) {
   };
 }
 if (import.meta.filename === process.argv[1]) {
-  verifyReplicas()
+  verifyReplicas(fetch, Number(process.argv[2] ?? 3))
     .then(console.log)
     .catch((e) => {
       console.error(e.message);

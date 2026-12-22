@@ -78,6 +78,7 @@ check(same(Object.keys(stages), workflows));
 // The same enrolled operator may verify an interrupted activation. Preserve
 // the original signed plan and journal, and never replay the startup stages.
 export function planSteps(plan) {
+  if (plan.operation === "mesh.auto") return automaticSteps(plan.level);
   if (plan.operation === "mesh.activate" && plan.context.reverify) {
     check(plan.context.authority && uuid(plan.context.reverify));
     return [paired("verify")];
@@ -290,11 +291,11 @@ export function cleanGate(home) {
 
 // Advertise only the verified authority and image, never a credential.
 // This is advisory. Each agent verifies them again when claiming a ticket.
-function applicationImage(home) {
+function applicationImage(home, automaticScope) {
   const root = jsonFile(home, "machine").root;
   const record = bounded(localPath(root, ".git", "fracto-build.json"));
   check(
-    marker(record.commits) === cleanRelease &&
+    marker(record.commits) === (automaticScope?.application ?? cleanRelease) &&
       /^sha256:[a-f0-9]{64}$/.test(record.image),
     "application-changed",
   );
@@ -303,14 +304,26 @@ function applicationImage(home) {
 export function meshHeartbeat(home) {
   try {
     const { clean } = cleanGate(home);
-    return { authority: fingerprint(clean), image: applicationImage(home) };
+    const root = jsonFile(home, "machine").root;
+    const application = marker(
+      bounded(localPath(root, ".git", "fracto-build.json")).commits,
+    );
+    if (application === cleanRelease)
+      return { authority: fingerprint(clean), image: applicationImage(home) };
+    return {
+      authority: fingerprint(clean),
+      image: applicationImage(home, { application }),
+      application,
+    };
   } catch {
     return null;
   }
 }
 export function checkCleanApplication(home, id, plan) {
   check(
-    applicationImage(home) === plan.context.frozen[id].image,
+    plan.operation === automatic
+      ? applicationImage(home, plan.context.scope) === plan.context.images[id]
+      : applicationImage(home) === plan.context.frozen[id].image,
     "application-changed",
   );
 }
@@ -335,6 +348,7 @@ export function meshApproval(plan) {
   return { kind: meshAuthority.kind, digest: fingerprint(plan) };
 }
 export function cleanPlan(plan, g) {
+  if (plan.operation === automatic) return autoPlan(plan, g);
   const c = plan.context;
   check(
     cleanOperations.includes(plan.operation) &&
@@ -391,7 +405,7 @@ export function authorize(plan, signature, gate, now) {
     "expires",
   ]);
   check(
-    workflows.includes(plan.operation) &&
+    (workflows.includes(plan.operation) || plan.operation === automatic) &&
       uuid(plan.id) &&
       digest(plan.release) &&
       plan.version === version &&
@@ -429,6 +443,8 @@ export function authorize(plan, signature, gate, now) {
         plan.operation === "mesh.activate" &&
         uuid(plan.context.reverify),
     );
+  if (plan.operation === automatic)
+    check(clean, "automatic-authority-required");
   if (clean) cleanPlan(plan, clean);
   else
     check(
@@ -437,7 +453,10 @@ export function authorize(plan, signature, gate, now) {
       "wrong-mesh-authority",
     );
   check(
-    (clean ? plan.expires <= now + 3600000 : plan.expires <= until) &&
+    (clean
+      ? plan.expires <=
+        now + (plan.operation === automatic ? 86400000 : 3600000)
+      : plan.expires <= until) &&
       typeof signature === "string" &&
       (clean ? /^[A-Za-z0-9+/]{512}$/ : /^[A-Za-z0-9+/]{86}==$/).test(
         signature,
@@ -493,7 +512,8 @@ function receipt(x, host, plan) {
       ),
   );
 }
-export function validateStep(plan, { host, name }, x) {
+export function validateStep(plan, { host, name, level: stepLevel }, x) {
+  if (plan.operation === automatic) return autoResult({ level: stepLevel }, x);
   const { level, context: c } = plan;
   if (name === "recheck") {
     exact(x, ["installation", "member"]);
@@ -604,6 +624,7 @@ function advance(r) {
   const stage = steps[r.stage],
     [a, b] = stage.map((s) => s.result);
   const byHost = () => Object.fromEntries(stage.map((s) => [s.host, s.result]));
+  if (p.operation === automatic) return advanceAuto(r, stage, a, b);
   switch (stage[0].name) {
     case "recheck":
       c.preparation = p.id;
@@ -803,19 +824,145 @@ export class Workflows {
           return { id, state: "blocked", reason: reason(e) };
         }
       });
+      const application = host(owner).meshTrust?.application;
+      check(
+        application === host(witness).meshTrust?.application,
+        "application-mismatch",
+      );
       return {
         state: hosts.every((h) => h.state === "verified")
           ? "approval-required"
           : "blocked",
         hosts,
-        level: 3,
-        operations: cleanOperations,
+        level: application ? 5 : 3,
+        operations: application ? [automatic] : cleanOperations,
         bundle: clean.tools.bundle,
-        application: cleanRelease,
+        application: application ?? cleanRelease,
       };
     } catch (error) {
       return { state: "blocked", reason: reason(error) };
     }
+  }
+  automaticPlan(registry, host, scope) {
+    checkScope(scope, scope.ceiling);
+    const clean = this.clean();
+    const images = {};
+    for (const id of both) {
+      const h = host(id);
+      meshPeer(h, clean);
+      check(
+        h.meshTrust.application === scope.application,
+        "application-mismatch",
+      );
+      images[id] = h.meshTrust.image;
+    }
+    const prev = this.head();
+    check(
+      !prev ||
+        (["mesh.audit", "mesh.report"].includes(prev.plan.operation) &&
+          prev.state === "succeeded") ||
+        (prev.plan.operation === automatic && prev.state !== "running"),
+      "unresolved-operation",
+    );
+    return {
+      id: randomUUID(),
+      operation: automatic,
+      level: scope.ceiling,
+      version,
+      context: { scope, images, authority: fingerprint(clean) },
+      members: this.members(registry),
+      release: cleanRelease,
+      previous: prev ? fingerprint(view(prev)) : null,
+      expires: this.clock() + 86400000,
+    };
+  }
+  control(action) {
+    const r = this.head();
+    if (r?.plan.operation !== automatic) return { state: "idle" };
+    if (action === "status") {
+      const pending =
+        r.state === "running"
+          ? r.steps[r.stage].filter((s) => s.state !== "succeeded")
+          : [];
+      return {
+        ...view(r),
+        nextRetry: r.next,
+        pending: pending.map((s) => ({
+          host: s.host,
+          level: s.level,
+          step: s.name,
+          retries: s.retries ?? 0,
+        })),
+        action:
+          r.state === "succeeded"
+            ? "complete"
+            : r.state !== "running"
+              ? "inspect-before-restart"
+              : r.context.paused
+                ? "check-issue-then-resume"
+                : "wait",
+      };
+    }
+    check(
+      this.current()?.plan.id === r.plan.id && r.state === "running",
+      "run-not-active",
+    );
+    if (action === "pause") r.context.paused = true;
+    else if (action === "resume") {
+      r.context.paused = false;
+      for (const s of r.steps[r.stage]) s.retries = 0;
+      delete r.issue;
+      delete r.next;
+    } else {
+      check(action === "stop-after-level");
+      r.context.stopAfter = Math.max(4, r.steps[r.stage][0].level);
+    }
+    this.save(r);
+    return view(r);
+  }
+  autoClaim(r, step, registry, online, host) {
+    if (r.context.paused || this.clock() < r.next) return {};
+    if (!both.every(online)) {
+      r.issue = "waiting-for-peer";
+      this.save(r);
+      return {};
+    }
+    try {
+      authorize(r.plan, r.signature, this.gate, this.clock());
+      check(same(this.members(registry), r.plan.members));
+      for (const id of both) {
+        const h = host(id);
+        check(
+          h.meshTrust?.authority === r.plan.context.authority &&
+            h.meshTrust.image === r.plan.context.images[id] &&
+            h.meshTrust.application === r.plan.context.scope.application,
+        );
+      }
+    } catch {
+      r.issue = "check-listeners-and-application";
+      this.save(r);
+      return {};
+    }
+    // A polling agent has flushed its outbox before asking for more work.
+    // Reconcile an orphaned step from live state, never replay a blind POST.
+    if (step.state === "running" && this.clock() - step.started < 60000)
+      return {};
+    step.state = "running";
+    step.started = this.clock();
+    step.lease = randomUUID();
+    delete r.next;
+    delete r.issue;
+    this.save(r);
+    return {
+      workflow: {
+        plan: r.plan,
+        signature: r.signature,
+        stage: r.stage,
+        lease: step.lease,
+        host: step.host,
+        job: null,
+      },
+    };
   }
   plan(operation, registry, inspection, host, reverify) {
     check(workflows.includes(operation));
@@ -924,13 +1071,16 @@ export class Workflows {
     authorize(plan, signature, this.gate, this.clock());
     const head = this.head();
     check(head?.state !== "running" && both.every(online), "incomplete-group");
-    const expected = this.plan(
-      plan.operation,
-      registry,
-      plan.context.inspection,
-      host,
-      plan.context.reverify,
-    );
+    const expected =
+      plan.operation === automatic
+        ? this.automaticPlan(registry, host, plan.context.scope)
+        : this.plan(
+            plan.operation,
+            registry,
+            plan.context.inspection,
+            host,
+            plan.context.reverify,
+          );
     if (plan.operation === "mesh.report")
       check(plan.expires <= expected.expires, "stale-plan");
     check(
@@ -974,6 +1124,8 @@ export class Workflows {
     const r = this.current();
     if (r?.state !== "running" || !both.includes(actor)) return;
     const step = r.steps[r.stage].find((s) => s.host === actor);
+    if (r.plan.operation === automatic && step && step.state !== "succeeded")
+      return this.autoClaim(r, step, registry, online, host);
     if (step?.state !== "queued") return {};
     try {
       authorize(r.plan, r.signature, this.gate, this.clock());
@@ -1027,8 +1179,41 @@ export class Workflows {
       check(same(s.result, b.result));
       return { accepted: true };
     }
+    // A response can be lost after a retry or a paired mismatch was saved.
+    if (r.plan.operation === automatic && s.state === "queued")
+      return { accepted: true };
     check(s.state === "running");
     if (b.result !== null) validateStep(r.plan, s, b.result);
+    if (
+      r.plan.operation === automatic &&
+      r.state === "running" &&
+      (!b.result || b.result.issue)
+    ) {
+      const failure = b.result ?? { issue: "worker-interrupted", retry: true };
+      s.state = "queued";
+      s.retries = (s.retries ?? 0) + 1;
+      r.issue = actor + "-" + s.name + "-" + failure.issue;
+      if (
+        failure.issue === "preview-lost" &&
+        s.name === "extend" &&
+        s.host === witness
+      ) {
+        rewindWarm(r);
+      }
+      r.context.paused =
+        !!r.context.paused ||
+        !failure.retry ||
+        (s.retries >= 8 &&
+          ![
+            "waiting-replication",
+            "waiting-for-services",
+            "service-unavailable",
+          ].includes(failure.issue));
+      r.next =
+        this.clock() + Math.min(60000, 1000 * 2 ** Math.min(s.retries, 6));
+      this.save(r);
+      return { accepted: true };
+    }
     s.finished = this.clock();
     s.result = b.result;
     s.state = b.result ? "succeeded" : "uncertain";
@@ -1040,6 +1225,19 @@ export class Workflows {
         try {
           advance(r);
         } catch (error) {
+          if (r.plan.operation === automatic) {
+            r.issue = error.message;
+            r.context.paused = true;
+            if (s.name === "warm") rewindWarm(r);
+            else
+              for (const step of r.steps[r.stage]) {
+                step.state = "queued";
+                delete step.finished;
+                delete step.result;
+              }
+            this.save(r);
+            return { accepted: true };
+          }
           r.state = "blocked";
           r.issue = [
             "frozen-evidence-mismatch",
@@ -1056,4 +1254,113 @@ export class Workflows {
     this.save(r);
     return { accepted: true };
   }
+}
+
+// Separate authority for continuing an existing flight. The immutable seed
+// identifies the stores. The application is the build actually serving them.
+export const automatic = "mesh.auto";
+export function automaticSteps(ceiling) {
+  check([4, 5].includes(ceiling), "invalid-ceiling");
+  const stages = [];
+  const add = (name, level, hosts = both) =>
+    stages.push(hosts.map((host) => ({ name, level, host })));
+  add("baseline", 3);
+  add("accept", 3, [owner]);
+  add("limit", 3, [witness]);
+  add("limit", 3, [owner]);
+  for (let n = 4; n <= ceiling; n++) {
+    add("index", n);
+    add("warm", n, [owner]);
+    add("warm", n, [witness]);
+    add("extend", n, [witness]);
+    add("extend", n, [owner]);
+    add("position-auto", n);
+    add("grant", n, [owner]);
+    add("granted", n);
+    add("produce", n, [owner]);
+    add("accept", n, [owner]);
+    add("compare", n);
+  }
+  return stages;
+}
+function checkScope(scope, level) {
+  exact(scope, ["namespace", "application", "owner", "ceiling"]);
+  check(
+    [4, 5].includes(level) &&
+      level === scope.ceiling &&
+      scope.owner === owner &&
+      /^[a-f0-9]{32}$/.test(scope.namespace) &&
+      digest(scope.application),
+    "invalid-flight-scope",
+  );
+}
+function autoPlan(plan, clean) {
+  const c = plan.context;
+  exact(c, ["authority", "scope", "images"]);
+  checkScope(c.scope, plan.level);
+  exact(c.images, both);
+  check(
+    plan.release === cleanRelease &&
+      same(clean.policy, meshAuthority) &&
+      clean.policy.automatic?.through === 5 &&
+      c.authority === fingerprint(clean) &&
+      both.every((id) => /^sha256:[a-f0-9]{64}$/.test(c.images[id])),
+    "invalid-flight-authority",
+  );
+}
+function autoResult(step, x) {
+  if (x?.issue) {
+    exact(x, ["issue", "retry"]);
+    check(/^[a-z0-9-]{1,90}$/.test(x.issue) && typeof x.retry === "boolean");
+  } else {
+    exact(x, ["count", "digest", "job", "revision", "bytes"]);
+    check(
+      count(x.count) &&
+        x.count <= 2 * 4 ** (step.level - 1) &&
+        digest(x.digest) &&
+        (x.job === null || uuid(x.job)) &&
+        count(x.bytes) &&
+        digest(x.revision),
+    );
+  }
+  return x;
+}
+function rewindWarm(r) {
+  const level = r.steps[r.stage][0].level;
+  const start = r.steps.findIndex(
+    ([s]) => s.level === level && s.name === "warm",
+  );
+  for (const [step] of r.steps.slice(start, r.stage + 1)) {
+    step.state = "queued";
+    delete step.finished;
+    delete step.result;
+  }
+  r.stage = start;
+  delete r.context.window;
+}
+function advanceAuto(r, stage, a, b) {
+  const { name, level } = stage[0],
+    c = r.context;
+  c.current = level;
+  if (b)
+    check(
+      a.digest === b.digest && a.count === b.count && a.bytes === b.bytes,
+      "paired-" + name + "-mismatch",
+    );
+  if (name === "warm") {
+    if (stage[0].host === owner) c.window = a.digest;
+    else check(c.window === a.digest, "numerical-windows-differ");
+  }
+  if (name === "index") c.index = a.digest;
+  if (name === "granted") c.grant = a.revision;
+  if (name === "produce") c.job = a.job;
+  if (name === "accept")
+    c.audit = { level, digest: a.digest, revision: a.revision };
+  if (name === "compare" || name === "baseline") {
+    c.replica = { level, count: a.count, bytes: a.bytes, digest: a.digest };
+    if (name === "compare" && c.stopAfter <= level) r.state = "succeeded";
+  }
+  r.stage++;
+  if (r.stage === r.steps.length) r.state = "succeeded";
+  delete r.issue;
 }

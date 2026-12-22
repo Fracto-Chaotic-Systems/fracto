@@ -17,6 +17,7 @@ import {
   policy,
   jsonFile,
   hash,
+  write,
 } from "./common.mjs";
 import { drift } from "./jobs.mjs";
 import {
@@ -33,6 +34,7 @@ import {
   matchesImageNode,
 } from "./inspect.mjs";
 import {
+  automatic,
   cleanRelease,
   checkCleanApplication,
   cleanGate,
@@ -747,7 +749,8 @@ export async function cleanLevel3({
 async function execute(home, ticket) {
   const { host, plan, job } = ticket,
     { context: c, level, release } = plan;
-  const { name } = checkTicket(home, ticket);
+  const step = checkTicket(home, ticket);
+  const { name } = step;
   const { catalog } = policy(home),
     machine = jsonFile(home, "machine"),
     { root, backup, context } = machine,
@@ -765,6 +768,24 @@ async function execute(home, ticket) {
       timeout: Math.max(1, plan.expires - Date.now()),
     }).trim();
   const docker = (...args) => run("docker", args);
+  if (plan.operation === automatic) {
+    try {
+      return await runAutomatic(home, ticket, step, root, docker);
+    } catch (error) {
+      const transient =
+        error.name === "TimeoutError" ||
+        error.message === "fetch failed" ||
+        ["peer-offline", "inventory-changed"].includes(error.message);
+      return {
+        issue: transient
+          ? "service-unavailable"
+          : /^[a-z0-9-]{1,90}$/.test(error.message)
+            ? error.message
+            : "check-" + step.name,
+        retry: transient,
+      };
+    }
+  }
   const clean = c.authority ? cleanGate(home).clean : null;
   const guard = () => {
     checkTicket(home, ticket);
@@ -1196,4 +1217,604 @@ if (import.meta.filename === process.argv[1]) {
   } catch {
     process.exitCode = 1;
   }
+}
+
+// Runs inside the already selected container. No data or host paths are
+// supplied by the operator. Only the bounded digest leaves the machine.
+export async function flightSnapshot(
+  level,
+  mode,
+  base = "/var/lib/fracto/tiles",
+  request = fetch,
+) {
+  const { DatabaseSync } = await import("node:sqlite");
+  const { statfsSync } = await import("node:fs");
+  const { createHash } = await import("node:crypto");
+  const { gunzipSync } = await import("node:zlib");
+  const { decode_terrain_bytes_v2 } =
+    await import("@fracto/sdk/terrain/MeshV2.js");
+  const db = new DatabaseSync(base + "/meshes-v2/inventory.sqlite", {
+    readOnly: true,
+  });
+  try {
+    const meta = (k) =>
+      JSON.parse(
+        db
+          .prepare(
+            "SELECT value FROM inventory_values WHERE collection='meta' AND key=?",
+          )
+          .get(k)?.value ?? "null",
+      );
+    const space = statfsSync(base);
+    const result = {
+      audit: meta("flight-audit"),
+      revision: meta("revision"),
+      inodes: space.ffree,
+      free: space.bavail * space.bsize,
+    };
+    if (mode !== "manifest") return result;
+    const stamp = meta("fresh-v2"),
+      rows = db
+        .prepare(
+          `SELECT m.*,v.value FROM meshes m LEFT JOIN inventory_values v
+    ON v.collection='validations' AND v.key=m.code WHERE m.level=? ORDER BY m.code`,
+        )
+        .all(level);
+    const coverage = createHash("sha256"),
+      windows = createHash("sha256"),
+      manifest = createHash("sha256");
+    let bytes = 0;
+    for (const row of rows) {
+      const code = row.code;
+      if (!/^[01][0-3]{2,4}$/.test(code) || code.length !== level)
+        throw Error("invalid-code");
+      try {
+        const response = await request("http://127.0.0.1:3004/meshes/" + code, {
+          redirect: "error",
+          signal: AbortSignal.timeout(15000),
+        });
+        if (!response.ok) throw Error();
+        const data = Buffer.from(await response.arrayBuffer()),
+          sha = createHash("sha256").update(data).digest("hex");
+        const receipt = JSON.parse(row.value);
+        const { metadata: m } = await decode_terrain_bytes_v2(
+          gunzipSync(data, { maxOutputLength: 16777216 }),
+        );
+        if (
+          m.short_code !== code ||
+          m.namespace !== stamp.namespace ||
+          m.source_generation !== stamp.source ||
+          row.namespace !== stamp.namespace ||
+          row.status !== "ready" ||
+          row.sha256 !== sha ||
+          row.bytes !== data.length ||
+          row.neighbor_mask !== m.neighbor_mask ||
+          row.window_sha256 !== m.window_sha256 ||
+          receipt.version !== 2 ||
+          receipt.neighbor_mask !== m.neighbor_mask ||
+          receipt.namespace !== m.namespace ||
+          receipt.sha256 !== sha ||
+          receipt.window_sha256 !== m.window_sha256
+        )
+          throw Error();
+        coverage.update(code + "\n");
+        windows.update(code + " " + m.window_sha256 + "\n");
+        manifest.update(code).update(Buffer.from(sha, "hex"));
+        bytes += data.length;
+      } catch {
+        return { issue: "invalid-mesh-" + code };
+      }
+    }
+    if (result.revision !== meta("revision"))
+      return { issue: "inventory-changed" };
+    return {
+      ...result,
+      coverage: coverage.digest("hex"),
+      windows: windows.digest("hex"),
+      digest: manifest.digest("hex"),
+      bytes,
+      count: rows.length,
+    };
+  } finally {
+    db.close();
+  }
+}
+export function flightBudget(disk, stat, missing, inputs = 0, queued = 0) {
+  check(
+    [
+      missing,
+      inputs,
+      queued,
+      disk?.free,
+      disk?.reserve,
+      stat.free,
+      stat.inodes,
+    ].every((n) => Number.isSafeInteger(n) && n >= 0),
+    "unknown-capacity",
+  );
+  // Count each possible cached input once. Missing replica rows already
+  // include deliveries in flight, so reserve the larger of the two.
+  check(
+    Math.min(disk.free, stat.free) >
+      disk.reserve +
+        2 ** 31 +
+        Math.max(queued, missing * 1250000) +
+        inputs * 1250000 && stat.inodes > missing + inputs + 128,
+    "insufficient-capacity",
+  );
+}
+function autoReceipt(count, digest, revision, bytes = 0, job = null) {
+  return { count, digest, revision: fingerprint(revision), bytes, job };
+}
+function assignedThrough(n) {
+  return Array.from({ length: n - 2 }, (_, i) => i + 3);
+}
+// Only enumerate the two small northern indexes when the proofs disagree.
+export async function differingCodes(level, local, peer) {
+  check([4, 5].includes(level));
+  const codes = Array.from({ length: 2 * 4 ** (level - 1) }, (_, n) =>
+    n.toString(4).padStart(level, "0"),
+  );
+  const differences = [];
+  for (let start = 0; start < codes.length; start += 32) {
+    const page = codes.slice(start, start + 32);
+    const route = "tile_availability?short_codes=" + page.join(",");
+    const [a, b] = await Promise.all([local(route), peer(route)]);
+    for (const code of page) {
+      const left = a.availability?.[code],
+        right = b.availability?.[code];
+      check(
+        typeof left === "boolean" && typeof right === "boolean",
+        "bad-index-" + code,
+      );
+      if (left !== right)
+        differences.push((left ? "owner" : "replica") + "-" + code);
+    }
+  }
+  return differences;
+}
+export async function automaticStep({
+  step,
+  plan,
+  roster,
+  m3,
+  read,
+  remote,
+  call,
+  compareIndex,
+  snapshot,
+  saveProof,
+  setLimit,
+  saveAudit,
+  guard,
+  trackJob,
+}) {
+  const { level: n, name, host } = step,
+    owner = host === "lab98",
+    ip = flight[host];
+  const { scope } = plan.context;
+  let { p, i, policy } = await read();
+  const remoteState = await remote();
+  const s = p.fresh;
+  const role = owner ? "send" : "receive";
+  const settings = p.replication?.settings;
+  check(
+    p.enabled &&
+      s?.namespace === scope.namespace &&
+      s.release === cleanRelease &&
+      s.first === 3 &&
+      s.last <= plan.level &&
+      settings?.enabled &&
+      settings.revision === "flight" &&
+      settings.direction === role &&
+      !p.rollout?.browserPrefix &&
+      !p.assignment_pending &&
+      !p.invalid &&
+      !p.stale &&
+      !i.invalid &&
+      !i.stale,
+    "invalid-local-flight",
+  );
+  check(
+    remoteState.enabled &&
+      remoteState.fresh?.namespace === s.namespace &&
+      remoteState.fresh.release === s.release &&
+      remoteState.queue.paused &&
+      !remoteState.job &&
+      !remoteState.invalid &&
+      !remoteState.stale &&
+      remoteState.replication?.settings.direction ===
+        (owner ? "receive" : "send"),
+    "check-peer-flight",
+  );
+  check(
+    !p.replication.stats.conflicts && !remoteState.replication.stats.conflicts,
+    "replication-conflict",
+  );
+  const row = () => i.levels.find((r) => r.level === n)?.ready ?? 0;
+  const receipt = (digest, count = s.counts[n]) =>
+    autoReceipt(count, digest, policy.local.revision);
+  const grant = [policy.local, ...policy.members].find(
+    (x) => x.id === roster[0].server,
+  )?.levels;
+  check(grant?.includes(3), "missing-owner-grant");
+  let recoveredJob = null;
+  // A lost submission reply may leave discovery open or a live owner job.
+  if (name === "produce" && owner && s.last === n && grant.includes(n)) {
+    if (!p.queue.paused) {
+      guard();
+      check(
+        (
+          await call("mesh-work/targets", {
+            action: "pause",
+            revision: p.queue.revision,
+          })
+        ).paused,
+        "discovery-open",
+      );
+      ({ p, i, policy } = await read());
+    }
+    if (p.job) {
+      check(
+        p.job.level === n && p.job.namespace === s.namespace && uuid(p.job.id),
+        "unrelated-job",
+      );
+      recoveredJob = p.job.id;
+      await trackJob(recoveredJob);
+      ({ p, i, policy } = await read());
+    }
+  }
+  const assigned = grant.includes(s.last);
+  m3.launchGate(ip, roster, cleanRelease, { p, i, policy }, assigned);
+  const proof = s.extensions?.find((e) => e.level === n);
+  const verify = async () => {
+    const count = s.counts[n];
+    if (row() !== count) {
+      if (!owner && row() < count)
+        return { issue: "waiting-replication", retry: true };
+      throw Error("missing-owner-mesh");
+    }
+    const manifest = await snapshot(n, "manifest");
+    check(!manifest.issue, manifest.issue);
+    check(
+      manifest.revision === i.revision &&
+        manifest.count === count &&
+        manifest.coverage === (n === 3 ? roster[0].coverage : proof.coverage) &&
+        (!proof || manifest.windows === proof.windows),
+      "manifest-mismatch",
+    );
+    if (owner && p.replication.stats.pending)
+      return { issue: "waiting-replication", retry: true };
+    return autoReceipt(count, manifest.digest, i.revision, manifest.bytes);
+  };
+  if (name === "baseline") {
+    const other = remoteState.fresh;
+    const primary = owner ? s : other,
+      replica = owner ? other : s;
+    check(
+      same(primary, replica) ||
+        (replica.last === primary.last + 1 &&
+          same(m3.extension(primary, replica.extensions.at(-1)), replica)),
+      "seed-mismatch",
+    );
+    flightBudget(p.performance.resources, await snapshot(n, "space"), 0);
+    check(settings.maxLevel <= plan.level, "unexpected-limit");
+  }
+  if (name === "baseline" || name === "compare") return verify();
+  if (name === "limit") {
+    check(
+      !p.job && !p.workers.active && settings.maxLevel <= plan.level,
+      "unexpected-limit",
+    );
+    if (settings.maxLevel !== plan.level) {
+      guard();
+      await setLimit(plan.level);
+      check(
+        (await read()).p.replication.settings.maxLevel === plan.level,
+        "restart-readiness",
+      );
+    }
+    return receipt(fingerprint(roster));
+  }
+  if (name === "accept") {
+    check(owner && row() === s.counts[n], "incomplete-owner");
+    if (s.last > n) return receipt(proof?.coverage ?? roster[0].coverage);
+    const key = { level: n, revision: i.revision, coverage: s.coverage };
+    const previous = (await snapshot(n, "audit")).audit;
+    if (!same(previous, key)) {
+      guard();
+      const report = await call("mesh-work/audit", { level: n });
+      saveAudit(report);
+      check(
+        report.passed &&
+          report.level === n &&
+          report.namespace === s.namespace &&
+          report.levels[0].indexed === row(),
+        "audit-failed",
+      );
+      check(
+        same((await snapshot(n, "audit")).audit, key),
+        "audit-revision-changed",
+      );
+    }
+    return autoReceipt(row(), fingerprint(key), i.revision);
+  }
+  check(
+    settings.maxLevel === plan.level &&
+      remoteState.replication.settings.maxLevel === plan.level,
+    "ceiling-mismatch",
+  );
+  if (name === "index") {
+    const index = proof ?? (await call("mesh-work/next-index"));
+    const { windows, ...candidate } = index;
+    check(
+      index.level === n &&
+        index.namespace === s.namespace &&
+        index.release === s.release &&
+        index.count > 0,
+      "bad-next-index",
+    );
+    if (owner && compareIndex) await compareIndex(candidate, remoteState.fresh);
+    flightBudget(
+      p.performance.resources,
+      await snapshot(n, "space"),
+      index.count - row(),
+      index.count,
+    );
+    return receipt(fingerprint(candidate), index.count);
+  }
+  if (name === "warm" || name === "extend") {
+    if (proof) return receipt(fingerprint(proof));
+    check(s.last === n - 1 && assigned, "unexpected-level");
+    guard();
+    const preview =
+      name === "extend" && p.flight_preview
+        ? p.flight_preview
+        : await call("mesh-work/probe", { level: n });
+    check(preview.level === n && digest(preview.windows), "bad-window-proof");
+    if (name === "extend") {
+      if (!owner && !remoteState.flight_preview)
+        return { issue: "preview-lost", retry: true };
+      const evidence = m3.approval(
+        s,
+        n,
+        preview,
+        remoteState,
+        roster.map((r) => r.server),
+        ip,
+      );
+      guard();
+      saveProof(n, evidence);
+      check(
+        same(
+          await call("mesh-work/admit", { level: n }),
+          m3.extension(s, preview),
+        ),
+        "unexpected-admission",
+      );
+    }
+    return receipt(fingerprint(preview), preview.count);
+  }
+  check(proof && s.last >= n, "missing-admission");
+  if (s.last > n) return receipt(fingerprint(proof));
+  check(same(remoteState.fresh, s), "peer-not-admitted");
+  flightBudget(
+    p.performance.resources,
+    await snapshot(n, "space"),
+    s.counts[n] - row(),
+  );
+  if (name === "position-auto" || name === "granted") {
+    if (name === "granted") check(assigned, "grant-missing");
+    return receipt(fingerprint([proof, grant, roster]));
+  }
+  check(owner, "wrong-owner");
+  if (name === "grant") {
+    if (!assigned) {
+      guard();
+      const saved = await call("mesh-levels/save", {
+        levels: assignedThrough(n),
+        request_id: plan.id.slice(0, -1) + n,
+        expected_revision: policy.local.revision,
+        membership_revision: policy.local.membership_revision,
+      });
+      check(saved.operation?.phase === "committed", "assignment-incomplete");
+    }
+    return receipt(fingerprint(proof));
+  }
+  check(name === "produce" && assigned, "wrong-production-level");
+  let job = recoveredJob;
+  while (row() < s.counts[n]) {
+    const before = row();
+    if (job) {
+      const peer = await remote();
+      check(
+        same(peer.fresh, s) &&
+          peer.queue.paused &&
+          !peer.job &&
+          !peer.replication.stats.conflicts &&
+          peer.replication.settings.maxLevel === plan.level,
+        "check-peer-flight",
+      );
+      flightBudget(
+        p.performance.resources,
+        await snapshot(n, "space"),
+        s.counts[n] - before,
+      );
+    }
+    guard();
+    if (!before) await call("mesh-work/verify-windows", { level: n });
+    job = await m3.submitLevel(p, s.counts[n] - before, call);
+    check(uuid(job), "bad-job");
+    await trackJob(job);
+    ({ p, i, policy } = await read());
+    m3.launchGate(ip, roster, cleanRelease, { p, i, policy }, true);
+    check(row() > before, "no-progress");
+  }
+  return autoReceipt(row(), fingerprint(proof), i.revision, 0, job);
+}
+async function runAutomatic(home, ticket, step, root, docker) {
+  const { host, plan } = ticket,
+    ip = flight[host],
+    peer =
+      "http://" + (host === "lab98" ? flight.lab182 : flight.lab98) + ":3000";
+  const headers = { "X-Fracto-Mesh-Client": randomUUID() };
+  const guard = () => {
+    checkTicket(home, ticket);
+    cleanScripts(root, true);
+  };
+  guard();
+  const config = localPath(root, "config", "mesh-m3");
+  const launchFile = localPath(config, "launch.json"),
+    launch = bounded(launchFile),
+    roster = bounded(localPath(config, "roster.json"));
+  check(
+    launch.mode === "fresh-level-3" &&
+      launch.host === ip &&
+      launch.release === cleanRelease &&
+      digest(launch.windows),
+    "unexpected-launch",
+  );
+  const build = bounded(localPath(root, ".git", "fracto-build.json"));
+  const load = (n) => import(pathToFileURL(localPath(root, "scripts", n)));
+  const tools = await load("prepare_mesh.mjs"),
+    m3 = await load("mesh_m3.mjs");
+  const info = tools.installation(false);
+  check(info.host === ip && info.image === build.image, "unexpected-container");
+  cleanAdapter(root, m3, tools, docker, guard).inspect(info);
+  try {
+    await cleanRouting(info, build.commits, docker);
+  } catch (e) {
+    if (e.message === "peer-application-changed") throw e;
+    return { issue: "waiting-for-services", retry: true };
+  }
+  const call = (route, body) =>
+    api(
+      route.startsWith("mesh-levels/") ? 3005 : 3004,
+      route,
+      ip,
+      body,
+      headers,
+      600000,
+    );
+  const read = async () => ({
+    p: await call("mesh-production"),
+    i: await call("mesh_inventory"),
+    policy: await call("mesh-levels/status", {}),
+  });
+  const remote = async (route = "mesh-production") => {
+    const res = await fetch(peer + "/api/tiles/" + route, {
+      headers: { Origin: peer, ...headers },
+      redirect: "error",
+      signal: AbortSignal.timeout(10000),
+    });
+    check(res.ok, "peer-offline");
+    return res.json();
+  };
+  const snapshot = (level, mode) =>
+    JSON.parse(
+      docker(
+        "exec",
+        info.id,
+        "node",
+        "--input-type=module",
+        "-e",
+        "console.log(JSON.stringify(await (" +
+          flightSnapshot.toString() +
+          ")(" +
+          level +
+          "," +
+          JSON.stringify(mode) +
+          ")))",
+      )
+        .split("\n")
+        .at(-1),
+    );
+  const setLimit = async (limit) => {
+    check(
+      limit === plan.level &&
+        [4, 5].includes(limit) &&
+        same(launch, bounded(launchFile)) &&
+        (launch.replicaMaxLevel ?? 3) <= limit,
+      "unexpected-launch-limit",
+    );
+    if (launch.replicaMaxLevel !== limit)
+      write(launchFile, { ...launch, replicaMaxLevel: limit });
+    // Preserve the exact container, mounts, image and original flight seed.
+    docker("restart", "--time", "60", info.id);
+    for (let n = 0; n < 60; n++) {
+      await wait(2000);
+      try {
+        const { p } = await read();
+        if (
+          p.queue.paused &&
+          p.replication.settings.maxLevel === limit &&
+          !p.assignment_pending
+        ) {
+          await cleanRouting(info, build.commits, docker);
+          return;
+        }
+      } catch {}
+    }
+    throw Error("restart-readiness");
+  };
+  const saveProof = (n, evidence) => {
+    const file = path.join(config, "level-" + n + ".json");
+    if (fs.existsSync(file))
+      check(
+        same(bounded(localPath(config, path.basename(file))), evidence),
+        "conflicting-admission",
+      );
+    else exclusive(file, evidence);
+  };
+  const compareIndex = async (candidate, stamp) => {
+    const n = candidate.level;
+    const { windows, ...other } =
+      stamp.extensions?.find((e) => e.level === n) ??
+      (await remote("mesh-work/next-index"));
+    if (same(candidate, other)) return;
+    const differences = await differingCodes(n, call, remote);
+    if (differences.length) {
+      write(path.join(home, "auto-index-" + plan.id + "-" + n + ".json"), {
+        candidate,
+        other,
+        differences,
+      });
+      throw Error("index-only-on-" + differences[0]);
+    }
+    throw Error("index-proof-mismatch");
+  };
+  return automaticStep({
+    step,
+    plan,
+    m3,
+    call,
+    roster,
+    guard,
+    read,
+    remote,
+    snapshot,
+    setLimit,
+    saveProof,
+    compareIndex,
+    saveAudit: (report) =>
+      write(
+        path.join(home, "auto-audit-" + plan.id + "-" + step.level + ".json"),
+        report,
+      ),
+    trackJob: (job) => {
+      // Keep the active id on the owner even if the coordinator disconnects.
+      // The live job and inventory, not this diagnostic, decide what to retry.
+      write(
+        path.join(home, "auto-job-" + plan.id + "-" + step.level + ".json"),
+        { job, level: step.level, namespace: plan.context.scope.namespace },
+      );
+      return track(
+        job,
+        step.level,
+        plan.context.scope.namespace,
+        call,
+        plan.expires,
+      );
+    },
+  });
 }
