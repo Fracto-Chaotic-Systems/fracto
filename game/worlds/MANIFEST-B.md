@@ -37,15 +37,16 @@ None: every catalogued entry is selected.
 
 ## 4
 
-Catalogued: 1 nodes, 1 inline, 1 freeform. Selected: 3 entries, **5 torch rooms**.
+Catalogued: 1 nodes, 2 inline, 1 freeform. Selected: 4 entries, **6 torch rooms**.
 
 **Selected**
 
 | Rank in number | Name | Kind | Magnitude | Core point (x, y) | Rooms |
 | ---: | --- | --- | ---: | --- | ---: |
-| 1 | `N4-CP1.3311320` | node | 0.0543 | 0.28211, 0.53006 | 2 |
-| 2 | `B4-CP1.211232000` | freeform | 0.00812 | -0.15652, 1.03225 | 2 |
-| 3 | `B4-CP10.00010103000` | inline | 0.000982 | -1.94080, 0.00000 | 1 |
+| 1 | `N4-inline (derived)` | inline node | 0.0708 | -1.31070, 0.00000 | 1 |
+| 2 | `N4-CP1.3311320` | node | 0.0543 | 0.28211, 0.53006 | 2 |
+| 3 | `B4-CP1.211232000` | freeform | 0.00812 | -0.15652, 1.03225 | 2 |
+| 4 | `B4-CP10.00010103000` | inline | 0.000982 | -1.94080, 0.00000 | 1 |
 
 **Next in line**
 
@@ -128,28 +129,28 @@ Catalogued: 3 nodes, 8 inline, 17 freeform. Selected: 6 entries, **11 torch room
 
 ## 8
 
-Catalogued: 2 nodes, 10 inline, 24 freeform. Selected: 7 entries, **13 torch rooms**.
+Catalogued: 2 nodes, 11 inline, 24 freeform. Selected: 7 entries, **12 torch rooms**.
 
 **Selected**
 
 | Rank in number | Name | Kind | Magnitude | Core point (x, y) | Rooms |
 | ---: | --- | --- | ---: | --- | ---: |
 | 1 | `N8-CP1.32131330` | node | 0.0199 | -0.35912, 0.61735 | 2 |
-| 2 | `N8-CP0.0312111011` | node | 0.0077 | 0.35904, 0.10094 | 2 |
-| 3 | `B8-CP10.0131303112` | freeform | 0.00267 | -1.18561, 0.30304 | 2 |
-| 4 | `B8-CP1.33130201231` | freeform | 0.00203 | -0.59246, 0.62134 | 2 |
-| 5 | `B8-CP0.031302302233` | freeform | 0.00138 | 0.40490, 0.14582 | 2 |
-| 6 | `B8-CP1.210311113103` | freeform | 0.00103 | -0.07447, 0.97054 | 2 |
-| 11 | `B8-CP10.0200020303030` | inline | 0.00044 | -1.52182, 0.00000 | 1 |
+| 2 | `N8-inline (derived)` | inline node | 0.0154 | -1.38155, 0.00000 | 1 |
+| 3 | `N8-CP0.0312111011` | node | 0.0077 | 0.35904, 0.10094 | 2 |
+| 4 | `B8-CP10.0131303112` | freeform | 0.00267 | -1.18561, 0.30304 | 2 |
+| 5 | `B8-CP1.33130201231` | freeform | 0.00203 | -0.59246, 0.62134 | 2 |
+| 6 | `B8-CP0.031302302233` | freeform | 0.00138 | 0.40490, 0.14582 | 2 |
+| 12 | `B8-CP10.0200020303030` | inline | 0.00044 | -1.52182, 0.00000 | 1 |
 
 **Next in line**
 
 | Rank in number | Name | Kind | Magnitude | Core point (x, y) | Rooms |
 | ---: | --- | --- | ---: | --- | ---: |
-| 7 | `B8-CP1.3022302311201` | freeform | 0.000972 | 0.13578, 0.67086 | 2 |
-| 8 | `B8-CP1.3301110320120` | freeform | 0.000826 | -0.69094, 0.46535 | 2 |
-| 9 | `B8-CP1.3031230201323` | freeform | 0.000589 | 0.02286, 0.81367 | 2 |
-| 10 | `B8-CP1.3130000332301` | freeform | 0.00055 | -0.24042, 0.87049 | 2 |
-| 12 | `B8-CP0.03232030113310` | freeform | 0.000428 | 0.43728, 0.21038 | 2 |
-| 13 | `B8-CP0.02302330230213` | freeform | 0.000403 | 0.45053, 0.33193 | 2 |
+| 7 | `B8-CP1.210311113103` | freeform | 0.00103 | -0.07447, 0.97054 | 2 |
+| 8 | `B8-CP1.3022302311201` | freeform | 0.000972 | 0.13578, 0.67086 | 2 |
+| 9 | `B8-CP1.3301110320120` | freeform | 0.000826 | -0.69094, 0.46535 | 2 |
+| 10 | `B8-CP1.3031230201323` | freeform | 0.000589 | 0.02286, 0.81367 | 2 |
+| 11 | `B8-CP1.3130000332301` | freeform | 0.00055 | -0.24042, 0.87049 | 2 |
+| 13 | `B8-CP0.03232030113310` | freeform | 0.000428 | 0.43728, 0.21038 | 2 |
 

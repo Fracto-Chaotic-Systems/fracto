@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 820" font-family="sans-serif" font-size="12">
+<rect width="760" height="820" fill="#ffffff"/>
+<text x="20" y="28" font-size="18" fill="#111111">World 15: proposed emblem wall (plan view)</text>
+<text x="20" y="46" fill="#555555">Dashed axis = the real line: door to the challenge at east (right), inline entries at west (left).</text>
+<text x="20" y="62" fill="#555555">Upper half = positive-i side; lower half = reflections. Rings outward = octaves, higher on the wall.</text>
+<line x1="20" y1="380" x2="740" y2="380" stroke="#999999" stroke-dasharray="6 5"/>
+<circle cx="380" cy="380" r="130" fill="none" stroke="#cccccc"/>
+<text x="512" y="360" fill="#333333" font-weight="bold" font-size="13">15</text>
+<circle cx="497.1" cy="323.6" r="11" fill="#dddddd" stroke="#222222"/>
+<text x="497.1" y="327.6" text-anchor="middle" font-size="9" fill="#111111">N1</text>
+<circle cx="461.1" cy="278.4" r="11" fill="#dddddd" stroke="#222222"/>
+<text x="461.1" y="282.4" text-anchor="middle" font-size="9" fill="#111111">N2</text>
+<circle cx="408.9" cy="253.3" r="11" fill="#dddddd" stroke="#222222"/>
+<text x="408.9" y="257.3" text-anchor="middle" font-size="9" fill="#111111">N3</text>
+<polygon points="351.1,240.3 364.1,253.3 351.1,266.3 338.1,253.3" fill="#dddddd" stroke="#222222"/>
+<text x="351.1" y="257.3" text-anchor="middle" font-size="9" fill="#111111">F1</text>
+<circle cx="298.9" cy="278.4" r="11" fill="#dddddd" stroke="#222222"/>
+<text x="298.9" y="282.4" text-anchor="middle" font-size="9" fill="#111111">N4</text>
+<polygon points="262.9,310.6 275.9,323.6 262.9,336.6 249.9,323.6" fill="#dddddd" stroke="#222222"/>
+<text x="262.9" y="327.6" text-anchor="middle" font-size="9" fill="#111111">F2</text>
+<polygon points="262.9,423.4 275.9,436.4 262.9,449.4 249.9,436.4" fill="#ffffff" stroke="#222222"/>
+<text x="262.9" y="440.4" text-anchor="middle" font-size="9" fill="#111111">F2′</text>
+<circle cx="298.9" cy="481.6" r="11" fill="#ffffff" stroke="#222222"/>
+<text x="298.9" y="485.6" text-anchor="middle" font-size="9" fill="#111111">N4′</text>
+<polygon points="351.1,493.7 364.1,506.7 351.1,519.7 338.1,506.7" fill="#ffffff" stroke="#222222"/>
+<text x="351.1" y="510.7" text-anchor="middle" font-size="9" fill="#111111">F1′</text>
+<circle cx="408.9" cy="506.7" r="11" fill="#ffffff" stroke="#222222"/>
+<text x="408.9" y="510.7" text-anchor="middle" font-size="9" fill="#111111">N3′</text>
+<circle cx="461.1" cy="481.6" r="11" fill="#ffffff" stroke="#222222"/>
+<text x="461.1" y="485.6" text-anchor="middle" font-size="9" fill="#111111">N2′</text>
+<circle cx="497.1" cy="436.4" r="11" fill="#ffffff" stroke="#222222"/>
+<text x="497.1" y="440.4" text-anchor="middle" font-size="9" fill="#111111">N1′</text>
+<rect x="537" y="360" width="14" height="40" fill="#444444"/>
+<text x="544" y="416" text-anchor="middle" fill="#333333">door</text>
+<circle cx="380" cy="380" r="14" fill="none" stroke="#666666"/>
+<text x="380" y="410" text-anchor="middle" fill="#555555" font-size="10">transport disk</text>
+<circle cx="40" cy="790" r="9" fill="#dddddd" stroke="#222222"/><text x="56" y="794">node</text>
+<polygon points="120,779 131,790 120,801 109,790" fill="#dddddd" stroke="#222222"/><text x="138" y="794">freeform</text>
+<rect x="216" y="781" width="18" height="18" fill="#dddddd" stroke="#222222"/><text x="242" y="794">inline (on the axis)</text>
+<circle cx="392" cy="790" r="9" fill="#ffffff" stroke="#222222"/><text x="408" y="794">white = reflection (negative-i)</text>
+</svg>

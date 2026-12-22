@@ -93,7 +93,7 @@ room, meet it in that place's realm, and over many challenges light all the torc
 
 ## Open questions
 
-- **Which torch configuration: A (odd torches, numbers 1 to 16) or B (torches 1 to 8)? See I-0013.**
+- **Torch configuration: the hybrid (C) is being defined; what happens to the even numbers? See I-0013.**
 - What observable quality changes with each octave?
 - World 1's single challenge (to be described by the user).
 - The magnitude cutoff for each number, which sets how many challenges light its torch (I-0012).

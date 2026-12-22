@@ -1,31 +1,279 @@
 {
-  "_comment": "Working selections for the first release, proposed by game-design 2026-12-21; the user decides. Each configuration lists, per number, how many table entries to take in order of magnitude within that number ('entries') and how many inline minibrots must be included even if smaller ('inline'). 'fixed' gives numbers that have no table rows. Edit and run build_manifest.py.",
+  "_comment": "Working selections for the first release, proposed by game-design 2026-12-21; the user decides. A and B use 'entries' (how many to take by magnitude within the number) and 'inline' (inline minibrots to include even if smaller). C uses the hybrid rule: 'nodes': all main-cardioid nodes, plus derived inline nodes, 'inline' largest inline minibrots, 'freeform_min' freeform entries, then more entries by magnitude while the room count stays within 'target'. 'fixed' gives numbers with no entries. Edit and run build_manifest.py.",
   "source": "backup/free_bailiwicks.sql",
   "candidates": 6,
   "configurations": {
     "A": {
       "title": "Odd-numbered torches (1, 3 ... 15), numbers 1 to 16",
-      "torches": [1, 3, 5, 7, 9, 11, 13, 15],
-      "fixed": {"1": 1, "2": 1},
+      "torches": [
+        1,
+        3,
+        5,
+        7,
+        9,
+        11,
+        13,
+        15
+      ],
+      "fixed": {
+        "1": 1,
+        "2": 1
+      },
       "numbers": {
-        "3": {"entries": 1, "inline": 1}, "4": {"entries": 1, "inline": 1},
-        "5": {"entries": 1, "inline": 1}, "6": {"entries": 1, "inline": 1},
-        "7": {"entries": 1, "inline": 1}, "8": {"entries": 1, "inline": 1},
-        "9": {"entries": 1, "inline": 1}, "10": {"entries": 1, "inline": 1},
-        "11": {"entries": 2, "inline": 1}, "12": {"entries": 2, "inline": 1},
-        "13": {"entries": 2, "inline": 1}, "14": {"entries": 2, "inline": 1},
-        "15": {"entries": 2, "inline": 1}, "16": {"entries": 2, "inline": 1}
+        "3": {
+          "entries": 1,
+          "inline": 1
+        },
+        "4": {
+          "entries": 1,
+          "inline": 1
+        },
+        "5": {
+          "entries": 1,
+          "inline": 1
+        },
+        "6": {
+          "entries": 1,
+          "inline": 1
+        },
+        "7": {
+          "entries": 1,
+          "inline": 1
+        },
+        "8": {
+          "entries": 1,
+          "inline": 1
+        },
+        "9": {
+          "entries": 1,
+          "inline": 1
+        },
+        "10": {
+          "entries": 1,
+          "inline": 1
+        },
+        "11": {
+          "entries": 2,
+          "inline": 1
+        },
+        "12": {
+          "entries": 2,
+          "inline": 1
+        },
+        "13": {
+          "entries": 2,
+          "inline": 1
+        },
+        "14": {
+          "entries": 2,
+          "inline": 1
+        },
+        "15": {
+          "entries": 2,
+          "inline": 1
+        },
+        "16": {
+          "entries": 2,
+          "inline": 1
+        }
       }
     },
     "B": {
       "title": "Torches 1 to 8, numbers 1 to 8 (9 to 16 kept for version 2)",
-      "torches": [1, 2, 3, 4, 5, 6, 7, 8],
-      "fixed": {"1": 1, "2": 1},
+      "torches": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "fixed": {
+        "1": 1,
+        "2": 1
+      },
       "numbers": {
-        "3": {"entries": 2, "inline": 1}, "4": {"entries": 3, "inline": 1},
-        "5": {"entries": 5, "inline": 1}, "6": {"entries": 6, "inline": 1},
-        "7": {"entries": 5, "inline": 1}, "8": {"entries": 6, "inline": 1}
+        "3": {
+          "entries": 2,
+          "inline": 1
+        },
+        "4": {
+          "entries": 3,
+          "inline": 1
+        },
+        "5": {
+          "entries": 5,
+          "inline": 1
+        },
+        "6": {
+          "entries": 6,
+          "inline": 1
+        },
+        "7": {
+          "entries": 5,
+          "inline": 1
+        },
+        "8": {
+          "entries": 6,
+          "inline": 1
+        }
+      }
+    },
+    "C": {
+      "title": "Hybrid: odd-numbered torches (1, 3 ... 15); every number 1 to 16 gets about 12 challenges",
+      "torches": [
+        1,
+        3,
+        5,
+        7,
+        9,
+        11,
+        13,
+        15
+      ],
+      "fixed": {
+        "1": 1
+      },
+      "numbers": {
+        "2": {
+          "nodes": "all",
+          "inline": 1,
+          "freeform_min": 2,
+          "target": 12
+        },
+        "3": {
+          "nodes": "all",
+          "inline": 1,
+          "freeform_min": 2,
+          "target": 12
+        },
+        "4": {
+          "nodes": "all",
+          "inline": 1,
+          "freeform_min": 2,
+          "target": 12
+        },
+        "5": {
+          "nodes": "all",
+          "inline": 1,
+          "freeform_min": 2,
+          "target": 12
+        },
+        "6": {
+          "nodes": "all",
+          "inline": 1,
+          "freeform_min": 2,
+          "target": 12
+        },
+        "7": {
+          "nodes": "all",
+          "inline": 1,
+          "freeform_min": 2,
+          "target": 12
+        },
+        "8": {
+          "nodes": "all",
+          "inline": 1,
+          "freeform_min": 2,
+          "target": 12
+        },
+        "9": {
+          "nodes": "all",
+          "inline": 1,
+          "freeform_min": 2,
+          "target": 12
+        },
+        "10": {
+          "nodes": "all",
+          "inline": 1,
+          "freeform_min": 2,
+          "target": 12
+        },
+        "11": {
+          "nodes": "all",
+          "inline": 1,
+          "freeform_min": 2,
+          "target": 12
+        },
+        "12": {
+          "nodes": "all",
+          "inline": 1,
+          "freeform_min": 2,
+          "target": 12
+        },
+        "13": {
+          "nodes": "all",
+          "inline": 1,
+          "freeform_min": 2,
+          "target": 12
+        },
+        "14": {
+          "nodes": "all",
+          "inline": 1,
+          "freeform_min": 2,
+          "target": 12
+        },
+        "15": {
+          "nodes": "all",
+          "inline": 1,
+          "freeform_min": 2,
+          "target": 12
+        },
+        "16": {
+          "nodes": "all",
+          "inline": 1,
+          "freeform_min": 2,
+          "target": 12
+        }
       }
     }
-  }
+  },
+  "derived": {
+    "_comment": "Inline circular nodes of the doubling chain on the real axis (2, 4, 8, 16). Not in free_bailiwicks; core points computed 2026-12-21 as the real roots of the orbit-returns-to-zero equation for each period (Newton's method), magnitude = distance to the next doubling's core point (the first octave).",
+    "entries": [
+      {
+        "name": "N2-inline (derived)",
+        "pattern": 2,
+        "kind": "inline node",
+        "magnitude": 0.310702641337,
+        "core": {
+          "x": -1.0,
+          "y": 0.0
+        }
+      },
+      {
+        "name": "N4-inline (derived)",
+        "pattern": 4,
+        "kind": "inline node",
+        "magnitude": 0.070844843095,
+        "core": {
+          "x": -1.310702641337,
+          "y": 0.0
+        }
+      },
+      {
+        "name": "N8-inline (derived)",
+        "pattern": 8,
+        "kind": "inline node",
+        "magnitude": 0.015397875272,
+        "core": {
+          "x": -1.381547484432,
+          "y": 0.0
+        }
+      },
+      {
+        "name": "N16-inline (derived)",
+        "pattern": 16,
+        "kind": "inline node",
+        "magnitude": 0.00330772151,
+        "core": {
+          "x": -1.396945359705,
+          "y": 0.0
+        }
+      }
+    ]
+  },
+  "layout_configuration": "C"
 }

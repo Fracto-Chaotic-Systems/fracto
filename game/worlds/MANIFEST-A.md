@@ -37,20 +37,21 @@ None: every catalogued entry is selected.
 
 ## 4
 
-Catalogued: 1 nodes, 1 inline, 1 freeform. Selected: 2 entries, **3 torch rooms**.
+Catalogued: 1 nodes, 2 inline, 1 freeform. Selected: 2 entries, **2 torch rooms**.
 
 **Selected**
 
 | Rank in number | Name | Kind | Magnitude | Core point (x, y) | Rooms |
 | ---: | --- | --- | ---: | --- | ---: |
-| 1 | `N4-CP1.3311320` | node | 0.0543 | 0.28211, 0.53006 | 2 |
-| 3 | `B4-CP10.00010103000` | inline | 0.000982 | -1.94080, 0.00000 | 1 |
+| 1 | `N4-inline (derived)` | inline node | 0.0708 | -1.31070, 0.00000 | 1 |
+| 4 | `B4-CP10.00010103000` | inline | 0.000982 | -1.94080, 0.00000 | 1 |
 
 **Next in line**
 
 | Rank in number | Name | Kind | Magnitude | Core point (x, y) | Rooms |
 | ---: | --- | --- | ---: | --- | ---: |
-| 2 | `B4-CP1.211232000` | freeform | 0.00812 | -0.15652, 1.03225 | 2 |
+| 2 | `N4-CP1.3311320` | node | 0.0543 | 0.28211, 0.53006 | 2 |
+| 3 | `B4-CP1.211232000` | freeform | 0.00812 | -0.15652, 1.03225 | 2 |
 
 ## 5
 
@@ -120,25 +121,25 @@ Catalogued: 3 nodes, 8 inline, 17 freeform. Selected: 2 entries, **3 torch rooms
 
 ## 8
 
-Catalogued: 2 nodes, 10 inline, 24 freeform. Selected: 2 entries, **3 torch rooms**.
+Catalogued: 2 nodes, 11 inline, 24 freeform. Selected: 2 entries, **3 torch rooms**.
 
 **Selected**
 
 | Rank in number | Name | Kind | Magnitude | Core point (x, y) | Rooms |
 | ---: | --- | --- | ---: | --- | ---: |
 | 1 | `N8-CP1.32131330` | node | 0.0199 | -0.35912, 0.61735 | 2 |
-| 11 | `B8-CP10.0200020303030` | inline | 0.00044 | -1.52182, 0.00000 | 1 |
+| 12 | `B8-CP10.0200020303030` | inline | 0.00044 | -1.52182, 0.00000 | 1 |
 
 **Next in line**
 
 | Rank in number | Name | Kind | Magnitude | Core point (x, y) | Rooms |
 | ---: | --- | --- | ---: | --- | ---: |
-| 2 | `N8-CP0.0312111011` | node | 0.0077 | 0.35904, 0.10094 | 2 |
-| 3 | `B8-CP10.0131303112` | freeform | 0.00267 | -1.18561, 0.30304 | 2 |
-| 4 | `B8-CP1.33130201231` | freeform | 0.00203 | -0.59246, 0.62134 | 2 |
-| 5 | `B8-CP0.031302302233` | freeform | 0.00138 | 0.40490, 0.14582 | 2 |
-| 6 | `B8-CP1.210311113103` | freeform | 0.00103 | -0.07447, 0.97054 | 2 |
-| 7 | `B8-CP1.3022302311201` | freeform | 0.000972 | 0.13578, 0.67086 | 2 |
+| 2 | `N8-inline (derived)` | inline node | 0.0154 | -1.38155, 0.00000 | 1 |
+| 3 | `N8-CP0.0312111011` | node | 0.0077 | 0.35904, 0.10094 | 2 |
+| 4 | `B8-CP10.0131303112` | freeform | 0.00267 | -1.18561, 0.30304 | 2 |
+| 5 | `B8-CP1.33130201231` | freeform | 0.00203 | -0.59246, 0.62134 | 2 |
+| 6 | `B8-CP0.031302302233` | freeform | 0.00138 | 0.40490, 0.14582 | 2 |
+| 7 | `B8-CP1.210311113103` | freeform | 0.00103 | -0.07447, 0.97054 | 2 |
 
 ## 9
 
@@ -298,7 +299,7 @@ Catalogued: 4 nodes, 0 inline, 69 freeform. Selected: 2 entries, **4 torch rooms
 
 ## 16
 
-Catalogued: 4 nodes, 1 inline, 81 freeform. Selected: 3 entries, **5 torch rooms**.
+Catalogued: 4 nodes, 2 inline, 81 freeform. Selected: 3 entries, **5 torch rooms**.
 
 **Selected**
 
@@ -306,16 +307,16 @@ Catalogued: 4 nodes, 1 inline, 81 freeform. Selected: 3 entries, **5 torch rooms
 | ---: | --- | --- | ---: | --- | ---: |
 | 1 | `N16-CP0.0332010032` | node | 0.00569 | -0.64208, 0.37034 | 2 |
 | 2 | `N16-CP1.3010012103` | node | 0.0046 | -0.01399, 0.64206 | 2 |
-| 66 | `B16-CP10.0201020101010000` | inline | 4.44e-05 | -1.46557, 0.00000 | 1 |
+| 67 | `B16-CP10.0201020101010000` | inline | 4.44e-05 | -1.46557, 0.00000 | 1 |
 
 **Next in line**
 
 | Rank in number | Name | Kind | Magnitude | Core point (x, y) | Rooms |
 | ---: | --- | --- | ---: | --- | ---: |
-| 3 | `N16-CP0.03323113211` | node | 0.00319 | 0.37035, 0.28561 | 2 |
-| 4 | `N16-CP0.030102211012` | node | 0.000994 | 0.28555, 0.01389 | 2 |
-| 5 | `B16-CP10.002312033220` | freeform | 0.000686 | -0.83414, 0.21353 | 2 |
-| 6 | `B16-CP1.3311131230002` | freeform | 0.000665 | 0.27343, 0.59545 | 2 |
-| 7 | `B16-CP10.021323111103` | freeform | 0.000595 | -1.35589, 0.06844 | 2 |
-| 8 | `B16-CP1.3302120012220` | freeform | 0.000593 | -0.65768, 0.46787 | 2 |
+| 3 | `N16-inline (derived)` | inline node | 0.00331 | -1.39695, 0.00000 | 1 |
+| 4 | `N16-CP0.03323113211` | node | 0.00319 | 0.37035, 0.28561 | 2 |
+| 5 | `N16-CP0.030102211012` | node | 0.000994 | 0.28555, 0.01389 | 2 |
+| 6 | `B16-CP10.002312033220` | freeform | 0.000686 | -0.83414, 0.21353 | 2 |
+| 7 | `B16-CP1.3311131230002` | freeform | 0.000665 | 0.27343, 0.59545 | 2 |
+| 8 | `B16-CP10.021323111103` | freeform | 0.000595 | -1.35589, 0.06844 | 2 |
 

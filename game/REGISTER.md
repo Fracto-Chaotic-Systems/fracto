@@ -35,13 +35,15 @@ edit as the item. Sorted by id within each table.
 | [I-0010](ideas/I-0010-cctv-channels.md) | CCTV channels unlocked by numbers won, each with its world's content and bias | concept | main-arc | 2026-12-21 |
 | [I-0011](ideas/I-0011-emblem-transit.md) | Travel from the emblem wall: Concierge transit or costly hyper-transit | concept | torch-room, main-arc | 2026-12-21 |
 | [I-0012](ideas/I-0012-choosing-destinations.md) | Choosing destinations: magnitude cutoff per world; reflections always included; inline rooms singular | concept | main-arc, torch-room | 2026-12-21 |
-| [I-0013](ideas/I-0013-torches-one-to-eight.md) | Alternative under test: torches 1 to 8, with 9 to 16 for version 2 | concept (direction) | main-arc, torch-room | 2026-12-21 |
+| [I-0013](ideas/I-0013-torches-one-to-eight.md) | Torch configurations: A odd torches, B torches 1 to 8, C hybrid (odd torches, about 12 rooms per world) | concept (direction) | main-arc, torch-room | 2026-12-21 |
+| [I-0014](ideas/I-0014-segmented-rollout.md) | Segmented rollout: a modest first batch, then worlds added in sequence | concept (direction) | main-arc | 2026-12-21 |
 
 ## Working documents
 
 | Id | Document | State | Updated |
 | --- | --- | --- | --- |
-| WORLDS-MANIFEST | [worlds/MANIFEST.md](worlds/MANIFEST.md): two configurations compared (A odd torches 1-16, B torches 1-8), about 54 challenges each; detail in `MANIFEST-A.md` and `MANIFEST-B.md`; generated from `worlds/selection.json` | proposed | 2026-12-21 |
+| WORLDS-MANIFEST | [worlds/MANIFEST.md](worlds/MANIFEST.md): three configurations compared (A odd torches 1-16: 53 rooms; B torches 1-8: 54; C hybrid, odd torches, every number 1-16 with about 12 rooms: 159 rooms from 88 designs); detail in `MANIFEST-A.md`, `-B.md`, `-C.md`; generated from `worlds/selection.json` | proposed | 2026-12-21 |
+| WORLD-01 … WORLD-15 | [worlds/WORLD-NN.md](worlds/WORLD-05.md) with `WORLD-NN.svg`: per torch world, its numbers (base and octaves), every emblem with a proposed wall position, and a plan drawing (generated, configuration C) | proposed | 2026-12-21 |
 
 ## Specifications
 

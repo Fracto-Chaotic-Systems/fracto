@@ -66,6 +66,12 @@ All from the user, 2026-12-21.
 - **Selection is within each number, by magnitude, "no matter how small"**: a roughly equal
   amount per world, with a slight increase for higher numbers. The balance will take some
   back-and-forth. (2026-12-21)
+- **Reflected challenges are the same materials reversed**, and a mirrored pair is developed
+  at one time (one design, two rooms). (2026-12-21)
+- **At least about 12 challenges per world, or all that its number has**; every node on the
+  main cardioid included if possible. (2026-12-21; hybrid, see I-0013)
+- **Even numbers get the same treatment; the inline nodes 2, 4, 8 and 16 are added with
+  derived coordinates; each world has at least two freeforms.** (2026-12-21)
 - Applied as: the largest entries of the number, plus its largest inline minibrot even when
   that is smaller than entries left out (reading by game-design of "no matter how small").
 
@@ -76,9 +82,10 @@ All from the user, 2026-12-21.
 ## Open questions
 
 - The count for each number, and which configuration (I-0013).
-- Locations for numbers 1 and 2 and for the doubling chain on the real axis (2, 4, 8, 16,
-  including the final inline 16-node) are not in the table.
-- What "similar, but in an opposite way" means for a reflected room's challenge and docent.
+- The inline nodes 2, 4, 8, 16 are derived (see `worlds/selection.json`); they should be added
+  to the live table. World 1 (the main cardioid) has no entry.
+- What "similar, but in an opposite way" means for a reflected room's docent (the challenge
+  is the same materials reversed).
 - Octave destinations: chosen by the same cutoff?
 - The dump is from 2026-08-10; confirm against the live table.
 

@@ -127,10 +127,14 @@ Not yet stated: who the player is.
   reflections; later versions might continue from 17 onward. Earlier worlds are simpler with
   fewer destinations, later ones harder with more. See [I-0012](ideas/I-0012-choosing-destinations.md)
   and the working [manifest](worlds/MANIFEST.md).
-- **Under test (2026-12-21):** an alternative with torches numbered 1 to 8, keeping 9 to 16
-  for version 2, because the odd-numbered system "is starting to look too complex". Until it
-  is decided, statements here about odd torches and octaves describe configuration A. See
+- **Configuration being defined (2026-12-21):** torches 1 to 8 were tested as a simpler
+  alternative; the user then asked for a **hybrid** that keeps the odd-numbered torches 1 to
+  15 and gives each world about 12 challenges, with every main-cardioid node and mirrored
+  pairs built as one design. It will take iteration; the role of the even numbers is open. See
   [I-0013](ideas/I-0013-torches-one-to-eight.md).
+- **Release (being reconsidered, 2026-12-21):** a modest first batch of worlds, then worlds
+  added in sequence on a predictable schedule, instead of monolithic versions. See
+  [I-0014](ideas/I-0014-segmented-rollout.md).
 - **Scope: the eight torches.** The details of their acquisition will be the outcome of
   this game's development, "perhaps not evident until much later in this process".
 - Torch rooms have side "practice rooms" and each world has its own colour, symbols and

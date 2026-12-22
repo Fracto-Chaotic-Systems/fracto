@@ -102,6 +102,14 @@ the next challenge, returns here after every ending, and may use its side rooms.
   other emblems represent, and is understood according to language resonance.
   See [C-0003](../../characters/C-0003-docents.md).
 
+## Layout proposals per world (game-design, 2026-12-21, not decided)
+
+- [../../worlds/WORLD-01.md](../../worlds/WORLD-01.md) to `WORLD-15.md`, each with a plan drawing.
+  Proposal: the room's axis stands for the real axis of the map; the challenge door is at the
+  east end, inline entries are stacked at the west end, mirrored pairs sit at equal angles on
+  either side, ordered east to west by core point; each octave is a further ring (a higher,
+  smaller row on the wall).
+
 ## Suggestions (not decided)
 
 - The table already stores a `thumbnail_name` image for each bailiwick, a ready source for the

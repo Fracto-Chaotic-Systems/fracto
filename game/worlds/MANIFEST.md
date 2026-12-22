@@ -19,44 +19,82 @@ Which bailiwicks become torch rooms in the first release, under each configurati
 - Source: `backup/free_bailiwicks.sql`, 3058 rows, dump completed 2026-08-10. **The live `free_bailiwicks` table may have changed since.**
 - Entries are ranked by magnitude **within their own number**, never across numbers.
 - The table lists positive-i forms only. A node or freeform minibrot counts as **2 rooms** (itself and its negative-i reflection); an inline minibrot counts as **1**.
-- The table holds circular nodes attached directly to the main cardioid, and freeform and inline minibrots. It has **no rows for 1 or 2**, and none for nodes attached to other nodes (the doubling chain 2, 4, 8, 16 on the real axis). Numbers without rows are given a fixed count.
+- The table holds circular nodes attached directly to the main cardioid, and freeform and inline minibrots. It has **no rows for 1 or 2**, and none for nodes attached to other nodes. The inline nodes of the doubling chain on the real axis (2, 4, 8, 16) are **derived**: their core points were computed, not read from the table (see `selection.json`). Numbers without entries are given a fixed count.
 - Magnitude is the distance from the core point to the first octave: an ordering scale, not a true size.
 
 ## Configuration A: Odd-numbered torches (1, 3 ... 15), numbers 1 to 16
 
-| Number | Torch | Nodes | Inline | Freeform | Torch rooms | Smallest magnitude taken | Catalogued (node / inline / freeform) |
-| ---: | :---: | ---: | ---: | ---: | ---: | ---: | --- |
-| 1 | yes | — | — | — | **1** | — | not in the table |
-| 2 | — | — | — | — | **1** | — | not in the table |
-| 3 | yes | 1 | 1 | 0 | **3** | 0.018 | 1 / 1 / 0 |
-| 4 | — | 1 | 1 | 0 | **3** | 0.000982 | 1 / 1 / 1 |
-| 5 | yes | 1 | 1 | 0 | **3** | 0.00401 | 2 / 3 / 4 |
-| 6 | — | 1 | 1 | 0 | **3** | 0.0049 | 1 / 4 / 8 |
-| 7 | yes | 1 | 1 | 0 | **3** | 0.000693 | 3 / 8 / 17 |
-| 8 | — | 1 | 1 | 0 | **3** | 0.00044 | 2 / 10 / 24 |
-| 9 | yes | 1 | 1 | 0 | **3** | 0.000329 | 3 / 13 / 42 |
-| 10 | — | 1 | 1 | 0 | **3** | 4.77e-05 | 2 / 6 / 37 |
-| 11 | yes | 2 | 1 | 0 | **5** | 2.48e-05 | 5 / 10 / 53 |
-| 12 | — | 2 | 0 | 0 | **4** | 0.00233 | 2 / 0 / 54 |
-| 13 | yes | 2 | 0 | 0 | **4** | 0.00809 | 6 / 0 / 86 |
-| 14 | — | 2 | 1 | 0 | **5** | 0.00011 | 3 / 1 / 70 |
-| 15 | yes | 2 | 0 | 0 | **4** | 0.00477 | 4 / 0 / 69 |
-| 16 | — | 2 | 1 | 0 | **5** | 4.44e-05 | 4 / 1 / 81 |
+| Number | Torch | Nodes | Inline | Freeform | Torch rooms | Designs to build | Smallest magnitude taken | Catalogued (node / inline / freeform) |
+| ---: | :---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 1 | yes | — | — | — | **1** | 1 | — | not in the table |
+| 2 | — | — | — | — | **1** | 1 | — | not in the table |
+| 3 | yes | 1 | 1 | 0 | **3** | 2 | 0.018 | 1 / 1 / 0 |
+| 4 | — | 0 | 2 | 0 | **2** | 2 | 0.000982 | 1 / 2 / 1 |
+| 5 | yes | 1 | 1 | 0 | **3** | 2 | 0.00401 | 2 / 3 / 4 |
+| 6 | — | 1 | 1 | 0 | **3** | 2 | 0.0049 | 1 / 4 / 8 |
+| 7 | yes | 1 | 1 | 0 | **3** | 2 | 0.000693 | 3 / 8 / 17 |
+| 8 | — | 1 | 1 | 0 | **3** | 2 | 0.00044 | 2 / 11 / 24 |
+| 9 | yes | 1 | 1 | 0 | **3** | 2 | 0.000329 | 3 / 13 / 42 |
+| 10 | — | 1 | 1 | 0 | **3** | 2 | 4.77e-05 | 2 / 6 / 37 |
+| 11 | yes | 2 | 1 | 0 | **5** | 3 | 2.48e-05 | 5 / 10 / 53 |
+| 12 | — | 2 | 0 | 0 | **4** | 2 | 0.00233 | 2 / 0 / 54 |
+| 13 | yes | 2 | 0 | 0 | **4** | 2 | 0.00809 | 6 / 0 / 86 |
+| 14 | — | 2 | 1 | 0 | **5** | 3 | 0.00011 | 3 / 1 / 70 |
+| 15 | yes | 2 | 0 | 0 | **4** | 2 | 0.00477 | 4 / 0 / 69 |
+| 16 | — | 2 | 1 | 0 | **5** | 3 | 4.44e-05 | 4 / 2 / 81 |
 
-Total: **53** torch rooms (challenges). Detail and next-in-line candidates: [MANIFEST-A.md](MANIFEST-A.md).
+Total: **52** torch rooms (challenges), from **33** designs to build (a reflected pair is one design used twice). Detail and next-in-line candidates: [MANIFEST-A.md](MANIFEST-A.md).
 
 ## Configuration B: Torches 1 to 8, numbers 1 to 8 (9 to 16 kept for version 2)
 
-| Number | Torch | Nodes | Inline | Freeform | Torch rooms | Smallest magnitude taken | Catalogued (node / inline / freeform) |
-| ---: | :---: | ---: | ---: | ---: | ---: | ---: | --- |
-| 1 | yes | — | — | — | **1** | — | not in the table |
-| 2 | yes | — | — | — | **1** | — | not in the table |
-| 3 | yes | 1 | 1 | 0 | **3** | 0.018 | 1 / 1 / 0 |
-| 4 | yes | 1 | 1 | 1 | **5** | 0.000982 | 1 / 1 / 1 |
-| 5 | yes | 2 | 1 | 2 | **9** | 0.0034 | 2 / 3 / 4 |
-| 6 | yes | 1 | 1 | 4 | **11** | 0.000556 | 1 / 4 / 8 |
-| 7 | yes | 3 | 1 | 2 | **11** | 0.000693 | 3 / 8 / 17 |
-| 8 | yes | 2 | 1 | 4 | **13** | 0.00044 | 2 / 10 / 24 |
+| Number | Torch | Nodes | Inline | Freeform | Torch rooms | Designs to build | Smallest magnitude taken | Catalogued (node / inline / freeform) |
+| ---: | :---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 1 | yes | — | — | — | **1** | 1 | — | not in the table |
+| 2 | yes | — | — | — | **1** | 1 | — | not in the table |
+| 3 | yes | 1 | 1 | 0 | **3** | 2 | 0.018 | 1 / 1 / 0 |
+| 4 | yes | 1 | 2 | 1 | **6** | 4 | 0.000982 | 1 / 2 / 1 |
+| 5 | yes | 2 | 1 | 2 | **9** | 5 | 0.0034 | 2 / 3 / 4 |
+| 6 | yes | 1 | 1 | 4 | **11** | 6 | 0.000556 | 1 / 4 / 8 |
+| 7 | yes | 3 | 1 | 2 | **11** | 6 | 0.000693 | 3 / 8 / 17 |
+| 8 | yes | 2 | 2 | 3 | **12** | 7 | 0.00044 | 2 / 11 / 24 |
 
-Total: **54** torch rooms (challenges). Detail and next-in-line candidates: [MANIFEST-B.md](MANIFEST-B.md).
+Total: **54** torch rooms (challenges), from **32** designs to build (a reflected pair is one design used twice). Detail and next-in-line candidates: [MANIFEST-B.md](MANIFEST-B.md).
+
+## Configuration C: Hybrid: odd-numbered torches (1, 3 ... 15); every number 1 to 16 gets about 12 challenges
+
+| Number | Torch | Nodes | Inline | Freeform | Torch rooms | Designs to build | Smallest magnitude taken | Catalogued (node / inline / freeform) |
+| ---: | :---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 1 | yes | — | — | — | **1** | 1 | — | not in the table |
+| 2 | — | 0 | 1 | 0 | **1** | 1 | 0.311 | 0 / 1 / 0 |
+| 3 | yes | 1 | 1 | 0 | **3** | 2 | 0.018 | 1 / 1 / 0 |
+| 4 | — | 1 | 2 | 1 | **6** | 4 | 0.000982 | 1 / 2 / 1 |
+| 5 | yes | 2 | 2 | 3 | **12** | 7 | 0.000776 | 2 / 3 / 4 |
+| 6 | — | 1 | 1 | 4 | **11** | 6 | 0.000556 | 1 / 4 / 8 |
+| 7 | yes | 3 | 1 | 2 | **11** | 6 | 0.000693 | 3 / 8 / 17 |
+| 8 | — | 2 | 2 | 3 | **12** | 7 | 0.00044 | 2 / 11 / 24 |
+| 9 | yes | 3 | 1 | 2 | **11** | 6 | 0.000329 | 3 / 13 / 42 |
+| 10 | — | 2 | 1 | 3 | **11** | 6 | 4.77e-05 | 2 / 6 / 37 |
+| 11 | yes | 5 | 1 | 2 | **15** | 8 | 2.48e-05 | 5 / 10 / 53 |
+| 12 | — | 2 | 0 | 4 | **12** | 6 | 0.0011 | 2 / 0 / 54 |
+| 13 | yes | 6 | 0 | 2 | **16** | 8 | 0.000838 | 6 / 0 / 86 |
+| 14 | — | 3 | 1 | 2 | **11** | 6 | 0.00011 | 3 / 1 / 70 |
+| 15 | yes | 4 | 0 | 2 | **12** | 6 | 0.000834 | 4 / 0 / 69 |
+| 16 | — | 4 | 2 | 2 | **14** | 8 | 4.44e-05 | 4 / 2 / 81 |
+
+Total: **159** torch rooms (challenges), from **88** designs to build (a reflected pair is one design used twice). Detail and next-in-line candidates: [MANIFEST-C.md](MANIFEST-C.md).
+
+## Worlds (emblem-wall layouts)
+
+From configuration C. Each torch world is its base number plus its octaves.
+
+| World | Numbers | Torch rooms | Designs | Layout |
+| ---: | --- | ---: | ---: | --- |
+| 1 | 1, 2, 4, 8, 16 | 34 | 21 | [WORLD-01.md](WORLD-01.md) |
+| 3 | 3, 6, 12 | 26 | 14 | [WORLD-03.md](WORLD-03.md) |
+| 5 | 5, 10 | 23 | 13 | [WORLD-05.md](WORLD-05.md) |
+| 7 | 7, 14 | 22 | 12 | [WORLD-07.md](WORLD-07.md) |
+| 9 | 9 | 11 | 6 | [WORLD-09.md](WORLD-09.md) |
+| 11 | 11 | 15 | 8 | [WORLD-11.md](WORLD-11.md) |
+| 13 | 13 | 16 | 8 | [WORLD-13.md](WORLD-13.md) |
+| 15 | 15 | 12 | 6 | [WORLD-15.md](WORLD-15.md) |
 
