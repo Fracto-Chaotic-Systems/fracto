@@ -10,6 +10,10 @@ production v1 profile.
 Automatic selection, streaming and collision response remain pending.
 The game play page stays unchanged until this mode is ready.
 
+## Current implementation
+
+The Games test page now implements the flight harness, one-level rendering and adaptive v2 selection through level 5. See [A3 field results](mesh-automatic-production.md#a3-field-results-2026-12-22) and the [renderer guide](../servers/fracto-ui/src/pages/games/meshflight/README.md). The two ready inventory plans supply the necessary refinements without a new API. The reference grid fills absent roots. Collision response, deeper streaming and promotion to Play remain future work. The original design and milestones follow.
+
 ## Goal
 
 Fly over the cached terrain meshes instead of the flat plane. The play page

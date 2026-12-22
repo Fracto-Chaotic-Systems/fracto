@@ -1,6 +1,6 @@
 # Automatic v2 production from level 4
 
-Listener **1.11.0** implements A1 and A2 for the existing paired stores. Fracto-4 coordinates, .98 generates and .182 receives. Installing the listener leaves production at its current level. A3 and A4 remain future work.
+Listener **1.11.0** implements A1 and A2 for the existing paired stores. Fracto-4 coordinates, .98 generates and .182 receives. Installing the listener leaves production at its current level. A3 adds a read-only flight renderer in the UI. A4 remains future work.
 
 ## Operator controls on Fracto-4
 
@@ -62,6 +62,30 @@ If .182 drops out after a grant, let .98 finish the current bounded job within i
 - **Level 4**. Previous surveys counted 64 codes on each host. Measure a local-only reference run with no browser generators. Record source warm-up and audit time separately. Begin the [flight harness and one-level terrain pass](mesh-flight-plan.md#steps) using real v2 files as soon as level 4 is accepted. Level 3 is already useful for wiring the loader.
 - **Level 5**. Previous surveys counted 206 codes on each host. Test near/far level selection, parent fallback, missing roots and mixed-resolution transitions along a repeatable route. Check seams, colour, relief, height sampling, frame times, first draw and visible stalls. Test both origins. Fix rendering errors independently from corrupt source or mesh data.
 - **Before level 6**. Pause at 5. Compare the next numerical index while rendering work proceeds. Historical counts were 602 versus 590. These counts alone cannot identify the missing or differing codes. Correct only the new level's inputs and repeat the probe. Raise the ceiling only after resolving discrepancies and reviewing capacity and flight results.
+
+### A3 field results, 2026-12-22
+
+The [Games test renderer](../servers/fracto-ui/src/pages/games/meshflight/README.md) consumes the existing v2 inventory. Production remains paused at 5. The A2 run `210782eb-0670-4712-a8c3-3a550eaa496b` supplies the reference. No accepted meshes were regenerated. Level 4 had 64 new files, with .98 as the only owner and no browser generators started. Journal step times include listener overhead.
+
+| Level-4 step | .98 | .182 |
+|---|---:|---:|
+| Source warm-up | 4.293 s | 6.390 s |
+| Production | 69.832 s | receive only |
+| Reconstruction audit | 51.307 s | owner only |
+| Manifest verification | 1.935 s | 2.787 s |
+
+The 206 level-5 files replicated successfully. For the rendering check both origins advertised matching catalog entries for 20 roots, 64 level-4 files and 136 level-5 files in complete child quartets. The other 70 level-5 files do not complete a quartet. In adaptive mode an incomplete branch stays on its ready ancestor. The 12 absent northern roots show the reference grid.
+
+The final paired passes ran on Fracto-4 in headless Chrome with the Intel Arc 140V GPU, 960×540, 25% haze and a −8° peak setting. Each used a new browser profile, a read-only loopback proxy and the same 12-second figure eight after loading. First draw is the first submitted terrain frame. Frame intervals measure browser animation callbacks. These measurements exclude the full dashboard and do not establish a sustained frame rate for other hardware.
+
+| Origin | First draw | Frames/s | p95 | Worst | Frames over 100 ms |
+|---|---:|---:|---:|---:|---:|
+| .98 | 857 ms | 119.7 | 8.4 ms | 41.6 ms | 0 |
+| .182 | 437 ms | 120.0 | 8.4 ms | 8.6 ms | 0 |
+
+Both changed between levels 3/4 and 3/4/5 and sampled 0.390174 beneath and 0.328744 topside at (−0.65, 0). An earlier .182 run recorded a 116.7 ms frame, so keep tracking stalls. A separate check of the matching catalog decoded .98 files and compared all 257 heights and validity bits on each of 370 same-level shared edges. No mismatches were found. Tile-aligned colour changes remain visible. Adjacent texels of the same pattern sometimes carry different stored tones. Keep those observations separate from source integrity failures.
+
+The read-only level-6 index comparison found 602 codes on .98 and 590 on .182. Only .98 reported `103301`, `103303`, `121322`, `123100`, `123102`, `123120`, `123122`, `123300`, `123302`, `123303`, `123321` and `123323`. No code was unique to .182. Resolve the discrepancy before any later level-6 admission. No numerical inputs were modified.
 
 ## A4. Scale measured output
 
