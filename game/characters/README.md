@@ -11,3 +11,4 @@ its id.
 | [C-0001](C-0001-cctv.md) | CCTV | concept |
 | [C-0002](C-0002-the-concierge.md) | The Concierge | concept |
 | [C-0003](C-0003-docents.md) | Docents (one or more per torch room) | concept |
+| [C-0004](C-0004-fireflies.md) | Fireflies (allies; in every world) | concept |

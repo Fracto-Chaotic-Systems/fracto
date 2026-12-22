@@ -15,7 +15,10 @@ import {
 
 // Sliding difficulty. `depth` is how many plies the engine looks ahead; `slip` is the
 // chance that it plays a random legal move instead of its best one.
+// Level 0 is the opponent of last resort, who does not seem to know what the game is
+// for: it gives the game away, never sending a pawn across while it has another move.
 export const BOXING_DAY_LEVELS = Object.freeze({
+  0: Object.freeze({ depth: 1, slip: 0, yields: true }),
   1: Object.freeze({ depth: 1, slip: 0.5 }),
   2: Object.freeze({ depth: 1, slip: 0.15 }),
   3: Object.freeze({ depth: 2, slip: 0.05 }),
@@ -123,6 +126,15 @@ export function choose_boxing_day_move(
   if (!moves.length) return BOXING_DAY_PASS;
   if (settings.slip > 0 && random() < settings.slip)
     return moves[Math.floor(random() * moves.length)];
+  if (settings.yields) {
+    // Keep pawns at home if possible, then play the move that is worst for itself.
+    const staying = moves.filter((move) => !move.arrives);
+    const pool = staying.length ? staying : moves;
+    const values = move_values(state, pool, 1);
+    const worst = Math.min(...values);
+    const worst_moves = pool.filter((_, index) => values[index] === worst);
+    return worst_moves[Math.floor(random() * worst_moves.length)];
+  }
   let best_value = -Infinity;
   let best_moves = [];
   for (const move of order_moves(moves)) {
@@ -139,6 +151,76 @@ export function choose_boxing_day_move(
   }
   // Equal moves are chosen between at random so that games differ.
   return best_moves[Math.floor(random() * best_moves.length)];
+}
+
+// How an ally judges a move the player is about to make. Losses are in the units of
+// evaluate_boxing_day (an arrival is 1000; a pawn is worth roughly 60 to 250).
+export const BOXING_DAY_ADVICE = Object.freeze({
+  // Plies the ally looks ahead when judging strategy.
+  depth: 3,
+  // A move that loses at least this much to the opponent's very next reply is an
+  // imminent threat: the ally warns forcefully.
+  threat_loss: 150,
+  // A move that looks at least this much worse than the best, over the ally's full
+  // look-ahead, draws a milder warning about strategy.
+  strategy_loss: 250,
+  // When even the best move leaves the player at least this far behind, things are dire
+  // and the ally names the move it would play.
+  dire_value: -800,
+});
+
+const move_values = (state, moves, depth) =>
+  moves.map(
+    (move) =>
+      -search(
+        apply_boxing_day_move(state, move),
+        depth - 1,
+        -Infinity,
+        Infinity,
+      ),
+  );
+
+// The ally's view of `move` for the side to move. Returns
+//   kind: null (no comment) | "strategy" (mild warning) | "threat" (forceful warning)
+//         | "suggestion" (dire: the ally names its move),
+//   loss: how much worse the move is than the best, in evaluation units,
+//   reply: for a threat, the opponent's reply the player has overlooked,
+//   move: for a suggestion, the move the ally would play.
+// A warning never names a better move; the player keeps the decision.
+export function advise_boxing_day_move(
+  state,
+  move,
+  settings = BOXING_DAY_ADVICE,
+) {
+  const moves = boxing_day_moves(state);
+  const index = moves.findIndex(
+    (item) => item.from === move.from && item.to === move.to,
+  );
+  if (index < 0) throw new Error("illegal_move");
+  const quiet = { kind: null, loss: 0 };
+  if (moves.length < 2) return quiet;
+  const deep = move_values(state, moves, settings.depth);
+  const best_deep = Math.max(...deep);
+  const best_index = deep.indexOf(best_deep);
+  if (best_deep <= settings.dire_value && index !== best_index)
+    return {
+      kind: "suggestion",
+      loss: best_deep - deep[index],
+      move: moves[best_index],
+    };
+  // Two plies: this move and the opponent's immediate answer.
+  const near = move_values(state, moves, 2);
+  const near_loss = Math.max(...near) - near[index];
+  if (near_loss >= settings.threat_loss) {
+    const after = apply_boxing_day_move(state, moves[index]);
+    const replies = boxing_day_moves(after);
+    const reply_values = move_values(after, replies, 1);
+    const reply = replies[reply_values.indexOf(Math.max(...reply_values))];
+    return { kind: "threat", loss: near_loss, reply };
+  }
+  const loss = best_deep - deep[index];
+  if (loss >= settings.strategy_loss) return { kind: "strategy", loss };
+  return quiet;
 }
 
 // Small seedable generator for reproducible games (mulberry32).

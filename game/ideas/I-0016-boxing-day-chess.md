@@ -3,7 +3,7 @@ id: I-0016
 title: Boxing Day chess — pawns behind the governing pieces
 type: idea
 state: prototyped
-experiences: []
+experiences: [world-14-justice]
 layers: [design, rules]
 links: [S-0001, I-0001, I-0002, I-0012, VISION]
 updated: 2026-12-22
@@ -112,6 +112,12 @@ White: pawns on rank 1, pieces on rank 2. Black: pawns on rank 8, pieces on rank
 - **Home pawns are defended only from the front.** A pawn on its home row is guarded by
   the pieces standing ahead of it; pawns do not guard each other there. Once the governors
   leave, an enemy rook or queen reaching that row can take pawn after pawn.
+
+## Its place in the game (user, 2026-12-22)
+
+- Boxing Day chess is the basis of an entire world: **14, justice**. Each challenge there
+  wins a new way to limit governors, and the final challenge is a duel with the grand
+  master, the docent of 14. See [X-0004](../experiences/world-14-justice/STATE.md).
 
 ## Final rulings (user, 2026-12-22)
 
@@ -263,7 +269,6 @@ What they show:
 - Starting values for the guardrails, and the values at each skill level (I-0017).
 - Whether more pawns should get across in an even game. If so the lever is the pawns
   themselves (how they pass each other), not the governors.
-- Challenge or side-room quest, and for which world.
 - Which avatar plays the opponent.
 - A playable board on the feature tests page.
 

@@ -67,6 +67,12 @@ realm, torch room and challenge are to follow.
   produces a flight plan; sometimes an NPC whose dialog tree grows through interaction.
 - Torch room, side rooms, challenges: placeholder.
 
+## Contrast with the docents (stated 2026-12-22)
+
+- Docents act from a personal ethic derived from deep within their character; **The
+  Concierge operates entirely on the direction of others**. Both work best in
+  hyper-controlled situations. See [C-0003](C-0003-docents.md).
+
 ## Bias and awareness (stated 2026-12-21)
 
 - **Any form of information may be biased in ways consistent with each character's

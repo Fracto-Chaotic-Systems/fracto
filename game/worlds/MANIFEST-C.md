@@ -5,7 +5,7 @@ type: manifest
 state: proposed
 experiences: [main-arc, torch-room]
 links: [WORLDS-MANIFEST, I-0012, I-0013]
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 # Configuration C: Hybrid: odd-numbered torches (1, 3 ... 15); every number 1 to 16 gets about 12 challenges

@@ -115,10 +115,11 @@ def wall_slots(chosen):
 
     The room's axis stands for the real axis of the map: the challenge door is at
     0 degrees (east), inline entries share the far end at 180 degrees, and each
-    mirrored pair sits at +angle (positive-i side) and -angle (its reflection),
-    ordered east to west by the real coordinate of the core point.
+    mirrored pair sits at +angle (positive-i side) and -angle (its reflection).
+    Pairs run from the door westward by magnitude, largest first, which is the
+    order in which the rooms are met; the inline rooms come last.
     """
-    pairs = sorted((r for r in chosen if rooms_of(r) == 2), key=lambda r: -r["core"]["x"])
+    pairs = sorted((r for r in chosen if rooms_of(r) == 2), key=lambda r: -r["magnitude"])
     singles = sorted((r for r in chosen if rooms_of(r) == 1), key=lambda r: -r["magnitude"])
     counters, slots = {}, []
     def label(r):
@@ -126,12 +127,15 @@ def wall_slots(chosen):
         counters[k] = counters.get(k, 0) + 1
         return f"{k}{counters[k]}"
     step = 180.0 / (len(pairs) + 1)
+    order = 0
     for i, r in enumerate(pairs, 1):
         tag = label(r)
-        slots.append({"label": tag, "angle": step * i, "side": "positive-i", "row": r, "mirror": tag + "'"})
-        slots.append({"label": tag + "'", "angle": -step * i, "side": "negative-i (reflection)", "row": r, "mirror": tag})
+        slots.append({"label": tag, "angle": step * i, "side": "positive-i", "row": r, "mirror": tag + "'", "order": order + 1})
+        slots.append({"label": tag + "'", "angle": -step * i, "side": "negative-i (reflection)", "row": r, "mirror": tag, "order": order + 2})
+        order += 2
     for level, r in enumerate(singles):
-        slots.append({"label": label(r), "angle": 180.0, "side": "axis", "row": r, "mirror": "—", "stack": level})
+        order += 1
+        slots.append({"label": label(r), "angle": 180.0, "side": "axis", "row": r, "mirror": "—", "stack": level, "order": order})
     return slots, step
 
 
@@ -141,7 +145,7 @@ def world_files(base, tiers, today, key):
     svg = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size + 60}" font-family="sans-serif" font-size="12">',
            f'<rect width="{size}" height="{size + 60}" fill="#ffffff"/>',
            f'<text x="20" y="28" font-size="18" fill="#111111">World {base}: proposed emblem rings (plan view)</text>',
-           f'<text x="20" y="46" fill="#555555">Dashed axis = the real line: door to the challenge at east (right), inline entries at west (left).</text>',
+           f'<text x="20" y="46" fill="#555555">Dashed axis = the real line: door at east (right). Rooms are met largest first from the door westward; inline rooms (left) come last.</text>',
            f'<text x="20" y="62" fill="#555555">Upper half = positive-i side; lower half = reflections. Rings outward = octaves, each a raised tier.</text>',
            f'<line x1="20" y1="{mid}" x2="{size - 20}" y2="{mid}" stroke="#999999" stroke-dasharray="6 5"/>']
     gap = 62 if len(tiers) < 2 else min(62, 200 / (len(tiers) - 1))
@@ -157,8 +161,10 @@ def world_files(base, tiers, today, key):
           "- The circular room is drawn from above. Its axis stands for the real axis of the map: the door to "
           "the challenge is at 0° (east) and inline entries share the far end at 180° (west), stacked.",
           "- A mirrored pair sits at the same angle on either side of the axis: the positive-i form at +angle, "
-          "its reflection at −angle. Pairs run east to west by the real coordinate of their core point, so the "
-          "room is a rough map of the set.",
+          "its reflection at −angle.",
+          "- **Order of play:** the rooms are met by magnitude, largest first. The largest pair stands nearest "
+          "the door at the east; the order runs westward round the ring and ends with the inline rooms, whose "
+          "docents preside. Within a pair the positive-i room is listed first; that choice is a placeholder.",
           "- Each ring is one number. Emblems are floor-standing holograms on pedestals (I-0015). The base "
           "number is the innermost ring; each octave is a further ring on a raised tier, like an amphitheatre.",
           "- Labels: N node, F freeform, I inline minibrot, D derived inline node; a prime (′) marks a reflection. "
@@ -189,17 +195,17 @@ def world_files(base, tiers, today, key):
         total_designs += len(chosen)
         md.append(f"| {'base' if level == 0 else 'octave ' + str(level)} | {n} | {len(slots)} | {len(chosen)} | {pairs} | {singles} | {step:.1f}° |")
         detail += [f"## {n}\n",
-                   "| Label | Angle | Side | Name | Kind | Magnitude | Core point (x, y) | Mirror | Thumbnail |",
-                   "| --- | ---: | --- | --- | --- | ---: | --- | --- | --- |"]
-        for slot in sorted(slots, key=lambda s_: (s_["angle"] % 360, s_.get("stack", 0))):
+                   "| Order | Label | Angle | Side | Name | Kind | Magnitude | Core point (x, y) | Mirror | Thumbnail |",
+                   "| ---: | --- | ---: | --- | --- | --- | ---: | --- | --- | --- |"]
+        for slot in sorted(slots, key=lambda s_: s_["order"]):
             r = slot["row"]
             y = abs(r["core"]["y"]) * (-1 if slot["angle"] < 0 else 1)
             if slot["side"] == "axis":
                 y = 0.0
             thumb = r.get("thumbnail_name") or ""
-            thumb = "—" if thumb in ("", "NULL") else f"`{thumb}`"
+            thumb = "—" if thumb in ("", "NULL", "undefined") else f"`{thumb}`"
             where = f"{slot['angle']:+.1f}°" + (f" (stack {slot['stack'] + 1})" if slot["side"] == "axis" else "")
-            detail.append(f"| {slot['label']} | {where} | {slot['side']} | `{r['name']}` | {r['kind']} | "
+            detail.append(f"| {slot['order']} | {slot['label']} | {where} | {slot['side']} | `{r['name']}` | {r['kind']} | "
                           f"{r['magnitude']:.3g} | {r['core']['x']:.5f}, {y:.5f} | {slot['mirror']} | {thumb} |")
             rr = radius - 21 * slot.get("stack", 0) if slot["side"] == "axis" else radius
             x = mid + rr * math.cos(math.radians(slot["angle"]))

@@ -10,6 +10,7 @@ edit as the item. Sorted by id within each table.
 | X-0001 | [pre-play](experiences/pre-play/STATE.md) | Before active play | active | 2026-12-20 |
 | X-0002 | [main-arc](experiences/main-arc/STATE.md) | Main arc: flight, torch room, realm | exploring | 2026-12-20 |
 | X-0003 | [torch-room](experiences/torch-room/STATE.md) | Torch room complex | exploring | 2026-12-20 |
+| X-0004 | [world-14-justice](experiences/world-14-justice/STATE.md) | World 14, justice: limiting governors; final duel at Boxing Day chess | exploring | 2026-12-22 |
 
 ## Characters
 
@@ -18,6 +19,7 @@ edit as the item. Sorted by id within each table.
 | [C-0001](characters/C-0001-cctv.md) | CCTV: tube TV, upper left corner | concept | 2026-12-21 |
 | [C-0002](characters/C-0002-the-concierge.md) | The Concierge: human figure, lower right corner | concept | 2026-12-21 |
 | [C-0003](characters/C-0003-docents.md) | Docents: keeper, gate-keeper and guide of each torch room | concept | 2026-12-21 |
+| [C-0004](characters/C-0004-fireflies.md) | Fireflies: allies glowing in their world's colour; needed to ignite a torch | concept | 2026-12-22 |
 
 ## Ideas
 
@@ -40,6 +42,8 @@ edit as the item. Sorted by id within each table.
 | [I-0015](ideas/I-0015-emblems-as-holograms.md) | Emblems as floor-standing holograms on pedestals, in rising concentric rings | concept | torch-room | 2026-12-21 |
 | [I-0016](ideas/I-0016-boxing-day-chess.md) | Boxing Day chess: pawns start behind the governing pieces; governors cannot capture pawns; most pawns across wins | prototyped | — | 2026-12-22 |
 | [I-0017](ideas/I-0017-skills-that-limit-governors.md) | Skills that limit governors: each guardrail of Boxing Day chess is a player skill | concept | — | 2026-12-22 |
+| [I-0018](ideas/I-0018-the-ally.md) | The ally: clues from the engine as a lifeline in the final duel of world 14 | concept | world-14-justice | 2026-12-22 |
+| [I-0019](ideas/I-0019-latitude-for-absurdity.md) | Latitude for absurdity: boundary-testing players get increasingly absurd, logical outcomes | concept (direction) | world-14-justice, main-arc | 2026-12-22 |
 
 ## Working documents
 
@@ -52,7 +56,7 @@ edit as the item. Sorted by id within each table.
 
 | Id | Title | Revision | State | Experiences | Updated |
 | --- | --- | --- | --- | --- | --- |
-| [S-0001](specs/S-0001-boxing-day-chess.md) | Boxing Day chess: rules and engine (`sdk/game/BoxingDayRules.js`, `BoxingDayEngine.js`) | 3 | prototyped (rules tested and simulated; not yet playable) | — | 2026-12-22 |
+| [S-0001](specs/S-0001-boxing-day-chess.md) | Boxing Day chess: rules and engine (`sdk/game/BoxingDayRules.js`, `BoxingDayEngine.js`) | 4 | prototyped (rules tested and simulated; not yet playable) | — | 2026-12-22 |
 
 ## Briefs
 

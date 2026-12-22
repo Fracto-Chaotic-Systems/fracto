@@ -25,9 +25,31 @@ The user, 2026-12-21:
 - **To the docents, their own torch room is a sacred place**, which represents the world
   it inhabits with pride and dignity.
 
+## Organization and character (user, 2026-12-22)
+
+- **Within a world the docents all look similar, with slight variations amongst the group.**
+- **Every world has at least one "presiding" docent.** The inline minibrots are the best
+  candidates for "these more prestigious members of the docent team".
+- **Some patterns have more than one inline representative**, giving a dual or
+  multi-member core team.
+- **A world with no inline member is a viable organization of its own** (some of the
+  primes), "so that every type of organization has some type of its own advantages".
+- **A merit-based hierarchy.** The docents of a world respect a hierarchy whose terms are
+  "perfectly well understood within the team, and beyond question among them".
+- **Devotion.** Each docent's devotion to its realm (torch room and challenge combined) is
+  unwavering, "like the continuous cyclical patterns they each identify with". Every one
+  knows its exact place and duty at all times.
+- **Docents and The Concierge.** Both seem to operate best in hyper-controlled situations.
+  The difference: "docents operate under a personal ethic that is derived from deep within
+  their character, whereas the Concierge operates entirely on the direction of others".
+- **Realm:** a docent's realm is its torch room and challenge combined.
+
 ## Appearance and place on screen
 
-placeholder — a unique form per torch room; inside the room, not in a corner of the frame.
+- Similar across a world, with slight individual variations. (user, 2026-12-22)
+- Earlier (2026-12-21): "various unique forms, sometimes humanoid, other times in forms
+  resembling animals or even abstract entities". Read together: the form is the world's,
+  the variation is the individual's. (reading by game-design, to confirm)
 
 ## Role in play
 
@@ -62,9 +84,10 @@ Pride and dignity; the room is sacred to them.
 
 ## Open questions
 
-- When a room has more than one docent, how do they differ?
 - Are docents among the advisors who may be misinformed or riddling (I-0002)?
 - How a docent's form relates to its world's symbols (I-0003).
+- What the advantages are of a world with no presiding docent.
+- What the merit in the hierarchy is based on (magnitude, kind, something earned).
 
 ## Existing work
 

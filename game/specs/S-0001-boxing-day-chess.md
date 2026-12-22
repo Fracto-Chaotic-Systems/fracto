@@ -3,7 +3,7 @@ id: S-0001
 title: Boxing Day chess — rules and engine
 type: spec
 state: prototyped
-revision: 3
+revision: 4
 experiences: []
 layers: [rules]
 links: [I-0016, VISION]
@@ -102,11 +102,17 @@ opponent's governors. Simulation results for different settings are in I-0016.
 
 | Level | Plies ahead | Chance of a random move |
 | ---: | ---: | ---: |
+| 0 | 1 | gives the game away: never crosses while it has another move, and otherwise plays its own worst move |
 | 1 | 1 | 50% |
 | 2 | 1 | 15% |
 | 3 | 2 | 5% |
 | 4 | 3 | 0% |
 | 5 | 4 | 0% |
+
+- **The ally.** `advise_boxing_day_move` judges a move the player is about to make: no
+  comment, a mild strategy warning, a forceful threat warning naming the overlooked reply,
+  or, when the position is dire, the move the ally would play. Thresholds are in
+  `BOXING_DAY_ADVICE`; see [I-0018](../ideas/I-0018-the-ally.md).
 
 ## Worked examples
 
@@ -132,6 +138,13 @@ All are tests in `test/game/boxing_day_rules.test.js`.
 9. **Recall.** With a blocker limit of 2, a rook that ends three consecutive own turns in
    front of the same pawn is removed at the end of the third.
 
+## Out of bounds
+
+- A player who keeps losing is given weaker and weaker opponents, down to level 0, who gives
+  the game away. Any win, even against level 0, counts in full (I-0019).
+- A player who also refuses to win reaches a 0 to 0 result every time. Nothing is taken
+  away; the duel stays available for as long as the player likes.
+
 ## Out of scope
 
 Presentation, the opponent's avatar and voice, which world or side room it belongs to, and
@@ -139,7 +152,7 @@ storage of results.
 
 ## Test plan
 
-- Rules: `npm run test:game` (29 tests: rules and engine).
+- Rules: `npm run test:game` (34 tests: rules and engine).
 - Simulation: `node test/game/simulate_boxing_day.js <games> <white level> <black level>
   [--quiet=N] [--budget=N] [--block=N]` (add `-white` or `-black` to limit one side).
   Results of the first runs are in I-0016.
@@ -147,6 +160,8 @@ storage of results.
 
 ## Revisions
 
+- 4 (2026-12-22): engine only: the ally's advice and a level 0 opponent that gives the game
+  away. Rules unchanged.
 - 3 (2026-12-22): three adjustable guardrails on governors (quiet limit, move budget,
   blocker limit), per game and per side, at the user's request.
 - 2 (2026-12-22): the user ruled that a move may not return the board to a configuration

@@ -51,6 +51,8 @@ All from the user, 2026-12-20.
 - **Side rooms are less difficult to create than the main challenges**; many will be
   variations on a basic template, such as solving a generic puzzle (TBD). Their count and
   positions are what most distinguish one torch room from another. (2026-12-21)
+- **A side room may be escaped**: a player might break out and walk down a sandy beach, in
+  defiance of the room's objective. (2026-12-22, I-0019)
 - **Access to some side rooms may require other accomplishments**, to be decided in development.
 - **Energy:** some tasks may be futile without the required energy, "as in real life".
   The player is **not prevented from attempting a futile cause**; failure could then be

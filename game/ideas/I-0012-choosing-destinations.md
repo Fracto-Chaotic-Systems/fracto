@@ -72,6 +72,8 @@ All from the user, 2026-12-21.
   main cardioid included if possible. (2026-12-21; hybrid, see I-0013)
 - **Even numbers get the same treatment; the inline nodes 2, 4, 8 and 16 are added with
   derived coordinates; each world has at least two freeforms.** (2026-12-21)
+- **Order of play is by magnitude, largest first, ending with the inline rooms**; the ring
+  layout runs in that order from the east. (2026-12-22)
 - Applied as: the largest entries of the number, plus its largest inline minibrot even when
   that is smaller than entries left out (reading by game-design of "no matter how small").
 

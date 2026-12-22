@@ -5,7 +5,7 @@ type: manifest
 state: proposed
 experiences: [main-arc, torch-room]
 links: [WORLDS-MANIFEST, I-0012, I-0013]
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 # Configuration B: Torches 1 to 8, numbers 1 to 8 (9 to 16 kept for version 2)

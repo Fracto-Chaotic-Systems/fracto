@@ -36,6 +36,10 @@ Tunable values in one table: name, value, unit, why.
 
 Input, steps, expected result. These become the first tests.
 
+## Out of bounds
+
+At least one designed way for a player to defy this challenge, and where it leads (I-0019).
+
 ## Out of scope
 
 ## Test plan

@@ -19,6 +19,7 @@ sense `provisional` here until a distinct name is chosen, and say which sense is
 | --- | --- | --- |
 | asynchronous | Computer-science sense: things running on separate clocks, stacks or memory space that must still function within one program, like a device interrupting a CPU busy with unrelated work. The game's model for unrelated events intersecting. | user, 2026-12-20; `VISION.md` |
 | bailiwick | A self-contained entity, such as a minibrot, with an observable taxonomy bounded by the fractal structures emanating from it. Locations are in the data service's `free_bailiwicks` table (minibrots and nodes; columns include `core_point`, `pattern`, `is_node`, `is_inline`). | user, 2026-12-20; data `SCHEMA.md` |
+| ally | A firefly who has promised to help the player in a final duel by warning of threats and, in dire circumstances, suggesting a move; the alliance is a justified response to an asymmetrical conflict. | user, 2026-12-22; I-0018, C-0004 |
 | arc of light | Appears between the candles of a reflected pair once both challenges are won, in the colour of its identity; for an inline room it curves back on itself as a halo. | user, 2026-12-21; X-0003 |
 | base cardinality | The number an octave belongs to: the cardinality with its factors of 2 removed (6 → 3; 2, 4, 8 → 1). | user, 2026-12-20 |
 | Concierge, The | Character: a human figure in the lower right corner when present, there for almost all play. | user, 2026-12-21; C-0002 |
@@ -34,6 +35,7 @@ sense `provisional` here until a distinct name is chosen, and say which sense is
 | experience | A player-facing part of the game with its own state file, e.g. `pre-play` | `game/experiences/` |
 | feature tests page | Games sidebar item "test", where features are played before Play changes | ui `GamesTest.jsx` |
 | home base | World 1, the main cardioid. It has a single challenge. | user, 2026-12-20 |
+| firefly | An ally: a small creature glowing in its world's colour, present in every world, earned by a deed or captured in a challenge, and needed to fully ignite a torch. | user, 2026-12-22; C-0004 |
 | governor | In Boxing Day chess, any piece that is not a pawn, the king included. Governors capture only governors and can block pawns. | user, 2026-12-22; I-0016 |
 | harmonic | Any multiple of a base cardinality. A world encompasses every harmonic of its base, which is how worlds intersect (15 lies in worlds 3 and 5, and is also its own world). | user, 2026-12-20 |
 | hyper-transit | Quick but costly travel from one torch room to another of the same world: The Concierge opens a channel, the remote docent grants passage on the emblem's display, and the player steps onto the transport disk. | user, 2026-12-21; I-0011 |
@@ -43,9 +45,10 @@ sense `provisional` here until a distinct name is chosen, and say which sense is
 | octave | A harmonic reached by doubling (5 → 10 → 20). **The octave is the parent of its base: 10 is the parent of 5.** An extended aspect of the base, part of the same world, giving "more and better versions of the basic entity". In a torch room each octave is an outer, raised ring of emblems. Doubling carries the metaphor of family or kinship. | user, 2026-12-20 and 2026-12-21 |
 | practice room | A side room reached from the torch room by a downward staircase between emblems, for lighter tasks, practice and information. Below, it may have any size or shape. Number and purpose vary between torch rooms. | user, 2026-12-20; I-0002 |
 | published package | Immutable component release that Play consumes | ADR-0005 |
-| realm | One place within a world, where the player meets a challenge; dedicated to a location on the complex plane. A world is a collection of realms, like countries and cities on a planet. | user, 2026-12-20 |
+| realm | One place within a world: a torch room and its challenge combined, dedicated to a location on the complex plane and kept by its docent. A world is a collection of realms, like countries and cities on a planet. | user, 2026-12-20 |
 | mirrored pair | A destination and its reflection treated as one design: the same materials, reversed in some way (a track run the other way, a mirrored path). Built once, used for two torch rooms. | user, 2026-12-21; I-0012 |
 | reflection | The negative-i counterpart of a node or freeform minibrot. Not stored in `free_bailiwicks` but always included with its positive-i form; similar but opposite in meaning. Inline minibrots have none. | user, 2026-12-21; I-0012 |
+| presiding docent | The senior docent or docents of a world: those of its inline minibrots. A world may have one, several, or none. | user, 2026-12-22; C-0003 |
 | primary emblem | The emblem of the torch room the player is in, shown large above the central plate; it returns to its pedestal when the disk is needed for hyper-transit. | user, 2026-12-21; I-0015, I-0011 |
 | relation (the number 2) | A special aspect of existence, present in half of all numbers. No torch of its own; it shares torch 1. World 2 is the first challenge after clearing world 1. | user, 2026-12-20 |
 | resonance | The effect of a held torch in rooms of related numbers. Its own number and octaves are fully lit; other multiples are lit in proportion (torch 3 gives 1/5 of a 15 room, torch 5 gives 1/3, both together 100%); unrelated numbers not at all. Also governs how well characters are understood. | user, 2026-12-20; I-0004, I-0006 |

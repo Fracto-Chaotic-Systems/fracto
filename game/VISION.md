@@ -165,6 +165,19 @@ Not yet stated: who the player is.
   can be tutored in a conveniently located torch side room. This is how numerals are
   worked into the story (a chest marked "35" opens to a 5-torch and a 7-torch together).
 
+### Latitude for disruption (stated 2026-12-22)
+
+- Some players will test the boundaries or act in bad faith to see what happens. The game
+  honours "the spirit of disruption": it provides for game states that grow increasingly
+  absurd and pursues "the logical outcome of those oddball player decisions, no matter how
+  ridiculous", where most games allow little beyond the scripted path to victory. See
+  [I-0019](ideas/I-0019-latitude-for-absurdity.md).
+- **Every world provides for subversion unrelated to its goals**, at least one example
+  each: breaking out of a side room to walk a beach, or secret passages that reward
+  disruptive patterns of choice like cheat codes.
+- **Any win earns the torch, however absurd**, and **refusing to win is never punished**:
+  "we should be grateful for the time and not cast the shame of defeat".
+
 ### Fair play (stated 2026-12-20)
 
 - The game is full of **lessons learned: about whom to trust, and whether a particular

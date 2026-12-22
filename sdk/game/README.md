@@ -10,7 +10,7 @@ passed in, so play can be replayed exactly.
 | File | Purpose |
 | --- | --- |
 | `BoxingDayRules.js` | Boxing Day chess rules (`game/specs/S-0001-boxing-day-chess.md`): start position for either first player, legal moves, applying a move, pass, end of play and result, text helpers for positions and moves. States are frozen; `apply_boxing_day_move` returns a new state. |
-| `BoxingDayEngine.js` | Computer opponent for Boxing Day chess: depth-limited search over the rules module with five difficulty levels (`BOXING_DAY_LEVELS`), `choose_boxing_day_move`, a seedable random generator and `play_boxing_day_game` for self-play. |
+| `BoxingDayEngine.js` | Computer opponent for Boxing Day chess: depth-limited search over the rules module with levels 1 to 5 plus a level 0 that gives the game away (`BOXING_DAY_LEVELS`), `choose_boxing_day_move`, a seedable random generator and `play_boxing_day_game` for self-play. |
 
 Notes for maintainers:
 
@@ -25,6 +25,10 @@ Notes for maintainers:
   per-side budget of quiet governor moves, and a per-side limit on turns spent directly in
   front of one enemy pawn, after which the governor is recalled. All default to the values
   in `BOXING_DAY_RULES`; the per-side form lets a player's skills bind only the opponent.
+- `advise_boxing_day_move` is the ally: given a move the player is about to make it returns
+  no comment, a mild strategy warning, a forceful threat warning with the overlooked reply,
+  or (when the position is dire) the move it would play. Thresholds are in
+  `BOXING_DAY_ADVICE` (`game/ideas/I-0018-the-ally.md`).
 - The engine's evaluation is deliberately simple and untuned. Change it together with a
   simulation run (`test/game/simulate_boxing_day.js`).
 

@@ -77,6 +77,8 @@ All from the user, 2026-12-20.
 - **Octave torches.** Winning an octave (10) holds the ceremony again. A 10 torch looks the
   same as a 5 but is much more capable and influential, and shows "10" when the player
   requests flame identities. (user, 2026-12-21)
+- **Even-numbered torches (2026-12-22):** the 14 torch has its own set of powers but looks
+  the same as 7, and the ceremony gives no extra prize for even-numbered torches.
 - **Story use:** resonance also governs communication; see [I-0006](I-0006-resonant-language.md).
 
 ## Suggestions

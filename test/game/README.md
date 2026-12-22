@@ -8,4 +8,6 @@ Tests for the game rules in `sdk/game/` (design in the root `game/` folder).
 | `boxing_day_engine.test.js` | The computer opponent: legal moves at every level, reproducible play, sensible choices, deeper levels doing better. |
 | `simulate_boxing_day.js` | Not a test. Self-play between two levels, printing wins by first and second mover, pawns across, game length and how games end. Run by hand: `node test/game/simulate_boxing_day.js 100 3 3`. |
 
+| `simulate_boxing_day_ally.js` | Not a test. A weak player advised by the ally against a stronger opponent: wins, and how often the ally spoke. `node test/game/simulate_boxing_day_ally.js 20 1 4 --guard`. |
+
 Run the tests with `npm run test:game`.

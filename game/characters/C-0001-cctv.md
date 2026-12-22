@@ -67,6 +67,9 @@ Earlier statements (2026-12-20, see `VISION.md`):
 - **Channels:** CCTV operates in a world-specific way through the channels available on
   its screen, which unlock as numbers are won and are listed in a "TV-Guide" style display; the player
   changes channel with a TV knob or a controller button. See [I-0010](../ideas/I-0010-cctv-channels.md). (user, 2026-12-21)
+- **Toward the docents:** CCTV is an observer of the docents' actions, "and will
+  occasionally mock their seriousness and challenge their lack of personal expression in
+  increasingly harsh ways". (user, 2026-12-22)
 - Side rooms, challenges: placeholder.
 
 ## Bias and awareness (stated 2026-12-21)

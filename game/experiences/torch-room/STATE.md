@@ -75,6 +75,10 @@ the next challenge, returns here after every ending, and may use its side rooms.
   global position on the full map.** (2026-12-21)
 - **Reflected pairs face each other across the room; inline rooms sit on the axis between
   them.** (accepted 2026-12-21)
+- **Order of play (2026-12-22):** rooms are explored from the largest magnitude, usually
+  the circular nodes, down to the smallest. The layout shows it: the eastern-most emblems
+  are achieved first, moving down the magnitude scale around the ring and ending at the
+  inline members, the final challenge.
 - **An emblem is brightly lit in the world's colour where that room's challenge has been
   met; un-challenged emblems appear darkened.**
 - **Worlds with many more emblems have larger torch rooms**, to accommodate the full class.
@@ -94,6 +98,9 @@ the next challenge, returns here after every ending, and may use its side rooms.
   back to itself, looking like a large halo".
 - **In the ceremony the arcs follow the candles inward and get brighter**, leading to the
   formal torch ignition, where the arcs of light twirl like a cyclone with great fanfare.
+- **Fireflies in the ceremony (2026-12-22):** allies that contributed to the torch victory
+  appear in the ignition cut scene; their glowing bodies are required to fully ignite the
+  torch (C-0004).
 - **The ceremony also occurs with higher harmonics**, for example 10. A 10 torch looks
   the same as a 5, but "is much more capable and influential", and shows the number "10"
   when the player requests flame identities.
