@@ -83,7 +83,7 @@ Total: **54** torch rooms (challenges), from **32** designs to build (a reflecte
 
 Total: **159** torch rooms (challenges), from **88** designs to build (a reflected pair is one design used twice). Detail and next-in-line candidates: [MANIFEST-C.md](MANIFEST-C.md).
 
-## Worlds (emblem-wall layouts)
+## Worlds (emblem-ring layouts)
 
 From configuration C. Each torch world is its base number plus its octaves.
 

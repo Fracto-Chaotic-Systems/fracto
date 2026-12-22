@@ -40,11 +40,11 @@ flowchart TD
 | TR-0F | A blunt message such as "You were not invited here"; The Concierge is forced to disembark; CCTV protests | stated | — | Whether the docent says it; what disembarking means. |
 | TR-02 | The room informs the player of the next challenge | stated | `torch_wall` component (arc of eight torches over a doorway) | A docent explains the room and its emblems, as clearly as language resonance allows (C-0003); which torches are lit and glowing (I-0004). |
 | TR-03 | Choose: a side room, the challenge, or leave; the docent may invite or deny each | stated | — | Side rooms may be visited before an attempt; some need other accomplishments first. |
-| TR-04 | Practice room: a lighter task, or information (documents, advisors, artifacts, puzzles, crystal balls) | stated | — | Rooms differ per torch room; information may guide or misdirect. |
+| TR-04 | Practice room, down a staircase between emblems: a lighter task, or information (documents, advisors, artifacts, puzzles, crystal balls) | stated | — | Rooms differ per torch room; information may guide or misdirect. |
 | TR-05 | Gain life energy, practice or a clue | stated (life energy), placeholder (rest) | — | A challenge may be futile without enough energy, but is never blocked; a room may also be pure diversion with no effect on play. |
 | TR-06 | Go to the realm and the challenge | stated | — | — |
 | TR-07 | Leave to fly around some more | stated | — | — |
 | TR-08 | Every challenge ending returns here | stated | — | — |
 | TR-09 | Acknowledge the result | stated | — | How each result is acknowledged. |
 | TR-10 | Has the torch been earned? Are all the candles on the emblem wall lit? | stated ("I'm thinking") | — | Number of emblems per world. |
-| TR-11 | Ceremony: the docents carry the candles to the centre and combine them into the world's torch flame | stated | — | Also held for octaves (a 10 torch from the 5). |
+| TR-11 | Ceremony: the docents materialize on their pedestals with their candles, gather round the central disk and ignite the world's torch above it | stated | — | Also held for octaves (a 10 torch from the 5). |

@@ -27,12 +27,18 @@ Two ways:
 
 Hyper-transit, step by step (corrected by the user the same day):
 
+0. (added 2026-12-21) Once hyper-transit is requested, **The Concierge has the room's
+   primary emblem moved back to its staged pedestal**, so the central disk is free.
 1. **The Concierge opens the channel** to ask for permission.
 2. **The remote docent gives permission** through a video-like display on the emblem.
 3. Once safe passage is granted, **The Concierge tells the player to step onto the
    transport disk in the middle of the room**.
 4. **Dramatic visual effects** follow.
-5. The player **emerges in the requested torch room and is welcomed by that room's docent**.
+5. The player **emerges on the hub of the requested torch room**, with all of the world's
+   emblems in holographic form.
+6. When the player steps off the central disk, **that room's emblem moves into the central
+   position, revealing the new docent standing on the empty pedestal**, who welcomes the
+   visitor.
 
 ## Decided
 
@@ -45,8 +51,8 @@ All from the user, 2026-12-21.
 
 ## Suggestions
 
-- The transport disk shares the centre of the room with the candle ceremony; the two uses
-  of the centre should be designed together. (game-design, 2026-12-21)
+- None open. (How the centre is shared with the primary emblem was settled by the user,
+  2026-12-21.)
 
 ## Open questions
 

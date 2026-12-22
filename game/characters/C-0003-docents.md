@@ -36,6 +36,9 @@ placeholder — a unique form per torch room; inside the room, not in a corner o
   based on the player's context.
 - **Hyper-transit.** The remote docent grants or refuses passage through a video-like
   display on its emblem, and welcomes the player on arrival. (user, 2026-12-21; I-0011)
+- **Waits at its own pedestal.** A room's docent waits for the player in real form where the
+  room's own emblem would stand; in the torch ceremony every docent of the world
+  materializes on its pedestal with its candle. (user, 2026-12-21; I-0015)
 - **Guide to the lore.** Docents are usually willing and able to describe how their torch
   room fits into the lore of the given world, and how the other emblems represent the
   other torch rooms.

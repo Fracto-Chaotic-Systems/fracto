@@ -122,7 +122,7 @@ All three are generated in [../worlds/MANIFEST.md](../worlds/MANIFEST.md); A and
 ## Suggestions
 
 - In B the octave relationship can remain as lore and kinship (2, 4, 8 are the family of
-  1; 6 is the child of 3) without being a rule about who gets a torch. (game-design, 2026-12-21)
+  1; 6 is the parent of 3) without being a rule about who gets a torch. (game-design, 2026-12-21)
 - In B the ending could be the inline 8-node on the real axis, the third doubling from 1,
   keeping the "return to the home base" shape of I-0009. (game-design, 2026-12-21)
 

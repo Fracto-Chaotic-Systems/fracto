@@ -37,6 +37,7 @@ edit as the item. Sorted by id within each table.
 | [I-0012](ideas/I-0012-choosing-destinations.md) | Choosing destinations: magnitude cutoff per world; reflections always included; inline rooms singular | concept | main-arc, torch-room | 2026-12-21 |
 | [I-0013](ideas/I-0013-torches-one-to-eight.md) | Torch configurations: A odd torches, B torches 1 to 8, C hybrid (odd torches, about 12 rooms per world) | concept (direction) | main-arc, torch-room | 2026-12-21 |
 | [I-0014](ideas/I-0014-segmented-rollout.md) | Segmented rollout: a modest first batch, then worlds added in sequence | concept (direction) | main-arc | 2026-12-21 |
+| [I-0015](ideas/I-0015-emblems-as-holograms.md) | Emblems as floor-standing holograms on pedestals, in rising concentric rings | concept | torch-room | 2026-12-21 |
 
 ## Working documents
 

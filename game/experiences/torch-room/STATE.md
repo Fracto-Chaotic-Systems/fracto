@@ -48,7 +48,24 @@ the next challenge, returns here after every ending, and may use its side rooms.
 - The scope of the game is the eight torches. How each is acquired will come out of
   development and may not be evident until much later.
 
-## Layout (user, 2026-12-21)
+## Layout (user, 2026-12-21; revised the same night, see I-0015)
+
+- **Revision:** emblems are **floor-standing holograms on pedestals**, not wall fixtures.
+  They stand in **concentric rings that rise like an amphitheatre**, one ring per number,
+  expandable outward; the player walks among them. Where the lines below say "wall", read
+  "rings". See [I-0015](../../ideas/I-0015-emblems-as-holograms.md).
+- **Rings rise outward; the axis is an aisle** the docents travel. The octave is the parent
+  of the base, so outer rings are parental.
+- **Side rooms are downward staircases between emblems**, like the entries to banks of
+  seats in a stadium; below, a side room may have any size or shape.
+- **This room's own emblem** is shown large above the central plate; its docent waits at
+  its pedestal in real form, leaving that pedestal empty. For hyper-transit the emblem
+  returns to its pedestal to free the disk (I-0011).
+- **Each torch room is individual:** its own side-room count and positions (the most
+  identifiable difference), its own geometry where that works best, and further character
+  TBD.
+- **Each torch room remembers previous visits**; at the least the player can store
+  materials there for later retrieval.
 
 - **Circular floor plan**, with a transport disk in the middle (I-0011).
 - **Emblems adorn the walls, one for each other torch room of the same world.** They are
@@ -66,9 +83,11 @@ the next challenge, returns here after every ending, and may use its side rooms.
 ## Candles and the torch ceremony (user, 2026-12-21, "I'm thinking")
 
 - **Each emblem has a candle** that shows whether that room's challenge has been won.
-- **When all the candles are lit, all the docents appear in front of their respective
-  emblems, carry the candles to the centre of the room and combine them, and in so doing
-  generate the world's torch flame.** This is how a torch is lit.
+- **When all the candles are lit, all the docents materialize on their own pedestals, in
+  real form, each holding its candle of challenge. They proceed along the rings and aisle
+  to tightly surround the central disk, while the arcs of light shine in pairs across the
+  axis, and direct all the candles to the centre above the plate to ignite the world's
+  torch.** This is how a torch is lit. (staging revised 2026-12-21, I-0015)
 - **Arcs of light.** When both challenges of a symmetric pair are won, an arc of light
   appears between the two opposing candles, "like a rainbow over the center plate but using
   the color of its identity". An inline minibrot has a similar arc that "simply boomerangs
@@ -78,10 +97,8 @@ the next challenge, returns here after every ending, and may use its side rooms.
 - **The ceremony also occurs with higher harmonics**, for example 10. A 10 torch looks
   the same as a 5, but "is much more capable and influential", and shows the number "10"
   when the player requests flame identities.
-- **Octave emblems are visible, but positioned higher on the wall and smaller**, because
-  there will likely be more of them. Further generations appear above the immediate
-  parent level, and so on at ever higher elevations, "presumably extending to infinity
-  above the player".
+- **Octave emblems** were first described as higher and smaller on the wall, generation
+  above generation. **Superseded by I-0015:** each generation is an outer, raised ring.
 
 ## Travel from the wall (user, 2026-12-21)
 
@@ -105,6 +122,8 @@ the next challenge, returns here after every ending, and may use its side rooms.
 ## Layout proposals per world (game-design, 2026-12-21, not decided)
 
 - [../../worlds/WORLD-01.md](../../worlds/WORLD-01.md) to `WORLD-15.md`, each with a plan drawing.
+  The user called these "a great start": the door on the axis with mirrored entities
+  perpendicular to it "works perfectly with the inline cases".
   Proposal: the room's axis stands for the real axis of the map; the challenge door is at the
   east end, inline entries are stacked at the west end, mirrored pairs sit at equal angles on
   either side, ordered east to west by core point; each octave is a further ring (a higher,

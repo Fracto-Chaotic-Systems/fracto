@@ -46,6 +46,11 @@ All from the user, 2026-12-20.
 
 - Side rooms exist, are visible and reachable from the torch room, and vary in number
   and purpose between torch rooms.
+- **Side rooms are reached by downward staircases between emblems**; below, any size or
+  configuration is possible. (2026-12-21, I-0015)
+- **Side rooms are less difficult to create than the main challenges**; many will be
+  variations on a basic template, such as solving a generic puzzle (TBD). Their count and
+  positions are what most distinguish one torch room from another. (2026-12-21)
 - **Access to some side rooms may require other accomplishments**, to be decided in development.
 - **Energy:** some tasks may be futile without the required energy, "as in real life".
   The player is **not prevented from attempting a futile cause**; failure could then be
