@@ -47,6 +47,9 @@ All from the user, 2026-12-20.
 
 - Colour, further symbolic elements and a number-bearing coat of arms per world.
 - **World colours align with the pattern colours used extensively in the app.**
+- **The characters carry the world's identity too:** The Concierge's brooch gems, other
+  jewellery and possibly a swatch of hair take the world's colour (C-0002); CCTV's channels
+  carry each world's content (I-0010). (2026-12-21)
 - **References to mythology or mystical traditions add flavour to the experience; they
   must not force prior knowledge to solve a problem.**
 

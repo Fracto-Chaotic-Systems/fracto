@@ -56,6 +56,7 @@ room, meet it in that place's realm, and over many challenges light all the torc
 - Nothing may depend on colour alone (I-0007). (user)
 - The sequence ends with the 16 challenges, the final bosses, entered after the 15 torch (I-0009). (user)
 - The ending is at the home base: minibrot 16s, then the inline 16-node connected to 1, then a solemn promenade to the core and the award. (user)
+- A world's torch is lit when every candle on its emblem wall is lit, that is when every one of its torch-room challenges is won; the docents then combine the candles into the flame. Octaves repeat the ceremony and strengthen the torch. (user, 2026-12-21, "I'm thinking")
 - **The user judged this an adequate outline of the game as a whole (2026-12-20).**
 - No cruel traps or set-ups for failure; surprises in good faith are allowed. (user)
 - Scope is the eight torches (worlds 1, 3, 5, 7, 9, 11, 13, 15); how each is acquired will emerge from development. (user)
@@ -92,10 +93,10 @@ room, meet it in that place's realm, and over many challenges light all the torc
 
 ## Open questions
 
+- **Which torch configuration: A (odd torches, numbers 1 to 16) or B (torches 1 to 8)? See I-0013.**
 - What observable quality changes with each octave?
 - World 1's single challenge (to be described by the user).
-- What "winning a number" requires when it has many destinations: every challenge, or some?
-- What earns the lighting of a torch (expected to emerge late in development).
+- The magnitude cutoff for each number, which sets how many challenges light its torch (I-0012).
 - What defines "arrival" at a destination during free flight?
 
 ## Linked items

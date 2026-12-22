@@ -40,6 +40,7 @@ Different geometric shapes in the flames is one possibility, for example triangl
 ## Open questions
 
 - Shapes for 1, 9, 11, 13 and 15, and for combined illumination such as 35.
+- The Concierge's world-coloured brooch and hair (C-0002) need a non-colour cue as well.
 - Other needs beyond colour (sound-only cues, motion, text size) have not been discussed.
 
 ## History

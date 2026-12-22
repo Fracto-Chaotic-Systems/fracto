@@ -72,6 +72,11 @@ All from the user, 2026-12-20.
 - **But a common factor could cause other lighting effects**: see the reverse shadow, [I-0008](I-0008-reverse-shadow.md).
 - **Numbers on the flames:** a quick button press on a controller may draw the numbers
   on the flames, to remind any player of their values or combinations, disability or not.
+- **Eligibility counts as full light.** If the player is eligible for a given torch, that
+  "should qualify as being able to see at 100% illumination in that World". (user, 2026-12-21)
+- **Octave torches.** Winning an octave (10) holds the ceremony again. A 10 torch looks the
+  same as a 5 but is much more capable and influential, and shows "10" when the player
+  requests flame identities. (user, 2026-12-21)
 - **Story use:** resonance also governs communication; see [I-0006](I-0006-resonant-language.md).
 
 ## Suggestions
@@ -97,6 +102,10 @@ All from the user, 2026-12-20.
 
 ## Open questions
 
+- Eligibility changes the formula: the world the player has reached in order is fully lit
+  whatever torches are held, so fractions apply only to rooms visited out of turn. Confirm.
+- With octave torches (5 becoming 10), the formula's "remove the factors of 2" step needs
+  revisiting: what can a 10 torch do that a 5 cannot?
 - **The influence of octaves:** which observable quality changes with each factor of 2
   (luminance, flame size, sound, something else), and whether illumination in an octave
   room should stay 100% from the base torch alone.

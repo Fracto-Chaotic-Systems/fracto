@@ -1,0 +1,31 @@
+{
+  "_comment": "Working selections for the first release, proposed by game-design 2026-12-21; the user decides. Each configuration lists, per number, how many table entries to take in order of magnitude within that number ('entries') and how many inline minibrots must be included even if smaller ('inline'). 'fixed' gives numbers that have no table rows. Edit and run build_manifest.py.",
+  "source": "backup/free_bailiwicks.sql",
+  "candidates": 6,
+  "configurations": {
+    "A": {
+      "title": "Odd-numbered torches (1, 3 ... 15), numbers 1 to 16",
+      "torches": [1, 3, 5, 7, 9, 11, 13, 15],
+      "fixed": {"1": 1, "2": 1},
+      "numbers": {
+        "3": {"entries": 1, "inline": 1}, "4": {"entries": 1, "inline": 1},
+        "5": {"entries": 1, "inline": 1}, "6": {"entries": 1, "inline": 1},
+        "7": {"entries": 1, "inline": 1}, "8": {"entries": 1, "inline": 1},
+        "9": {"entries": 1, "inline": 1}, "10": {"entries": 1, "inline": 1},
+        "11": {"entries": 2, "inline": 1}, "12": {"entries": 2, "inline": 1},
+        "13": {"entries": 2, "inline": 1}, "14": {"entries": 2, "inline": 1},
+        "15": {"entries": 2, "inline": 1}, "16": {"entries": 2, "inline": 1}
+      }
+    },
+    "B": {
+      "title": "Torches 1 to 8, numbers 1 to 8 (9 to 16 kept for version 2)",
+      "torches": [1, 2, 3, 4, 5, 6, 7, 8],
+      "fixed": {"1": 1, "2": 1},
+      "numbers": {
+        "3": {"entries": 2, "inline": 1}, "4": {"entries": 3, "inline": 1},
+        "5": {"entries": 5, "inline": 1}, "6": {"entries": 6, "inline": 1},
+        "7": {"entries": 5, "inline": 1}, "8": {"entries": 6, "inline": 1}
+      }
+    }
+  }
+}

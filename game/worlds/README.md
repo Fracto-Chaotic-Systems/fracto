@@ -1,0 +1,15 @@
+# worlds
+
+Working documents about the worlds and their destinations.
+
+| File | Purpose |
+| --- | --- |
+| [MANIFEST.md](MANIFEST.md) | Generated. Summary of each configuration being compared: torch rooms per number and totals. |
+| [MANIFEST-A.md](MANIFEST-A.md), [MANIFEST-B.md](MANIFEST-B.md) | Generated. Per configuration and number: the selected bailiwicks and the next six in line. A: odd torches, numbers 1 to 16. B: torches 1 to 8 (I-0013). |
+| `selection.json` | The selections: per configuration and number, `entries` (how many to take by magnitude within that number) and `inline` (how many inline minibrots to include even if smaller); `fixed` for numbers with no table rows. Edit this, not the manifests. |
+| `build_manifest.py` | Rebuilds `MANIFEST.md`. Run from the repository root: `python game/worlds/build_manifest.py`. Document tooling only. |
+
+Rules for choosing destinations are in [I-0012](../ideas/I-0012-choosing-destinations.md).
+The source is a database dump (`backup/free_bailiwicks.sql`); point `selection.json` at a
+fresh dump to update. Still to come here: one table of the eight worlds with theme, colour,
+symbols and coat of arms (I-0003).

@@ -11,6 +11,14 @@ edit as the item. Sorted by id within each table.
 | X-0002 | [main-arc](experiences/main-arc/STATE.md) | Main arc: flight, torch room, realm | exploring | 2026-12-20 |
 | X-0003 | [torch-room](experiences/torch-room/STATE.md) | Torch room complex | exploring | 2026-12-20 |
 
+## Characters
+
+| Id | Character | State | Updated |
+| --- | --- | --- | --- |
+| [C-0001](characters/C-0001-cctv.md) | CCTV: tube TV, upper left corner | concept | 2026-12-21 |
+| [C-0002](characters/C-0002-the-concierge.md) | The Concierge: human figure, lower right corner | concept | 2026-12-21 |
+| [C-0003](characters/C-0003-docents.md) | Docents: keeper, gate-keeper and guide of each torch room | concept | 2026-12-21 |
+
 ## Ideas
 
 | Id | Title | State | Experiences | Updated |
@@ -24,6 +32,16 @@ edit as the item. Sorted by id within each table.
 | [I-0007](ideas/I-0007-accessibility-beyond-colour.md) | Representations that do not depend on colour (shapes in flames) | concept | torch-room, main-arc | 2026-12-20 |
 | [I-0008](ideas/I-0008-reverse-shadow.md) | Reverse shadow from a shared factor (9-torch in a 15 room) | seed | — | 2026-12-20 |
 | [I-0009](ideas/I-0009-the-sixteen-challenges.md) | The 16 challenges: final bosses, inline 16-node, promenade to the core | concept | main-arc | 2026-12-20 |
+| [I-0010](ideas/I-0010-cctv-channels.md) | CCTV channels unlocked by numbers won, each with its world's content and bias | concept | main-arc | 2026-12-21 |
+| [I-0011](ideas/I-0011-emblem-transit.md) | Travel from the emblem wall: Concierge transit or costly hyper-transit | concept | torch-room, main-arc | 2026-12-21 |
+| [I-0012](ideas/I-0012-choosing-destinations.md) | Choosing destinations: magnitude cutoff per world; reflections always included; inline rooms singular | concept | main-arc, torch-room | 2026-12-21 |
+| [I-0013](ideas/I-0013-torches-one-to-eight.md) | Alternative under test: torches 1 to 8, with 9 to 16 for version 2 | concept (direction) | main-arc, torch-room | 2026-12-21 |
+
+## Working documents
+
+| Id | Document | State | Updated |
+| --- | --- | --- | --- |
+| WORLDS-MANIFEST | [worlds/MANIFEST.md](worlds/MANIFEST.md): two configurations compared (A odd torches 1-16, B torches 1-8), about 54 challenges each; detail in `MANIFEST-A.md` and `MANIFEST-B.md`; generated from `worlds/selection.json` | proposed | 2026-12-21 |
 
 ## Specifications
 
@@ -54,11 +72,10 @@ Built or planned before this folder existed. Each becomes an idea card (state
 | Flight over tiles, controls, dashboard, night flight | ui `GamesPlayInteractive.jsx`, `flight/`, `controllers/` | built |
 | Autopilot, figure-eight circuit, replaceable flight plans | ui autopilot modules | built |
 | Parchment map | ui `GamesPlayMap*`, `Parchment*` | built |
-| CRT TV playing the `tv-screens` feed | ui `Crt*`, `GamesPlayTv.jsx` | built |
 | Grass strip with ladybugs behind the flight scene | ui `GamesPlayGrass*`; data `components/blueprints/grass-strip/` | built |
 | Torch wall; flame colour by orbital cardinality | data `components/blueprints/torch-wall/`; root `sdk/FractoMaterialEffects.js` | built, not publishable for play yet |
 | First-person walk mode; "areas" | ui `ComponentStageWalk.js` | walk built, hidden; areas not started |
 | Worlds mapping table (1 to 256) and wordnet | ui `Worlds*`, `GamesWordnet.jsx` | built; role in play not recorded |
-| Concierge persona, destinations, `transit` plans, dialog tree | ADR-0009, 0010, 0011 | character built; rest planned |
+| Destinations catalog and `transit` flight plans (concierge: see C-0002) | ADR-0009 | planned |
 | AI game director | ai `ROADMAP.md` stage 5 | planned |
 | Soundtrack arrangements | asset `midi/arrangements/` | one arrangement |

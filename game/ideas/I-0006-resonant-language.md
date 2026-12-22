@@ -36,6 +36,8 @@ Same relations as resonance (I-0004): same number or octave, other harmonic, unr
 ## Decided
 
 - The three tiers above. (user, 2026-12-20)
+- Docents follow it: clear communication only where the room's number shares factors with
+  the torches held, or where the player is eligible for that world's torch. (user, 2026-12-21)
 
 ## Suggestions
 

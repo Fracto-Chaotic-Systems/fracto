@@ -44,12 +44,69 @@ the next challenge, returns here after every ending, and may use its side rooms.
 - Octave destinations have torch rooms too; they open once the base torch is lit.
 - An arc of all eight torches stands over the door to the room's main challenge, only some lit; resonating torches glow more. See [I-0004](../../ideas/I-0004-torch-resonance.md).
 - The player needs the base torch to see inside a harmonic torch room.
+- Passage into a torch room is not guaranteed; a forbidden room answers "You were not invited here" (2026-12-21).
 - The scope of the game is the eight torches. How each is acquired will come out of
   development and may not be evident until much later.
 
+## Layout (user, 2026-12-21)
+
+- **Circular floor plan**, with a transport disk in the middle (I-0011).
+- **Emblems adorn the walls, one for each other torch room of the same world.** They are
+  "like iconic religious displays", equally spaced around the circumference, the spacing
+  broken only by the entrances to side rooms.
+- **Each emblem also carries a rendering of the minibrot or node it represents, with its
+  global position on the full map.** (2026-12-21)
+- **Reflected pairs face each other across the room; inline rooms sit on the axis between
+  them.** (accepted 2026-12-21)
+- **An emblem is brightly lit in the world's colour where that room's challenge has been
+  met; un-challenged emblems appear darkened.**
+- **Worlds with many more emblems have larger torch rooms**, to accommodate the full class.
+- Over the door to the main challenge stands the arc of eight torches (I-0004).
+
+## Candles and the torch ceremony (user, 2026-12-21, "I'm thinking")
+
+- **Each emblem has a candle** that shows whether that room's challenge has been won.
+- **When all the candles are lit, all the docents appear in front of their respective
+  emblems, carry the candles to the centre of the room and combine them, and in so doing
+  generate the world's torch flame.** This is how a torch is lit.
+- **Arcs of light.** When both challenges of a symmetric pair are won, an arc of light
+  appears between the two opposing candles, "like a rainbow over the center plate but using
+  the color of its identity". An inline minibrot has a similar arc that "simply boomerangs
+  back to itself, looking like a large halo".
+- **In the ceremony the arcs follow the candles inward and get brighter**, leading to the
+  formal torch ignition, where the arcs of light twirl like a cyclone with great fanfare.
+- **The ceremony also occurs with higher harmonics**, for example 10. A 10 torch looks
+  the same as a 5, but "is much more capable and influential", and shows the number "10"
+  when the player requests flame identities.
+- **Octave emblems are visible, but positioned higher on the wall and smaller**, because
+  there will likely be more of them. Further generations appear above the immediate
+  parent level, and so on at ever higher elevations, "presumably extending to infinity
+  above the player".
+
+## Travel from the wall (user, 2026-12-21)
+
+- The emblem wall is also a way to reach another torch room, by Concierge transit (flight)
+  or by hyper-transit. See [I-0011](../../ideas/I-0011-emblem-transit.md).
+
+## Which destinations (user, 2026-12-21)
+
+- A world's torch rooms are its bailiwicks down to a magnitude cutoff chosen by the
+  developers; negative-i counterparts are always included; inline minibrots are singular.
+  See [I-0012](../../ideas/I-0012-choosing-destinations.md).
+
+## Docents (user, 2026-12-21)
+
+- Each torch room has one or more docents, for whom the room is a sacred place. A docent
+  is the gate-keeper, may invite or deny passage to side rooms or to the challenge based
+  on the player's context, explains the room's place in the world's lore and what the
+  other emblems represent, and is understood according to language resonance.
+  See [C-0003](../../characters/C-0003-docents.md).
+
 ## Suggestions (not decided)
 
-- None open. (The earlier guess of one complex per world was wrong: it is one per destination.)
+- The table already stores a `thumbnail_name` image for each bailiwick, a ready source for the
+  emblem renderings. (game-design, 2026-12-21)
+- Room counts per world: see the proposal in [../../worlds/MANIFEST.md](../../worlds/MANIFEST.md).
 
 ## Next
 
@@ -57,10 +114,10 @@ the next challenge, returns here after every ending, and may use its side rooms.
 
 ## Open questions
 
-- How many destinations, and so challenges, does each number have in this version?
-- How does the room inform the player of the challenge?
-- See the open questions in I-0002, I-0003 and I-0004.
+- The magnitude cutoff, and so the number of torch rooms, for each number ([I-0012](../../ideas/I-0012-choosing-destinations.md)).
+- How an emblem relates to the world's coat of arms (I-0003).
+- See the open questions in I-0002, I-0003, I-0004, I-0011 and C-0003.
 
 ## Linked items
 
-- [FLOW.md](FLOW.md), [../main-arc/STATE.md](../main-arc/STATE.md), [I-0002](../../ideas/I-0002-practice-rooms.md), [I-0003](../../ideas/I-0003-world-identity.md)
+- [FLOW.md](FLOW.md), [../main-arc/STATE.md](../main-arc/STATE.md), [I-0002](../../ideas/I-0002-practice-rooms.md), [I-0003](../../ideas/I-0003-world-identity.md), [C-0003](../../characters/C-0003-docents.md)

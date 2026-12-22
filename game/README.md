@@ -7,7 +7,8 @@ the overall process is in [docs/game-development-plan.md](../docs/game-developme
 
 Files are Markdown, written for agents first and kept readable for people: a small
 YAML header for the facts an agent filters on, then short sections under fixed
-headings. Code does not live here. Executable rules go in `sdk/game/` (not created
+headings. Game code does not live here (a small script that generates one of these documents may).
+Executable rules go in `sdk/game/` (not created
 until the first rule exists) and are tested from `test/game/`.
 
 ## Read order for an agent
@@ -23,7 +24,9 @@ until the first rule exists) and are tested from `test/game/`.
 | --- | --- | --- |
 | [INBOX.md](INBOX.md) | Fast capture of raw ideas, unsorted | (single file, append at top) |
 | [ideas/](ideas/README.md) | Ideas worth keeping, from rough to accepted | one idea, `I-0001-slug.md` |
+| [characters/](characters/README.md) | Recurring characters and their part in play | one character, `C-0001-slug.md` |
 | [experiences/](experiences/README.md) | Player-facing parts of the game and their current state | one folder per experience, with `STATE.md` and `FLOW.md` |
+| [worlds/](worlds/README.md) | The worlds and their destinations; the generated destination manifest | working documents |
 | [specs/](specs/README.md) | Exact rules, numbers and test cases | one specification, `S-0001-slug.md` |
 | [briefs/](briefs/README.md) | Self-contained implementation prompts | one work package, `B-0001-slug.md` |
 | [playtests/](playtests/README.md) | What happened when something was played | one session, `P-YYYY-MM-DD-slug.md` |
@@ -47,9 +50,9 @@ until the first rule exists) and are tested from `test/game/`.
 
 ```yaml
 ---
-id: I-0001            # I idea, X experience, S spec, B brief, P playtest. Never reused.
+id: I-0001            # I idea, X experience, C character, S spec, B brief, P playtest. Never reused.
 title: Short name
-type: idea            # idea | experience | flow | spec | brief | playtest
+type: idea            # idea | experience | flow | character | spec | brief | playtest
 state: seed           # see States
 experiences: [pre-play]   # experience keys this belongs to; may be several or none
 layers: [design]      # design | rules | content | state | direction | presentation

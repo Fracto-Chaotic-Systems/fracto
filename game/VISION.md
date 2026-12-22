@@ -82,8 +82,9 @@ Not yet stated: who the player is.
   metaphor "should not be understated".
 - **A world is a collection of realms**, like a planet full of different countries,
   cities and geographies. Each world has a distinct character reflecting its theme.
-- **Lighting a torch** will be a ceremonial occasion in the torch room. What earns it
-  is not decided.
+- **Lighting a torch** is a ceremony in the torch room: once every challenge of the world's
+  torch rooms is won (every candle lit), the docents combine the candles into the world's
+  torch flame. Octaves repeat the ceremony and make the torch more capable. (2026-12-21)
 - **Every ending of a challenge (pass, fail, quit) goes next to the torch room**, to
   acknowledge the result, try again, or leave to fly around some more.
 - **Future versions:** leave openings for later versions of the game to start the
@@ -122,6 +123,14 @@ Not yet stated: who the player is.
 - **Advanced torch rooms** may sometimes be unlocked. The player may be given a clue
   that an important item can be found in an advanced torch room of a given world,
   without being told which one.
+- **Destinations are chosen by a magnitude cutoff per world**, always with their negative-i
+  reflections; later versions might continue from 17 onward. Earlier worlds are simpler with
+  fewer destinations, later ones harder with more. See [I-0012](ideas/I-0012-choosing-destinations.md)
+  and the working [manifest](worlds/MANIFEST.md).
+- **Under test (2026-12-21):** an alternative with torches numbered 1 to 8, keeping 9 to 16
+  for version 2, because the odd-numbered system "is starting to look too complex". Until it
+  is decided, statements here about odd torches and octaves describe configuration A. See
+  [I-0013](ideas/I-0013-torches-one-to-eight.md).
 - **Scope: the eight torches.** The details of their acquisition will be the outcome of
   this game's development, "perhaps not evident until much later in this process".
 - Torch rooms have side "practice rooms" and each world has its own colour, symbols and
@@ -194,6 +203,22 @@ reading of the theme:
 - **Unrelated events interrupt and turn out to matter.** Something on its own clock
   breaks into what the player is doing (the asynchronous model), and handling it is
   necessary to the whole.
+
+## Characters (stated 2026-12-21)
+
+- Two characters are present for almost all game play, to one extent or another:
+  **[CCTV](characters/C-0001-cctv.md)**, a tube TV in the upper left corner of the frame, and
+  **[The Concierge](characters/C-0002-the-concierge.md)**, a human figure in the lower right
+  corner when present.
+- They sometimes act mutually antagonistic but always represent two different views of the
+  world, complementary and rarely overlapping: CCTV a raw, unfiltered impulse engine that
+  communicates through seemingly unrelated images and clips (superficially the id), The
+  Concierge a self-controlled, hyper-organized planner giving deliberate, non-chaotic
+  instructions (superficially the ego).
+- **Their information is biased by their outlook**: CCTV toward risk, The Concierge toward
+  the established plan. Both know everything about the player and each other and filter
+  it to fit their narrow belief systems. The player decides which bias helps and which
+  harms, through recklessness or lack of adaptability.
 
 ## Challenges and progression (stated 2026-12-20)
 
