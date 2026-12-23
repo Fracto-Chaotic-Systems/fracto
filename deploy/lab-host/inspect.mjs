@@ -475,6 +475,8 @@ export async function api(port, route, ip, body, headers = {}, timeout = 5000) {
     headers: {
       Origin: "http://" + ip + ":3000",
       ...headers,
+      // Synchronous Docker checks can outlast the server idle timeout.
+      Connection: "close",
       "Content-Type": "application/json",
     },
     body: body ? JSON.stringify(body) : undefined,

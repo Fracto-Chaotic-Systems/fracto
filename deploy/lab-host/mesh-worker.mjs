@@ -609,6 +609,7 @@ async function cleanRouting(info, commits, docker) {
   );
   for (const ip of Object.values(flight)) {
     const res = await fetch("http://" + ip + ":3000/api/main/healthz", {
+      headers: { Connection: "close" },
       redirect: "error",
       signal: AbortSignal.timeout(10000),
     });
@@ -674,7 +675,7 @@ export async function cleanLevel3({
     "wrong-flight-state",
   );
   const res = await peerRequest(peer + "/api/tiles/mesh-production", {
-    headers: { Origin: peer, ...headers },
+    headers: { Origin: peer, ...headers, Connection: "close" },
     redirect: "error",
     signal: AbortSignal.timeout(10000),
   });
@@ -1856,7 +1857,7 @@ async function deployV3(home, ticket, step, root, docker) {
     const origin = "http://" + addr + ":3000";
     async function get(route) {
       const r = await fetch(origin + "/api/" + route, {
-        headers: { Origin: origin },
+        headers: { Origin: origin, Connection: "close" },
         redirect: "error",
         cache: "no-store",
         signal: AbortSignal.timeout(15000),
@@ -2155,7 +2156,7 @@ async function runAutomatic(home, ticket, step, root, docker) {
   });
   const remote = async (route = "mesh-production") => {
     const res = await fetch(peer + "/api/tiles/" + route, {
-      headers: { Origin: peer, ...headers },
+      headers: { Origin: peer, ...headers, Connection: "close" },
       redirect: "error",
       signal: AbortSignal.timeout(10000),
     });

@@ -672,13 +672,13 @@ export class Journal {
       return { accepted: true };
     }
     if (fleet && ["listenerplan", "listenerstart"].includes(action)) {
-      check(
-        actor === "operator" &&
-          !this.runtime.locked() &&
-          this.work.current()?.state !== "running",
-      );
+      check(actor === "operator" && !this.runtime.locked());
       const head = this.work.head();
-      check(
+      if (this.work.current()?.state === "running") {
+        check(head && this.work.checkPreparationUpdate(
+          head, registry, host, fleet.available().target.digest,
+        ));
+      } else check(
         !head ||
           fleet.acceptsFrozenHead(head) ||
           (managedMesh(head.plan.operation) && head.state === "succeeded") ||

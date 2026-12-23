@@ -24,7 +24,7 @@ import {
 } from "../deploy/lab-host/listener.mjs";
 import { Journal, roots } from "../deploy/lab-host/jobs.mjs";
 import {
-  activationOrigin,
+  activationOrigin, preparationOrigin,
   pausedStartup,
   planSteps,
   cleanRelease,
@@ -499,7 +499,7 @@ test("mesh-only recovery binds the signed 1.10.0 start and can only verify both 
     () => f.setBundle(old.tools.bundle, "1.10.0"),
     /invalid-request/,
   );
-  f.setBundle(hash("prior"), "1.13.0");
+  f.setBundle(hash("prior"), "1.13.1");
   const head = { plan: original, state: "uncertain" };
   const probe = (patch = {}) =>
     pausedStartup(head, async (url) => {
@@ -2234,4 +2234,78 @@ test("the listener-only HTTP submission gate recognizes enrolled v3 deployment a
  assert.throws(()=>checkScopedSubmission({...plan,operation:"release.update"}),/listener-only/);
  }
  assert.throws(()=>checkScopedSubmission(null),/listener-only/);
+});
+
+test("listener uses independent loopback sockets across blocking inspections", async (t) => {
+  const { createServer } = await import("node:http");
+  const { api } = await import("../deploy/lab-host/inspect.mjs");
+  const requests = [];
+  const server = createServer((req, res) => {
+    requests.push([req.method, req.headers.connection, req.socket]);
+    req.resume();
+    res.end("{}");
+  });
+  await new Promise((resolve, reject) =>
+    server.once("error", reject).listen(0, "127.0.0.1", resolve));
+  t.after(() => server.close());
+  for (const body of [undefined, {}, undefined])
+    await api(server.address().port, "test", "127.0.0.1", body);
+  assert.deepEqual(requests.map(([method, header]) => [method, header]),
+    [["GET", "close"], ["POST", "close"], ["GET", "close"]]);
+  assert.equal(new Set(requests.map(r => r[2])).size, 3);
+});
+
+test("paused sibling recovery retains the signed plan and requires both updated listeners before dispatch", (t) => {
+  const f = setup(t, true), next = f.identity.tools;
+  const old = preparationOrigin(f.identity);
+  f.identity.tools = old.tools;
+  const scope = {
+    action: "prepare", run: randomUUID(), namespace: "a".repeat(32),
+    owner, first: 3, ceiling: 5, application: old.tools.tools, profile: v3Profile,
+  };
+  const trust = (identity, image = hash(owner)) => (h) => ({
+    authority: fingerprint(identity), application: scope.application,
+    image: "sha256:" + (h === owner ? image : hash(h)),
+  });
+  f.useTrust(trust(old));
+  f.setBundle(old.tools.bundle);
+  const control = control => f.call("operator", "workflow", {
+    operation: "mesh.v3", control, run: scope.run,
+  });
+  const plan = f.call("operator", "workflow", { operation: "mesh.v3", scope }).plan;
+  f.submit(f.ticket(plan));
+  const members = hosts.map(() => randomUUID());
+  function complete(h, ready = false, failed = false) {
+    const w = f.poll(h);
+    assert.deepEqual(w.plan, plan);
+    f.call(h, "record", {
+      id: plan.id, stage: w.stage, lease: w.lease,
+      result: failed ? { issue: "service-unavailable", retry: true } : {
+        baseline: hash("v2"), proof: hash("v3"), local: hash(h),
+        binding: hash("bound"), profile: v3Profile, bytes: 100, reserve: 200,
+        server: ready ? members[hosts.indexOf(h)] : null,
+        namespace: ready ? "b".repeat(32) : null,
+      },
+    });
+  }
+  for (const h of hosts) complete(h);
+  complete(witness, true);
+  complete(owner, false, true);
+  assert.throws(() => f.recoveryPlan(next.bundle));
+  control("pause");
+  f.identity.tools = next;
+  f.restart();
+  f.setBundle(old.tools.bundle, "1.13.1");
+  assert.throws(() => f.recoveryPlan(hash("other")));
+  f.useTrust(trust(old, hash("changed")));
+  assert.throws(() => f.recoveryPlan(next.bundle));
+  f.useTrust(trust(old));
+  assert.ok(f.recoveryPlan(next.bundle).ok);
+  control("resume");
+  assert.equal(f.poll(owner), undefined);
+  f.setBundle(next.bundle);
+  f.useTrust(trust(f.identity));
+  complete(owner, true);
+  for (const h of hosts) complete(h, true);
+  assert.equal(f.details(plan.id).context.outcome, "paused-v3-siblings");
 });

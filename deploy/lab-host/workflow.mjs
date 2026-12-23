@@ -102,6 +102,30 @@ export function activationOrigin(clean) {
     policy: clean.policy,
   };
 }
+// 1.13.2 changes the listener only. Recompute the previous fingerprint
+// with the current enrollment, trust pins and unchanged mesh policy.
+export function preparationOrigin(clean) {
+  return {
+    tools: {
+      ...clean.tools,
+      bundle: "2cce3ea957481913d2e69292a948d26cc0bfc49fdfa291434a8eaca19b3f016c",
+      tools: "2d65b997e5ec3b32ddba01821e45f4eee051512ff23689091ce4a8131edb9236",
+      source: "4c2a398fb2ed6c1b2a4ac7db47326a3d1249055a",
+    },
+    policy: clean.policy,
+  };
+}
+function preparationRecovery(p, clean) {
+  return bundleVersion === "1.13.2" && p.operation === candidate &&
+    p.context.scope.action === "prepare" &&
+    p.release === preparationOrigin(clean).tools.tools &&
+    p.context.authority === fingerprint(preparationOrigin(clean));
+}
+function candidateApplication(scope, clean) {
+  return scope.application === clean.tools.tools ||
+    (bundleVersion === "1.13.2" && scope.action !== "deploy" &&
+      scope.application === preparationOrigin(clean).tools.tools);
+}
 function recoverActivation(prev, id, registryMembers, clean, key) {
   const p = prev?.plan;
   check(
@@ -481,6 +505,7 @@ export function authorize(plan, signature, gate, now) {
       ),
     "approval-required",
   );
+  return clean;
 }
 function receipt(x, host, plan) {
   exact(x, ["host", "image", "windows", "audit", "roots", "receipt"]);
@@ -842,6 +867,34 @@ export class Workflows {
     }
     return true;
   }
+  checkPreparationUpdate(head, registry, host, target) {
+    const p = head.plan, { clean } = this.gate();
+    check(clean && clean.tools.bundle === target && preparationRecovery(p, clean) &&
+      this.current()?.plan.id === p.id && head.state === "running" &&
+      head.context.paused === true && head.stage === 1 &&
+      same(head.context.scope, p.context.scope) &&
+      same(this.members(registry), p.members) &&
+      head.steps[0].every((s,i) => s.state === "succeeded" &&
+        s.result.proof === head.context.baseline.proof &&
+        s.result.binding === head.context.baseline.binding &&
+        s.result.local === head.context.locals[i]) &&
+      head.steps[1].some(s => s.state === "queued" &&
+        head.issue === s.host + "-v3-initialize-service-unavailable") &&
+      !head.steps.flat().some(s => s.state === "running"),
+      "mesh-maintenance");
+    authorize(p, head.signature, this.gate, this.clock());
+    for (const id of both) {
+      const h = host(id), info = h.listener?.info;
+      const prior = info?.digest === preparationOrigin(clean).tools.bundle &&
+        info.version === "1.13.1";
+      check(h.online && !h.busy &&
+        (prior || (info?.digest === target && info.version === bundleVersion)) &&
+        h.meshTrust?.authority === (prior ? p.context.authority : fingerprint(clean)) &&
+        h.meshTrust.application === p.release &&
+        h.meshTrust.image === p.context.images[id], "recovery-agent-mismatch");
+    }
+    return true;
+  }
   authorityStatus(registry, host) {
     const reason = (e) =>
       /^[a-z-]{2,60}$/.test(e.message) ? e.message : "unverified-enrollment";
@@ -906,7 +959,7 @@ export class Workflows {
     );
     if (v3) {
       check(
-        scope.application === clean.tools.tools,
+        candidateApplication(scope, clean),
         "incompatible-application",
       );
       const prior =
@@ -992,12 +1045,12 @@ export class Workflows {
       return {};
     }
     try {
-      authorize(r.plan, r.signature, this.gate, this.clock());
+      const clean = authorize(r.plan, r.signature, this.gate, this.clock());
       check(same(this.members(registry), r.plan.members));
       for (const id of both) {
         const h = host(id);
         check(
-          h.meshTrust?.authority === r.plan.context.authority &&
+          h.meshTrust?.authority === fingerprint(clean) &&
             deploymentPeerMatches(r, step, id, h.meshTrust),
         );
       }
@@ -1497,9 +1550,9 @@ function candidatePlan(p, g) {
   check(
     p.level === 5 &&
       p.release === c.scope.application &&
-      p.release === g.tools.tools &&
+      candidateApplication(c.scope, g) &&
       same(g.policy, meshAuthority) &&
-      c.authority === fingerprint(g) &&
+      (c.authority === fingerprint(g) || preparationRecovery(p, g)) &&
       both.every((h) => /^sha256:[a-f0-9]{64}$/.test(c.images[h])),
     "invalid-v3-authority",
   );
