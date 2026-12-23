@@ -10,6 +10,8 @@ import {
   digest,
   exact,
   flight,
+  repos,
+  marker,
   uuid,
   pin,
   bounded,
@@ -774,6 +776,8 @@ async function execute(home, ticket) {
   const docker = (...args) => run("docker", args);
   if (managedMesh(plan.operation)) {
     try {
+      if (plan.operation === candidate && c.scope.action === "deploy")
+        return await deployV3(home, ticket, step, root, docker);
       return await runAutomatic(home, ticket, step, root, docker);
     } catch (error) {
       const transient =
@@ -1668,10 +1672,8 @@ export async function v3Step({
   name,
   guard,
   read,
-  m3,
   launch,
   roster,
-  snapshot,
   invoke,
 }) {
   const { scope } = plan.context;
@@ -1686,79 +1688,27 @@ export async function v3Step({
   ]);
   const file = "v3-" + scope.run + ".json";
   const state = async () => {
-    const current = await read();
-    const { p, i, policy } = current;
-    m3.launchGate(flight[host], roster, cleanRelease, current, true);
-    const { settings, stats } = p.replication;
+    const { p, i } = await read();
+    v3DeployIdle(p, scope.namespace, true);
     check(
-      p.v3_preparation === 1 &&
-        p.fresh.namespace === scope.namespace &&
-        p.fresh.last === 5 &&
-        p.queue.paused &&
-        !p.job &&
-        !p.queue.run &&
-        !p.queue.counting &&
-        !p.queue.scanning &&
-        p.workers.active === 0 &&
-        p.workers.waiting === 0 &&
-        !p.rollout?.browserPrefix &&
-        p.repairs?.total === 0 &&
-        settings.enabled &&
-        settings.maxLevel === 5 &&
-        settings.revision === "flight" &&
-        settings.direction === (host === "lab98" ? "send" : "receive") &&
-        ["pending", "active", "retrying", "conflicts"].every(
-          (k) => stats[k] === 0,
-        ) &&
-        i.profile.version === 2 &&
-        i.ready === 290 &&
+      !p.rollout?.browserPrefix &&
         i.inventory_epoch &&
-        i.revision != null,
-      "v2-not-quiescent",
+        i.revision != null &&
+        p.fresh.source,
+      "unknown-source-state",
     );
     return {
       stamp: p.fresh,
-      revision: i.revision,
       local: fingerprint([
         i.inventory_epoch,
         i.revision,
-        policy.local.revision,
         p.queue.revision,
-        p.fresh,
-        settings,
+        p.fresh.source,
+        launch,
       ]),
     };
   };
-  const { stamp, revision, local } = await state();
-  const manifests = [];
-  for (const level of [3, 4, 5]) {
-    const m = await snapshot(level, "v3");
-    const ref =
-      level === 3
-        ? { ...roster[0], windows: launch.windows }
-        : stamp.extensions.find((x) => x.level === level);
-    check(
-      !m.issue &&
-        m.revision === revision &&
-        m.count === [20, 64, 206][level - 3] &&
-        m.windows === ref.windows &&
-        m.coverage === ref.coverage &&
-        digest(m.digest) &&
-        digest(m.sources) &&
-        m.bytes > 0,
-      "invalid-v2-level-" + level,
-    );
-    manifests.push({
-      level,
-      count: m.count,
-      coverage: m.coverage,
-      windows: m.windows,
-      sources: m.sources,
-      digest: m.digest,
-      bytes: m.bytes,
-    });
-  }
-  const baseline = fingerprint([roster, stamp, manifests]);
+  const { stamp, local } = await state();
   const args = {
     source: stamp.source,
     release: plan.release,
@@ -1769,25 +1719,38 @@ export async function v3Step({
   check(
     data.profile === scope.profile &&
       digest(data.proof) &&
-      manifests.every(
-        (m, j) =>
-          m.coverage === data.coverage[j] && m.sources === data.sources[j],
-      ),
+      [3, 4, 5].every((level, j) => {
+        const w = data.windows?.[j];
+        return (
+          w?.level === level &&
+          w.count === [20, 64, 206][j] &&
+          digest(w.windows) &&
+          digest(w.coverage) &&
+          w.coverage === data.coverage[j] &&
+          digest(data.sources[j])
+        );
+      }),
     "inconsistent-sources",
   );
+  const baseline = fingerprint([
+    stamp.source,
+    data.coverage,
+    data.sources,
+    data.windows,
+  ]);
   const result = {
     baseline,
     local,
     binding,
     proof: data.proof,
     profile: data.profile,
-    bytes: manifests.reduce((s, m) => s + m.bytes, 0),
+    bytes: data.budget.outputs,
     reserve: Object.values(data.budget).reduce((s, n) => s + n, 0),
     server: null,
     namespace: null,
   };
   const verify = async () => {
-    check((await state()).local === local, "changed-v2-inventory");
+    check((await state()).local === local, "changed-local-inventory");
     guard();
   };
   await verify();
@@ -1832,6 +1795,315 @@ export async function v3Step({
   }
   return result;
 }
+// The signed listener manifest fixes the release and the root commit. No
+// caller-supplied command, path, repository, image or launch setting is used.
+export function v3DeployIdle(p, namespace, updated) {
+  const q = p?.queue;
+  check(
+    p?.enabled === true &&
+      p.fresh?.namespace === namespace &&
+      p.fresh.last === 5 &&
+      q?.paused === true &&
+      !q.run &&
+      !q.scanning &&
+      !q.counting &&
+      !p.job &&
+      !p.assignment_pending &&
+      p.workers?.active === 0 &&
+      p.workers.waiting === 0 &&
+      p.replication?.settings.maxLevel === 5 &&
+      ["pending", "active", "retrying", "conflicts"].every(
+        (k) => p.replication.stats[k] === 0,
+      ),
+    "mesh-not-quiescent",
+  );
+  if (updated) check(p.v3_preparation === 1, "missing-readiness-support");
+}
+export function v3ReleaseSources(r, release, source) {
+  check(
+    r.clean === "ok" && r.git === "ok" && r.deployment === "ok",
+    "checkout-unavailable",
+  );
+  check(
+    r.marker === "ok" &&
+      r.remote.fracto === source &&
+      marker(r.remote) === release,
+    "release-drift",
+  );
+}
+async function deployV3(home, ticket, step, root, docker) {
+  const { plan, host } = ticket,
+    { scope, images } = plan.context;
+  const { tools } = cleanGate(home).clean;
+  const ip = flight[host],
+    target = plan.release,
+    previous = scope.previous;
+  const guard = () => checkTicket(home, ticket);
+  const file = path.join(home, "v3-deploy-" + plan.id + ".json");
+  const config = () =>
+    ["launch.json", "roster.json"].map((name) =>
+      bounded(localPath(root, "config", "mesh-m3", name)),
+    );
+  const before = config();
+  const [launch] = before;
+  check(
+    launch.host === ip &&
+      launch.mode === "fresh-level-3" &&
+      launch.replicaMaxLevel === 5,
+    "launch-drift",
+  );
+  const live = async (addr, updated) => {
+    const origin = "http://" + addr + ":3000";
+    async function get(route) {
+      const r = await fetch(origin + "/api/" + route, {
+        headers: { Origin: origin },
+        redirect: "error",
+        cache: "no-store",
+        signal: AbortSignal.timeout(15000),
+      });
+      check(r.ok, "service-not-ready");
+      return r.json();
+    }
+    const health = await get("main/healthz");
+    const commits = Object.fromEntries(
+      repos.map((n) => {
+        const row = health.build_info?.repositories?.[n];
+        check(row?.dirty === false, "unverified-application");
+        return [n, row.revision];
+      }),
+    );
+    const release = marker(commits);
+    check(
+      health.status === "ready" && release === (updated ? target : previous),
+      "unexpected-running-release",
+    );
+    const p = await get("tiles/mesh-production");
+    v3DeployIdle(p, scope.namespace, updated);
+    return release;
+  };
+  const record = () => bounded(localPath(root, ".git", "fracto-build.json"));
+  const sources = () => {
+    const r = empty("ok");
+    repositories(r, root, {
+      release: target,
+      commits: { fracto: tools.source },
+    });
+    v3ReleaseSources(r, target, tools.source);
+    return r;
+  };
+  const machine = jsonFile(home, "machine");
+  check(
+    docker("context", "show") === machine.context &&
+      /^(npipe|unix):/.test(
+        docker("context", "inspect", "--format", "{{.Endpoints.docker.Host}}"),
+      ),
+    "wrong-engine",
+  );
+  const compose = (...args) => docker("compose", "-f", "compose.yaml", ...args);
+  check(
+    !docker(
+      "compose",
+      "-f",
+      "compose.yaml",
+      "-f",
+      "compose.dev.yaml",
+      "ps",
+      "--status",
+      "running",
+      "-q",
+      "fracto-dev",
+    ),
+    "development-active",
+  );
+  const managed = fs.existsSync(path.join(root, ".fracto-production.json"));
+  const container = () =>
+    managed
+      ? bounded(localPath(root, ".fracto-production.json"), 2 ** 21).current
+          .container_id
+      : compose("ps", "-a", "-q", "--no-trunc", "fracto");
+  const actual = () => {
+    const id = container();
+    check(digest(id), "missing-production-container");
+    return docker(
+      "container",
+      "inspect",
+      "--format",
+      "{{.Image}} {{.State.Running}}",
+      id,
+    );
+  };
+  const receipt = (application, image) => ({
+    application,
+    image,
+    namespace: scope.namespace,
+    paused: true,
+  });
+  const prior = images[host];
+  const verifyOld = async () => {
+    check(
+      actual() === prior + " true" && same(before, config()),
+      "production-drift",
+    );
+    await live(ip, false);
+  };
+  const r = sources();
+  const saved = fs.existsSync(file)
+    ? bounded(localPath(home, path.basename(file)))
+    : null;
+  if (step.name === "v3-preflight") {
+    await verifyOld();
+    check(
+      marker(record().commits) === previous && record().image === prior,
+      "previous-image-drift",
+    );
+    write(file, { target, prior, config: before, managed, local: r.local });
+    return receipt(previous, prior);
+  }
+  check(
+    step.name === "v3-deploy" &&
+      saved?.target === target &&
+      saved.prior === prior &&
+      same(saved.config, before) &&
+      saved.managed === managed,
+    "deployment-preflight-required",
+  );
+  const peer = () =>
+    live(host === "lab98" ? flight.lab182 : flight.lab98, host === "lab98");
+  await peer();
+  function command(bin, args, issue, env = {}) {
+    guard();
+    try {
+      execFileSync(bin, args, {
+        cwd: root,
+        env: { ...process.env, ...env },
+        shell: false,
+        windowsHide: true,
+        stdio: "ignore",
+        timeout: Math.min(5400000, plan.expires - Date.now()),
+      });
+    } catch {
+      throw Error(issue);
+    }
+  }
+  const node = (script, args, issue, env) =>
+    command(
+      process.execPath,
+      [localPath(root, "scripts", script + ".js"), ...args],
+      issue,
+      env,
+    );
+  const verifyNew = async () => {
+    const build = record();
+    check(
+      marker(build.commits) === target &&
+        actual() === build.image + " true" &&
+        same(before, config()),
+      "wrong-deployed-image",
+    );
+    node("production_release", ["ready"], "application-not-ready");
+    await live(ip, true);
+    return receipt(target, build.image);
+  };
+  if (
+    marker(record().commits) === target &&
+    actual() === record().image + " true"
+  )
+    return verifyNew();
+  const stopped = saved.stopping === true && actual() === prior + " false";
+  if (!stopped) {
+    await verifyOld();
+    const paths = Object.keys(r.remote).sort(
+      (a, b) => Number(a === "fracto") - Number(b === "fracto"),
+    );
+    for (const name of paths) {
+      check(
+        [saved.local[name], r.remote[name]].includes(r.local[name]),
+        "checkout-drift",
+      );
+      if (r.local[name] === r.remote[name]) continue;
+      const cwd = name === "fracto" ? root : localPath(root, "servers", name);
+      const git = (...args) =>
+        command("git", ["-C", cwd, ...args], "git-" + args[0] + "-failed");
+      git(
+        "fetch",
+        "--no-tags",
+        "origin",
+        "refs/heads/main:refs/remotes/origin/main",
+      );
+      git("merge-base", "--is-ancestor", r.local[name], r.remote[name]);
+      git("merge", "--ff-only", r.remote[name]);
+    }
+    check(same(sources().local, r.remote), "checkout-drift");
+    cleanScripts(root, "v3");
+    guard();
+    docker("tag", prior, "fracto:retained-" + plan.id);
+    node("cold_boot_preflight", ["prod"], "configuration-preflight-failed", {
+      FRACTO_PRESERVE_FREEZE: "1",
+    });
+    node("production_release", ["build"], "application-build-failed");
+    await verifyOld();
+  }
+  check(
+    same(sources().local, r.remote) && marker(record().commits) === target,
+    "unchecked-build",
+  );
+  node("production_release", ["verify-tag"], "wrong-image-tag");
+  const review = JSON.parse(
+    compose(
+      "run",
+      "--rm",
+      "--no-deps",
+      "-T",
+      "--entrypoint",
+      "node",
+      "database-init",
+      "scripts/initialize_database.js",
+      "--review",
+    )
+      .split("\n")
+      .at(-1),
+  );
+  check(review.pending?.length === 0, "database-migration-required");
+  await peer();
+  if (!stopped) {
+    await verifyOld();
+    guard();
+    write(file, { ...saved, stopping: true });
+    if (managed) node("managed_production", ["stop"], "managed-stop-failed");
+    else compose("stop", "fracto");
+  }
+  check(
+    actual() === prior + " false" && same(before, config()),
+    "stop-unconfirmed",
+  );
+  node("windows_host_startup", ["--port", "3001"], "port-startup-failed");
+  if (managed)
+    node("managed_production", ["upgrade"], "managed-upgrade-failed");
+  else {
+    guard();
+    compose("up", "-d", "--no-build", "fracto");
+  }
+  command(
+    path.join(
+      process.env.SystemRoot,
+      "System32",
+      "WindowsPowerShell",
+      "v1.0",
+      "powershell.exe",
+    ),
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-File",
+      localPath(root, "scripts", "clear_stale_wsl_relays.ps1"),
+      "-Mode",
+      "prod",
+    ],
+    "relay-check-failed",
+  );
+  return verifyNew();
+}
+
 async function runAutomatic(home, ticket, step, root, docker) {
   const { host, plan } = ticket,
     ip = flight[host],
@@ -1850,8 +2122,8 @@ async function runAutomatic(home, ticket, step, root, docker) {
   check(
     launch.mode === "fresh-level-3" &&
       launch.host === ip &&
-      launch.release === cleanRelease &&
-      digest(launch.windows),
+      (plan.operation === candidate ||
+        (launch.release === cleanRelease && digest(launch.windows))),
     "unexpected-launch",
   );
   const build = bounded(localPath(root, ".git", "fracto-build.json"));
@@ -1928,11 +2200,12 @@ async function runAutomatic(home, ticket, step, root, docker) {
       host,
       name: step.name,
       guard,
-      read,
-      m3,
+      read: async () => ({
+        p: await call("mesh-production"),
+        i: await call("mesh_inventory"),
+      }),
       launch,
       roster,
-      snapshot,
       invoke,
     });
   }

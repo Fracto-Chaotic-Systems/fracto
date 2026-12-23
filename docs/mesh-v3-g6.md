@@ -1,12 +1,12 @@
 # G6 coordinated release and paired preparation
 
-The managed listener target is **1.12.0** from 1.11.0. The signed bundle delegates `mesh.v3` to the enrolled operator for .98 and .182 only. Application deployment, selection of v3 and generating meshes are separate decisions. Keep both hosts on paused v2 through level 5 throughout G6.
+The managed listener target is **1.13.0** from 1.12.0. The signed bundle delegates `mesh.v3` to the enrolled operator for .98 and .182 only. Application deployment, selection of v3 and generating meshes are separate decisions. Keep both hosts on paused v2 through level 5 throughout G6.
 
 ## Future release
 
 1. Review the [G5 rehearsal](mesh-v3-g5-results.json), include all SDK, server and UI changes, and commit the release set to main in all seven checkouts. Keep `FRACTO_AUTO_DEPLOY` unset or disabled. From Fracto-4 run `npm run push:repos -- mesh-blended-gradients` once. The expected milestone is `milestone/mesh-blended-gradients-vN`, with N allocated by the existing coordinated push.
 2. Require a successful check, matching main and milestone targets across the seven repositories and the root `fracto-checked/<digest>` marker. The push verifies remote branches and tags. Deployment revision checks re-read the marker. Verify the signed listener bundle for that digest, predecessor and operation catalog. Check both agents and watchdogs on the same bundle. A listener-only update leaves the running application and launch selection alone.
-3. Only after separate authorization, build locally and deploy the checked application on .182 first, then .98. Preserve each host's v2 launch and roster. Run the normal deployment smoke checks per host, including actual running revisions, health, v2 reads, paused discovery, no active workers and replication ceiling 5. Wait for both hosts to agree before proceeding. An older running release cannot satisfy the preparation gate.
+3. After separate authorization, run `& $ctl v3 deploy` from Fracto-4 using the wrapper below. Poll `& $ctl v3 status` until `deployed-paused`. Both hosts must be idle and verify the signed target against all seven remote main tips and the checked marker. Each host fast-forwards, retains the prior image, builds locally and checks for pending database migrations before stopping its service. The replica .182 must report the updated application, the same namespace and a paused queue before .98 can begin. A hold requires inspection before resuming. No activation or production grants are part of this operation. Preserve each host's v2 launch and roster. Run the normal deployment smoke checks per host, including actual running revisions, health, v2 reads, paused discovery, no active workers and replication ceiling 5. Wait for both hosts to agree before proceeding. An older running release cannot satisfy the preparation gate.
 
 ## After compatible deployment
 
@@ -19,7 +19,7 @@ $ctl = Join-Path $env:LOCALAPPDATA 'FractoLabH1\labctl.ps1'
 & $ctl v3 status
 ```
 
-Wait for `state=succeeded` and `context.outcome=checked-v2`. The check writes only workflow bookkeeping. On each host the agent verifies launch settings, both policy members, exclusive owner grants, idle jobs and workers, no discovery or pending transfers, inventory and all served v2 files against validation receipts. It compares the 20, 64 and 206 codes and their source hashes with the numerical index and recomputes 5×5 window proofs through level 5. Matching manifests are required. Epochs and revisions are pinned **per host**. Any unknown, conflicting or incomplete data holds the run. Investigate the indicated host and level before resuming. No numerical data is copied.
+Wait for `state=succeeded` and `context.outcome=checked-v3-inputs`. The check writes only workflow bookkeeping. Each agent checks the running application, idle mesh workers, paused discovery, drained transfers and available storage. It verifies the 20, 64 and 206 numerical sources and recomputes their 5×5 windows. The pair must agree on numerical coverage, source hashes and window proofs. Existing mesh files, validation receipts and old production grants are not v3 inputs. Epochs and revisions are pinned per host during a check. Any unknown, conflicting or incomplete data holds the run. Investigate the indicated host and level before resuming. No numerical data is copied.
 
 Only when ready to prepare the inactive stores, run `& $ctl v3 prepare`. It repeats the paired check, initializes each sibling against its pinned inputs, then reopens both for confirmation. Poll `& $ctl v3 status` until `context.outcome=paused-v3-siblings`. Inspect the distinct server IDs and shared namespace in `context.prepared`. Use **context.scope.run** for controls, not the journal entry ID.
 

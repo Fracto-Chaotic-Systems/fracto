@@ -499,7 +499,7 @@ test("mesh-only recovery binds the signed 1.10.0 start and can only verify both 
     () => f.setBundle(old.tools.bundle, "1.10.0"),
     /invalid-request/,
   );
-  f.setBundle(hash("prior"), "1.11.0");
+  f.setBundle(hash("prior"), "1.12.0");
   const head = { plan: original, state: "uncertain" };
   const probe = (patch = {}) =>
     pausedStartup(head, async (url) => {
@@ -1962,7 +1962,7 @@ test("v3 pairs the signed release and pauses on disagreement before preparing, c
   }
   f.submit(f.ticket(draft({ action: "check" })));
   pair();
-  assert.equal(ctl("status").context.outcome, "checked-v2");
+  assert.equal(ctl("status").context.outcome, "checked-v3-inputs");
   const plan = draft();
   f.submit(f.ticket(plan));
   assert.throws(() => ctl("pause", randomUUID()));
@@ -1984,7 +1984,7 @@ test("v3 pairs the signed release and pauses on disagreement before preparing, c
   pair();
   assert.equal(ctl("status").context.outcome, "v2-retained");
 });
-test("v3 worker pins complete served coverage and local revisions before sibling initialization", async (t) => {
+test("v3 worker pins numerical coverage independently of legacy output and local revisions before sibling initialization", async (t) => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "g6-"));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const scope = {
@@ -2005,11 +2005,12 @@ test("v3 worker pins complete served coverage and local revisions before sibling
     coverage: hash("c" + level),
   });
   const p = {
+    enabled: true,
     v3_preparation: 1,
     fresh: {
       namespace: scope.namespace,
       last: 5,
-      extensions: [ref(4), ref(5)],
+      source: "fixture",
     },
     workers: { active: 0, waiting: 0 },
     queue: { paused: true },
@@ -2028,7 +2029,7 @@ test("v3 worker pins complete served coverage and local revisions before sibling
     revision: 2,
     inventory_epoch: "epoch",
     profile: { version: 2 },
-    ready: 290,
+    ready: 0,
   };
   const levels = [3, 4, 5],
     sources = levels.map((n) => hash("s" + n)),
@@ -2045,18 +2046,15 @@ test("v3 worker pins complete served coverage and local revisions before sibling
       roster: [ref(3)],
       launch: { ...ref(3), replicaMaxLevel: 5 },
       read: async () => ({ p, i, policy: { local: { revision: 1 } } }),
-      snapshot: (n) => ({
-        ...ref(n),
-        revision: i.revision,
-        count: [20, 64, 206][n - 3],
-        sources: hash("s" + n),
-        digest: hash("d" + n),
-        bytes: 100,
-      }),
+      snapshot: () => assert.fail("legacy data read"),
       invoke: async ({ action, binding }) => {
         actions.push(action);
         return {
           sources,
+          windows: levels.map((n, j) => ({
+            ...ref(n),
+            count: [20, 64, 206][j],
+          })),
           coverage: levels.map((n) => ref(n).coverage),
           proof: hash("v3"),
           profile: v3Profile,
@@ -2076,7 +2074,7 @@ test("v3 worker pins complete served coverage and local revisions before sibling
   p.replication.stats.active = 1;
   await assert.rejects(step("v3-probe"), /quiescent/);
   p.replication.stats.active = 0;
-  sources[2] = hash("wrong");
+  sources[2] = null;
   await assert.rejects(step("v3-probe"), /sources/);
   sources[2] = hash("s5");
   await step("v3-probe");
@@ -2098,3 +2096,131 @@ test("v3 worker pins complete served coverage and local revisions before sibling
 import { cleanScripts } from "../deploy/lab-host/inspect.mjs";
 test("G6 launcher matches the listener pin", () =>
   cleanScripts(path.resolve(import.meta.dirname, ".."), "v3"));
+
+import {
+  v3DeployIdle,
+  v3ReleaseSources,
+} from "../deploy/lab-host/mesh-worker.mjs";
+test("v3 deployment checks both checkouts and requires a confirmed replica before dispatching the owner", (t) => {
+  const f = setup(t, true),
+    operation = "mesh.v3",
+    previous = hash("old-app");
+  const scope = {
+    action: "deploy",
+    run: randomUUID(),
+    namespace: "a".repeat(32),
+    owner,
+    first: 3,
+    ceiling: 5,
+    application: f.identity.tools.tools,
+    previous,
+    profile: v3Profile,
+  };
+  const images = (h) => "sha256:" + hash(h);
+  const trust = (h) => ({
+    authority: fingerprint(f.identity),
+    image: images(h),
+    application: previous,
+  });
+  f.useTrust(trust);
+  const draft = (patch = {}) =>
+    f.call("operator", "workflow", { operation, scope: { ...scope, ...patch } })
+      .plan;
+  for (const patch of [
+    { previous: hash("other") },
+    { application: hash("wrong") },
+    { owner: witness },
+    { ceiling: 6 },
+    { command: "custom" },
+  ])
+    assert.throws(() => draft(patch));
+  const plan = draft();
+  f.submit(f.ticket(plan));
+  const record = (w, patch = {}) =>
+    f.call(w.host, "record", {
+      id: plan.id,
+      stage: w.stage,
+      lease: w.lease,
+      result: {
+        application: previous,
+        image: images(w.host),
+        namespace: scope.namespace,
+        paused: true,
+        ...patch,
+      },
+    });
+  const a = f.poll(owner);
+  assert.throws(() => record(a, { paused: false }));
+  record(a);
+  assert.equal(f.poll(owner), undefined);
+  record(f.poll(witness));
+  assert.equal(f.poll(owner), undefined);
+  const b = f.poll(witness);
+  assert.equal(b.stage, 1);
+  assert.throws(() => record(b));
+  record(b, { application: scope.application, image: images("updated") });
+  f.restart();
+  assert.equal(f.poll(owner), undefined);
+  f.useTrust((h) =>
+    h === owner
+      ? trust(h)
+      : {
+          ...trust(h),
+          application: scope.application,
+          image: images("updated"),
+        },
+  );
+  const c = f.poll(owner);
+  assert.equal(c.stage, 2);
+  record(c, { application: scope.application, image: images("owner-new") });
+  assert.equal(f.details(plan.id).context.outcome, "deployed-paused");
+});
+test("signed v3 deployment rejects a wrong tag, dirty checkout, active production or an old application after restart", () => {
+  const remote = Object.fromEntries(
+    repos.map((n) => [n, hash(n).slice(0, 40)]),
+  );
+  const state = {
+    git: "ok",
+    deployment: "ok",
+    clean: "ok",
+    marker: "ok",
+    remote,
+  };
+  const target = hash(
+    JSON.stringify(
+      Object.keys(remote)
+        .sort()
+        .map((n) => [n, remote[n]]),
+    ),
+  );
+  v3ReleaseSources(state, target, remote.fracto);
+  for (const patch of [
+    { clean: "dirty" },
+    { marker: "missing" },
+    { remote: { ...remote, fracto: hash("x").slice(0, 40) } },
+  ])
+    assert.throws(() =>
+      v3ReleaseSources({ ...state, ...patch }, target, remote.fracto),
+    );
+  const p = {
+    enabled: true,
+    queue: { paused: true },
+    fresh: { last: 5, namespace: "ns" },
+    workers: { active: 0, waiting: 0 },
+    replication: {
+      settings: { maxLevel: 5 },
+      stats: { pending: 0, active: 0, retrying: 0, conflicts: 0 },
+    },
+  };
+  v3DeployIdle(p, "ns", false);
+  assert.throws(() => v3DeployIdle(p, "ns", true));
+  p.v3_preparation = 1;
+  v3DeployIdle(p, "ns", true);
+  for (const patch of [
+    { job: {} },
+    { queue: { paused: false } },
+    { assignment_pending: true },
+    { fresh: { last: 6, namespace: "ns" } },
+  ])
+    assert.throws(() => v3DeployIdle({ ...p, ...patch }, "ns", true));
+});

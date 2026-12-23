@@ -322,6 +322,17 @@ export function meshHeartbeat(home) {
   }
 }
 export function checkCleanApplication(home, id, plan) {
+  if (plan.operation === candidate && plan.context.scope.action === "deploy") {
+    const live = meshHeartbeat(home);
+    check(
+      live &&
+        (live.application === plan.release ||
+          (live.application === plan.context.scope.previous &&
+            live.image === plan.context.images[id])),
+      "application-changed",
+    );
+    return;
+  }
   check(
     managedMesh(plan.operation)
       ? applicationImage(home, plan.context.scope) === plan.context.images[id]
@@ -514,6 +525,24 @@ function receipt(x, host, plan) {
   );
 }
 export function validateStep(plan, { host, name, level: stepLevel }, x) {
+  if (
+    plan.operation === candidate &&
+    plan.context.scope.action === "deploy" &&
+    !x?.issue
+  ) {
+    exact(x, ["application", "image", "namespace", "paused"]);
+    check(
+      x.paused === true &&
+        x.namespace === plan.context.scope.namespace &&
+        /^sha256:[a-f0-9]{64}$/.test(x.image) &&
+        (name === "v3-preflight"
+          ? x.application === plan.context.scope.previous &&
+            x.image === plan.context.images[host]
+          : name === "v3-deploy" && x.application === plan.release),
+      "invalid-deployment-receipt",
+    );
+    return x;
+  }
   if (plan.operation === candidate) return candidateResult(name, x);
   if (plan.operation === automatic) return autoResult({ level: stepLevel }, x);
   const { level, context: c } = plan;
@@ -860,7 +889,7 @@ export class Workflows {
       const h = host(id);
       meshPeer(h, clean);
       check(
-        h.meshTrust.application === scope.application,
+        h.meshTrust.application === (scope.previous ?? scope.application),
         "application-mismatch",
       );
       images[id] = h.meshTrust.image;
@@ -902,7 +931,7 @@ export class Workflows {
       members: this.members(registry),
       release: v3 ? scope.application : cleanRelease,
       previous: prev ? fingerprint(view(prev)) : null,
-      expires: this.clock() + 86400000,
+      expires: this.clock() + (v3 ? 86340000 : 86400000),
     };
   }
   control(action, operation = automatic, run) {
@@ -969,8 +998,7 @@ export class Workflows {
         const h = host(id);
         check(
           h.meshTrust?.authority === r.plan.context.authority &&
-            h.meshTrust.image === r.plan.context.images[id] &&
-            h.meshTrust.application === r.plan.context.scope.application,
+            deploymentPeerMatches(r, step, id, h.meshTrust),
         );
       }
     } catch {
@@ -1401,7 +1429,25 @@ function advanceAuto(r, stage, a, b) {
 
 export const candidate = "mesh.v3";
 export const managedMesh = (op) => op === candidate || op === automatic;
+export function deploymentPeerMatches(r, step, id, live) {
+  const c = r.plan.context,
+    s = c.scope;
+  const unchanged =
+    live.image === c.images[id] &&
+    live.application === (s.previous ?? s.application);
+  if (s.action !== "deploy" || step.name === "v3-preflight") return unchanged;
+  const updated = live.application === s.application;
+  if (step.host === owner && id === witness)
+    return updated && live.image === r.context.deployed?.[id];
+  return unchanged || (id === step.host && updated);
+}
 export function candidateSteps(action) {
+  if (action === "deploy")
+    return [
+      paired("v3-preflight"),
+      one("v3-deploy", witness),
+      one("v3-deploy", owner),
+    ].map((group) => group.map((s) => ({ ...s, level: 3 })));
   check(["check", "prepare", "rollback"].includes(action), "unknown-v3-action");
   return (
     action === "prepare"
@@ -1412,7 +1458,16 @@ export function candidateSteps(action) {
   ).map((name) => paired(name).map((s) => ({ ...s, level: 3 })));
 }
 function candidateScope(s) {
+  const deploy = s.action === "deploy";
+  if (deploy)
+    check(
+      meshAuthority.candidate.deploy === "replica-first" &&
+        digest(s.previous) &&
+        s.previous !== s.application,
+      "invalid-deploy-release",
+    );
   exact(s, [
+    ...(deploy ? ["previous"] : []),
     "action",
     "run",
     "namespace",
@@ -1478,6 +1533,17 @@ function candidateResult(name, x) {
   return x;
 }
 function advanceCandidate(r, stage, a, b) {
+  if (r.context.scope.action === "deploy") {
+    if (stage[0].name === "v3-preflight") r.context.deployed = {};
+    else r.context.deployed[stage[0].host] = a.image;
+    r.stage++;
+    delete r.issue;
+    if (r.stage === r.steps.length) {
+      r.state = "succeeded";
+      r.context.outcome = "deployed-paused";
+    }
+    return;
+  }
   const c = r.context;
   const publicPart = ({ server, local, ...common }) => common;
   check(same(publicPart(a), publicPart(b)), "paired-v3-mismatch");
@@ -1491,7 +1557,7 @@ function advanceCandidate(r, stage, a, b) {
       "reserve",
     ])
       check(c.baseline[k] === a[k], "changed-v3-inputs");
-    check(same(c.locals, [a.local, b.local]), "changed-v2-inventory");
+    check(same(c.locals, [a.local, b.local]), "changed-local-inventory");
   } else {
     c.baseline = publicPart(a);
     c.locals = [a.local, b.local];
@@ -1511,6 +1577,6 @@ function advanceCandidate(r, stage, a, b) {
         ? "paused-v3-siblings"
         : c.scope.action === "rollback"
           ? "v2-retained"
-          : "checked-v2";
+          : "checked-v3-inputs";
   }
 }

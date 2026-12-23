@@ -17,8 +17,8 @@ import {
 import { seal, unseal, manifestId, supportedWindows } from "./runtime.mjs";
 
 // Bundle SemVer is independent of the signed application catalog.
-export const bundleVersion = "1.12.0";
-export const predecessors = ["1.11.0"];
+export const bundleVersion = "1.13.0";
+export const predecessors = ["1.12.0"];
 // The publisher explicitly delegates just these operations to the operator
 // already pinned during managed enrollment. No change to the H1 catalog.
 export const meshAuthority = Object.freeze({
@@ -28,6 +28,7 @@ export const meshAuthority = Object.freeze({
   level: 3,
   candidate: Object.freeze({
     operation: "mesh.v3",
+    deploy: "replica-first",
     profile: "332e288f3ba022c1e3f21f12400f715812f589a1345dd6baeecb3f612f5efe3e",
     first: 3,
     through: 5,

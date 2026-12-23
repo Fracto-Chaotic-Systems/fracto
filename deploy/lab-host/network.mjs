@@ -745,6 +745,7 @@ export async function cli(home, args) {
     check(!observer || value === "status");
     check(
       [
+        "deploy",
         "check",
         "prepare",
         "rollback",
@@ -775,7 +776,9 @@ export async function cli(home, args) {
     else check(!flags.length);
     if (active.state === "running" && value === prior.action) return active;
     if (
-      ["prepare", "rollback"].includes(value) &&
+      (["prepare", "rollback"].includes(value) ||
+        (value === "deploy" &&
+          prior?.application === cleanGate(home).clean.tools.tools)) &&
       prior?.action === value &&
       active.ok
     )
@@ -791,17 +794,27 @@ export async function cli(home, args) {
     const baseline = await response.json(),
       gate = cleanGate(home);
     check(
-      baseline.v3_preparation === 1 && baseline.fresh?.last === 5,
+      (value === "deploy" || baseline.v3_preparation === 1) &&
+        baseline.fresh?.last === 5,
       "deploy-compatible-v2-first",
     );
     const scope = {
       action: value,
-      run: prior?.run ?? randomUUID(),
+      run: value === "deploy" ? randomUUID() : (prior?.run ?? randomUUID()),
       namespace: baseline.fresh.namespace,
       owner: "lab98",
       first: 3,
       ceiling: 5,
-      application: hosts.find((h) => h.id === "lab98").meshTrust?.application,
+      ...(value === "deploy"
+        ? {
+            application: gate.clean.tools.tools,
+            previous: hosts.find((h) => h.id === "lab98").meshTrust
+              ?.application,
+          }
+        : {
+            application: hosts.find((h) => h.id === "lab98").meshTrust
+              ?.application,
+          }),
       profile: gate.clean.policy.candidate.profile,
     };
     const { plan } = await send("workflow", { operation, scope });
