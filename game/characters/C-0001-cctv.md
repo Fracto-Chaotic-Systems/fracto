@@ -6,7 +6,7 @@ state: concept
 experiences: [pre-play, main-arc, torch-room]
 layers: [design, content, presentation]
 links: [C-0002, VISION, X-0001]
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 # CCTV
@@ -70,6 +70,9 @@ Earlier statements (2026-12-20, see `VISION.md`):
 - **Toward the docents:** CCTV is an observer of the docents' actions, "and will
   occasionally mock their seriousness and challenge their lack of personal expression in
   increasingly harsh ways". (user, 2026-12-22)
+- **The carpet.** Docents walk only on the coloured carpet and hop from their pedestals to it,
+  avoiding the bare stone "as if it is lava"; this "should often be the source of mocking
+  comments from CCTV." (user, 2026-12-22; C-0003)
 - Side rooms, challenges: placeholder.
 
 ## Bias and awareness (stated 2026-12-21)
@@ -114,3 +117,4 @@ Earlier statements (2026-12-20, see `VISION.md`):
 ## History
 
 - 2026-12-21: created from the design session.
+- 2026-12-22: mocks the docents' carpet-only walking and their hop from the pedestals (user).

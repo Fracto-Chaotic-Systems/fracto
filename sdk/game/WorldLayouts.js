@@ -3,9 +3,9 @@
 // Proposed torch-room layouts per torch world: one ring per number (the base, then
 // its octaves) with its tier, radius, riser and walking path, and each emblem with its
 // order of play, angle in degrees (0 = the door at the east, positive = the positive-i
-// side). `numbers` lists the world's numbers; one with no ring (1) is the central disk.
+// side), core point and display window on the map. `numbers` lists the world's numbers; one with no ring (1) is the central disk.
 // `plan` holds the room: centre floor, wall, east and west aisles, doorway and the arc
-// of torches. Lengths are drawing units.
+// of torches. Lengths are drawing units; `plan.metres_per_unit` is the working scale.
 export const WORLD_LAYOUTS_CONFIGURATION = "C";
 export const WORLD_LAYOUTS = Object.freeze([
   {
@@ -13,50 +13,56 @@ export const WORLD_LAYOUTS = Object.freeze([
     numbers: [1, 2, 4, 8, 16],
     rooms: 34,
     plan: {
-      floor: 70,
-      wall: 476,
-      aisle: 40,
-      west_aisle: 388,
-      island: 30,
-      personal: 44,
-      inline_gap: 66,
-      extent: 510,
+      floor: 133.3,
+      wall: 655.6,
+      aisle: 88.9,
+      west_aisle: 566.6555555555556,
+      west_aisle_width: 66.7,
+      disk: 44.4,
+      personal: 44.44,
+      inline_gap: 88.89,
+      metres_per_unit: 0.0135,
+      marker_scale: 1.64,
+      riser_m: 0.17,
+      extent: 690,
       door: {
-        half_width: 26,
-        half_angle: 3.13,
+        half_width: 37.04,
+        half_angle: 3.24,
+        width_m: 1.0,
+        height_m: 2.1,
       },
       torches: [
         {
           number: 1,
-          angle: 5.9,
+          angle: 5.66,
         },
         {
           number: 3,
-          angle: 4.21,
+          angle: 4.05,
         },
         {
           number: 5,
-          angle: 2.53,
+          angle: 2.43,
         },
         {
           number: 7,
-          angle: 0.84,
+          angle: 0.81,
         },
         {
           number: 9,
-          angle: -0.84,
+          angle: -0.81,
         },
         {
           number: 11,
-          angle: -2.53,
+          angle: -2.43,
         },
         {
           number: 13,
-          angle: -4.21,
+          angle: -4.05,
         },
         {
           number: 15,
-          angle: -5.9,
+          angle: -5.66,
         },
       ],
     },
@@ -64,8 +70,9 @@ export const WORLD_LAYOUTS = Object.freeze([
       {
         number: 2,
         tier: 1,
-        radius: 114,
-        riser: 70,
+        elevation_m: 0.17,
+        radius: 177.8,
+        riser: 133.3,
         walkway: null,
         emblems: [
           {
@@ -76,6 +83,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "axis",
             name: "N2-inline (derived)",
             magnitude: 0.310702641337,
+            core: {
+              x: -1.0,
+              y: 0.0,
+            },
+            view: {
+              x: -1.0,
+              y: 0.0,
+              scope: 1.864215848022,
+            },
             mirror: null,
           },
         ],
@@ -83,13 +99,14 @@ export const WORLD_LAYOUTS = Object.freeze([
       {
         number: 4,
         tier: 2,
-        radius: 220,
-        riser: 158,
+        elevation_m: 0.34,
+        radius: 322.2,
+        riser: 222.2,
         walkway: {
-          radius: 167.0,
-          width: 18,
-          from: 6.88,
-          to: 173.12,
+          radius: 250.0,
+          width: 55.6,
+          from: 10.24,
+          to: 172.34,
         },
         emblems: [
           {
@@ -100,6 +117,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N4-CP1.3311320",
             magnitude: 0.054339447207021586,
+            core: {
+              x: 0.2821070769927282,
+              y: 0.5300626391993747,
+            },
+            view: {
+              x: 0.30339027567638266,
+              y: 0.546951077092894,
+              scope: 0.16301834162106477,
+            },
             mirror: "N1'",
           },
           {
@@ -110,6 +136,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N4-CP1.3311320",
             magnitude: 0.054339447207021586,
+            core: {
+              x: 0.2821070769927282,
+              y: -0.5300626391993747,
+            },
+            view: {
+              x: 0.30339027567638266,
+              y: -0.546951077092894,
+              scope: 0.16301834162106477,
+            },
             mirror: "N1",
           },
           {
@@ -120,6 +155,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "B4-CP1.211232000",
             magnitude: 0.008121390879510486,
+            core: {
+              x: -0.15652016628927212,
+              y: 1.032247108119819,
+            },
+            view: {
+              x: -0.15969393695149414,
+              y: 1.0347801748852374,
+              scope: 0.02436417263853146,
+            },
             mirror: "F1'",
           },
           {
@@ -130,26 +174,53 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "B4-CP1.211232000",
             magnitude: 0.008121390879510486,
+            core: {
+              x: -0.15652016628927212,
+              y: -1.032247108119819,
+            },
+            view: {
+              x: -0.15969393695149414,
+              y: -1.0347801748852374,
+              scope: 0.02436417263853146,
+            },
             mirror: "F1",
           },
           {
             order: 5,
             label: "D1",
             kind: "inline node",
-            angle: 171.373,
+            angle: 172.072,
             side: "axis",
             name: "N4-inline (derived)",
             magnitude: 0.070844843095,
+            core: {
+              x: -1.310702641337,
+              y: 0.0,
+            },
+            view: {
+              x: -1.310702641337,
+              y: 0.0,
+              scope: 0.42506905857,
+            },
             mirror: null,
           },
           {
             order: 6,
             label: "I1",
             kind: "inline",
-            angle: -171.373,
+            angle: -172.072,
             side: "axis",
             name: "B4-CP10.00010103000",
             magnitude: 0.0009818299618073877,
+            core: {
+              x: -1.940799218540703,
+              y: 0.0,
+            },
+            view: {
+              x: -1.941290132110037,
+              y: -9.631350224102286e-7,
+              scope: 0.002945489885422163,
+            },
             mirror: null,
           },
         ],
@@ -157,13 +228,14 @@ export const WORLD_LAYOUTS = Object.freeze([
       {
         number: 8,
         tier: 3,
-        radius: 326,
-        riser: 264,
+        elevation_m: 0.51,
+        radius: 466.7,
+        riser: 366.7,
         walkway: {
-          radius: 273.0,
-          width: 18,
-          from: 4.2,
-          to: 175.8,
+          radius: 394.4,
+          width: 55.6,
+          from: 6.47,
+          to: 175.15,
         },
         emblems: [
           {
@@ -174,6 +246,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N8-CP1.32131330",
             magnitude: 0.01992705622438964,
+            core: {
+              x: -0.3591160373192547,
+              y: 0.6173488169319723,
+            },
+            view: {
+              x: -0.362533360591795,
+              y: 0.6267079725612719,
+              scope: 0.05978116867316892,
+            },
             mirror: "N1'",
           },
           {
@@ -184,6 +265,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N8-CP1.32131330",
             magnitude: 0.01992705622438964,
+            core: {
+              x: -0.3591160373192547,
+              y: -0.6173488169319723,
+            },
+            view: {
+              x: -0.362533360591795,
+              y: -0.6267079725612719,
+              scope: 0.05978116867316892,
+            },
             mirror: "N1",
           },
           {
@@ -194,6 +284,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N8-CP0.0312111011",
             magnitude: 0.007701566334426115,
+            core: {
+              x: 0.3590380590923847,
+              y: 0.10093902052259507,
+            },
+            view: {
+              x: 0.3622653317430944,
+              y: 0.09883824870279347,
+              scope: 0.023104699003278346,
+            },
             mirror: "N2'",
           },
           {
@@ -204,6 +303,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N8-CP0.0312111011",
             magnitude: 0.007701566334426115,
+            core: {
+              x: 0.3590380590923847,
+              y: -0.10093902052259507,
+            },
+            view: {
+              x: 0.3622653317430944,
+              y: -0.09883824870279347,
+              scope: 0.023104699003278346,
+            },
             mirror: "N2",
           },
           {
@@ -214,6 +322,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "B8-CP10.0131303112",
             magnitude: 0.0026654235907728626,
+            core: {
+              x: -1.1856088216916363,
+              y: 0.3030441884080395,
+            },
+            view: {
+              x: -1.1868897678358314,
+              y: 0.3034120167718638,
+              scope: 0.007996270772318587,
+            },
             mirror: "F1'",
           },
           {
@@ -224,6 +341,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "B8-CP10.0131303112",
             magnitude: 0.0026654235907728626,
+            core: {
+              x: -1.1856088216916363,
+              y: -0.3030441884080395,
+            },
+            view: {
+              x: -1.1868897678358314,
+              y: -0.3034120167718638,
+              scope: 0.007996270772318587,
+            },
             mirror: "F1",
           },
           {
@@ -234,6 +360,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "B8-CP1.33130201231",
             magnitude: 0.002026472675385071,
+            core: {
+              x: -0.5924620082856163,
+              y: 0.6213440478785499,
+            },
+            view: {
+              x: -0.5924239435830452,
+              y: 0.6203315267901578,
+              scope: 0.006079418026155213,
+            },
             mirror: "F2'",
           },
           {
@@ -244,6 +379,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "B8-CP1.33130201231",
             magnitude: 0.002026472675385071,
+            core: {
+              x: -0.5924620082856163,
+              y: -0.6213440478785499,
+            },
+            view: {
+              x: -0.5924239435830452,
+              y: -0.6203315267901578,
+              scope: 0.006079418026155213,
+            },
             mirror: "F2",
           },
           {
@@ -254,6 +398,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "B8-CP0.031302302233",
             magnitude: 0.0013797633019071393,
+            core: {
+              x: 0.4049002854759646,
+              y: 0.14581831137500126,
+            },
+            view: {
+              x: 0.40509263151350006,
+              y: 0.14648083661540107,
+              scope: 0.004139289905721418,
+            },
             mirror: "F3'",
           },
           {
@@ -264,26 +417,53 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "B8-CP0.031302302233",
             magnitude: 0.0013797633019071393,
+            core: {
+              x: 0.4049002854759646,
+              y: -0.14581831137500126,
+            },
+            view: {
+              x: 0.40509263151350006,
+              y: -0.14648083661540107,
+              scope: 0.004139289905721418,
+            },
             mirror: "F3",
           },
           {
             order: 11,
             label: "D1",
             kind: "inline node",
-            angle: 174.19,
+            angle: 174.535,
             side: "axis",
             name: "N8-inline (derived)",
             magnitude: 0.015397875272,
+            core: {
+              x: -1.381547484432,
+              y: 0.0,
+            },
+            view: {
+              x: -1.381547484432,
+              y: 0.0,
+              scope: 0.092387251632,
+            },
             mirror: null,
           },
           {
             order: 12,
             label: "I1",
             kind: "inline",
-            angle: -174.19,
+            angle: -174.535,
             side: "axis",
             name: "B8-CP10.0200020303030",
             magnitude: 0.00044026757055259935,
+            core: {
+              x: -1.5218167748756326,
+              y: 0.0,
+            },
+            view: {
+              x: -1.522036908660909,
+              y: 1.0552371415334296e-7,
+              scope: 0.001320802711657798,
+            },
             mirror: null,
           },
         ],
@@ -291,13 +471,14 @@ export const WORLD_LAYOUTS = Object.freeze([
       {
         number: 16,
         tier: 4,
-        radius: 432,
-        riser: 370,
+        elevation_m: 0.68,
+        radius: 611.1,
+        riser: 511.1,
         walkway: {
-          radius: 379.0,
-          width: 18,
-          from: 3.02,
-          to: 176.98,
+          radius: 538.9,
+          width: 55.6,
+          from: 4.73,
+          to: 176.45,
         },
         emblems: [
           {
@@ -308,6 +489,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N16-CP0.0332010032",
             magnitude: 0.0056879827167519775,
+            core: {
+              x: -0.6420837455028976,
+              y: 0.3703360040717746,
+            },
+            view: {
+              x: -0.6444726343917865,
+              y: 0.3718792139483178,
+              scope: 0.01706394815025593,
+            },
             mirror: "N1'",
           },
           {
@@ -318,6 +508,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N16-CP0.0332010032",
             magnitude: 0.0056879827167519775,
+            core: {
+              x: -0.6420837455028976,
+              y: -0.3703360040717746,
+            },
+            view: {
+              x: -0.6444726343917865,
+              y: -0.3718792139483178,
+              scope: 0.01706394815025593,
+            },
             mirror: "N1",
           },
           {
@@ -328,6 +527,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N16-CP1.3010012103",
             magnitude: 0.004595371642160774,
+            core: {
+              x: -0.013988892881099092,
+              y: 0.6420610454146378,
+            },
+            view: {
+              x: -0.013771839307538886,
+              y: 0.6443484561513877,
+              scope: 0.013786114926482324,
+            },
             mirror: "N2'",
           },
           {
@@ -338,6 +546,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N16-CP1.3010012103",
             magnitude: 0.004595371642160774,
+            core: {
+              x: -0.013988892881099092,
+              y: -0.6420610454146378,
+            },
+            view: {
+              x: -0.013771839307538886,
+              y: -0.6443484561513877,
+              scope: 0.013786114926482324,
+            },
             mirror: "N2",
           },
           {
@@ -348,6 +565,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N16-CP0.03323113211",
             magnitude: 0.0031906982865127723,
+            core: {
+              x: 0.37034757814584846,
+              y: 0.28560890429233976,
+            },
+            view: {
+              x: 0.3719059114791818,
+              y: 0.28595057095900644,
+              scope: 0.009572094859538317,
+            },
             mirror: "N3'",
           },
           {
@@ -358,6 +584,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N16-CP0.03323113211",
             magnitude: 0.0031906982865127723,
+            core: {
+              x: 0.37034757814584846,
+              y: -0.28560890429233976,
+            },
+            view: {
+              x: 0.3719059114791818,
+              y: -0.28595057095900644,
+              scope: 0.009572094859538317,
+            },
             mirror: "N3",
           },
           {
@@ -368,6 +603,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N16-CP0.030102211012",
             magnitude: 0.0009939646513366625,
+            core: {
+              x: 0.28555439027917245,
+              y: 0.013894864922253234,
+            },
+            view: {
+              x: 0.28573601387742403,
+              y: 0.013432258933765349,
+              scope: 0.0029818939540099875,
+            },
             mirror: "N4'",
           },
           {
@@ -378,6 +622,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N16-CP0.030102211012",
             magnitude: 0.0009939646513366625,
+            core: {
+              x: 0.28555439027917245,
+              y: -0.013894864922253234,
+            },
+            view: {
+              x: 0.28573601387742403,
+              y: -0.013432258933765349,
+              scope: 0.0029818939540099875,
+            },
             mirror: "N4",
           },
           {
@@ -388,6 +641,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "B16-CP10.002312033220",
             magnitude: 0.0006864444544162111,
+            core: {
+              x: -0.8341449146772335,
+              y: 0.21352810204159034,
+            },
+            view: {
+              x: -0.8343226879408375,
+              y: 0.2138216972799667,
+              scope: 0.0020593333632486334,
+            },
             mirror: "F1'",
           },
           {
@@ -398,6 +660,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "B16-CP10.002312033220",
             magnitude: 0.0006864444544162111,
+            core: {
+              x: -0.8341449146772335,
+              y: -0.21352810204159034,
+            },
+            view: {
+              x: -0.8343226879408375,
+              y: -0.2138216972799667,
+              scope: 0.0020593333632486334,
+            },
             mirror: "F1",
           },
           {
@@ -408,6 +679,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "B16-CP1.3311131230002",
             magnitude: 0.0006651156803803792,
+            core: {
+              x: 0.2734285574370671,
+              y: 0.5954456886133273,
+            },
+            view: {
+              x: 0.2735907676099343,
+              y: 0.5957360032304073,
+              scope: 0.0019953470411411376,
+            },
             mirror: "F2'",
           },
           {
@@ -418,26 +698,53 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "B16-CP1.3311131230002",
             magnitude: 0.0006651156803803792,
+            core: {
+              x: 0.2734285574370671,
+              y: -0.5954456886133273,
+            },
+            view: {
+              x: 0.2735907676099343,
+              y: -0.5957360032304073,
+              scope: 0.0019953470411411376,
+            },
             mirror: "F2",
           },
           {
             order: 13,
             label: "D1",
             kind: "inline node",
-            angle: 175.619,
+            angle: 175.829,
             side: "axis",
             name: "N16-inline (derived)",
             magnitude: 0.00330772151,
+            core: {
+              x: -1.396945359705,
+              y: 0.0,
+            },
+            view: {
+              x: -1.396945359705,
+              y: 0.0,
+              scope: 0.01984632906,
+            },
             mirror: null,
           },
           {
             order: 14,
             label: "I1",
             kind: "inline",
-            angle: -175.619,
+            angle: -175.829,
             side: "axis",
             name: "B16-CP10.0201020101010000",
             magnitude: 4.4427135613700486e-5,
+            core: {
+              x: -1.4655745270689449,
+              y: 0.0,
+            },
+            view: {
+              x: -1.4655967406367516,
+              y: 2.8969112673465555e-8,
+              scope: 0.00013328140684110146,
+            },
             mirror: null,
           },
         ],
@@ -449,50 +756,56 @@ export const WORLD_LAYOUTS = Object.freeze([
     numbers: [3, 6, 12],
     rooms: 26,
     plan: {
-      floor: 70,
-      wall: 370,
-      aisle: 40,
-      west_aisle: 282,
-      island: 30,
-      personal: 44,
-      inline_gap: 66,
-      extent: 404,
+      floor: 133.3,
+      wall: 511.1,
+      aisle: 88.9,
+      west_aisle: 422.25555555555553,
+      west_aisle_width: 66.7,
+      disk: 44.4,
+      personal: 44.44,
+      inline_gap: 88.89,
+      metres_per_unit: 0.0135,
+      marker_scale: 1.3,
+      riser_m: 0.17,
+      extent: 545,
       door: {
-        half_width: 26,
-        half_angle: 4.03,
+        half_width: 37.04,
+        half_angle: 4.16,
+        width_m: 1.0,
+        height_m: 2.1,
       },
       torches: [
         {
           number: 1,
-          angle: 7.59,
+          angle: 7.27,
         },
         {
           number: 3,
-          angle: 5.42,
+          angle: 5.19,
         },
         {
           number: 5,
-          angle: 3.25,
+          angle: 3.11,
         },
         {
           number: 7,
-          angle: 1.08,
+          angle: 1.04,
         },
         {
           number: 9,
-          angle: -1.08,
+          angle: -1.04,
         },
         {
           number: 11,
-          angle: -3.25,
+          angle: -3.11,
         },
         {
           number: 13,
-          angle: -5.42,
+          angle: -5.19,
         },
         {
           number: 15,
-          angle: -7.59,
+          angle: -7.27,
         },
       ],
     },
@@ -500,8 +813,9 @@ export const WORLD_LAYOUTS = Object.freeze([
       {
         number: 3,
         tier: 1,
-        radius: 114,
-        riser: 70,
+        elevation_m: 0.17,
+        radius: 177.8,
+        riser: 133.3,
         walkway: null,
         emblems: [
           {
@@ -512,6 +826,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N3-CP1.312200",
             magnitude: 0.1165396388098337,
+            core: {
+              x: -0.12255050608089305,
+              y: 0.7446313818961191,
+            },
+            view: {
+              x: -0.11795594361773817,
+              y: 0.8027197787517201,
+              scope: 0.3496189164295011,
+            },
             mirror: "N1'",
           },
           {
@@ -522,6 +845,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N3-CP1.312200",
             magnitude: 0.1165396388098337,
+            core: {
+              x: -0.12255050608089305,
+              y: -0.7446313818961191,
+            },
+            view: {
+              x: -0.11795594361773817,
+              y: -0.8027197787517201,
+              scope: 0.3496189164295011,
+            },
             mirror: "N1",
           },
           {
@@ -532,6 +864,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "axis",
             name: "B3-CP10.0300010",
             magnitude: 0.01803695586607036,
+            core: {
+              x: -1.7548596541940187,
+              y: 0.0,
+            },
+            view: {
+              x: -1.7638781187226873,
+              y: 5.599043148510818e-6,
+              scope: 0.054110867598211085,
+            },
             mirror: null,
           },
         ],
@@ -539,13 +880,14 @@ export const WORLD_LAYOUTS = Object.freeze([
       {
         number: 6,
         tier: 2,
-        radius: 220,
-        riser: 158,
+        elevation_m: 0.34,
+        radius: 322.2,
+        riser: 222.2,
         walkway: {
-          radius: 167.0,
-          width: 18,
-          from: 6.88,
-          to: 173.12,
+          radius: 250.0,
+          width: 55.6,
+          from: 10.24,
+          to: 172.34,
         },
         emblems: [
           {
@@ -556,6 +898,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N6-CP0.03231300",
             magnitude: 0.017714042392930274,
+            core: {
+              x: 0.3889754577300108,
+              y: 0.21585284106311406,
+            },
+            view: {
+              x: 0.39771979281484277,
+              y: 0.21444449863358583,
+              scope: 0.05314212717879083,
+            },
             mirror: "N1'",
           },
           {
@@ -566,6 +917,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N6-CP0.03231300",
             magnitude: 0.017714042392930274,
+            core: {
+              x: 0.3889754577300108,
+              y: -0.21585284106311406,
+            },
+            view: {
+              x: 0.39771979281484277,
+              y: -0.21444449863358583,
+              scope: 0.05314212717879083,
+            },
             mirror: "N1",
           },
           {
@@ -576,6 +936,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "B6-CP0.03330002120",
             magnitude: 0.002967068438522904,
+            core: {
+              x: 0.44332304820497254,
+              y: 0.3729629561638025,
+            },
+            view: {
+              x: 0.4431142358055216,
+              y: 0.37443172134638114,
+              scope: 0.008901205315568712,
+            },
             mirror: "F1'",
           },
           {
@@ -586,6 +955,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "B6-CP0.03330002120",
             magnitude: 0.002967068438522904,
+            core: {
+              x: 0.44332304820497254,
+              y: -0.3729629561638025,
+            },
+            view: {
+              x: 0.4431142358055216,
+              y: -0.37443172134638114,
+              scope: 0.008901205315568712,
+            },
             mirror: "F1",
           },
           {
@@ -596,6 +974,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "B6-CP1.33233313102",
             magnitude: 0.0021227407216333222,
+            core: {
+              x: -0.5968875099901785,
+              y: 0.6629816296376405,
+            },
+            view: {
+              x: -0.5978448785164141,
+              y: 0.6634398354296089,
+              scope: 0.006368222164899967,
+            },
             mirror: "F2'",
           },
           {
@@ -606,6 +993,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "B6-CP1.33233313102",
             magnitude: 0.0021227407216333222,
+            core: {
+              x: -0.5968875099901785,
+              y: -0.6629816296376405,
+            },
+            view: {
+              x: -0.5978448785164141,
+              y: -0.6634398354296089,
+              scope: 0.006368222164899967,
+            },
             mirror: "F2",
           },
           {
@@ -616,6 +1012,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "B6-CP1.331313223221",
             magnitude: 0.00126847344622664,
+            core: {
+              x: 0.39653395297043764,
+              y: 0.6041830643829502,
+            },
+            view: {
+              x: 0.39716799452456875,
+              y: 0.6041673313419048,
+              scope: 0.0038054203386799204,
+            },
             mirror: "F3'",
           },
           {
@@ -626,6 +1031,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "B6-CP1.331313223221",
             magnitude: 0.00126847344622664,
+            core: {
+              x: 0.39653395297043764,
+              y: -0.6041830643829502,
+            },
+            view: {
+              x: 0.39716799452456875,
+              y: -0.6041673313419048,
+              scope: 0.0038054203386799204,
+            },
             mirror: "F3",
           },
           {
@@ -636,6 +1050,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "B6-CP1.3322210020323",
             magnitude: 0.0005560554760598373,
+            core: {
+              x: 0.3598934338651008,
+              y: 0.6847607790418486,
+            },
+            view: {
+              x: 0.3596155081158551,
+              y: 0.6847683090498331,
+              scope: 0.001668166428179512,
+            },
             mirror: "F4'",
           },
           {
@@ -646,6 +1069,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "B6-CP1.3322210020323",
             magnitude: 0.0005560554760598373,
+            core: {
+              x: 0.3598934338651008,
+              y: -0.6847607790418486,
+            },
+            view: {
+              x: 0.3596155081158551,
+              y: -0.6847683090498331,
+              scope: 0.001668166428179512,
+            },
             mirror: "F4",
           },
           {
@@ -656,6 +1088,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "axis",
             name: "B6-CP10.020103020",
             magnitude: 0.004904631121889086,
+            core: {
+              x: -1.4760156048813475,
+              y: 0.0,
+            },
+            view: {
+              x: -1.4784679164182073,
+              y: -1.2198270440974893e-6,
+              scope: 0.014713893365667259,
+            },
             mirror: null,
           },
         ],
@@ -663,13 +1104,14 @@ export const WORLD_LAYOUTS = Object.freeze([
       {
         number: 12,
         tier: 3,
-        radius: 326,
-        riser: 264,
+        elevation_m: 0.51,
+        radius: 466.7,
+        riser: 366.7,
         walkway: {
-          radius: 273.0,
-          width: 18,
-          from: 4.2,
-          to: 175.8,
+          radius: 394.4,
+          width: 55.6,
+          from: 6.47,
+          to: 175.15,
         },
         emblems: [
           {
@@ -680,6 +1122,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N12-CP1.330310103",
             magnitude: 0.009712993506957618,
+            core: {
+              x: -0.5629527505984927,
+              y: 0.47148116383941135,
+            },
+            view: {
+              x: -0.5663782379892744,
+              y: 0.474923778667147,
+              scope: 0.029138980520872854,
+            },
             mirror: "N1'",
           },
           {
@@ -690,6 +1141,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N12-CP1.330310103",
             magnitude: 0.009712993506957618,
+            core: {
+              x: -0.5629527505984927,
+              y: -0.47148116383941135,
+            },
+            view: {
+              x: -0.5663782379892744,
+              y: -0.474923778667147,
+              scope: 0.029138980520872854,
+            },
             mirror: "N1",
           },
           {
@@ -700,6 +1160,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N12-CP0.03113103002",
             magnitude: 0.0023349923646781836,
+            core: {
+              x: 0.30923279808975807,
+              y: 0.03211712277388636,
+            },
+            view: {
+              x: 0.3098729410794744,
+              y: 0.031140770230747645,
+              scope: 0.007004977094034551,
+            },
             mirror: "N2'",
           },
           {
@@ -710,6 +1179,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N12-CP0.03113103002",
             magnitude: 0.0023349923646781836,
+            core: {
+              x: 0.30923279808975807,
+              y: -0.03211712277388636,
+            },
+            view: {
+              x: 0.3098729410794744,
+              y: -0.031140770230747645,
+              scope: 0.007004977094034551,
+            },
             mirror: "N2",
           },
           {
@@ -720,6 +1198,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "B12-CP10.00323302220",
             magnitude: 0.001249160882334198,
+            core: {
+              x: -0.9159861829130101,
+              y: 0.2770211877214673,
+            },
+            view: {
+              x: -0.9164329756841697,
+              y: 0.277457624368792,
+              scope: 0.0037474826470025938,
+            },
             mirror: "F1'",
           },
           {
@@ -730,6 +1217,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "B12-CP10.00323302220",
             magnitude: 0.001249160882334198,
+            core: {
+              x: -0.9159861829130101,
+              y: -0.2770211877214673,
+            },
+            view: {
+              x: -0.9164329756841697,
+              y: -0.277457624368792,
+              scope: 0.0037474826470025938,
+            },
             mirror: "F1",
           },
           {
@@ -740,6 +1236,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "B12-CP1.331222323130",
             magnitude: 0.0012407466154660508,
+            core: {
+              x: 0.35063367947322993,
+              y: 0.5812251760142626,
+            },
+            view: {
+              x: 0.3511634002198181,
+              y: 0.5815480675929414,
+              scope: 0.0037222398463981525,
+            },
             mirror: "F2'",
           },
           {
@@ -750,6 +1255,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "B12-CP1.331222323130",
             magnitude: 0.0012407466154660508,
+            core: {
+              x: 0.35063367947322993,
+              y: -0.5812251760142626,
+            },
+            view: {
+              x: 0.3511634002198181,
+              y: -0.5815480675929414,
+              scope: 0.0037222398463981525,
+            },
             mirror: "F2",
           },
           {
@@ -760,6 +1274,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "B12-CP1.313123201000",
             magnitude: 0.0012407170479647657,
+            core: {
+              x: -0.23438932255925513,
+              y: 0.8260953789310018,
+            },
+            view: {
+              x: -0.23454719964675966,
+              y: 0.826695311863519,
+              scope: 0.0037221511438942975,
+            },
             mirror: "F3'",
           },
           {
@@ -770,6 +1293,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "B12-CP1.313123201000",
             magnitude: 0.0012407170479647657,
+            core: {
+              x: -0.23438932255925513,
+              y: -0.8260953789310018,
+            },
+            view: {
+              x: -0.23454719964675966,
+              y: -0.826695311863519,
+              scope: 0.0037221511438942975,
+            },
             mirror: "F3",
           },
           {
@@ -780,6 +1312,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "B12-CP1.303031320033",
             magnitude: 0.001104459431231646,
+            core: {
+              x: -0.007049415228836962,
+              y: 0.8060794986855165,
+            },
+            view: {
+              x: -0.006790678932142932,
+              y: 0.8065673646379894,
+              scope: 0.003313378293694938,
+            },
             mirror: "F4'",
           },
           {
@@ -790,6 +1331,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "B12-CP1.303031320033",
             magnitude: 0.001104459431231646,
+            core: {
+              x: -0.007049415228836962,
+              y: -0.8060794986855165,
+            },
+            view: {
+              x: -0.006790678932142932,
+              y: -0.8065673646379894,
+              scope: 0.003313378293694938,
+            },
             mirror: "F4",
           },
         ],
@@ -801,50 +1351,56 @@ export const WORLD_LAYOUTS = Object.freeze([
     numbers: [5, 10],
     rooms: 23,
     plan: {
-      floor: 188.5,
-      wall: 382.5,
-      aisle: 40,
-      west_aisle: 294.5,
-      island: 30,
-      personal: 44,
-      inline_gap: 66,
-      extent: 416,
+      floor: 211.8,
+      wall: 445.2,
+      aisle: 88.9,
+      west_aisle: 356.25555555555553,
+      west_aisle_width: 66.7,
+      disk: 44.4,
+      personal: 44.44,
+      inline_gap: 88.89,
+      metres_per_unit: 0.0135,
+      marker_scale: 1.14,
+      riser_m: 0.17,
+      extent: 479,
       door: {
-        half_width: 26,
-        half_angle: 3.9,
+        half_width: 37.04,
+        half_angle: 4.77,
+        width_m: 1.0,
+        height_m: 2.1,
       },
       torches: [
         {
           number: 1,
-          angle: 7.34,
+          angle: 8.34,
         },
         {
           number: 3,
-          angle: 5.24,
+          angle: 5.96,
         },
         {
           number: 5,
-          angle: 3.15,
+          angle: 3.58,
         },
         {
           number: 7,
-          angle: 1.05,
+          angle: 1.19,
         },
         {
           number: 9,
-          angle: -1.05,
+          angle: -1.19,
         },
         {
           number: 11,
-          angle: -3.15,
+          angle: -3.58,
         },
         {
           number: 13,
-          angle: -5.24,
+          angle: -5.96,
         },
         {
           number: 15,
-          angle: -7.34,
+          angle: -8.34,
         },
       ],
     },
@@ -852,8 +1408,9 @@ export const WORLD_LAYOUTS = Object.freeze([
       {
         number: 5,
         tier: 1,
-        radius: 232.5,
-        riser: 188.5,
+        elevation_m: 0.17,
+        radius: 256.3,
+        riser: 211.8,
         walkway: null,
         emblems: [
           {
@@ -864,6 +1421,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N5-CP1.3210210",
             magnitude: 0.04888288522653412,
+            core: {
+              x: -0.50434090645793,
+              y: 0.5628760684538489,
+            },
+            view: {
+              x: -0.5187921813877905,
+              y: 0.5825876074581786,
+              scope: 0.14664865567960236,
+            },
             mirror: "N1'",
           },
           {
@@ -874,6 +1440,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N5-CP1.3210210",
             magnitude: 0.04888288522653412,
+            core: {
+              x: -0.50434090645793,
+              y: -0.5628760684538489,
+            },
+            view: {
+              x: -0.5187921813877905,
+              y: -0.5825876074581786,
+              scope: 0.14664865567960236,
+            },
             mirror: "N1",
           },
           {
@@ -884,6 +1459,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N5-CP0.03322031",
             magnitude: 0.02947123119453654,
+            core: {
+              x: 0.37954909014300503,
+              y: 0.3349474993181544,
+            },
+            view: {
+              x: 0.39406642804397346,
+              y: 0.33747440796303285,
+              scope: 0.08841369358360962,
+            },
             mirror: "N2'",
           },
           {
@@ -894,6 +1478,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N5-CP0.03322031",
             magnitude: 0.02947123119453654,
+            core: {
+              x: 0.37954909014300503,
+              y: -0.3349474993181544,
+            },
+            view: {
+              x: 0.39406642804397346,
+              y: -0.33747440796303285,
+              scope: 0.08841369358360962,
+            },
             mirror: "N2",
           },
           {
@@ -904,6 +1497,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "B5-CP1.3312013030",
             magnitude: 0.0046933738270218085,
+            core: {
+              x: 0.35927540565919064,
+              y: 0.6425161476594045,
+            },
+            view: {
+              x: 0.3582307411699493,
+              y: 0.6446174842756945,
+              scope: 0.014080121481065425,
+            },
             mirror: "F1'",
           },
           {
@@ -914,6 +1516,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "B5-CP1.3312013030",
             magnitude: 0.0046933738270218085,
+            core: {
+              x: 0.35927540565919064,
+              y: -0.6425161476594045,
+            },
+            view: {
+              x: 0.3582307411699493,
+              y: -0.6446174842756945,
+              scope: 0.014080121481065425,
+            },
             mirror: "F1",
           },
           {
@@ -924,6 +1535,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "B5-CP1.20001331321",
             magnitude: 0.003396676239001978,
+            core: {
+              x: -0.04421894504934233,
+              y: 0.9865742940196099,
+            },
+            view: {
+              x: -0.04255437284021801,
+              y: 0.9862373196455677,
+              scope: 0.010190028717005934,
+            },
             mirror: "F2'",
           },
           {
@@ -934,6 +1554,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "B5-CP1.20001331321",
             magnitude: 0.003396676239001978,
+            core: {
+              x: -0.04421894504934233,
+              y: -0.9865742940196099,
+            },
+            view: {
+              x: -0.04255437284021801,
+              y: -0.9862373196455677,
+              scope: 0.010190028717005934,
+            },
             mirror: "F2",
           },
           {
@@ -944,6 +1573,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "B5-CP10.0130011323",
             magnitude: 0.002844737345034447,
+            core: {
+              x: -1.2563676033460947,
+              y: 0.3803173057939225,
+            },
+            view: {
+              x: -1.2555676041734498,
+              y: 0.381493372953708,
+              scope: 0.008534212035103341,
+            },
             mirror: "F3'",
           },
           {
@@ -954,26 +1592,53 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "B5-CP10.0130011323",
             magnitude: 0.002844737345034447,
+            core: {
+              x: -1.2563676033460947,
+              y: -0.3803173057939225,
+            },
+            view: {
+              x: -1.2555676041734498,
+              y: -0.381493372953708,
+              scope: 0.008534212035103341,
+            },
             mirror: "F3",
           },
           {
             order: 11,
             label: "I1",
             kind: "inline",
-            angle: 171.84,
+            angle: 170.013,
             side: "axis",
             name: "B5-CP10.030200000",
             magnitude: 0.004011325623019424,
+            core: {
+              x: -1.6254112002650432,
+              y: 0.0,
+            },
+            view: {
+              x: -1.6274168630765529,
+              y: 5.599043148505831e-6,
+              scope: 0.012033976869058272,
+            },
             mirror: null,
           },
           {
             order: 12,
             label: "I2",
             kind: "inline",
-            angle: -171.84,
+            angle: -170.013,
             side: "axis",
             name: "B5-CP10.000303000203",
             magnitude: 0.0007761067188182647,
+            core: {
+              x: -1.8607823794740568,
+              y: 0.0,
+            },
+            view: {
+              x: -1.8611704318033637,
+              y: 5.196038492533551e-7,
+              scope: 0.002328320156454794,
+            },
             mirror: null,
           },
         ],
@@ -981,13 +1646,14 @@ export const WORLD_LAYOUTS = Object.freeze([
       {
         number: 10,
         tier: 2,
-        radius: 338.5,
-        riser: 276.5,
+        elevation_m: 0.34,
+        radius: 400.7,
+        riser: 300.7,
         walkway: {
-          radius: 285.5,
-          width: 18,
-          from: 4.02,
-          to: 175.98,
+          radius: 328.5,
+          width: 55.6,
+          from: 7.78,
+          to: 174.18,
         },
         emblems: [
           {
@@ -998,6 +1664,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N10-CP1.301101111",
             magnitude: 0.011347475643387027,
+            core: {
+              x: 0.050270454575056356,
+              y: 0.6305043843115269,
+            },
+            view: {
+              x: 0.051836810811437616,
+              y: 0.6359576245418913,
+              scope: 0.03404242693016108,
+            },
             mirror: "N1'",
           },
           {
@@ -1008,6 +1683,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N10-CP1.301101111",
             magnitude: 0.011347475643387027,
+            core: {
+              x: 0.050270454575056356,
+              y: -0.6305043843115269,
+            },
+            view: {
+              x: 0.051836810811437616,
+              y: -0.6359576245418913,
+              scope: 0.03404242693016108,
+            },
             mirror: "N1",
           },
           {
@@ -1018,6 +1702,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N10-CP0.0312333113",
             magnitude: 0.004021818798750908,
+            core: {
+              x: 0.3296896305982737,
+              y: 0.054147317812032456,
+            },
+            view: {
+              x: 0.3310495508972614,
+              y: 0.05266597605777798,
+              scope: 0.012065456396252724,
+            },
             mirror: "N2'",
           },
           {
@@ -1028,6 +1721,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N10-CP0.0312333113",
             magnitude: 0.004021818798750908,
+            core: {
+              x: 0.3296896305982737,
+              y: -0.054147317812032456,
+            },
+            view: {
+              x: 0.3310495508972614,
+              y: -0.05266597605777798,
+              scope: 0.012065456396252724,
+            },
             mirror: "N2",
           },
           {
@@ -1038,6 +1740,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "B10-CP10.00302102101",
             magnitude: 0.0017807075794709407,
+            core: {
+              x: -1.0075486709852195,
+              y: 0.310753080900893,
+            },
+            view: {
+              x: -1.008300159842561,
+              y: 0.3112305684590429,
+              scope: 0.005342122738412822,
+            },
             mirror: "F1'",
           },
           {
@@ -1048,6 +1759,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "B10-CP10.00302102101",
             magnitude: 0.0017807075794709407,
+            core: {
+              x: -1.0075486709852195,
+              y: -0.310753080900893,
+            },
+            view: {
+              x: -1.008300159842561,
+              y: -0.3112305684590429,
+              scope: 0.005342122738412822,
+            },
             mirror: "F1",
           },
           {
@@ -1058,6 +1778,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "B10-CP1.301302211301",
             magnitude: 0.0010315068071931742,
+            core: {
+              x: 0.15733260315556535,
+              y: 0.6383846215689979,
+            },
+            view: {
+              x: 0.15733647119730518,
+              y: 0.6378688826703538,
+              scope: 0.003094520421579523,
+            },
             mirror: "F2'",
           },
           {
@@ -1068,6 +1797,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "B10-CP1.301302211301",
             magnitude: 0.0010315068071931742,
+            core: {
+              x: 0.15733260315556535,
+              y: -0.6383846215689979,
+            },
+            view: {
+              x: 0.15733647119730518,
+              y: -0.6378688826703538,
+              scope: 0.003094520421579523,
+            },
             mirror: "F2",
           },
           {
@@ -1078,6 +1816,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "B10-CP10.013222013100",
             magnitude: 0.0009321985524264432,
+            core: {
+              x: -1.1533489877370908,
+              y: 0.3067163779290397,
+            },
+            view: {
+              x: -1.1528903521559557,
+              y: 0.3067994558382776,
+              scope: 0.0027965956572793297,
+            },
             mirror: "F3'",
           },
           {
@@ -1088,6 +1835,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "B10-CP10.013222013100",
             magnitude: 0.0009321985524264432,
+            core: {
+              x: -1.1533489877370908,
+              y: -0.3067163779290397,
+            },
+            view: {
+              x: -1.1528903521559557,
+              y: -0.3067994558382776,
+              scope: 0.0027965956572793297,
+            },
             mirror: "F3",
           },
           {
@@ -1098,6 +1854,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "axis",
             name: "B10-CP10.0200030301000201",
             magnitude: 4.774504032512006e-5,
+            core: {
+              x: -1.53624321840135,
+              y: 0.0,
+            },
+            view: {
+              x: -1.5362670909215126,
+              y: 3.427964521848071e-8,
+              scope: 0.00014323512097536018,
+            },
             mirror: null,
           },
         ],
@@ -1109,50 +1874,56 @@ export const WORLD_LAYOUTS = Object.freeze([
     numbers: [7, 14],
     rooms: 22,
     plan: {
-      floor: 126.5,
-      wall: 320.5,
-      aisle: 40,
-      west_aisle: 232.5,
-      island: 30,
-      personal: 44,
-      inline_gap: 66,
-      extent: 354,
+      floor: 133.8,
+      wall: 367.2,
+      aisle: 88.9,
+      west_aisle: 278.25555555555553,
+      west_aisle_width: 66.7,
+      disk: 44.4,
+      personal: 44.44,
+      inline_gap: 88.89,
+      metres_per_unit: 0.0135,
+      marker_scale: 1.0,
+      riser_m: 0.17,
+      extent: 401,
       door: {
-        half_width: 26,
-        half_angle: 4.65,
+        half_width: 37.04,
+        half_angle: 5.79,
+        width_m: 1.0,
+        height_m: 2.1,
       },
       torches: [
         {
           number: 1,
-          angle: 8.76,
+          angle: 10.11,
         },
         {
           number: 3,
-          angle: 6.26,
+          angle: 7.22,
         },
         {
           number: 5,
-          angle: 3.75,
+          angle: 4.33,
         },
         {
           number: 7,
-          angle: 1.25,
+          angle: 1.44,
         },
         {
           number: 9,
-          angle: -1.25,
+          angle: -1.44,
         },
         {
           number: 11,
-          angle: -3.75,
+          angle: -4.33,
         },
         {
           number: 13,
-          angle: -6.26,
+          angle: -7.22,
         },
         {
           number: 15,
-          angle: -8.76,
+          angle: -10.11,
         },
       ],
     },
@@ -1160,8 +1931,9 @@ export const WORLD_LAYOUTS = Object.freeze([
       {
         number: 7,
         tier: 1,
-        radius: 170.5,
-        riser: 126.5,
+        elevation_m: 0.17,
+        radius: 178.3,
+        riser: 133.8,
         walkway: null,
         emblems: [
           {
@@ -1172,6 +1944,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N7-CP1.33023031",
             magnitude: 0.02667287629313904,
+            core: {
+              x: -0.6224901271616392,
+              y: 0.4248664681407379,
+            },
+            view: {
+              x: -0.633318949175748,
+              y: 0.43265088823628944,
+              scope: 0.08001862887941712,
+            },
             mirror: "N1'",
           },
           {
@@ -1182,6 +1963,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N7-CP1.33023031",
             magnitude: 0.02667287629313904,
+            core: {
+              x: -0.6224901271616392,
+              y: -0.4248664681407379,
+            },
+            view: {
+              x: -0.633318949175748,
+              y: -0.43265088823628944,
+              scope: 0.08001862887941712,
+            },
             mirror: "N1",
           },
           {
@@ -1192,6 +1982,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N7-CP1.30121123",
             magnitude: 0.02154781539631876,
+            core: {
+              x: 0.1211379787237057,
+              y: 0.6106373777840672,
+            },
+            view: {
+              x: 0.1261002708618234,
+              y: 0.6202004705800425,
+              scope: 0.06464344618895629,
+            },
             mirror: "N2'",
           },
           {
@@ -1202,6 +2001,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N7-CP1.30121123",
             magnitude: 0.02154781539631876,
+            core: {
+              x: 0.1211379787237057,
+              y: -0.6106373777840672,
+            },
+            view: {
+              x: 0.1261002708618234,
+              y: -0.6202004705800425,
+              scope: 0.06464344618895629,
+            },
             mirror: "N2",
           },
           {
@@ -1212,6 +2020,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N7-CP0.031200312",
             magnitude: 0.01133588141651459,
+            core: {
+              x: 0.3760082980789704,
+              y: 0.14472985300566943,
+            },
+            view: {
+              x: 0.3812380858134298,
+              y: 0.14254470492720453,
+              scope: 0.034007644249543764,
+            },
             mirror: "N3'",
           },
           {
@@ -1222,6 +2039,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N7-CP0.031200312",
             magnitude: 0.01133588141651459,
+            core: {
+              x: 0.3760082980789704,
+              y: -0.14472985300566943,
+            },
+            view: {
+              x: 0.3812380858134298,
+              y: -0.14254470492720453,
+              scope: 0.034007644249543764,
+            },
             mirror: "N3",
           },
           {
@@ -1232,6 +2058,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "B7-CP1.32203220201",
             magnitude: 0.0025532752892117056,
+            core: {
+              x: -0.5308230509255978,
+              y: 0.6682822488889086,
+            },
+            view: {
+              x: -0.5295473099712186,
+              y: 0.6683300891746979,
+              scope: 0.007659825867635117,
+            },
             mirror: "F1'",
           },
           {
@@ -1242,6 +2077,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "B7-CP1.32203220201",
             magnitude: 0.0025532752892117056,
+            core: {
+              x: -0.5308230509255978,
+              y: -0.6682822488889086,
+            },
+            view: {
+              x: -0.5295473099712186,
+              y: -0.6683300891746979,
+              scope: 0.007659825867635117,
+            },
             mirror: "F1",
           },
           {
@@ -1252,6 +2096,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "B7-CP0.03231113021",
             magnitude: 0.001982472204858367,
+            core: {
+              x: 0.4323748237757617,
+              y: 0.22676112720384928,
+            },
+            view: {
+              x: 0.4324746913619158,
+              y: 0.22774731961712102,
+              scope: 0.005947416614575101,
+            },
             mirror: "F2'",
           },
           {
@@ -1262,6 +2115,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "B7-CP0.03231113021",
             magnitude: 0.001982472204858367,
+            core: {
+              x: 0.4323748237757617,
+              y: -0.22676112720384928,
+            },
+            view: {
+              x: 0.4324746913619158,
+              y: -0.22774731961712102,
+              scope: 0.005947416614575101,
+            },
             mirror: "F2",
           },
           {
@@ -1272,6 +2134,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "axis",
             name: "B7-CP10.030301010102",
             magnitude: 0.0006934664300966009,
+            core: {
+              x: -1.574889205156197,
+              y: 0.0,
+            },
+            view: {
+              x: -1.5752359383712453,
+              y: -3.1243453567093415e-7,
+              scope: 0.0020803992902898027,
+            },
             mirror: null,
           },
         ],
@@ -1279,13 +2150,14 @@ export const WORLD_LAYOUTS = Object.freeze([
       {
         number: 14,
         tier: 2,
-        radius: 276.5,
-        riser: 214.5,
+        elevation_m: 0.34,
+        radius: 322.7,
+        riser: 222.7,
         walkway: {
-          radius: 223.5,
-          width: 18,
-          from: 5.13,
-          to: 174.87,
+          radius: 250.5,
+          width: 55.6,
+          from: 10.22,
+          to: 172.35,
         },
         emblems: [
           {
@@ -1296,6 +2168,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N14-CP1.3110012210",
             magnitude: 0.006567153097568947,
+            core: {
+              x: -0.25705784959710587,
+              y: 0.6393316664119499,
+            },
+            view: {
+              x: -0.25744854080958257,
+              y: 0.6425919172195138,
+              scope: 0.019701459292706842,
+            },
             mirror: "N1'",
           },
           {
@@ -1306,6 +2187,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N14-CP1.3110012210",
             magnitude: 0.006567153097568947,
+            core: {
+              x: -0.25705784959710587,
+              y: -0.6393316664119499,
+            },
+            view: {
+              x: -0.25744854080958257,
+              y: -0.6425919172195138,
+              scope: 0.019701459292706842,
+            },
             mirror: "N1",
           },
           {
@@ -1316,6 +2206,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N14-CP0.0332031321",
             magnitude: 0.00464295441459869,
+            core: {
+              x: 0.3395413021432563,
+              y: 0.38038885899024977,
+            },
+            view: {
+              x: 0.3416967396186551,
+              y: 0.3812510339804093,
+              scope: 0.01392886324379607,
+            },
             mirror: "N2'",
           },
           {
@@ -1326,6 +2225,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N14-CP0.0332031321",
             magnitude: 0.00464295441459869,
+            core: {
+              x: 0.3395413021432563,
+              y: -0.38038885899024977,
+            },
+            view: {
+              x: 0.3416967396186551,
+              y: -0.3812510339804093,
+              scope: 0.01392886324379607,
+            },
             mirror: "N2",
           },
           {
@@ -1336,6 +2244,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N14-CP0.030101302222",
             magnitude: 0.001479034330924176,
+            core: {
+              x: 0.2952729700924298,
+              y: 0.020536446210563893,
+            },
+            view: {
+              x: 0.29560467468626417,
+              y: 0.019875494093960666,
+              scope: 0.004437102992772528,
+            },
             mirror: "N3'",
           },
           {
@@ -1346,6 +2263,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N14-CP0.030101302222",
             magnitude: 0.001479034330924176,
+            core: {
+              x: 0.2952729700924298,
+              y: -0.020536446210563893,
+            },
+            view: {
+              x: 0.29560467468626417,
+              y: -0.019875494093960666,
+              scope: 0.004437102992772528,
+            },
             mirror: "N3",
           },
           {
@@ -1356,6 +2282,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "B14-CP10.002210330211",
             magnitude: 0.0009102671443946544,
+            core: {
+              x: -0.8650008028472002,
+              y: 0.24258741852453372,
+            },
+            view: {
+              x: -0.8652767045038651,
+              y: 0.2429493920655428,
+              scope: 0.0027308014331839632,
+            },
             mirror: "F1'",
           },
           {
@@ -1366,6 +2301,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "B14-CP10.002210330211",
             magnitude: 0.0009102671443946544,
+            core: {
+              x: -0.8650008028472002,
+              y: -0.24258741852453372,
+            },
+            view: {
+              x: -0.8652767045038651,
+              y: -0.2429493920655428,
+              scope: 0.0027308014331839632,
+            },
             mirror: "F1",
           },
           {
@@ -1376,6 +2320,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "B14-CP1.3223300131102",
             magnitude: 0.0008553290467385049,
+            core: {
+              x: -0.3096131387232579,
+              y: 0.6506547096299674,
+            },
+            view: {
+              x: -0.30979570958173686,
+              y: 0.6502679735103938,
+              scope: 0.002565987140215515,
+            },
             mirror: "F2'",
           },
           {
@@ -1386,6 +2339,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "B14-CP1.3223300131102",
             magnitude: 0.0008553290467385049,
+            core: {
+              x: -0.3096131387232579,
+              y: -0.6506547096299674,
+            },
+            view: {
+              x: -0.30979570958173686,
+              y: -0.6502679735103938,
+              scope: 0.002565987140215515,
+            },
             mirror: "F2",
           },
           {
@@ -1396,6 +2358,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "axis",
             name: "B14-CP10.020102030102030",
             magnitude: 0.00010977572946387674,
+            core: {
+              x: -1.4576803842641717,
+              y: 0.0,
+            },
+            view: {
+              x: -1.4577352719664383,
+              y: 7.546445575923446e-8,
+              scope: 0.00032932718839163023,
+            },
             mirror: null,
           },
         ],
@@ -1407,50 +2378,56 @@ export const WORLD_LAYOUTS = Object.freeze([
     numbers: [9],
     rooms: 11,
     plan: {
-      floor: 126.5,
-      wall: 214.5,
-      aisle: 40,
+      floor: 133.8,
+      wall: 222.7,
+      aisle: 88.9,
       west_aisle: null,
-      island: 30,
-      personal: 44,
-      inline_gap: 66,
-      extent: 248,
+      west_aisle_width: 66.7,
+      disk: 44.4,
+      personal: 44.44,
+      inline_gap: 88.89,
+      metres_per_unit: 0.0135,
+      marker_scale: 1.0,
+      riser_m: 0.17,
+      extent: 257,
       door: {
-        half_width: 26,
-        half_angle: 6.96,
+        half_width: 37.04,
+        half_angle: 9.57,
+        width_m: 1.0,
+        height_m: 2.1,
       },
       torches: [
         {
           number: 1,
-          angle: 13.09,
+          angle: 16.67,
         },
         {
           number: 3,
-          angle: 9.35,
+          angle: 11.91,
         },
         {
           number: 5,
-          angle: 5.61,
+          angle: 7.15,
         },
         {
           number: 7,
-          angle: 1.87,
+          angle: 2.38,
         },
         {
           number: 9,
-          angle: -1.87,
+          angle: -2.38,
         },
         {
           number: 11,
-          angle: -5.61,
+          angle: -7.15,
         },
         {
           number: 13,
-          angle: -9.35,
+          angle: -11.91,
         },
         {
           number: 15,
-          angle: -13.09,
+          angle: -16.67,
         },
       ],
     },
@@ -1458,8 +2435,9 @@ export const WORLD_LAYOUTS = Object.freeze([
       {
         number: 9,
         tier: 1,
-        radius: 170.5,
-        riser: 126.5,
+        elevation_m: 0.17,
+        radius: 178.3,
+        riser: 133.8,
         walkway: null,
         emblems: [
           {
@@ -1470,6 +2448,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N9-CP0.03321300",
             magnitude: 0.016569615076591177,
+            core: {
+              x: -0.6723639895833439,
+              y: 0.3376795143041521,
+            },
+            view: {
+              x: -0.6798624670366697,
+              y: 0.34120242103419235,
+              scope: 0.049708845229773535,
+            },
             mirror: "N1'",
           },
           {
@@ -1480,6 +2467,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N9-CP0.03321300",
             magnitude: 0.016569615076591177,
+            core: {
+              x: -0.6723639895833439,
+              y: -0.3376795143041521,
+            },
+            view: {
+              x: -0.6798624670366697,
+              y: -0.34120242103419235,
+              scope: 0.049708845229773535,
+            },
             mirror: "N1",
           },
           {
@@ -1490,6 +2486,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N9-CP1.330233102",
             magnitude: 0.011070045729630027,
+            core: {
+              x: 0.3288887471467935,
+              y: 0.41092274548750496,
+            },
+            view: {
+              x: 0.33379542126454353,
+              y: 0.4134841957049067,
+              scope: 0.033210137188890085,
+            },
             mirror: "N2'",
           },
           {
@@ -1500,6 +2505,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N9-CP1.330233102",
             magnitude: 0.011070045729630027,
+            core: {
+              x: 0.3288887471467935,
+              y: -0.41092274548750496,
+            },
+            view: {
+              x: 0.33379542126454353,
+              y: -0.4134841957049067,
+              scope: 0.033210137188890085,
+            },
             mirror: "N2",
           },
           {
@@ -1510,6 +2524,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N9-CP0.0312222031",
             magnitude: 0.0054639654870042124,
+            core: {
+              x: 0.3432069544031052,
+              y: 0.07284298692367744,
+            },
+            view: {
+              x: 0.34526436066534105,
+              y: 0.07104554174150748,
+              scope: 0.016391896461012637,
+            },
             mirror: "N3'",
           },
           {
@@ -1520,6 +2543,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N9-CP0.0312222031",
             magnitude: 0.0054639654870042124,
+            core: {
+              x: 0.3432069544031052,
+              y: -0.07284298692367744,
+            },
+            view: {
+              x: 0.34526436066534105,
+              y: -0.07104554174150748,
+              scope: 0.016391896461012637,
+            },
             mirror: "N3",
           },
           {
@@ -1530,6 +2562,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "B9-CP1.21033331301",
             magnitude: 0.0022586019914663854,
+            core: {
+              x: -0.10547172330627595,
+              y: 0.9240004165161563,
+            },
+            view: {
+              x: -0.1053057159123039,
+              y: 0.9251174493196632,
+              scope: 0.006775805974399156,
+            },
             mirror: "F1'",
           },
           {
@@ -1540,6 +2581,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "B9-CP1.21033331301",
             magnitude: 0.0022586019914663854,
+            core: {
+              x: -0.10547172330627595,
+              y: -0.9240004165161563,
+            },
+            view: {
+              x: -0.1053057159123039,
+              y: -0.9251174493196632,
+              scope: 0.006775805974399156,
+            },
             mirror: "F1",
           },
           {
@@ -1550,6 +2600,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "B9-CP1.330212120332",
             magnitude: 0.001924661851077871,
+            core: {
+              x: -0.6510124328647819,
+              y: 0.4780292263866158,
+            },
+            view: {
+              x: -0.6500898594583974,
+              y: 0.4783029764917858,
+              scope: 0.005773985553233613,
+            },
             mirror: "F2'",
           },
           {
@@ -1560,6 +2619,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "B9-CP1.330212120332",
             magnitude: 0.001924661851077871,
+            core: {
+              x: -0.6510124328647819,
+              y: -0.4780292263866158,
+            },
+            view: {
+              x: -0.6500898594583974,
+              y: -0.4783029764917858,
+              scope: 0.005773985553233613,
+            },
             mirror: "F2",
           },
           {
@@ -1570,6 +2638,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "axis",
             name: "B9-CP10.0300030301010",
             magnitude: 0.00032861810338524755,
+            core: {
+              x: -1.7858646888222078,
+              y: 0.0,
+            },
+            view: {
+              x: -1.7860289978739003,
+              y: -6.19965908037895e-8,
+              scope: 0.0009858543101557427,
+            },
             mirror: null,
           },
         ],
@@ -1581,50 +2658,56 @@ export const WORLD_LAYOUTS = Object.freeze([
     numbers: [11],
     rooms: 15,
     plan: {
-      floor: 182.0,
-      wall: 270.0,
-      aisle: 40,
+      floor: 188.3,
+      wall: 277.2,
+      aisle: 88.9,
       west_aisle: null,
-      island: 30,
-      personal: 44,
-      inline_gap: 66,
-      extent: 304,
+      west_aisle_width: 66.7,
+      disk: 44.4,
+      personal: 44.44,
+      inline_gap: 88.89,
+      metres_per_unit: 0.0135,
+      marker_scale: 1.0,
+      riser_m: 0.17,
+      extent: 311,
       door: {
-        half_width: 26,
-        half_angle: 5.53,
+        half_width: 37.04,
+        half_angle: 7.68,
+        width_m: 1.0,
+        height_m: 2.1,
       },
       torches: [
         {
           number: 1,
-          angle: 10.4,
+          angle: 13.4,
         },
         {
           number: 3,
-          angle: 7.43,
+          angle: 9.57,
         },
         {
           number: 5,
-          angle: 4.46,
+          angle: 5.74,
         },
         {
           number: 7,
-          angle: 1.49,
+          angle: 1.91,
         },
         {
           number: 9,
-          angle: -1.49,
+          angle: -1.91,
         },
         {
           number: 11,
-          angle: -4.46,
+          angle: -5.74,
         },
         {
           number: 13,
-          angle: -7.43,
+          angle: -9.57,
         },
         {
           number: 15,
-          angle: -10.4,
+          angle: -13.4,
         },
       ],
     },
@@ -1632,8 +2715,9 @@ export const WORLD_LAYOUTS = Object.freeze([
       {
         number: 11,
         tier: 1,
-        radius: 226.0,
-        riser: 182.0,
+        elevation_m: 0.17,
+        radius: 232.8,
+        riser: 188.3,
         walkway: null,
         emblems: [
           {
@@ -1644,6 +2728,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N11-CP0.033131021",
             magnitude: 0.011242311722415538,
+            core: {
+              x: -0.6978663685674116,
+              y: 0.2793300557144379,
+            },
+            view: {
+              x: -0.70321334029146,
+              y: 0.2810642087060212,
+              scope: 0.03372693516724662,
+            },
             mirror: "N1'",
           },
           {
@@ -1654,6 +2747,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N11-CP0.033131021",
             magnitude: 0.011242311722415538,
+            core: {
+              x: -0.6978663685674116,
+              y: -0.2793300557144379,
+            },
+            view: {
+              x: -0.70321334029146,
+              y: -0.2810642087060212,
+              scope: 0.03372693516724662,
+            },
             mirror: "N1",
           },
           {
@@ -1664,6 +2766,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N11-CP1.311003110",
             magnitude: 0.010609287235357694,
+            core: {
+              x: -0.2939732299377604,
+              y: 0.6328777981552777,
+            },
+            view: {
+              x: -0.29506604212123644,
+              y: 0.6380686560267886,
+              scope: 0.03182786170607308,
+            },
             mirror: "N2'",
           },
           {
@@ -1674,6 +2785,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N11-CP1.311003110",
             magnitude: 0.010609287235357694,
+            core: {
+              x: -0.2939732299377604,
+              y: -0.6328777981552777,
+            },
+            view: {
+              x: -0.29506604212123644,
+              y: -0.6380686560267886,
+              scope: 0.03182786170607308,
+            },
             mirror: "N2",
           },
           {
@@ -1684,6 +2804,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N11-CP1.301321100",
             magnitude: 0.00894145209742874,
+            core: {
+              x: 0.17228726777966138,
+              y: 0.5707613673116704,
+            },
+            view: {
+              x: 0.17492171498736547,
+              y: 0.5743734414128584,
+              scope: 0.026824356292286217,
+            },
             mirror: "N3'",
           },
           {
@@ -1694,6 +2823,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N11-CP1.301321100",
             magnitude: 0.00894145209742874,
+            core: {
+              x: 0.17228726777966138,
+              y: -0.5707613673116704,
+            },
+            view: {
+              x: 0.17492171498736547,
+              y: -0.5743734414128584,
+              scope: 0.026824356292286217,
+            },
             mirror: "N3",
           },
           {
@@ -1704,6 +2842,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N11-CP0.0322002103",
             magnitude: 0.006361839720462034,
+            core: {
+              x: 0.3760324611684642,
+              y: 0.2664760066860972,
+            },
+            view: {
+              x: 0.3792012923372954,
+              y: 0.2667530629631535,
+              scope: 0.0190855191613861,
+            },
             mirror: "N4'",
           },
           {
@@ -1714,6 +2861,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N11-CP0.0322002103",
             magnitude: 0.006361839720462034,
+            core: {
+              x: 0.3760324611684642,
+              y: -0.2664760066860972,
+            },
+            view: {
+              x: 0.3792012923372954,
+              y: -0.2667530629631535,
+              scope: 0.0190855191613861,
+            },
             mirror: "N4",
           },
           {
@@ -1724,6 +2880,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N11-CP0.03113022321",
             magnitude: 0.003025885980801808,
+            core: {
+              x: 0.3184689890728064,
+              y: 0.04125929533370492,
+            },
+            view: {
+              x: 0.31938834386043585,
+              y: 0.04005772000661716,
+              scope: 0.009077657942405424,
+            },
             mirror: "N5'",
           },
           {
@@ -1734,6 +2899,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N11-CP0.03113022321",
             magnitude: 0.003025885980801808,
+            core: {
+              x: 0.3184689890728064,
+              y: -0.04125929533370492,
+            },
+            view: {
+              x: 0.31938834386043585,
+              y: -0.04005772000661716,
+              scope: 0.009077657942405424,
+            },
             mirror: "N5",
           },
           {
@@ -1744,6 +2918,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "B11-CP0.033111320031",
             magnitude: 0.0014443972377793464,
+            core: {
+              x: -0.695131872218677,
+              y: 0.3683518676647465,
+            },
+            view: {
+              x: -0.6944974203174886,
+              y: 0.36869689176565046,
+              scope: 0.004333191713338039,
+            },
             mirror: "F1'",
           },
           {
@@ -1754,6 +2937,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "B11-CP0.033111320031",
             magnitude: 0.0014443972377793464,
+            core: {
+              x: -0.695131872218677,
+              y: -0.3683518676647465,
+            },
+            view: {
+              x: -0.6944974203174886,
+              y: -0.36869689176565046,
+              scope: 0.004333191713338039,
+            },
             mirror: "F1",
           },
           {
@@ -1764,6 +2956,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "B11-CP1.321201301123",
             magnitude: 0.0012710365267652609,
+            core: {
+              x: -0.3909605264024313,
+              y: 0.6471324619464928,
+            },
+            view: {
+              x: -0.39108545475823,
+              y: 0.6465093436840335,
+              scope: 0.0038131095802957826,
+            },
             mirror: "F2'",
           },
           {
@@ -1774,6 +2975,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "B11-CP1.321201301123",
             magnitude: 0.0012710365267652609,
+            core: {
+              x: -0.3909605264024313,
+              y: -0.6471324619464928,
+            },
+            view: {
+              x: -0.39108545475823,
+              y: -0.6465093436840335,
+              scope: 0.0038131095802957826,
+            },
             mirror: "F2",
           },
           {
@@ -1784,6 +2994,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "axis",
             name: "B11-CP10.03030000010003020",
             magnitude: 2.4775984680032864e-5,
+            core: {
+              x: -1.5636296116237187,
+              y: 0.0,
+            },
+            view: {
+              x: -1.5636419995669102,
+              y: 5.933165128430168e-8,
+              scope: 7.432795404009859e-5,
+            },
             mirror: null,
           },
         ],
@@ -1795,50 +3014,56 @@ export const WORLD_LAYOUTS = Object.freeze([
     numbers: [13],
     rooms: 16,
     plan: {
-      floor: 209.5,
-      wall: 297.5,
-      aisle: 40,
+      floor: 215.8,
+      wall: 304.7,
+      aisle: 88.9,
       west_aisle: null,
-      island: 30,
-      personal: 44,
-      inline_gap: 66,
-      extent: 332,
+      west_aisle_width: 66.7,
+      disk: 44.4,
+      personal: 44.44,
+      inline_gap: 88.89,
+      metres_per_unit: 0.0135,
+      marker_scale: 1.0,
+      riser_m: 0.17,
+      extent: 339,
       door: {
-        half_width: 26,
-        half_angle: 5.01,
+        half_width: 37.04,
+        half_angle: 6.98,
+        width_m: 1.0,
+        height_m: 2.1,
       },
       torches: [
         {
           number: 1,
-          angle: 9.44,
+          angle: 12.19,
         },
         {
           number: 3,
-          angle: 6.74,
+          angle: 8.7,
         },
         {
           number: 5,
-          angle: 4.04,
+          angle: 5.22,
         },
         {
           number: 7,
-          angle: 1.35,
+          angle: 1.74,
         },
         {
           number: 9,
-          angle: -1.35,
+          angle: -1.74,
         },
         {
           number: 11,
-          angle: -4.04,
+          angle: -5.22,
         },
         {
           number: 13,
-          angle: -6.74,
+          angle: -8.7,
         },
         {
           number: 15,
-          angle: -9.44,
+          angle: -12.19,
         },
       ],
     },
@@ -1846,8 +3071,9 @@ export const WORLD_LAYOUTS = Object.freeze([
       {
         number: 13,
         tier: 1,
-        radius: 253.5,
-        riser: 209.5,
+        elevation_m: 0.17,
+        radius: 260.3,
+        riser: 215.8,
         walkway: null,
         emblems: [
           {
@@ -1858,6 +3084,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N13-CP1.321222301",
             magnitude: 0.008091193547233451,
+            core: {
+              x: -0.4071178242097136,
+              y: 0.5848491136379301,
+            },
+            view: {
+              x: -0.4090580538439343,
+              y: 0.5883990942324109,
+              scope: 0.024273580641700356,
+            },
             mirror: "N1'",
           },
           {
@@ -1868,6 +3103,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N13-CP1.321222301",
             magnitude: 0.008091193547233451,
+            core: {
+              x: -0.4071178242097136,
+              y: -0.5848491136379301,
+            },
+            view: {
+              x: -0.4090580538439343,
+              y: -0.5883990942324109,
+              scope: 0.024273580641700356,
+            },
             mirror: "N1",
           },
           {
@@ -1878,6 +3122,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N13-CP0.032112323",
             magnitude: 0.00809075986097158,
+            core: {
+              x: -0.7125830246113737,
+              y: 0.2378359799199729,
+            },
+            view: {
+              x: -0.7165270021259005,
+              y: 0.23873605777598528,
+              scope: 0.024272279582914738,
+            },
             mirror: "N2'",
           },
           {
@@ -1888,6 +3141,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N13-CP0.032112323",
             magnitude: 0.00809075986097158,
+            core: {
+              x: -0.7125830246113737,
+              y: -0.2378359799199729,
+            },
+            view: {
+              x: -0.7165270021259005,
+              y: -0.23873605777598528,
+              scope: 0.024272279582914738,
+            },
             mirror: "N2",
           },
           {
@@ -1898,6 +3160,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N13-CP1.3010002321",
             magnitude: 0.006887276853352703,
+            core: {
+              x: 0.01093828914619219,
+              y: 0.6382567058529263,
+            },
+            view: {
+              x: 0.011522554542062222,
+              y: 0.6416504176204267,
+              scope: 0.02066183056005811,
+            },
             mirror: "N3'",
           },
           {
@@ -1908,6 +3179,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N13-CP1.3010002321",
             magnitude: 0.006887276853352703,
+            core: {
+              x: 0.01093828914619219,
+              y: -0.6382567058529263,
+            },
+            view: {
+              x: 0.011522554542062222,
+              y: -0.6416504176204267,
+              scope: 0.02066183056005811,
+            },
             mirror: "N3",
           },
           {
@@ -1918,6 +3198,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N13-CP1.3301210303",
             magnitude: 0.005677942576567519,
+            core: {
+              x: 0.30635641425149296,
+              y: 0.4388667338829642,
+            },
+            view: {
+              x: 0.30865790930492826,
+              y: 0.4405289247548897,
+              scope: 0.017033827729702557,
+            },
             mirror: "N4'",
           },
           {
@@ -1928,6 +3217,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N13-CP1.3301210303",
             magnitude: 0.005677942576567519,
+            core: {
+              x: 0.30635641425149296,
+              y: -0.4388667338829642,
+            },
+            view: {
+              x: 0.30865790930492826,
+              y: -0.4405289247548897,
+              scope: 0.017033827729702557,
+            },
             mirror: "N4",
           },
           {
@@ -1938,6 +3236,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N13-CP0.0322303020",
             magnitude: 0.003965303552031513,
+            core: {
+              x: 0.37552351388988214,
+              y: 0.1773388182683135,
+            },
+            view: {
+              x: 0.3774720795482194,
+              y: 0.1769727582457935,
+              scope: 0.011895910656094539,
+            },
             mirror: "N5'",
           },
           {
@@ -1948,6 +3255,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N13-CP0.0322303020",
             magnitude: 0.003965303552031513,
+            core: {
+              x: 0.37552351388988214,
+              y: -0.1773388182683135,
+            },
+            view: {
+              x: 0.3774720795482194,
+              y: -0.1769727582457935,
+              scope: 0.011895910656094539,
+            },
             mirror: "N5",
           },
           {
@@ -1958,6 +3274,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N13-CP0.031131023300",
             magnitude: 0.001842803299079622,
+            core: {
+              x: 0.30160551144693715,
+              y: 0.025482305400344175,
+            },
+            view: {
+              x: 0.30205694330410826,
+              y: 0.02467906802689488,
+              scope: 0.005528409897238866,
+            },
             mirror: "N6'",
           },
           {
@@ -1968,6 +3293,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N13-CP0.031131023300",
             magnitude: 0.001842803299079622,
+            core: {
+              x: 0.30160551144693715,
+              y: -0.025482305400344175,
+            },
+            view: {
+              x: 0.30205694330410826,
+              y: -0.02467906802689488,
+              scope: 0.005528409897238866,
+            },
             mirror: "N6",
           },
           {
@@ -1978,6 +3312,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "B13-CP0.033132313102",
             magnitude: 0.0010878685344358132,
+            core: {
+              x: -0.7154745943281333,
+              y: 0.2987071614439733,
+            },
+            view: {
+              x: -0.7150451030045775,
+              y: 0.29904093036110624,
+              scope: 0.0032636056033074397,
+            },
             mirror: "F1'",
           },
           {
@@ -1988,6 +3331,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "B13-CP0.033132313102",
             magnitude: 0.0010878685344358132,
+            core: {
+              x: -0.7154745943281333,
+              y: -0.2987071614439733,
+            },
+            view: {
+              x: -0.7150451030045775,
+              y: -0.29904093036110624,
+              scope: 0.0032636056033074397,
+            },
             mirror: "F1",
           },
           {
@@ -1998,6 +3350,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "B13-CP1.3223331131031",
             magnitude: 0.0008379424105172557,
+            core: {
+              x: -0.3557331977326956,
+              y: 0.6581263634470524,
+            },
+            view: {
+              x: -0.35562568234776515,
+              y: 0.6577214223243703,
+              scope: 0.002513827231551767,
+            },
             mirror: "F2'",
           },
           {
@@ -2008,6 +3369,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "B13-CP1.3223331131031",
             magnitude: 0.0008379424105172557,
+            core: {
+              x: -0.3557331977326956,
+              y: -0.6581263634470524,
+            },
+            view: {
+              x: -0.35562568234776515,
+              y: -0.6577214223243703,
+              scope: 0.002513827231551767,
+            },
             mirror: "F2",
           },
         ],
@@ -2019,50 +3389,56 @@ export const WORLD_LAYOUTS = Object.freeze([
     numbers: [15],
     rooms: 12,
     plan: {
-      floor: 154.0,
-      wall: 242.0,
-      aisle: 40,
+      floor: 160.8,
+      wall: 249.7,
+      aisle: 88.9,
       west_aisle: null,
-      island: 30,
-      personal: 44,
-      inline_gap: 66,
-      extent: 276,
+      west_aisle_width: 66.7,
+      disk: 44.4,
+      personal: 44.44,
+      inline_gap: 88.89,
+      metres_per_unit: 0.0135,
+      marker_scale: 1.0,
+      riser_m: 0.17,
+      extent: 284,
       door: {
-        half_width: 26,
-        half_angle: 6.17,
+        half_width: 37.04,
+        half_angle: 8.53,
+        width_m: 1.0,
+        height_m: 2.1,
       },
       torches: [
         {
           number: 1,
-          angle: 11.6,
+          angle: 14.87,
         },
         {
           number: 3,
-          angle: 8.29,
+          angle: 10.62,
         },
         {
           number: 5,
-          angle: 4.97,
+          angle: 6.37,
         },
         {
           number: 7,
-          angle: 1.66,
+          angle: 2.12,
         },
         {
           number: 9,
-          angle: -1.66,
+          angle: -2.12,
         },
         {
           number: 11,
-          angle: -4.97,
+          angle: -6.37,
         },
         {
           number: 13,
-          angle: -8.29,
+          angle: -10.62,
         },
         {
           number: 15,
-          angle: -11.6,
+          angle: -14.87,
         },
       ],
     },
@@ -2070,8 +3446,9 @@ export const WORLD_LAYOUTS = Object.freeze([
       {
         number: 15,
         tier: 1,
-        radius: 198.0,
-        riser: 154.0,
+        elevation_m: 0.17,
+        radius: 205.3,
+        riser: 160.8,
         walkway: null,
         emblems: [
           {
@@ -2082,6 +3459,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N15-CP0.0321223023",
             magnitude: 0.0060771423740802084,
+            core: {
+              x: -0.7218306949866158,
+              y: 0.2068884297010201,
+            },
+            view: {
+              x: -0.7248272727129015,
+              y: 0.2073918547590361,
+              scope: 0.018231427122240625,
+            },
             mirror: "N1'",
           },
           {
@@ -2092,6 +3478,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N15-CP0.0321223023",
             magnitude: 0.0060771423740802084,
+            core: {
+              x: -0.7218306949866158,
+              y: -0.2068884297010201,
+            },
+            view: {
+              x: -0.7248272727129015,
+              y: -0.2073918547590361,
+              scope: 0.018231427122240625,
+            },
             mirror: "N1",
           },
           {
@@ -2102,6 +3497,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N15-CP1.3013303221",
             magnitude: 0.0047729327269018995,
+            core: {
+              x: 0.19436858301941592,
+              y: 0.5520005057613488,
+            },
+            view: {
+              x: 0.19593649825589432,
+              y: 0.553799634304589,
+              scope: 0.014318798180705698,
+            },
             mirror: "N2'",
           },
           {
@@ -2112,6 +3516,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N15-CP1.3013303221",
             magnitude: 0.0047729327269018995,
+            core: {
+              x: 0.19436858301941592,
+              y: -0.5520005057613488,
+            },
+            view: {
+              x: 0.19593649825589432,
+              y: -0.553799634304589,
+              scope: 0.014318798180705698,
+            },
             mirror: "N2",
           },
           {
@@ -2122,6 +3535,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N15-CP0.03120101213",
             magnitude: 0.0026357361489054956,
+            core: {
+              x: 0.3624842868165138,
+              y: 0.12232746541020391,
+            },
+            view: {
+              x: 0.3637037511338822,
+              y: 0.12182778247040416,
+              scope: 0.007907208446716487,
+            },
             mirror: "N3'",
           },
           {
@@ -2132,6 +3554,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N15-CP0.03120101213",
             magnitude: 0.0026357361489054956,
+            core: {
+              x: 0.3624842868165138,
+              y: -0.12232746541020391,
+            },
+            view: {
+              x: 0.3637037511338822,
+              y: -0.12182778247040416,
+              scope: 0.007907208446716487,
+            },
             mirror: "N3",
           },
           {
@@ -2142,6 +3573,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "B15-CP1.331300030031",
             magnitude: 0.001288666977239844,
+            core: {
+              x: -0.5505639971127232,
+              y: 0.6262609042641067,
+            },
+            view: {
+              x: -0.5509408043519357,
+              y: 0.6267835723701112,
+              scope: 0.003866000931719532,
+            },
             mirror: "F1'",
           },
           {
@@ -2152,6 +3592,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "B15-CP1.331300030031",
             magnitude: 0.001288666977239844,
+            core: {
+              x: -0.5505639971127232,
+              y: -0.6262609042641067,
+            },
+            view: {
+              x: -0.5509408043519357,
+              y: -0.6267835723701112,
+              scope: 0.003866000931719532,
+            },
             mirror: "F1",
           },
           {
@@ -2162,6 +3611,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "N15-CP0.030102230330",
             magnitude: 0.0012019208707826077,
+            core: {
+              x: 0.28999519048051253,
+              y: 0.016786284388103704,
+            },
+            view: {
+              x: 0.2902384094593756,
+              y: 0.016236740965591433,
+              scope: 0.003605762612347823,
+            },
             mirror: "N4'",
           },
           {
@@ -2172,6 +3630,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "N15-CP0.030102230330",
             magnitude: 0.0012019208707826077,
+            core: {
+              x: 0.28999519048051253,
+              y: -0.016786284388103704,
+            },
+            view: {
+              x: 0.2902384094593756,
+              y: -0.016236740965591433,
+              scope: 0.003605762612347823,
+            },
             mirror: "N4",
           },
           {
@@ -2182,6 +3649,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "positive-i",
             name: "B15-CP0.0321030200210",
             magnitude: 0.0008341120958953097,
+            core: {
+              x: -0.7263503695429577,
+              y: 0.25095616635792656,
+            },
+            view: {
+              x: -0.7260554663833191,
+              y: 0.2512510695175652,
+              scope: 0.0025023362876859293,
+            },
             mirror: "F2'",
           },
           {
@@ -2192,6 +3668,15 @@ export const WORLD_LAYOUTS = Object.freeze([
             side: "negative-i (reflection)",
             name: "B15-CP0.0321030200210",
             magnitude: 0.0008341120958953097,
+            core: {
+              x: -0.7263503695429577,
+              y: -0.25095616635792656,
+            },
+            view: {
+              x: -0.7260554663833191,
+              y: -0.2512510695175652,
+              scope: 0.0025023362876859293,
+            },
             mirror: "F2",
           },
         ],

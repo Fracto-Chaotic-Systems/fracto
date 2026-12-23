@@ -38,8 +38,9 @@ Notes for maintainers:
 torch world (1, 3 … 15) as data. `plan` is the room: centre floor, wall, aisle, doorway and
 the arc of torches. Each ring (the base number, then its octaves) has its tier, radius, riser
 and walking path, and each emblem its order of play, label, kind, angle (0 = the door at the
-east, positive = the positive-i side), stack position on the axis, name, magnitude and mirror.
-The sizes are worked out per world from what its emblems need (`room_plan` in the script). Do not edit it by hand. Change
+east, positive = the positive-i side), stack position on the axis, name, magnitude, mirror, core point and display window on the map.
+Lengths are plan units; `plan.metres_per_unit` is the working human scale (13.5 mm per unit,
+Torch 15 room about 6.5 m across; not yet confirmed). The sizes are worked out per world from what its emblems need (`room_plan` in the script). Do not edit it by hand. Change
 `game/worlds/selection.json` and run `python game/worlds/build_manifest.py` from the repository
 root. The UI's Games "layouts" page draws from it (`servers/fracto-ui/src/pages/games/layouts/`).
 

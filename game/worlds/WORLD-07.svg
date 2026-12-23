@@ -1,112 +1,101 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 708 800" font-family="sans-serif" font-size="12">
-<rect width="708" height="800" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 802 894" font-family="sans-serif" font-size="12">
+<rect width="802" height="894" fill="#ffffff"/>
 <text x="20" y="28" font-size="18" fill="#111111">World 7: proposed torch room (plan view)</text>
-<circle cx="354" cy="398" r="320.5" fill="#ede1ef"/>
-<circle cx="354" cy="398" r="214.5" fill="#f5eef6"/>
-<circle cx="354" cy="398" r="126.5" fill="#ffffff"/>
-<circle cx="354" cy="398" r="126.5" fill="none" stroke="#777777"/>
-<circle cx="354" cy="398" r="130.5" fill="none" stroke="#aaaaaa" stroke-width="0.6"/>
-<circle cx="354" cy="398" r="214.5" fill="none" stroke="#777777"/>
-<circle cx="354" cy="398" r="218.5" fill="none" stroke="#aaaaaa" stroke-width="0.6"/>
-<rect x="480.5" y="378.0" width="192.9" height="40.0" fill="#f6e7c4" stroke="#b8a16a" stroke-dasharray="3 3"/>
-<rect x="121.5" y="378.0" width="106.0" height="40.0" fill="#f6e7c4" stroke="#b8a16a" stroke-dasharray="3 3"/>
-<circle cx="183.5" cy="398" r="30" fill="#f6e7c4" stroke="#b8a16a" stroke-dasharray="3 3"/>
-<line x1="480.5" y1="378.0" x2="480.5" y2="418.0" stroke="#777777"/>
-<line x1="484.5" y1="378.0" x2="484.5" y2="418.0" stroke="#777777"/>
-<line x1="227.5" y1="378.0" x2="227.5" y2="418.0" stroke="#777777"/>
-<line x1="223.5" y1="378.0" x2="223.5" y2="418.0" stroke="#777777"/>
-<line x1="568.5" y1="378.0" x2="568.5" y2="418.0" stroke="#777777"/>
-<line x1="572.5" y1="378.0" x2="572.5" y2="418.0" stroke="#777777"/>
-<line x1="139.5" y1="378.0" x2="139.5" y2="418.0" stroke="#777777"/>
-<line x1="135.5" y1="378.0" x2="135.5" y2="418.0" stroke="#777777"/>
-<path d="M576.6,378.0 A223.5,223.5 0 0 0 131.4,378.0" fill="none" stroke="#f6e7c4" stroke-width="18"/>
-<path d="M576.6,378.0 A223.5,223.5 0 0 0 131.4,378.0" fill="none" stroke="#b8a16a" stroke-dasharray="3 4"/>
-<path d="M131.4,418.0 A223.5,223.5 0 0 0 576.6,418.0" fill="none" stroke="#f6e7c4" stroke-width="18"/>
-<path d="M131.4,418.0 A223.5,223.5 0 0 0 576.6,418.0" fill="none" stroke="#b8a16a" stroke-dasharray="3 4"/>
-<line x1="6" y1="398" x2="702" y2="398" stroke="#999999" stroke-dasharray="6 5"/>
-<path d="M673.4,372.0 A320.5,320.5 0 1 0 673.4,424.0" fill="none" stroke="#444444" stroke-width="5"/>
-<line x1="673.4" y1="372.0" x2="673.4" y2="424.0" stroke="#444444" stroke-width="2" stroke-dasharray="7 3"/>
-<text x="682.5" y="392.0" fill="#333333">door</text>
-<circle cx="662.9" cy="350.4" r="4.5" fill="#e61919" stroke="#222222" stroke-width="0.6"><title>torch 1</title></circle>
-<circle cx="664.6" cy="363.9" r="4.5" fill="#197fe6" stroke="#222222" stroke-width="0.6"><title>torch 3</title></circle>
-<circle cx="665.8" cy="377.6" r="4.5" fill="#2be619" stroke="#222222" stroke-width="0.6"><title>torch 5</title></circle>
-<circle cx="666.4" cy="391.2" r="4.5" fill="#c319e6" stroke="#222222" stroke-width="0.6"><title>torch 7</title></circle>
-<circle cx="666.4" cy="404.8" r="4.5" fill="#e2e619" stroke="#222222" stroke-width="0.6"><title>torch 9</title></circle>
-<circle cx="665.8" cy="418.4" r="4.5" fill="#19e6b3" stroke="#222222" stroke-width="0.6"><title>torch 11</title></circle>
-<circle cx="664.6" cy="432.1" r="4.5" fill="#4219e6" stroke="#222222" stroke-width="0.6"><title>torch 13</title></circle>
-<circle cx="662.9" cy="445.6" r="4.5" fill="#e6198d" stroke="#222222" stroke-width="0.6"><title>torch 15</title></circle>
-<circle cx="354" cy="398" r="170.5" fill="none" stroke="#9d34b2" stroke-width="1.2" stroke-dasharray="2 4"/>
-<text x="518.7" y="357.9" text-anchor="middle" font-weight="bold" font-size="13" fill="#222222" stroke="#ffffff" stroke-width="3" paint-order="stroke">7</text>
-<line x1="490.4" y1="319.2" x2="463.6" y2="334.8" stroke="#b8a16a" stroke-dasharray="2 3"/>
-<circle cx="501.7" cy="312.8" r="11" fill="#dddddd" stroke="#222222"/>
-<text x="501.7" y="316.8" text-anchor="middle" font-size="9" fill="#111111">N1</text>
-<line x1="490.4" y1="476.8" x2="463.6" y2="461.2" stroke="#b8a16a" stroke-dasharray="2 3"/>
-<circle cx="501.7" cy="483.2" r="11" fill="#ffffff" stroke="#222222"/>
-<text x="501.7" y="487.2" text-anchor="middle" font-size="9" fill="#111111">N1′</text>
-<line x1="432.8" y1="261.6" x2="417.2" y2="288.4" stroke="#b8a16a" stroke-dasharray="2 3"/>
-<circle cx="439.2" cy="250.3" r="11" fill="#dddddd" stroke="#222222"/>
-<text x="439.2" y="254.3" text-anchor="middle" font-size="9" fill="#111111">N2</text>
-<line x1="432.8" y1="534.4" x2="417.2" y2="507.6" stroke="#b8a16a" stroke-dasharray="2 3"/>
-<circle cx="439.2" cy="545.7" r="11" fill="#ffffff" stroke="#222222"/>
-<text x="439.2" y="549.7" text-anchor="middle" font-size="9" fill="#111111">N2′</text>
-<line x1="354.0" y1="240.5" x2="354.0" y2="271.5" stroke="#b8a16a" stroke-dasharray="2 3"/>
-<circle cx="354.0" cy="227.5" r="11" fill="#dddddd" stroke="#222222"/>
-<text x="354.0" y="231.5" text-anchor="middle" font-size="9" fill="#111111">N3</text>
-<line x1="354.0" y1="555.5" x2="354.0" y2="524.5" stroke="#b8a16a" stroke-dasharray="2 3"/>
-<circle cx="354.0" cy="568.5" r="11" fill="#ffffff" stroke="#222222"/>
-<text x="354.0" y="572.5" text-anchor="middle" font-size="9" fill="#111111">N3′</text>
-<line x1="275.2" y1="261.6" x2="290.8" y2="288.4" stroke="#b8a16a" stroke-dasharray="2 3"/>
-<polygon points="268.8,237.3 281.8,250.3 268.8,263.3 255.8,250.3" fill="#dddddd" stroke="#222222"/>
-<text x="268.8" y="254.3" text-anchor="middle" font-size="9" fill="#111111">F1</text>
-<line x1="275.2" y1="534.4" x2="290.8" y2="507.6" stroke="#b8a16a" stroke-dasharray="2 3"/>
-<polygon points="268.8,532.7 281.8,545.7 268.8,558.7 255.8,545.7" fill="#ffffff" stroke="#222222"/>
-<text x="268.8" y="549.7" text-anchor="middle" font-size="9" fill="#111111">F1′</text>
-<line x1="217.6" y1="319.2" x2="244.4" y2="334.8" stroke="#b8a16a" stroke-dasharray="2 3"/>
-<polygon points="206.3,299.8 219.3,312.8 206.3,325.8 193.3,312.8" fill="#dddddd" stroke="#222222"/>
-<text x="206.3" y="316.8" text-anchor="middle" font-size="9" fill="#111111">F2</text>
-<line x1="217.6" y1="476.8" x2="244.4" y2="461.2" stroke="#b8a16a" stroke-dasharray="2 3"/>
-<polygon points="206.3,470.2 219.3,483.2 206.3,496.2 193.3,483.2" fill="#ffffff" stroke="#222222"/>
-<text x="206.3" y="487.2" text-anchor="middle" font-size="9" fill="#111111">F2′</text>
-<rect x="173.5" y="388.0" width="20" height="20" fill="#dddddd" stroke="#222222"/>
-<text x="183.5" y="402.0" text-anchor="middle" font-size="9" fill="#111111">I1</text>
-<circle cx="354" cy="398" r="276.5" fill="none" stroke="#9d34b2" stroke-width="1.2" stroke-dasharray="2 4"/>
-<text x="621.1" y="330.4" text-anchor="middle" font-weight="bold" font-size="13" fill="#222222" stroke="#ffffff" stroke-width="3" paint-order="stroke">14</text>
-<line x1="582.2" y1="266.2" x2="547.6" y2="286.2" stroke="#b8a16a" stroke-dasharray="2 3"/>
-<circle cx="593.5" cy="259.8" r="11" fill="#dddddd" stroke="#222222"/>
-<text x="593.5" y="263.8" text-anchor="middle" font-size="9" fill="#111111">N1</text>
-<line x1="582.2" y1="529.8" x2="547.6" y2="509.8" stroke="#b8a16a" stroke-dasharray="2 3"/>
-<circle cx="593.5" cy="536.2" r="11" fill="#ffffff" stroke="#222222"/>
-<text x="593.5" y="540.2" text-anchor="middle" font-size="9" fill="#111111">N1′</text>
-<line x1="485.8" y1="169.8" x2="465.8" y2="204.4" stroke="#b8a16a" stroke-dasharray="2 3"/>
-<circle cx="492.2" cy="158.5" r="11" fill="#dddddd" stroke="#222222"/>
-<text x="492.2" y="162.5" text-anchor="middle" font-size="9" fill="#111111">N2</text>
-<line x1="485.8" y1="626.2" x2="465.8" y2="591.6" stroke="#b8a16a" stroke-dasharray="2 3"/>
-<circle cx="492.2" cy="637.5" r="11" fill="#ffffff" stroke="#222222"/>
-<text x="492.2" y="641.5" text-anchor="middle" font-size="9" fill="#111111">N2′</text>
-<line x1="354.0" y1="134.5" x2="354.0" y2="174.5" stroke="#b8a16a" stroke-dasharray="2 3"/>
-<circle cx="354.0" cy="121.5" r="11" fill="#dddddd" stroke="#222222"/>
-<text x="354.0" y="125.5" text-anchor="middle" font-size="9" fill="#111111">N3</text>
-<line x1="354.0" y1="661.5" x2="354.0" y2="621.5" stroke="#b8a16a" stroke-dasharray="2 3"/>
-<circle cx="354.0" cy="674.5" r="11" fill="#ffffff" stroke="#222222"/>
-<text x="354.0" y="678.5" text-anchor="middle" font-size="9" fill="#111111">N3′</text>
-<line x1="222.3" y1="169.8" x2="242.3" y2="204.4" stroke="#b8a16a" stroke-dasharray="2 3"/>
-<polygon points="215.8,145.5 228.8,158.5 215.8,171.5 202.8,158.5" fill="#dddddd" stroke="#222222"/>
-<text x="215.8" y="162.5" text-anchor="middle" font-size="9" fill="#111111">F1</text>
-<line x1="222.3" y1="626.2" x2="242.3" y2="591.6" stroke="#b8a16a" stroke-dasharray="2 3"/>
-<polygon points="215.8,624.5 228.8,637.5 215.8,650.5 202.8,637.5" fill="#ffffff" stroke="#222222"/>
-<text x="215.8" y="641.5" text-anchor="middle" font-size="9" fill="#111111">F1′</text>
-<line x1="125.8" y1="266.2" x2="160.4" y2="286.2" stroke="#b8a16a" stroke-dasharray="2 3"/>
-<polygon points="114.5,246.8 127.5,259.8 114.5,272.8 101.5,259.8" fill="#dddddd" stroke="#222222"/>
-<text x="114.5" y="263.8" text-anchor="middle" font-size="9" fill="#111111">F2</text>
-<line x1="125.8" y1="529.8" x2="160.4" y2="509.8" stroke="#b8a16a" stroke-dasharray="2 3"/>
-<polygon points="114.5,523.2 127.5,536.2 114.5,549.2 101.5,536.2" fill="#ffffff" stroke="#222222"/>
-<text x="114.5" y="540.2" text-anchor="middle" font-size="9" fill="#111111">F2′</text>
-<rect x="67.5" y="388.0" width="20" height="20" fill="#dddddd" stroke="#222222"/>
-<text x="77.5" y="402.0" text-anchor="middle" font-size="9" fill="#111111">I1</text>
-<circle cx="354" cy="398" r="14" fill="#ffffff" stroke="#666666"/>
-<text x="354" y="428" text-anchor="middle" fill="#555555" font-size="10">transport disk</text>
-<circle cx="30" cy="776" r="9" fill="#dddddd" stroke="#222222"/><text x="46" y="780">node</text>
-<polygon points="100,765 111,776 100,787 89,776" fill="#dddddd" stroke="#222222"/><text x="118" y="780">freeform</text>
-<rect x="186" y="767" width="18" height="18" fill="#dddddd" stroke="#222222"/><text x="212" y="780">inline (on the axis)</text>
-<circle cx="340" cy="776" r="9" fill="#ffffff" stroke="#222222"/><text x="356" y="780">white = reflection (negative-i)</text>
+<circle cx="401" cy="445" r="367.2" fill="#ededed"/>
+<circle cx="401" cy="445" r="222.7" fill="#f5f5f5"/>
+<circle cx="401" cy="445" r="133.8" fill="#dda5e9"/>
+<path d="M647.5,400.6 A250.5,250.5 0 0 0 152.7,411.7" fill="none" stroke="#dda5e9" stroke-width="55.6"/>
+<path d="M152.7,478.3 A250.5,250.5 0 0 0 647.5,489.4" fill="none" stroke="#dda5e9" stroke-width="55.6"/>
+<rect x="534.8" y="400.6" width="231.5" height="88.9" fill="#dda5e9"/>
+<rect x="122.7" y="411.6" width="144.5" height="66.7" fill="#dda5e9"/>
+<circle cx="401" cy="445" r="133.8" fill="none" stroke="#555555" stroke-width="2.2"/>
+<circle cx="401" cy="445" r="222.7" fill="none" stroke="#555555" stroke-width="2.2"/>
+<path d="M647.5,400.6 A250.5,250.5 0 0 0 152.7,411.7" fill="none" stroke="#9230a6" stroke-width="0.8" stroke-dasharray="5 4"/>
+<path d="M152.7,478.3 A250.5,250.5 0 0 0 647.5,489.4" fill="none" stroke="#9230a6" stroke-width="0.8" stroke-dasharray="5 4"/>
+<line x1="6" y1="445" x2="796" y2="445" stroke="#999999" stroke-dasharray="6 5"/>
+<path d="M766.3,408.0 A367.2,367.2 0 1 0 766.3,482.0" fill="none" stroke="#444444" stroke-width="5"/>
+<line x1="766.3" y1="408.0" x2="766.3" y2="482.0" stroke="#444444" stroke-width="2" stroke-dasharray="7 3"/>
+<text x="776.2" y="439.0" fill="#333333" font-size="12">door</text>
+<circle cx="754.6" cy="381.9" r="4.5" fill="#e61919" stroke="#222222" stroke-width="0.6"><title>torch 1</title></circle>
+<circle cx="757.4" cy="399.9" r="4.5" fill="#197fe6" stroke="#222222" stroke-width="0.6"><title>torch 3</title></circle>
+<circle cx="759.2" cy="417.9" r="4.5" fill="#2be619" stroke="#222222" stroke-width="0.6"><title>torch 5</title></circle>
+<circle cx="760.1" cy="436.0" r="4.5" fill="#c319e6" stroke="#222222" stroke-width="0.6"><title>torch 7</title></circle>
+<circle cx="760.1" cy="454.0" r="4.5" fill="#e2e619" stroke="#222222" stroke-width="0.6"><title>torch 9</title></circle>
+<circle cx="759.2" cy="472.1" r="4.5" fill="#19e6b3" stroke="#222222" stroke-width="0.6"><title>torch 11</title></circle>
+<circle cx="757.4" cy="490.1" r="4.5" fill="#4219e6" stroke="#222222" stroke-width="0.6"><title>torch 13</title></circle>
+<circle cx="754.6" cy="508.1" r="4.5" fill="#e6198d" stroke="#222222" stroke-width="0.6"><title>torch 15</title></circle>
+<circle cx="401" cy="445" r="178.3" fill="none" stroke="#9d34b2" stroke-width="1.2" stroke-dasharray="2 4"/>
+<text x="573.2" y="402.9" text-anchor="middle" font-weight="bold" font-size="13" fill="#222222" stroke="#ffffff" stroke-width="3" paint-order="stroke">7</text>
+<line x1="544.2" y1="362.4" x2="516.9" y2="378.1" stroke="#9230a6" stroke-dasharray="2 3"/>
+<circle cx="555.4" cy="355.9" r="11.0" fill="#dddddd" stroke="#222222"/>
+<text x="555.4" y="359.4" text-anchor="middle" font-size="9.0" fill="#111111">N1</text>
+<line x1="544.2" y1="527.6" x2="516.9" y2="511.9" stroke="#9230a6" stroke-dasharray="2 3"/>
+<circle cx="555.4" cy="534.1" r="11.0" fill="#ffffff" stroke="#222222"/>
+<text x="555.4" y="537.6" text-anchor="middle" font-size="9.0" fill="#111111">N1′</text>
+<line x1="483.7" y1="301.8" x2="467.9" y2="329.1" stroke="#9230a6" stroke-dasharray="2 3"/>
+<circle cx="490.2" cy="290.6" r="11.0" fill="#dddddd" stroke="#222222"/>
+<text x="490.2" y="294.1" text-anchor="middle" font-size="9.0" fill="#111111">N2</text>
+<line x1="483.7" y1="588.2" x2="467.9" y2="560.9" stroke="#9230a6" stroke-dasharray="2 3"/>
+<circle cx="490.2" cy="599.4" r="11.0" fill="#ffffff" stroke="#222222"/>
+<text x="490.2" y="602.9" text-anchor="middle" font-size="9.0" fill="#111111">N2′</text>
+<line x1="401.0" y1="279.7" x2="401.0" y2="311.2" stroke="#9230a6" stroke-dasharray="2 3"/>
+<circle cx="401.0" cy="266.7" r="11.0" fill="#dddddd" stroke="#222222"/>
+<text x="401.0" y="270.2" text-anchor="middle" font-size="9.0" fill="#111111">N3</text>
+<line x1="401.0" y1="610.3" x2="401.0" y2="578.8" stroke="#9230a6" stroke-dasharray="2 3"/>
+<circle cx="401.0" cy="623.3" r="11.0" fill="#ffffff" stroke="#222222"/>
+<text x="401.0" y="626.8" text-anchor="middle" font-size="9.0" fill="#111111">N3′</text>
+<line x1="318.4" y1="301.8" x2="334.1" y2="329.1" stroke="#9230a6" stroke-dasharray="2 3"/>
+<polygon points="311.9,277.6 324.9,290.6 311.9,303.6 298.9,290.6" fill="#dddddd" stroke="#222222"/>
+<text x="311.9" y="294.1" text-anchor="middle" font-size="9.0" fill="#111111">F1</text>
+<line x1="318.4" y1="588.2" x2="334.1" y2="560.9" stroke="#9230a6" stroke-dasharray="2 3"/>
+<polygon points="311.9,586.4 324.9,599.4 311.9,612.4 298.9,599.4" fill="#ffffff" stroke="#222222"/>
+<text x="311.9" y="602.9" text-anchor="middle" font-size="9.0" fill="#111111">F1′</text>
+<line x1="257.8" y1="362.4" x2="285.1" y2="378.1" stroke="#9230a6" stroke-dasharray="2 3"/>
+<polygon points="246.6,342.9 259.6,355.9 246.6,368.9 233.6,355.9" fill="#dddddd" stroke="#222222"/>
+<text x="246.6" y="359.4" text-anchor="middle" font-size="9.0" fill="#111111">F2</text>
+<line x1="257.8" y1="527.6" x2="285.1" y2="511.9" stroke="#9230a6" stroke-dasharray="2 3"/>
+<polygon points="246.6,521.1 259.6,534.1 246.6,547.1 233.6,534.1" fill="#ffffff" stroke="#222222"/>
+<text x="246.6" y="537.6" text-anchor="middle" font-size="9.0" fill="#111111">F2′</text>
+<rect x="212.7" y="435.0" width="20.0" height="20.0" fill="#dddddd" stroke="#222222"/>
+<text x="222.7" y="448.5" text-anchor="middle" font-size="9.0" fill="#111111">I1</text>
+<circle cx="401" cy="445" r="322.7" fill="none" stroke="#9d34b2" stroke-width="1.2" stroke-dasharray="2 4"/>
+<text x="712.7" y="365.5" text-anchor="middle" font-weight="bold" font-size="13" fill="#222222" stroke="#ffffff" stroke-width="3" paint-order="stroke">14</text>
+<line x1="669.2" y1="290.2" x2="617.9" y2="319.8" stroke="#9230a6" stroke-dasharray="2 3"/>
+<circle cx="680.5" cy="283.7" r="11.0" fill="#dddddd" stroke="#222222"/>
+<text x="680.5" y="287.2" text-anchor="middle" font-size="9.0" fill="#111111">N1</text>
+<line x1="669.2" y1="599.8" x2="617.9" y2="570.2" stroke="#9230a6" stroke-dasharray="2 3"/>
+<circle cx="680.5" cy="606.3" r="11.0" fill="#ffffff" stroke="#222222"/>
+<text x="680.5" y="609.8" text-anchor="middle" font-size="9.0" fill="#111111">N1′</text>
+<line x1="555.9" y1="176.8" x2="526.2" y2="228.1" stroke="#9230a6" stroke-dasharray="2 3"/>
+<circle cx="562.4" cy="165.5" r="11.0" fill="#dddddd" stroke="#222222"/>
+<text x="562.4" y="169.0" text-anchor="middle" font-size="9.0" fill="#111111">N2</text>
+<line x1="555.9" y1="713.2" x2="526.2" y2="661.9" stroke="#9230a6" stroke-dasharray="2 3"/>
+<circle cx="562.4" cy="724.5" r="11.0" fill="#ffffff" stroke="#222222"/>
+<text x="562.4" y="728.0" text-anchor="middle" font-size="9.0" fill="#111111">N2′</text>
+<line x1="401.0" y1="135.3" x2="401.0" y2="194.5" stroke="#9230a6" stroke-dasharray="2 3"/>
+<circle cx="401.0" cy="122.3" r="11.0" fill="#dddddd" stroke="#222222"/>
+<text x="401.0" y="125.8" text-anchor="middle" font-size="9.0" fill="#111111">N3</text>
+<line x1="401.0" y1="754.7" x2="401.0" y2="695.5" stroke="#9230a6" stroke-dasharray="2 3"/>
+<circle cx="401.0" cy="767.7" r="11.0" fill="#ffffff" stroke="#222222"/>
+<text x="401.0" y="771.2" text-anchor="middle" font-size="9.0" fill="#111111">N3′</text>
+<line x1="246.2" y1="176.8" x2="275.8" y2="228.1" stroke="#9230a6" stroke-dasharray="2 3"/>
+<polygon points="239.7,152.5 252.7,165.5 239.7,178.5 226.7,165.5" fill="#dddddd" stroke="#222222"/>
+<text x="239.7" y="169.0" text-anchor="middle" font-size="9.0" fill="#111111">F1</text>
+<line x1="246.2" y1="713.2" x2="275.8" y2="661.9" stroke="#9230a6" stroke-dasharray="2 3"/>
+<polygon points="239.7,711.5 252.7,724.5 239.7,737.5 226.7,724.5" fill="#ffffff" stroke="#222222"/>
+<text x="239.7" y="728.0" text-anchor="middle" font-size="9.0" fill="#111111">F1′</text>
+<line x1="132.8" y1="290.2" x2="184.1" y2="319.8" stroke="#9230a6" stroke-dasharray="2 3"/>
+<polygon points="121.5,270.7 134.5,283.7 121.5,296.7 108.5,283.7" fill="#dddddd" stroke="#222222"/>
+<text x="121.5" y="287.2" text-anchor="middle" font-size="9.0" fill="#111111">F2</text>
+<line x1="132.8" y1="599.8" x2="184.1" y2="570.2" stroke="#9230a6" stroke-dasharray="2 3"/>
+<polygon points="121.5,593.3 134.5,606.3 121.5,619.3 108.5,606.3" fill="#ffffff" stroke="#222222"/>
+<text x="121.5" y="609.8" text-anchor="middle" font-size="9.0" fill="#111111">F2′</text>
+<rect x="68.3" y="435.0" width="20.0" height="20.0" fill="#dddddd" stroke="#222222"/>
+<text x="78.3" y="448.5" text-anchor="middle" font-size="9.0" fill="#111111">I1</text>
+<circle cx="401" cy="445" r="44.4" fill="#ffffff" stroke="#666666"/>
+<text x="401" y="503" text-anchor="middle" fill="#555555" font-size="10">transport disk</text>
+<circle cx="30" cy="870" r="9" fill="#dddddd" stroke="#222222"/><text x="46" y="874">node</text>
+<polygon points="100,859 111,870 100,881 89,870" fill="#dddddd" stroke="#222222"/><text x="118" y="874">freeform</text>
+<rect x="186" y="861" width="18" height="18" fill="#dddddd" stroke="#222222"/><text x="212" y="874">inline (on the axis)</text>
+<circle cx="340" cy="870" r="9" fill="#ffffff" stroke="#222222"/><text x="356" y="874">white = reflection (negative-i)</text>
 </svg>

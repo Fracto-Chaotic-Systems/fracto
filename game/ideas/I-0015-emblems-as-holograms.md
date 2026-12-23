@@ -139,12 +139,67 @@ The eight torches follow the wall across the doorway, torch 1 at the positive-i 
 Choices made in the drawings that the user has not ruled on:
 
 - The innermost ring also stands on a tier, one step above the centre floor.
-- A single inline pedestal stays on the axis, so in a room with outer rings it stands in the west
-  aisle, which is drawn widening round it.
+- A single inline pedestal stays on the axis, standing on the west aisle carpet (user: keep it there).
 - A room with one ring (worlds 9 to 15) has no west aisle: its docents step straight onto the
   centre floor.
 - Of an inline pair, the larger stands on the positive-i side (placeholder).
-- Steps per tier ("a step or two") is not fixed; the drawings show one riser per tier.
+- The scale itself, and the widths of aisle, walking paths and doorway at that scale (see
+  "Human scale").
+
+## Human scale (user, 2026-12-22)
+
+"The size of each emblem hologram will be proportional to human scale. My guess is that the Torch
+15 room would measure between 6m to 7m across. It's important to establish these dimensions early
+on so that all the 3D models work together when finally assembled."
+
+The user then confirmed that "the aisles did look narrow", and asked to "refactor other things like
+the stair dimensions to each ring, and the challenge door entrance to ensure they are not unusually
+proportioned or the wrong sizes."
+
+Third word on it (user, 2026-12-22, decided): "the walkway can go to the edge of the riser, and only
+one step up is required. That means that steps aren't part of the diagram anymore since the riser
+itself is the step up, but the carpeted walkway heading to the center disk (should be colored by
+pattern hue by the way) should jag up to that riser level to fully blanket the path." Walkways
+"slightly narrower as well". The aim: "a tighter and more efficient and elegant design, with an
+overall coordination brought about by simple lines and a clear, functional purpose."
+
+So, decided: one step per tier, the tier's edge being that step; walking paths run to the tier's
+edge; the paths and aisles are **carpet in the world's pattern hue**; the aisle carpet runs over
+each tier edge, stepping up with it, so the way to the centre is carpeted throughout.
+
+Fourth (user, 2026-12-22, decided): "fill the basins, except for the transport disk, with the
+colored carpeting. This allows the docents of higher Worlds to step directly onto the ceremonial
+carpet." And: "The circular patch of carpeting around the inline 2 and in other examples through
+the Worlds is not required. Just continue the carpet in a straight line towards the center disk,
+and keep the singular inline emblems in the same position." The docents' rule for walking the
+carpet is in C-0003.
+
+Working measures in the layouts (game-design; sizes still to be confirmed by the user). They are
+set in metres at the top of `game/worlds/build_manifest.py`; plans are drawn at 13.5 mm per unit.
+
+| Measure | Size |
+| --- | ---: |
+| Pedestal diameter | 0.30 m |
+| Personal space round a pedestal (radius) | 0.60 m |
+| East aisle (doorway to centre) | 1.20 m |
+| West aisle (centre to the back) | 0.90 m |
+| Walking path of an outer ring | 0.75 m |
+| Doorway, clear width × height to the lintel | 1.00 m × 2.10 m |
+| Step up to each tier | 0.17 m |
+| Transport disk diameter | 1.20 m |
+| Centre floor, least radius | 1.80 m |
+| Inline pair, centre to centre | 1.20 m |
+| Torches of the arc, apart along the wall | 0.25 m |
+
+Room diameters, wall to wall: Torch 1 17.7 m, 3 13.8 m, 5 12.0 m, 7 9.9 m, 9 6.0 m, 11 7.5 m,
+13 8.2 m, 15 6.7 m. The outermost ring of Torch 1 stands 0.68 m above the centre floor.
+
+Still open:
+
+- An inline pair stands 1.20 m apart, the same as the least spacing of other pedestals, so a
+  person can pass between; it is not "closer together" as first wished.
+- The west aisle is narrower than the east one (0.90 m against 1.20 m).
+- Hologram size is not set; the spacing leaves room for one up to about a metre wide.
 
 ## Suggestions
 
@@ -173,6 +228,9 @@ Choices made in the drawings that the user has not ruled on:
 ## History
 
 - 2026-12-21: captured.
+- 2026-12-22: human scale: Torch 15 room guessed at 6 to 7 m across; measures reset in metres
+  (aisles, paths, doorway, disk); one step per tier, carpet in the pattern hue (decided);
+  Torch 15 comes to 6.7 m.
 - 2026-12-22: outer wall, doorway on the wall, straight lintel, torches on the curved wall,
   tiers, composition-led ring sizes and walking paths (user). The challenge door question is
   answered: on the outer wall at the east. Later the same evening: no ring for 1, west aisle,

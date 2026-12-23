@@ -6,7 +6,7 @@ state: concept
 experiences: [torch-room]
 layers: [design, content, presentation, rules]
 links: [X-0003, I-0002, I-0006, I-0004, C-0002]
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 # Docents
@@ -69,6 +69,25 @@ The user, 2026-12-21:
   the player is eligible for the given torch, "which should qualify as being able to see
   at 100% illumination in that World".
 
+## How docents cross a torch room (user, 2026-12-22, a rule)
+
+"As a new rule for the docents, they should only walk on the colored carpeting, and exactly in the
+center of the ideal path to follow, and always taking the turns tightly when necessary to turn.
+They are bound by honor to follow an exact set of rules when traversing one side of a torch room
+to another, never choosing to 'cut' between the emblems as that would be an affront to the
+sanctity of the space."
+
+- The carpet is the basin round the transport disk, the two aisles on the axis, and the walking
+  path in front of each outer ring (I-0015; drawn in the plan layouts).
+- A docent steps off the pedestal straight towards the centre onto the carpet, keeps to the
+  middle of the path, and turns tightly where paths meet.
+- Docents of the innermost ring, and of rooms with a single ring, step directly onto the basin.
+- **The hop (user, 2026-12-22).** No carpet reaches the pedestals. "Docents should be able to hop
+  across the bare stone floor of the torch room to the nearest carpet after materializing on the
+  pedestal. It should be a bit comical to see them deliberately pounce to the center of the
+  nearest walkway, which is not that far away, and also the way they avoid the uncarpeted floor
+  as if it is lava should often be the source of mocking comments from CCTV." (C-0001)
+
 ## Voice and manner
 
 Pride and dignity; the room is sacred to them.
@@ -96,3 +115,5 @@ None.
 ## History
 
 - 2026-12-21: created from the design session.
+- 2026-12-22: the rule for crossing a torch room: carpet only, middle of the path, tight turns,
+  never between the emblems (user); the hop from pedestal to carpet, the bare floor "as if it is lava".

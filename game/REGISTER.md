@@ -16,9 +16,9 @@ edit as the item. Sorted by id within each table.
 
 | Id | Character | State | Updated |
 | --- | --- | --- | --- |
-| [C-0001](characters/C-0001-cctv.md) | CCTV: tube TV, upper left corner | concept | 2026-12-21 |
+| [C-0001](characters/C-0001-cctv.md) | CCTV: tube TV, upper left corner | concept | 2026-12-22 |
 | [C-0002](characters/C-0002-the-concierge.md) | The Concierge: human figure, lower right corner | concept | 2026-12-21 |
-| [C-0003](characters/C-0003-docents.md) | Docents: keeper, gate-keeper and guide of each torch room | concept | 2026-12-21 |
+| [C-0003](characters/C-0003-docents.md) | Docents: keeper, gate-keeper and guide of each torch room | concept | 2026-12-22 |
 | [C-0004](characters/C-0004-fireflies.md) | Fireflies: allies glowing in their world's colour; needed to ignite a torch | concept | 2026-12-22 |
 
 ## Ideas

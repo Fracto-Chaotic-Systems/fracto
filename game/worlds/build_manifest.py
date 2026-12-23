@@ -142,17 +142,31 @@ def wall_slots(chosen):
     return slots, step
 
 
-# Plan-view measures, in drawing units. One unit is arbitrary; only the proportions matter.
-# These rooms are meant to feel like sacred places: when in doubt, the measures err towards expanse.
-PERSONAL = 44      # clear radius kept round every pedestal: to its neighbours, the step in front, the wall behind
-WALKWAY = 18       # width of the walking path in front of the pedestals of an outer ring
-AISLE = 40         # width of the aisles along the axis: east to the doorway, west to the back
-INLINE_GAP = 66    # distance between two inline pedestals that straddle the axis as a pair (the aisle passes between)
-FLOOR = 70         # least radius of the centre floor round the transport disk
-DOOR_HALF = 26     # half the width of the challenge doorway
+# Human scale (user, 2026-12-22): "the Torch 15 room would measure between 6m to 7m across".
+# The room's measures are set in metres, at sizes a person can use, and the plan is drawn at
+# 13.5 mm per plan unit, so that the 3D models of rooms, pedestals and holograms share one
+# measure. The scale and the sizes below are working values, to be confirmed by the user.
+METRES_PER_UNIT = 0.0135
+units = lambda metres: metres / METRES_PER_UNIT
+
+# Plan-view measures. These rooms are meant to feel like sacred places: when in doubt, err towards expanse.
+PEDESTAL_M = 0.30       # diameter of a pedestal
+PERSONAL_M = 0.60       # clear radius kept round every pedestal: to its neighbours, the steps in front, the wall behind
+WALKWAY_M = 0.75        # width of the carpeted walking path of an outer ring; it runs to the edge of its tier
+AISLE_M = 1.20          # width of the east aisle, from the doorway to the centre floor
+WEST_AISLE_M = 0.90     # width of the west aisle, from the centre floor to the back
+DOOR_WIDTH_M = 1.00     # clear width of the challenge doorway
+DOOR_HEIGHT_M = 2.10    # height of the doorway to its straight lintel
+DISK_M = 1.20           # diameter of the transport disk
+FLOOR_M = 1.80          # least radius of the centre floor: the disk and standing room round it
+RISER_M = 0.17          # each tier is one step above the tier inside it; the tier's edge is the step
+TORCH_SPACING_M = 0.25  # distance along the wall between neighbouring torches of the arc
+
+PERSONAL, WALKWAY, AISLE, WEST_AISLE = units(PERSONAL_M), units(WALKWAY_M), units(AISLE_M), units(WEST_AISLE_M)
+INLINE_GAP = units(WEST_AISLE_M + PEDESTAL_M)  # two inline pedestals as a pair, the west aisle passing between
+FLOOR, DOOR_HALF, DISK = units(FLOOR_M), units(DOOR_WIDTH_M / 2), units(DISK_M / 2)
+TORCH_SPACING = units(TORCH_SPACING_M)
 TORCHES = (1, 3, 5, 7, 9, 11, 13, 15)
-ISLAND = 30        # radius of the widening of the west aisle round a pedestal that stands alone on the axis
-TORCH_SPACING = 14  # distance along the wall between neighbouring torches of the arc
 
 
 def room_plan(tiers):
@@ -205,8 +219,10 @@ def room_plan(tiers):
         if level:
             path = radius - PERSONAL - WALKWAY / 2
             reach = math.degrees(math.asin(AISLE / 2 / path))
-            walkway = {"radius": round(path, 1), "width": WALKWAY, "from": round(reach, 2), "to": round(180 - reach, 2)}
-        rings.append({"number": n, "tier": level + 1, "radius": round(radius, 1), "riser": round(radius - depth, 1),
+            back = math.degrees(math.asin(WEST_AISLE / 2 / path))
+            walkway = {"radius": round(path, 1), "width": round(WALKWAY, 1), "from": round(reach, 2), "to": round(180 - back, 2)}
+        rings.append({"number": n, "tier": level + 1, "elevation_m": round((level + 1) * RISER_M, 2),
+                      "radius": round(radius, 1), "riser": round(radius - depth, 1),
                       "walkway": walkway, "step": step, "pairs": pairs, "inline": len(inline), "slots": slots})
         below = radius + PERSONAL
     wall = below
@@ -214,14 +230,42 @@ def room_plan(tiers):
     spread = math.degrees(TORCH_SPACING / wall)
     # The west aisle runs from the centre floor back to the outermost walking path.
     west = rings[-1]["radius"] - PERSONAL if len(rings) > 1 else None
-    return {"rings": rings, "floor": rings[0]["riser"], "wall": round(wall, 1), "aisle": AISLE, "west_aisle": west,
-            "personal": PERSONAL, "inline_gap": INLINE_GAP, "island": ISLAND, "extent": round(wall + 34),
-            "door": {"half_width": DOOR_HALF, "half_angle": round(half, 2)},
+    extent = round(wall + 34)
+    return {"rings": rings, "floor": rings[0]["riser"], "wall": round(wall, 1), "aisle": round(AISLE, 1), "west_aisle": west,
+            "west_aisle_width": round(WEST_AISLE, 1), "personal": round(PERSONAL, 2), "inline_gap": round(INLINE_GAP, 2),
+            "disk": round(DISK, 1), "metres_per_unit": METRES_PER_UNIT, "extent": extent,
+            # Markers and lettering are enlarged in the big rooms so they stay readable; at 1 they are true to scale.
+            "marker_scale": round(min(2.0, max(1.0, extent / 420)), 2),
+            "riser_m": RISER_M,
+            "door": {"half_width": round(DOOR_HALF, 2), "half_angle": round(half, 2), "width_m": DOOR_WIDTH_M, "height_m": DOOR_HEIGHT_M},
             "torches": [{"number": t, "angle": round((3.5 - i) * spread, 2)} for i, t in enumerate(TORCHES)]}
 
 
 def hue(n):
     return int(360 * (math.log2(n) % 1))
+
+
+def emblem_views(slot):
+    """Where an emblem's destination is on the map, for the UI's detail renderings.
+
+    `core` is the core point; `view` is the stored display window (focal point and scope),
+    or a window round the core point when none is stored. A reflection has both mirrored
+    in the real axis.
+    """
+    row, sign = slot["row"], -1 if slot["label"].endswith("'") else 1
+    core = {"x": row["core"]["x"], "y": sign * abs(row["core"]["y"])}
+    if slot["side"] == "axis":
+        core["y"] = 0.0
+    view = {"x": core["x"], "y": core["y"], "scope": round(max(row["magnitude"] * 6, 1e-9), 12)}
+    try:
+        stored = json.loads(row.get("display_settings") or "")
+        focal, scope = stored["focal_point"], float(stored["scope"])
+        if scope > 0:
+            view = {"x": float(focal["x"]), "y": sign * abs(float(focal["y"])) if core["y"] else float(focal["y"]),
+                    "scope": scope}
+    except (ValueError, KeyError, TypeError):
+        pass
+    return {"core": core, "view": view}
 
 
 def hsl(h, saturation, lightness):
@@ -247,66 +291,68 @@ def plan_svg(base, plan):
     # Tiers, outermost first, so each lower tier is painted over the one above it.
     for ring in reversed(rings):
         outer = wall if ring is rings[-1] else rings[ring["tier"]]["riser"]  # tier k is rings[k - 1]
-        svg.append(f'<circle cx="{cx}" cy="{cy}" r="{outer:.1f}" fill="{hsl(world_hue, 30, max(78, 99 - 4 * ring["tier"]))}"/>')
-    svg.append(f'<circle cx="{cx}" cy="{cy}" r="{plan["floor"]:.1f}" fill="#ffffff"/>')
-    for ring in rings:  # risers: a double line reads as a step
-        svg.append(f'<circle cx="{cx}" cy="{cy}" r="{ring["riser"]:.1f}" fill="none" stroke="#777777"/>')
-        svg.append(f'<circle cx="{cx}" cy="{cy}" r="{ring["riser"] + 4:.1f}" fill="none" stroke="#aaaaaa" stroke-width="0.6"/>')
-    # Aisle from the door to the centre floor, with the steps it climbs.
-    x0, x1 = cx + plan["floor"], cx + wall * math.cos(math.radians(half))
-    h = plan["aisle"] / 2
-    svg.append(f'<rect x="{x0:.1f}" y="{cy - h:.1f}" width="{x1 - x0:.1f}" height="{2 * h:.1f}" fill="#f6e7c4" stroke="#b8a16a" stroke-dasharray="3 3"/>')
-    west = plan["west_aisle"]
-    if west:
-        svg.append(f'<rect x="{cx - west:.1f}" y="{cy - h:.1f}" width="{west - plan["floor"]:.1f}" height="{2 * h:.1f}" fill="#f6e7c4" stroke="#b8a16a" stroke-dasharray="3 3"/>')
-        for ring in rings:  # the aisle widens round a pedestal that stands alone on the axis
-            if ring["inline"] == 1 and ring["radius"] < west:
-                svg.append(f'<circle cx="{cx - ring["radius"]:.1f}" cy="{cy}" r="{ISLAND}" fill="#f6e7c4" stroke="#b8a16a" stroke-dasharray="3 3"/>')
+        svg.append(f'<circle cx="{cx}" cy="{cy}" r="{outer:.1f}" fill="{hsl(0, 0, max(84, 99 - 3 * ring["tier"]))}"/>')
+    svg.append(f'<circle cx="{cx}" cy="{cy}" r="{plan["floor"]:.1f}" fill="{hsl(world_hue, 60, 78)}"/>')  # the basin is carpet
+    k = plan["marker_scale"]
+    carpet, carpet_edge = hsl(world_hue, 60, 78), hsl(world_hue, 55, 42)
+    # Carpet, in the world's colour: the basin (centre floor) round the transport disk, the walking path
+    # of each outer ring, laid to the edge of its tier, and the aisles, laid straight over the tier edges
+    # so the way to the centre is carpeted throughout. A lone inline pedestal stands on the west aisle.
     for ring in rings:
-        for side in (1, -1) if west else (1,):
-            if side < 0 and ring["riser"] > west:
-                continue
-            for k in (0, 4):
-                x = cx + side * (ring["riser"] + k)
-                svg.append(f'<line x1="{x:.1f}" y1="{cy - h:.1f}" x2="{x:.1f}" y2="{cy + h:.1f}" stroke="#777777"/>')
-    for ring in rings:  # walking paths of the outer rings, each side of the aisle
         w = ring["walkway"]
         if w:
             for a0, a1 in ((w["from"], w["to"]), (-w["to"], -w["from"])):
-                svg.append(f'<path d="{arc(w["radius"], a0, a1)}" fill="none" stroke="#f6e7c4" stroke-width="{w["width"]}"/>')
-                svg.append(f'<path d="{arc(w["radius"], a0, a1)}" fill="none" stroke="#b8a16a" stroke-dasharray="3 4"/>')
+                svg.append(f'<path d="{arc(w["radius"], a0, a1)}" fill="none" stroke="{carpet}" stroke-width="{w["width"]}"/>')
+    x0, x1 = cx + plan["floor"], cx + wall * math.cos(math.radians(half))
+    h = plan["aisle"] / 2
+    svg.append(f'<rect x="{x0:.1f}" y="{cy - h:.1f}" width="{x1 - x0:.1f}" height="{2 * h:.1f}" fill="{carpet}"/>')
+    west = plan["west_aisle"]
+    if west:
+        hw = plan["west_aisle_width"] / 2
+        svg.append(f'<rect x="{cx - west:.1f}" y="{cy - hw:.1f}" width="{west - plan["floor"]:.1f}" height="{2 * hw:.1f}" fill="{carpet}"/>')
+    # The edge of each tier is the one step up to it: an unbroken circle, drawn over the carpet,
+    # because the carpet rises with the tier there.
+    for ring in rings:
+        svg.append(f'<circle cx="{cx}" cy="{cy}" r="{ring["riser"]:.1f}" fill="none" stroke="#555555" stroke-width="2.2"/>')
+    # The line a docent keeps to: the middle of each walking path. (The axis line marks the middle of the aisles.)
+    for ring in rings:
+        w = ring["walkway"]
+        if w:
+            for a0, a1 in ((w["from"], w["to"]), (-w["to"], -w["from"])):
+                svg.append(f'<path d="{arc(w["radius"], a0, a1)}" fill="none" stroke="{carpet_edge}" stroke-width="0.8" stroke-dasharray="5 4"/>')
     svg.append(f'<line x1="6" y1="{cy}" x2="{2 * e - 6}" y2="{cy}" stroke="#999999" stroke-dasharray="6 5"/>')
     # Wall, doorway with a straight lintel, and the arc of torches on the curved wall.
     svg.append(f'<path d="{arc(wall, half, 360 - half)}" fill="none" stroke="#444444" stroke-width="5"/>')
     (dx, dy0), (_, dy1) = pt(wall, half), pt(wall, -half)
     svg.append(f'<line x1="{dx:.1f}" y1="{dy0:.1f}" x2="{dx:.1f}" y2="{dy1:.1f}" stroke="#444444" stroke-width="2" stroke-dasharray="7 3"/>')
-    svg.append(f'<text x="{cx + wall + 8:.1f}" y="{cy - 6:.1f}" fill="#333333">door</text>')
+    svg.append(f'<text x="{cx + wall + 8:.1f}" y="{cy - 6:.1f}" fill="#333333" font-size="{12 * k:.0f}">door</text>')
     for torch in plan["torches"]:
-        x, y = pt(wall - 8, torch["angle"])
-        svg.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4.5" fill="{hsl(hue(torch["number"]), 80, 50)}" stroke="#222222" stroke-width="0.6"><title>torch {torch["number"]}</title></circle>')
+        x, y = pt(wall - 8 * k, torch["angle"])
+        svg.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{4.5 * k:.1f}" fill="{hsl(hue(torch["number"]), 80, 50)}" stroke="#222222" stroke-width="0.6"><title>torch {torch["number"]}</title></circle>')
     for ring in rings:
         r = ring["radius"]
         svg.append(f'<circle cx="{cx}" cy="{cy}" r="{r:.1f}" fill="none" stroke="{hsl(world_hue, 55, 45)}" stroke-width="1.2" stroke-dasharray="2 4"/>')
         x, y = pt(r, ring["step"] / 2 if ring["pairs"] else 24)
-        svg.append(f'<text x="{x:.1f}" y="{y + 4:.1f}" text-anchor="middle" font-weight="bold" font-size="13" fill="#222222" stroke="#ffffff" stroke-width="3" paint-order="stroke">{ring["number"]}</text>')
+        svg.append(f'<text x="{x:.1f}" y="{y + 4:.1f}" text-anchor="middle" font-weight="bold" font-size="{13 * k:.0f}" fill="#222222" stroke="#ffffff" stroke-width="3" paint-order="stroke">{ring["number"]}</text>')
         for slot in ring["slots"]:
             x, y = pt(r, slot["angle"])
             if slot["angle"] != 180.0:  # the docent's step off the pedestal, towards the centre
                 target = ring["walkway"]["radius"] if ring["walkway"] else ring["riser"]
-                (sx, sy), (tx, ty) = pt(r - 13, slot["angle"]), pt(target, slot["angle"])
-                svg.append(f'<line x1="{sx:.1f}" y1="{sy:.1f}" x2="{tx:.1f}" y2="{ty:.1f}" stroke="#b8a16a" stroke-dasharray="2 3"/>')
+                (sx, sy), (tx, ty) = pt(r - 13 * k, slot["angle"]), pt(target, slot["angle"])
+                svg.append(f'<line x1="{sx:.1f}" y1="{sy:.1f}" x2="{tx:.1f}" y2="{ty:.1f}" stroke="{carpet_edge}" stroke-dasharray="2 3"/>')
             shape = SHAPES[slot["row"]["kind"]]
             fill = "#ffffff" if slot["label"].endswith("'") else "#dddddd"
             if shape == "circle":
-                svg.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="11" fill="{fill}" stroke="#222222"/>')
+                svg.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{11 * k:.1f}" fill="{fill}" stroke="#222222"/>')
             elif shape == "square":
-                svg.append(f'<rect x="{x - 10:.1f}" y="{y - 10:.1f}" width="20" height="20" fill="{fill}" stroke="#222222"/>')
+                svg.append(f'<rect x="{x - 10 * k:.1f}" y="{y - 10 * k:.1f}" width="{20 * k:.1f}" height="{20 * k:.1f}" fill="{fill}" stroke="#222222"/>')
             else:
-                svg.append(f'<polygon points="{x:.1f},{y - 13:.1f} {x + 13:.1f},{y:.1f} {x:.1f},{y + 13:.1f} {x - 13:.1f},{y:.1f}" fill="{fill}" stroke="#222222"/>')
-            svg.append(f'<text x="{x:.1f}" y="{y + 4:.1f}" text-anchor="middle" font-size="9" fill="#111111">{slot["label"].replace(chr(39), "′")}</text>')
+                d = 13 * k
+                svg.append(f'<polygon points="{x:.1f},{y - d:.1f} {x + d:.1f},{y:.1f} {x:.1f},{y + d:.1f} {x - d:.1f},{y:.1f}" fill="{fill}" stroke="#222222"/>')
+            svg.append(f'<text x="{x:.1f}" y="{y + 3.5 * k:.1f}" text-anchor="middle" font-size="{9 * k:.1f}" fill="#111111">{slot["label"].replace(chr(39), "′")}</text>')
     ly = top + 2 * e + 24
-    svg += [f'<circle cx="{cx}" cy="{cy}" r="14" fill="#ffffff" stroke="#666666"/>',
-            f'<text x="{cx}" y="{cy + 30}" text-anchor="middle" fill="#555555" font-size="10">transport disk</text>',
+    svg += [f'<circle cx="{cx}" cy="{cy}" r="{plan["disk"]}" fill="#ffffff" stroke="#666666"/>',
+            f'<text x="{cx}" y="{cy + plan["disk"] + 14 * k:.0f}" text-anchor="middle" fill="#555555" font-size="{10 * k:.0f}">transport disk</text>',
             f'<circle cx="30" cy="{ly}" r="9" fill="#dddddd" stroke="#222222"/><text x="46" y="{ly + 4}">node</text>',
             f'<polygon points="100,{ly - 11} 111,{ly} 100,{ly + 11} 89,{ly}" fill="#dddddd" stroke="#222222"/><text x="118" y="{ly + 4}">freeform</text>',
             f'<rect x="186" y="{ly - 9}" width="18" height="18" fill="#dddddd" stroke="#222222"/><text x="212" y="{ly + 4}">inline (on the axis)</text>',
@@ -337,21 +383,25 @@ def world_files(base, tiers, today, key):
           "docents preside. Within a pair the positive-i room is listed first; that choice is a placeholder.",
           "- Each ring is one number. Emblems are floor-standing holograms on pedestals (I-0015). The base "
           "number is the innermost ring; each octave is a further ring. An octave is the parent of its base.",
-          "- **Tiers:** every ring stands on its own tier, one step (or two) above the tier inside it; a double "
-          "line marks each step. The height of a step is not decided.",
+          "- **Tiers:** every ring stands on its own tier, one step above the tier inside it. The edge of the "
+          "tier is that step; a line marks it.",
           "- **Sizes come from the emblems, not from a common formula:** a ring is as large as its pedestals need "
           "to stand with the same personal space all round, clear of the aisle, and with room in "
           "front for its step and walking path. The measures are at the top of `room_plan` in `build_manifest.py`.",
           "- **Wall and doorway:** the wall stands one personal space behind the outermost ring. The doorway is in "
           "the wall; its lintel is straight, while the arc of eight torches is fixed to the curved wall above it.",
           "- **Walking paths:** a docent steps off the pedestal towards the centre. From an outer ring the docent "
-          "then follows the path in front of that ring round to the nearer aisle on the axis, and down its steps. "
+          "then follows the carpeted path in front of that ring, which runs to the edge of its tier, round to the "
+          "nearer aisle on the axis. The aisle carpet runs over each tier edge, stepping up with it. "
           "The east aisle leads from the doorway to the centre; the west aisle, its match, leads from the back. "
-          "Where a pedestal stands alone on the axis the west aisle widens round it.",
+          "A pedestal that stands alone on the axis stands on the west aisle, which runs straight past it.",
+          "- **Carpet and the docents' rule:** the basin round the transport disk, the aisles and the walking paths "
+          "are carpet in the world's colour. Docents walk only on the carpet, along the middle of the path "
+          "(dashed), turning tightly where paths meet; they never cut between the emblems (C-0003).",
           "- **Expanse:** these are sacred places; the measures are generous on purpose, and the centre floor is "
           "as wide as the innermost ring makes it.",
-          "- **Drawing key:** dashed line = the axis; double line = a step; sand band = aisle and walking paths; "
-          "dotted spoke = a docent's step off the pedestal; thick line = the wall; dashed chord = the lintel; "
+          "- **Drawing key:** dashed line = the axis; unbroken circle = the edge of a tier, one step up (the carpet rises with it); the world's colour = carpet (basin, aisles and walking paths), with the docents' line dashed; "
+          "dotted spoke = a docent's hop from the pedestal to the nearest carpet; thick line = the wall; dashed chord = the lintel; "
           "coloured dots = the torches (1 at the positive-i end of the arc, 15 at the other).",
           "- Labels: N node, F freeform, I inline minibrot, D derived inline node; a prime (′) marks a reflection. "
           "Shapes repeat the kind: circle, diamond, square.",
@@ -359,16 +409,30 @@ def world_files(base, tiers, today, key):
           "- In any one torch room, that room's own pedestal is empty (its docent waits there) and its emblem "
           "is shown large above the central plate.\n",
           "## Summary\n",
-          f"Wall radius **{plan['wall']:.0f}** units; centre floor radius {plan['floor']:.0f}; personal space {PERSONAL} "
-          "round each pedestal (units are those of the drawing).\n",
-          "| Ring | Number | Tier | Radius | Emblems (torch rooms) | Designs | Mirrored pairs | On the axis | Spacing |",
-          "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
+          f"Room diameter, wall to wall: **{2 * plan['wall'] * METRES_PER_UNIT:.1f} m**. Centre floor diameter "
+          f"{2 * plan['floor'] * METRES_PER_UNIT:.1f} m.\n",
+          "Measures common to every room (working values at human scale, to be confirmed):\n",
+          "| Measure | Size |", "| --- | ---: |",
+          f"| Pedestal diameter | {PEDESTAL_M:.2f} m |",
+          f"| Personal space round a pedestal (radius) | {PERSONAL_M:.2f} m |",
+          f"| Pedestal to pedestal, at the least | {2 * PERSONAL_M:.2f} m |",
+          f"| Inline pair, centre to centre | {WEST_AISLE_M + PEDESTAL_M:.2f} m |",
+          f"| East aisle width | {AISLE_M:.2f} m |",
+          f"| West aisle width | {WEST_AISLE_M:.2f} m |",
+          f"| Walking path width | {WALKWAY_M:.2f} m |",
+          f"| Doorway, clear width × height to the lintel | {DOOR_WIDTH_M:.2f} m × {DOOR_HEIGHT_M:.2f} m |",
+          f"| Step up to each tier (the tier's edge) | {RISER_M:.2f} m |",
+          f"| Transport disk diameter | {DISK_M:.2f} m |",
+          f"| Torches of the arc, apart along the wall | {TORCH_SPACING_M:.2f} m |",
+          f"| Drawing scale | {METRES_PER_UNIT * 1000:.1f} mm per plan unit |\n",
+          "| Ring | Number | Tier | Height above the centre floor | Diameter | Emblems (torch rooms) | Designs | Mirrored pairs | On the axis | Spacing |",
+          "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
     detail, total_rooms, total_designs = [], 0, 0
     for level, (n, chosen) in enumerate(tiers):
         ring = next((r_ for r_ in plan["rings"] if r_["number"] == n), None)
         name = "base" if level == 0 else "octave " + str(level)
         if not chosen:
-            md.append(f"| {name} | {n} | floor | — | 1 | 1 | — | — | — |")
+            md.append(f"| {name} | {n} | floor | 0 m | — | 1 | 1 | — | — | — |")
             detail += [f"## {n}\n", "The main cardioid itself: the home base, with a single challenge. No table entry and no "
                        "ring: the central disk stands for it.\n"]
             total_rooms += 1
@@ -377,7 +441,7 @@ def world_files(base, tiers, today, key):
         slots, step = ring["slots"], ring["step"]
         total_rooms += len(slots)
         total_designs += len(chosen)
-        md.append(f"| {name} | {n} | {ring['tier']} | {ring['radius']:.0f} | {len(slots)} | {len(chosen)} | {ring['pairs']} | {ring['inline']} | {step:.1f}° |")
+        md.append(f"| {name} | {n} | {ring['tier']} | {ring['elevation_m']:.2f} m | {2 * ring['radius'] * METRES_PER_UNIT:.1f} m | {len(slots)} | {len(chosen)} | {ring['pairs']} | {ring['inline']} | {step:.1f}° |")
         detail += [f"## {n}\n",
                    "| Order | Label | Angle | Side | Name | Kind | Magnitude | Core point (x, y) | Mirror | Thumbnail |",
                    "| ---: | --- | ---: | --- | --- | --- | ---: | --- | --- | --- |"]
@@ -495,14 +559,16 @@ def main():
                 layout_worlds.append({
                     "world": base,
                     "numbers": [n_ for n_, _ in tiers], "rooms": w_rooms,
-                    "plan": {k: plan[k] for k in ("floor", "wall", "aisle", "west_aisle", "island", "personal", "inline_gap", "extent", "door", "torches")},
+                    "plan": {k: plan[k] for k in ("floor", "wall", "aisle", "west_aisle", "west_aisle_width", "disk", "personal", "inline_gap",
+                                                  "metres_per_unit", "marker_scale", "riser_m", "extent", "door", "torches")},
                     "rings": [{
-                        "number": ring["number"], "tier": ring["tier"], "radius": ring["radius"],
+                        "number": ring["number"], "tier": ring["tier"], "elevation_m": ring["elevation_m"], "radius": ring["radius"],
                         "riser": ring["riser"], "walkway": ring["walkway"],
                         "emblems": [{
                             "order": slot["order"], "label": slot["label"], "kind": slot["row"]["kind"],
                             "angle": round(slot["angle"], 3), "side": slot["side"],
                             "name": slot["row"]["name"], "magnitude": slot["row"]["magnitude"],
+                            **emblem_views(slot),
                             "mirror": None if slot["mirror"] == "—" else slot["mirror"],
                         } for slot in sorted(ring["slots"], key=lambda s_: s_["order"])],
                     } for ring in plan["rings"]],
@@ -517,9 +583,9 @@ def main():
                       "// Proposed torch-room layouts per torch world: one ring per number (the base, then\n"
                       "// its octaves) with its tier, radius, riser and walking path, and each emblem with its\n"
                       "// order of play, angle in degrees (0 = the door at the east, positive = the positive-i\n"
-                      "// side). `numbers` lists the world's numbers; one with no ring (1) is the central disk.\n"
+                      "// side), core point and display window on the map. `numbers` lists the world's numbers; one with no ring (1) is the central disk.\n"
                       "// `plan` holds the room: centre floor, wall, east and west aisles, doorway and the arc\n"
-                      "// of torches. Lengths are drawing units.\n"
+                      "// of torches. Lengths are drawing units; `plan.metres_per_unit` is the working scale.\n"
                       f"export const WORLD_LAYOUTS_CONFIGURATION = {json.dumps(key)};\n"
                       "export const WORLD_LAYOUTS = Object.freeze(\n"
                       + json.dumps(layout_worlds, indent=2, ensure_ascii=False) + ",\n);\n")
