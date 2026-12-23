@@ -28,7 +28,7 @@ import { isDeepStrictEqual as same } from "node:util";
 import { flight } from "./common.mjs";
 import { cleanReadiness } from "./inspect.mjs";
 import {
-  automatic, candidate, cleanGate, cleanPlan, cleanOperations, meshApproval, pausedStartup,
+  automatic, candidate, managedMesh, cleanGate, cleanPlan, cleanOperations, meshApproval, pausedStartup,
   authorize, fingerprint, maintenance, stages,
 } from "./workflow.mjs";
 import path from "node:path";
@@ -285,11 +285,7 @@ export function coordinator(home, log) {
             ].includes(req.url.slice(4)),
             "listener-only",
           );
-          if (req.url === "/v1/submit")
-            check(
-              data.plan?.operation === "mesh.report" ||
-                ((managedMesh(data.plan?.operation)||cleanOperations.includes(data.plan?.operation)) && data.plan.context?.authority),
-            );
+          if (req.url === "/v1/submit") checkScopedSubmission(data.plan);
         }
         let observed;
         if (scoped && actor === "operator" &&
@@ -735,6 +731,16 @@ export async function pairedMeshInspection(home, inspect) {
   );
   return second.id;
 }
+// A scoped request must also pass signature, roster and stage validation in the journal.
+export function checkScopedSubmission(plan) {
+  check(
+    plan?.operation === "mesh.report" ||
+    ((managedMesh(plan?.operation) || cleanOperations.includes(plan?.operation)) &&
+      plan?.context?.authority),
+    "listener-only",
+  );
+}
+
 export async function cli(home, args) {
   const observer = args.includes("--observer");
   const [action, value, ...flags] = args.filter(

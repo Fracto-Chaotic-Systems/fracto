@@ -1,6 +1,6 @@
 # G6 coordinated release and paired preparation
 
-The managed listener target is **1.13.0** from 1.12.0. The signed bundle delegates `mesh.v3` to the enrolled operator for .98 and .182 only. Application deployment, selection of v3 and generating meshes are separate decisions. Keep both hosts on paused v2 through level 5 throughout G6.
+The managed listener target is **1.13.1** from 1.13.0. The signed bundle delegates `mesh.v3` to the enrolled operator for .98 and .182 only. Application deployment, selection of v3 and generating meshes are separate decisions. Keep both hosts on paused v2 through level 5 throughout G6.
 
 ## Future release
 

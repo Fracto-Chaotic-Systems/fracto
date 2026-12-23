@@ -499,7 +499,7 @@ test("mesh-only recovery binds the signed 1.10.0 start and can only verify both 
     () => f.setBundle(old.tools.bundle, "1.10.0"),
     /invalid-request/,
   );
-  f.setBundle(hash("prior"), "1.12.0");
+  f.setBundle(hash("prior"), "1.13.0");
   const head = { plan: original, state: "uncertain" };
   const probe = (patch = {}) =>
     pausedStartup(head, async (url) => {
@@ -2223,4 +2223,15 @@ test("signed v3 deployment rejects a wrong tag, dirty checkout, active productio
     { fresh: { last: 6, namespace: "ns" } },
   ])
     assert.throws(() => v3DeployIdle({ ...p, ...patch }, "ns", true));
+});
+
+import {checkScopedSubmission} from "../deploy/lab-host/network.mjs";
+test("the listener-only HTTP submission gate recognizes enrolled v3 deployment and readiness",()=>{
+ for(const action of ["deploy","check"]){
+ const plan={operation:"mesh.v3",context:{scope:{action},authority:hash("enrollment")}};
+ assert.doesNotThrow(()=>checkScopedSubmission(plan));
+ assert.throws(()=>checkScopedSubmission({...plan,context:{}}),/listener-only/);
+ assert.throws(()=>checkScopedSubmission({...plan,operation:"release.update"}),/listener-only/);
+ }
+ assert.throws(()=>checkScopedSubmission(null),/listener-only/);
 });
