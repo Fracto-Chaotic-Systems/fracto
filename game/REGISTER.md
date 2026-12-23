@@ -39,7 +39,7 @@ edit as the item. Sorted by id within each table.
 | [I-0012](ideas/I-0012-choosing-destinations.md) | Choosing destinations: magnitude cutoff per world; reflections always included; inline rooms singular | concept | main-arc, torch-room | 2026-12-21 |
 | [I-0013](ideas/I-0013-torches-one-to-eight.md) | Torch configurations: A odd torches, B torches 1 to 8, C hybrid (odd torches, about 12 rooms per world) | concept (direction) | main-arc, torch-room | 2026-12-21 |
 | [I-0014](ideas/I-0014-segmented-rollout.md) | Segmented rollout: a modest first batch, then worlds added in sequence | concept (direction) | main-arc | 2026-12-21 |
-| [I-0015](ideas/I-0015-emblems-as-holograms.md) | Emblems as floor-standing holograms on pedestals, in rising concentric rings | concept | torch-room | 2026-12-21 |
+| [I-0015](ideas/I-0015-emblems-as-holograms.md) | Emblems as floor-standing holograms on pedestals, in rising concentric rings; wall, doorway, tiers, walking paths | concept | torch-room | 2026-12-22 |
 | [I-0016](ideas/I-0016-boxing-day-chess.md) | Boxing Day chess: pawns start behind the governing pieces; governors cannot capture pawns; most pawns across wins | prototyped | — | 2026-12-22 |
 | [I-0017](ideas/I-0017-skills-that-limit-governors.md) | Skills that limit governors: each guardrail of Boxing Day chess is a player skill | concept | — | 2026-12-22 |
 | [I-0018](ideas/I-0018-the-ally.md) | The ally: clues from the engine as a lifeline in the final duel of world 14 | concept | world-14-justice | 2026-12-22 |

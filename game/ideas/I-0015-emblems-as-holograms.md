@@ -6,7 +6,7 @@ state: concept
 experiences: [torch-room]
 layers: [design, presentation, content]
 links: [X-0003, C-0003, I-0011, I-0012, WORLDS-MANIFEST]
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 # Emblems as floor-standing holograms in amphitheatre rings
@@ -86,6 +86,66 @@ Later the same night (user):
   central position, revealing the new docent standing on the now-empty pedestal, "ready
   to serve the new visitor".
 
+## Room shell, tiers and walking paths (user, 2026-12-22)
+
+Said while reviewing the plan layouts page:
+
+- **Outer wall.** Each diagram gets "another concentric circle … indicating the wall surrounding
+  the outer shell, spaced in a way that allows each emblem to occupy the space with the same
+  surrounding 'personal space' as the inner emblems."
+- **Doorway.** "The challenge doorway will be stationed along that new outer perimeter", which
+  should be "a bit further away from each transport disk."
+- **Lintel and torches.** "The lintel of the doorway should be linear, not curved to match the
+  wall, but the arc of torches should be attached to the circular wall (this is not currently the
+  way the existing torch wall is rendered, which is against a flat wall)."
+- **Tiers.** "Each concentric ring of emblems should be on a higher elevation, probably just a
+  step or two in height", shown on the diagrams.
+- **Composition before formula.** "Pay close attention to the composition, and allow circles to
+  be defined completely by the requirements of their emblem positions, and not some common
+  standard formula that all layouts must obey. For example, the 13 and 15 layouts, which feature
+  only one ring, should be on much larger circles to comfortably accommodate all the emblems
+  side-by-side."
+- **Walking paths.** "Docents will be stepping off their respective pedestals towards the center,
+  then along a walkable path to an aisle, if stationed in one of the outer rings." The path is
+  part of the diagrams.
+
+Second review the same evening (user, 2026-12-22):
+
+- **World 1.** "The ring which represents '1' is not necessary, it's implied by the central disk.
+  That allows the room to compress in diameter a bit."
+- **West aisle.** "The paths to nearby aisles should connect to the back as well, with a symmetric
+  path to the center on the left side matching the path to the challenge doorway on the right",
+  with "back row access to it for less docent walking."
+- **Inline pedestals.** "The inline minibrots should be separated along the ring like the other
+  elements, perhaps closer together, but straddling the axis as pairs."
+- **Crowding.** The first rings of worlds 5 and 7 were "too crowded"; a ring must "comfortably fit
+  the elements and the paired inline emblems."
+- **Expanse.** "Empty space around the central disk should be generous in the higher worlds if
+  necessary to give the rooms proper gravitas." Worlds 9 to 15 "expand to give more breathing
+  room. The proportions should never feel restricted, these are sacred places like churches, so
+  expanse is a positive quality to add drama."
+
+How the layouts apply this (game-design, proposal; measures are at the top of `room_plan` in
+`game/worlds/build_manifest.py`): every pedestal keeps one personal space (44 drawing units) to
+every other pedestal, to the step in front and to the wall behind; a ring's radius is the smallest
+that satisfies that, keeps the pair nearest the door clear of the aisle, and leaves room in front
+for its step and (outer rings) a walking path. A number with no emblems of its own (1) has no
+ring. Each ring is one tier above the ring inside it. Two inline pedestals stand as a pair
+straddling the axis, 66 units apart, with the west aisle between them. The east aisle runs from
+the doorway to the centre floor; the west aisle runs from the centre floor back to the outermost
+walking path. Each outer ring's path runs all the way round on both sides, joining both aisles.
+The eight torches follow the wall across the doorway, torch 1 at the positive-i end.
+
+Choices made in the drawings that the user has not ruled on:
+
+- The innermost ring also stands on a tier, one step above the centre floor.
+- A single inline pedestal stays on the axis, so in a room with outer rings it stands in the west
+  aisle, which is drawn widening round it.
+- A room with one ring (worlds 9 to 15) has no west aisle: its docents step straight onto the
+  centre floor.
+- Of an inline pair, the larger stands on the positive-i side (placeholder).
+- Steps per tier ("a step or two") is not fixed; the drawings show one riser per tier.
+
 ## Suggestions
 
 - The three renderings already have sources in the app: bailiwick thumbnails
@@ -106,9 +166,14 @@ Later the same night (user):
 - With an unreleased world or octave (I-0014), is its ring present but empty or dark?
 - During the torch ceremony, where the large central hologram goes while the candles meet
   above the plate.
-- Where the challenge door is in each room, given per-room geometry.
+- The existing 3D torch wall is flat; it needs rebuilding as a curved wall with a straight
+  lintel (user, 2026-12-22). Not started.
 - What "materials" are, and whether storage has limits.
 
 ## History
 
 - 2026-12-21: captured.
+- 2026-12-22: outer wall, doorway on the wall, straight lintel, torches on the curved wall,
+  tiers, composition-led ring sizes and walking paths (user). The challenge door question is
+  answered: on the outer wall at the east. Later the same evening: no ring for 1, west aisle,
+  inline pedestals as pairs straddling the axis, more expanse throughout.

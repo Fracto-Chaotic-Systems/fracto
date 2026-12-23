@@ -14,3 +14,12 @@ Rules for choosing destinations are in [I-0012](../ideas/I-0012-choosing-destina
 The source is a database dump (`backup/free_bailiwicks.sql`); point `selection.json` at a
 fresh dump to update. Still to come here: one table of the eight worlds with theme, colour,
 symbols and coat of arms (I-0003).
+
+## Layout data for the UI
+
+`build_manifest.py` also writes `sdk/game/WorldLayouts.js`: the same layouts as data, which the
+UI reads through `@fracto/sdk` (the UI may not import from this folder). The Games "layouts" page
+(title "plan layouts") draws it: a tree of the torch worlds on the left, the selected world's
+torch-room plan on the right. The tree is where plans for side rooms and challenge areas will be
+added under each world. After changing `selection.json`, run the script and commit the
+regenerated SDK file with the documents; the UI picks it up on its next build.

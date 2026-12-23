@@ -1,11 +1,14 @@
 """Rebuild the destination manifests from a free_bailiwicks dump and selection.json.
 
 Usage (from the repository root):  python game/worlds/build_manifest.py
-Writes MANIFEST.md (comparison of the configurations), MANIFEST-<key>.md
+Writes sdk/game/WorldLayouts.js (the layouts as data for the UI), MANIFEST.md
+(comparison of the configurations), MANIFEST-<key>.md
 (detail for each) and, for the configuration named in "layout_configuration",
 one WORLD-NN.md and WORLD-NN.svg per torch world with a proposed emblem-wall
 layout. Document tooling only; no game rules live here.
 """
+import colorsys
+import subprocess
 import json, math, os, re, datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -133,67 +136,248 @@ def wall_slots(chosen):
         slots.append({"label": tag, "angle": step * i, "side": "positive-i", "row": r, "mirror": tag + "'", "order": order + 1})
         slots.append({"label": tag + "'", "angle": -step * i, "side": "negative-i (reflection)", "row": r, "mirror": tag, "order": order + 2})
         order += 2
-    for level, r in enumerate(singles):
+    for r in singles:
         order += 1
-        slots.append({"label": label(r), "angle": 180.0, "side": "axis", "row": r, "mirror": "—", "stack": level, "order": order})
+        slots.append({"label": label(r), "angle": 180.0, "side": "axis", "row": r, "mirror": "—", "order": order})
     return slots, step
+
+
+# Plan-view measures, in drawing units. One unit is arbitrary; only the proportions matter.
+# These rooms are meant to feel like sacred places: when in doubt, the measures err towards expanse.
+PERSONAL = 44      # clear radius kept round every pedestal: to its neighbours, the step in front, the wall behind
+WALKWAY = 18       # width of the walking path in front of the pedestals of an outer ring
+AISLE = 40         # width of the aisles along the axis: east to the doorway, west to the back
+INLINE_GAP = 66    # distance between two inline pedestals that straddle the axis as a pair (the aisle passes between)
+FLOOR = 70         # least radius of the centre floor round the transport disk
+DOOR_HALF = 26     # half the width of the challenge doorway
+TORCHES = (1, 3, 5, 7, 9, 11, 13, 15)
+ISLAND = 30        # radius of the widening of the west aisle round a pedestal that stands alone on the axis
+TORCH_SPACING = 14  # distance along the wall between neighbouring torches of the arc
+
+
+def room_plan(tiers):
+    """Sizes of one world's room, worked out from what its emblems need.
+
+    A number with no emblems of its own (1, the home base) has no ring: the central disk
+    stands for it. Each ring's radius is the smallest that (a) lets every pedestal stand
+    with its personal space from every other, (b) keeps the pair nearest the door clear of
+    the aisle, and (c) leaves room, inside the ring, for its own step and (outer rings) the
+    walking path, beyond the personal space of the ring below. Inline pedestals stand on
+    the ring at the west: one alone on the axis, two as a pair straddling it, closer
+    together than other neighbours. Every ring stands on its own tier, one riser above the
+    tier inside it. The wall stands one personal space behind the outermost ring; the
+    doorway is in the wall at the east, with a straight lintel. Outer rings have a walking
+    path all the way round, from the east aisle to the west aisle.
+    """
+    rings, below = [], FLOOR
+    for n, chosen in tiers:
+        if not chosen:
+            continue
+        slots, step = wall_slots(chosen)
+        level = len(rings)
+        inline = [s_ for s_ in slots if s_["side"] == "axis"]
+        pairs = (len(slots) - len(inline)) // 2
+        depth = PERSONAL + (WALKWAY if level else 0)
+
+        def place(radius):
+            if len(inline) == 2:  # a pair straddling the axis; the larger on the positive-i side
+                offset = math.degrees(math.asin(INLINE_GAP / 2 / radius))
+                inline[0]["angle"], inline[1]["angle"] = 180.0 - offset, -(180.0 - offset)
+            return [(s_, radius * math.cos(math.radians(s_["angle"])), radius * math.sin(math.radians(s_["angle"])))
+                    for s_ in slots]
+
+        def crowded(radius):
+            placed = place(radius)
+            for i, (one, x1, y1) in enumerate(placed):
+                if one["side"] != "axis" and abs(y1) < AISLE / 2 + PERSONAL:
+                    return True
+                for other, x2, y2 in placed[i + 1:]:
+                    least = INLINE_GAP if one["side"] == other["side"] == "axis" else 2 * PERSONAL
+                    if math.hypot(x1 - x2, y1 - y2) < least - 1e-6:
+                        return True
+            return False
+
+        radius = below + depth
+        while crowded(radius):
+            radius += 0.5
+        place(radius)
+        walkway = None
+        if level:
+            path = radius - PERSONAL - WALKWAY / 2
+            reach = math.degrees(math.asin(AISLE / 2 / path))
+            walkway = {"radius": round(path, 1), "width": WALKWAY, "from": round(reach, 2), "to": round(180 - reach, 2)}
+        rings.append({"number": n, "tier": level + 1, "radius": round(radius, 1), "riser": round(radius - depth, 1),
+                      "walkway": walkway, "step": step, "pairs": pairs, "inline": len(inline), "slots": slots})
+        below = radius + PERSONAL
+    wall = below
+    half = math.degrees(math.asin(DOOR_HALF / wall))
+    spread = math.degrees(TORCH_SPACING / wall)
+    # The west aisle runs from the centre floor back to the outermost walking path.
+    west = rings[-1]["radius"] - PERSONAL if len(rings) > 1 else None
+    return {"rings": rings, "floor": rings[0]["riser"], "wall": round(wall, 1), "aisle": AISLE, "west_aisle": west,
+            "personal": PERSONAL, "inline_gap": INLINE_GAP, "island": ISLAND, "extent": round(wall + 34),
+            "door": {"half_width": DOOR_HALF, "half_angle": round(half, 2)},
+            "torches": [{"number": t, "angle": round((3.5 - i) * spread, 2)} for i, t in enumerate(TORCHES)]}
+
+
+def hue(n):
+    return int(360 * (math.log2(n) % 1))
+
+
+def hsl(h, saturation, lightness):
+    """Hex colour, so the drawing does not depend on a viewer's support for hsl()."""
+    r, g, b = colorsys.hls_to_rgb(h / 360, lightness / 100, saturation / 100)
+    return f"#{round(r * 255):02x}{round(g * 255):02x}{round(b * 255):02x}"
+
+
+def plan_svg(base, plan):
+    """The plan of one world's room as SVG lines."""
+    e, top = plan["extent"], 44
+    cx, cy = e, top + e
+    pt = lambda r, deg: (cx + r * math.cos(math.radians(deg)), cy - r * math.sin(math.radians(deg)))
+    def arc(r, a0, a1):  # counter-clockwise on the page from a0 to a1 (degrees, a1 > a0)
+        (x0, y0), (x1, y1) = pt(r, a0), pt(r, a1)
+        return f"M{x0:.1f},{y0:.1f} A{r:.1f},{r:.1f} 0 {1 if a1 - a0 > 180 else 0} 0 {x1:.1f},{y1:.1f}"
+    rings, wall, half = plan["rings"], plan["wall"], plan["door"]["half_angle"]
+    world_hue = hue(base)
+    svg = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {2 * e} {top + 2 * e + 48}" font-family="sans-serif" font-size="12">',
+           f'<rect width="{2 * e}" height="{top + 2 * e + 48}" fill="#ffffff"/>',
+           f'<text x="20" y="28" font-size="18" fill="#111111">World {base}: proposed torch room (plan view)</text>']
+
+    # Tiers, outermost first, so each lower tier is painted over the one above it.
+    for ring in reversed(rings):
+        outer = wall if ring is rings[-1] else rings[ring["tier"]]["riser"]  # tier k is rings[k - 1]
+        svg.append(f'<circle cx="{cx}" cy="{cy}" r="{outer:.1f}" fill="{hsl(world_hue, 30, max(78, 99 - 4 * ring["tier"]))}"/>')
+    svg.append(f'<circle cx="{cx}" cy="{cy}" r="{plan["floor"]:.1f}" fill="#ffffff"/>')
+    for ring in rings:  # risers: a double line reads as a step
+        svg.append(f'<circle cx="{cx}" cy="{cy}" r="{ring["riser"]:.1f}" fill="none" stroke="#777777"/>')
+        svg.append(f'<circle cx="{cx}" cy="{cy}" r="{ring["riser"] + 4:.1f}" fill="none" stroke="#aaaaaa" stroke-width="0.6"/>')
+    # Aisle from the door to the centre floor, with the steps it climbs.
+    x0, x1 = cx + plan["floor"], cx + wall * math.cos(math.radians(half))
+    h = plan["aisle"] / 2
+    svg.append(f'<rect x="{x0:.1f}" y="{cy - h:.1f}" width="{x1 - x0:.1f}" height="{2 * h:.1f}" fill="#f6e7c4" stroke="#b8a16a" stroke-dasharray="3 3"/>')
+    west = plan["west_aisle"]
+    if west:
+        svg.append(f'<rect x="{cx - west:.1f}" y="{cy - h:.1f}" width="{west - plan["floor"]:.1f}" height="{2 * h:.1f}" fill="#f6e7c4" stroke="#b8a16a" stroke-dasharray="3 3"/>')
+        for ring in rings:  # the aisle widens round a pedestal that stands alone on the axis
+            if ring["inline"] == 1 and ring["radius"] < west:
+                svg.append(f'<circle cx="{cx - ring["radius"]:.1f}" cy="{cy}" r="{ISLAND}" fill="#f6e7c4" stroke="#b8a16a" stroke-dasharray="3 3"/>')
+    for ring in rings:
+        for side in (1, -1) if west else (1,):
+            if side < 0 and ring["riser"] > west:
+                continue
+            for k in (0, 4):
+                x = cx + side * (ring["riser"] + k)
+                svg.append(f'<line x1="{x:.1f}" y1="{cy - h:.1f}" x2="{x:.1f}" y2="{cy + h:.1f}" stroke="#777777"/>')
+    for ring in rings:  # walking paths of the outer rings, each side of the aisle
+        w = ring["walkway"]
+        if w:
+            for a0, a1 in ((w["from"], w["to"]), (-w["to"], -w["from"])):
+                svg.append(f'<path d="{arc(w["radius"], a0, a1)}" fill="none" stroke="#f6e7c4" stroke-width="{w["width"]}"/>')
+                svg.append(f'<path d="{arc(w["radius"], a0, a1)}" fill="none" stroke="#b8a16a" stroke-dasharray="3 4"/>')
+    svg.append(f'<line x1="6" y1="{cy}" x2="{2 * e - 6}" y2="{cy}" stroke="#999999" stroke-dasharray="6 5"/>')
+    # Wall, doorway with a straight lintel, and the arc of torches on the curved wall.
+    svg.append(f'<path d="{arc(wall, half, 360 - half)}" fill="none" stroke="#444444" stroke-width="5"/>')
+    (dx, dy0), (_, dy1) = pt(wall, half), pt(wall, -half)
+    svg.append(f'<line x1="{dx:.1f}" y1="{dy0:.1f}" x2="{dx:.1f}" y2="{dy1:.1f}" stroke="#444444" stroke-width="2" stroke-dasharray="7 3"/>')
+    svg.append(f'<text x="{cx + wall + 8:.1f}" y="{cy - 6:.1f}" fill="#333333">door</text>')
+    for torch in plan["torches"]:
+        x, y = pt(wall - 8, torch["angle"])
+        svg.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4.5" fill="{hsl(hue(torch["number"]), 80, 50)}" stroke="#222222" stroke-width="0.6"><title>torch {torch["number"]}</title></circle>')
+    for ring in rings:
+        r = ring["radius"]
+        svg.append(f'<circle cx="{cx}" cy="{cy}" r="{r:.1f}" fill="none" stroke="{hsl(world_hue, 55, 45)}" stroke-width="1.2" stroke-dasharray="2 4"/>')
+        x, y = pt(r, ring["step"] / 2 if ring["pairs"] else 24)
+        svg.append(f'<text x="{x:.1f}" y="{y + 4:.1f}" text-anchor="middle" font-weight="bold" font-size="13" fill="#222222" stroke="#ffffff" stroke-width="3" paint-order="stroke">{ring["number"]}</text>')
+        for slot in ring["slots"]:
+            x, y = pt(r, slot["angle"])
+            if slot["angle"] != 180.0:  # the docent's step off the pedestal, towards the centre
+                target = ring["walkway"]["radius"] if ring["walkway"] else ring["riser"]
+                (sx, sy), (tx, ty) = pt(r - 13, slot["angle"]), pt(target, slot["angle"])
+                svg.append(f'<line x1="{sx:.1f}" y1="{sy:.1f}" x2="{tx:.1f}" y2="{ty:.1f}" stroke="#b8a16a" stroke-dasharray="2 3"/>')
+            shape = SHAPES[slot["row"]["kind"]]
+            fill = "#ffffff" if slot["label"].endswith("'") else "#dddddd"
+            if shape == "circle":
+                svg.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="11" fill="{fill}" stroke="#222222"/>')
+            elif shape == "square":
+                svg.append(f'<rect x="{x - 10:.1f}" y="{y - 10:.1f}" width="20" height="20" fill="{fill}" stroke="#222222"/>')
+            else:
+                svg.append(f'<polygon points="{x:.1f},{y - 13:.1f} {x + 13:.1f},{y:.1f} {x:.1f},{y + 13:.1f} {x - 13:.1f},{y:.1f}" fill="{fill}" stroke="#222222"/>')
+            svg.append(f'<text x="{x:.1f}" y="{y + 4:.1f}" text-anchor="middle" font-size="9" fill="#111111">{slot["label"].replace(chr(39), "′")}</text>')
+    ly = top + 2 * e + 24
+    svg += [f'<circle cx="{cx}" cy="{cy}" r="14" fill="#ffffff" stroke="#666666"/>',
+            f'<text x="{cx}" y="{cy + 30}" text-anchor="middle" fill="#555555" font-size="10">transport disk</text>',
+            f'<circle cx="30" cy="{ly}" r="9" fill="#dddddd" stroke="#222222"/><text x="46" y="{ly + 4}">node</text>',
+            f'<polygon points="100,{ly - 11} 111,{ly} 100,{ly + 11} 89,{ly}" fill="#dddddd" stroke="#222222"/><text x="118" y="{ly + 4}">freeform</text>',
+            f'<rect x="186" y="{ly - 9}" width="18" height="18" fill="#dddddd" stroke="#222222"/><text x="212" y="{ly + 4}">inline (on the axis)</text>',
+            f'<circle cx="340" cy="{ly}" r="9" fill="#ffffff" stroke="#222222"/><text x="356" y="{ly + 4}">white = reflection (negative-i)</text>',
+            "</svg>"]
+    return svg
 
 
 def world_files(base, tiers, today, key):
     """Markdown and SVG for one torch world: the base number and its octaves."""
-    size, mid = 760, 380
-    svg = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size + 60}" font-family="sans-serif" font-size="12">',
-           f'<rect width="{size}" height="{size + 60}" fill="#ffffff"/>',
-           f'<text x="20" y="28" font-size="18" fill="#111111">World {base}: proposed emblem rings (plan view)</text>',
-           f'<text x="20" y="46" fill="#555555">Dashed axis = the real line: door at east (right). Rooms are met largest first from the door westward; inline rooms (left) come last.</text>',
-           f'<text x="20" y="62" fill="#555555">Upper half = positive-i side; lower half = reflections. Rings outward = octaves, each a raised tier.</text>',
-           f'<line x1="20" y1="{mid}" x2="{size - 20}" y2="{mid}" stroke="#999999" stroke-dasharray="6 5"/>']
-    gap = 62 if len(tiers) < 2 else min(62, 200 / (len(tiers) - 1))
-    ring = lambda level: (130 if len(tiers) < 3 else 100) + gap * level
+    plan = room_plan(tiers)
+    svg = plan_svg(base, plan)
     md = [f"---\nid: WORLD-{base:02d}\ntitle: World {base} — destinations and emblem rings\ntype: manifest\n"
-          f"state: proposed\nexperiences: [torch-room, main-arc]\nlinks: [WORLDS-MANIFEST-{key}, I-0012, I-0013, X-0003]\n"
+          f"state: proposed\nexperiences: [torch-room, main-arc]\nlinks: [WORLDS-MANIFEST-{key}, I-0012, I-0013, I-0015, X-0003]\n"
           f"updated: {today}\n---\n",
           f"# World {base} — destinations and emblem rings\n",
           f"_Generated by `build_manifest.py` from configuration {key}; do not edit by hand. A proposal for "
           "designing the torch rooms; the user decides._\n",
-          f"![Plan of the emblem rings](WORLD-{base:02d}.svg)\n",
+          f"![Plan of the torch room](WORLD-{base:02d}.svg)\n",
           "## How to read the layout\n",
           "- The circular room is drawn from above. Its axis stands for the real axis of the map: the door to "
-          "the challenge is at 0° (east) and inline entries share the far end at 180° (west), stacked.",
+          "the challenge is in the outer wall at 0° (east) and inline entries stand at the far end, 180° (west): "
+          "one alone on the axis, two as a pair straddling it, closer together than other neighbours.",
           "- A mirrored pair sits at the same angle on either side of the axis: the positive-i form at +angle, "
           "its reflection at −angle.",
           "- **Order of play:** the rooms are met by magnitude, largest first. The largest pair stands nearest "
           "the door at the east; the order runs westward round the ring and ends with the inline rooms, whose "
           "docents preside. Within a pair the positive-i room is listed first; that choice is a placeholder.",
           "- Each ring is one number. Emblems are floor-standing holograms on pedestals (I-0015). The base "
-          "number is the innermost ring; each octave is a further ring on a raised tier, like an amphitheatre.",
+          "number is the innermost ring; each octave is a further ring. An octave is the parent of its base.",
+          "- **Tiers:** every ring stands on its own tier, one step (or two) above the tier inside it; a double "
+          "line marks each step. The height of a step is not decided.",
+          "- **Sizes come from the emblems, not from a common formula:** a ring is as large as its pedestals need "
+          "to stand with the same personal space all round, clear of the aisle, and with room in "
+          "front for its step and walking path. The measures are at the top of `room_plan` in `build_manifest.py`.",
+          "- **Wall and doorway:** the wall stands one personal space behind the outermost ring. The doorway is in "
+          "the wall; its lintel is straight, while the arc of eight torches is fixed to the curved wall above it.",
+          "- **Walking paths:** a docent steps off the pedestal towards the centre. From an outer ring the docent "
+          "then follows the path in front of that ring round to the nearer aisle on the axis, and down its steps. "
+          "The east aisle leads from the doorway to the centre; the west aisle, its match, leads from the back. "
+          "Where a pedestal stands alone on the axis the west aisle widens round it.",
+          "- **Expanse:** these are sacred places; the measures are generous on purpose, and the centre floor is "
+          "as wide as the innermost ring makes it.",
+          "- **Drawing key:** dashed line = the axis; double line = a step; sand band = aisle and walking paths; "
+          "dotted spoke = a docent's step off the pedestal; thick line = the wall; dashed chord = the lintel; "
+          "coloured dots = the torches (1 at the positive-i end of the arc, 15 at the other).",
           "- Labels: N node, F freeform, I inline minibrot, D derived inline node; a prime (′) marks a reflection. "
           "Shapes repeat the kind: circle, diamond, square.",
-          "- The rings rise outward; an octave is the parent of its base. The axis is an aisle through the rings. "
-          "Side rooms will be downward staircases between emblems; they are not placed yet.",
+          "- Side rooms will be downward staircases between emblems; they are not placed yet.",
           "- In any one torch room, that room's own pedestal is empty (its docent waits there) and its emblem "
           "is shown large above the central plate.\n",
           "## Summary\n",
-          "| Ring | Number | Emblems (torch rooms) | Designs | Mirrored pairs | On the axis | Spacing |",
-          "| --- | ---: | ---: | ---: | ---: | ---: | ---: |"]
+          f"Wall radius **{plan['wall']:.0f}** units; centre floor radius {plan['floor']:.0f}; personal space {PERSONAL} "
+          "round each pedestal (units are those of the drawing).\n",
+          "| Ring | Number | Tier | Radius | Emblems (torch rooms) | Designs | Mirrored pairs | On the axis | Spacing |",
+          "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
     detail, total_rooms, total_designs = [], 0, 0
     for level, (n, chosen) in enumerate(tiers):
-        radius = ring(level)
-        svg.append(f'<circle cx="{mid}" cy="{mid}" r="{radius:.0f}" fill="none" stroke="#cccccc"/>')
-        svg.append(f'<text x="{mid + radius * math.cos(math.radians(9)) + 4:.0f}" y="{mid - radius * math.sin(math.radians(9)):.0f}" '
-                   f'fill="#333333" font-weight="bold" font-size="13">{n}</text>')
+        ring = next((r_ for r_ in plan["rings"] if r_["number"] == n), None)
+        name = "base" if level == 0 else "octave " + str(level)
         if not chosen:
-            md.append(f"| {'base' if level == 0 else 'octave ' + str(level)} | {n} | 1 | 1 | — | — | — |")
-            detail += [f"## {n}\n", "The main cardioid itself: the home base, with a single challenge. No table entry.\n"]
+            md.append(f"| {name} | {n} | floor | — | 1 | 1 | — | — | — |")
+            detail += [f"## {n}\n", "The main cardioid itself: the home base, with a single challenge. No table entry and no "
+                       "ring: the central disk stands for it.\n"]
             total_rooms += 1
             total_designs += 1
             continue
-        slots, step = wall_slots(chosen)
-        pairs = sum(1 for r in chosen if rooms_of(r) == 2)
-        singles = len(chosen) - pairs
+        slots, step = ring["slots"], ring["step"]
         total_rooms += len(slots)
         total_designs += len(chosen)
-        md.append(f"| {'base' if level == 0 else 'octave ' + str(level)} | {n} | {len(slots)} | {len(chosen)} | {pairs} | {singles} | {step:.1f}° |")
+        md.append(f"| {name} | {n} | {ring['tier']} | {ring['radius']:.0f} | {len(slots)} | {len(chosen)} | {ring['pairs']} | {ring['inline']} | {step:.1f}° |")
         detail += [f"## {n}\n",
                    "| Order | Label | Angle | Side | Name | Kind | Magnitude | Core point (x, y) | Mirror | Thumbnail |",
                    "| ---: | --- | ---: | --- | --- | --- | ---: | --- | --- | --- |"]
@@ -204,34 +388,12 @@ def world_files(base, tiers, today, key):
                 y = 0.0
             thumb = r.get("thumbnail_name") or ""
             thumb = "—" if thumb in ("", "NULL", "undefined") else f"`{thumb}`"
-            where = f"{slot['angle']:+.1f}°" + (f" (stack {slot['stack'] + 1})" if slot["side"] == "axis" else "")
+            where = f"{slot['angle']:+.1f}°"
             detail.append(f"| {slot['order']} | {slot['label']} | {where} | {slot['side']} | `{r['name']}` | {r['kind']} | "
                           f"{r['magnitude']:.3g} | {r['core']['x']:.5f}, {y:.5f} | {slot['mirror']} | {thumb} |")
-            rr = radius - 21 * slot.get("stack", 0) if slot["side"] == "axis" else radius
-            x = mid + rr * math.cos(math.radians(slot["angle"]))
-            yy = mid - rr * math.sin(math.radians(slot["angle"]))
-            shape = SHAPES[r["kind"]]
-            fill = "#ffffff" if slot["label"].endswith("'") else "#dddddd"
-            if shape == "circle":
-                svg.append(f'<circle cx="{x:.1f}" cy="{yy:.1f}" r="11" fill="{fill}" stroke="#222222"/>')
-            elif shape == "square":
-                svg.append(f'<rect x="{x - 10:.1f}" y="{yy - 10:.1f}" width="20" height="20" fill="{fill}" stroke="#222222"/>')
-            else:
-                svg.append(f'<polygon points="{x:.1f},{yy - 13:.1f} {x + 13:.1f},{yy:.1f} {x:.1f},{yy + 13:.1f} {x - 13:.1f},{yy:.1f}" fill="{fill}" stroke="#222222"/>')
-            svg.append(f'<text x="{x:.1f}" y="{yy + 4:.1f}" text-anchor="middle" font-size="9" fill="#111111">{slot["label"].replace(chr(39), "′")}</text>')
         detail.append("")
-    door = ring(len(tiers) - 1) + 34
-    svg += [f'<rect x="{mid + door - 7:.0f}" y="{mid - 20}" width="14" height="40" fill="#444444"/>',
-            f'<text x="{mid + door:.0f}" y="{mid + 36}" text-anchor="middle" fill="#333333">door</text>',
-            f'<circle cx="{mid}" cy="{mid}" r="14" fill="none" stroke="#666666"/>',
-            f'<text x="{mid}" y="{mid + 30}" text-anchor="middle" fill="#555555" font-size="10">transport disk</text>',
-            f'<circle cx="40" cy="{size + 30}" r="9" fill="#dddddd" stroke="#222222"/><text x="56" y="{size + 34}">node</text>',
-            f'<polygon points="120,{size + 19} 131,{size + 30} 120,{size + 41} 109,{size + 30}" fill="#dddddd" stroke="#222222"/><text x="138" y="{size + 34}">freeform</text>',
-            f'<rect x="216" y="{size + 21}" width="18" height="18" fill="#dddddd" stroke="#222222"/><text x="242" y="{size + 34}">inline (on the axis)</text>',
-            f'<circle cx="392" cy="{size + 30}" r="9" fill="#ffffff" stroke="#222222"/><text x="408" y="{size + 34}">white = reflection (negative-i)</text>',
-            "</svg>"]
     md.append(f"\nWorld total: **{total_rooms}** torch rooms from **{total_designs}** designs.\n")
-    return md + detail, svg, total_rooms, total_designs
+    return md + detail, svg, total_rooms, total_designs, plan
 
 
 def write(name, lines):
@@ -320,6 +482,7 @@ def main():
         print("wrote", write(f"MANIFEST-{key}.md", detail), "rooms", total)
         if key == sel.get("layout_configuration"):
             top = max(numbers)
+            layout_worlds = []
             index = ["## Worlds (emblem-ring layouts)\n",
                      f"From configuration {key}. Each torch world is its base number plus its octaves.\n",
                      "| World | Numbers | Torch rooms | Designs | Layout |", "| ---: | --- | ---: | ---: | --- |"]
@@ -328,12 +491,46 @@ def main():
                 while n <= top:
                     tiers.append((n, choose(by_number.get(n, []), cfg["numbers"][str(n)]) if str(n) in cfg["numbers"] else []))
                     n *= 2
-                md, svg, w_rooms, w_designs = world_files(base, tiers, today, key)
+                md, svg, w_rooms, w_designs, plan = world_files(base, tiers, today, key)
+                layout_worlds.append({
+                    "world": base,
+                    "numbers": [n_ for n_, _ in tiers], "rooms": w_rooms,
+                    "plan": {k: plan[k] for k in ("floor", "wall", "aisle", "west_aisle", "island", "personal", "inline_gap", "extent", "door", "torches")},
+                    "rings": [{
+                        "number": ring["number"], "tier": ring["tier"], "radius": ring["radius"],
+                        "riser": ring["riser"], "walkway": ring["walkway"],
+                        "emblems": [{
+                            "order": slot["order"], "label": slot["label"], "kind": slot["row"]["kind"],
+                            "angle": round(slot["angle"], 3), "side": slot["side"],
+                            "name": slot["row"]["name"], "magnitude": slot["row"]["magnitude"],
+                            "mirror": None if slot["mirror"] == "—" else slot["mirror"],
+                        } for slot in sorted(ring["slots"], key=lambda s_: s_["order"])],
+                    } for ring in plan["rings"]],
+                })
                 write(f"WORLD-{base:02d}.md", md)
                 write(f"WORLD-{base:02d}.svg", svg)
                 index.append(f"| {base} | {', '.join(str(t[0]) for t in tiers)} | {w_rooms} | {w_designs} | "
                              f"[WORLD-{base:02d}.md](WORLD-{base:02d}.md) |")
             world_index = index + [""]
+            module = ("// Generated by game/worlds/build_manifest.py from game/worlds/selection.json.\n"
+                      "// Do not edit by hand: change the selection and run the script.\n"
+                      "// Proposed torch-room layouts per torch world: one ring per number (the base, then\n"
+                      "// its octaves) with its tier, radius, riser and walking path, and each emblem with its\n"
+                      "// order of play, angle in degrees (0 = the door at the east, positive = the positive-i\n"
+                      "// side). `numbers` lists the world's numbers; one with no ring (1) is the central disk.\n"
+                      "// `plan` holds the room: centre floor, wall, east and west aisles, doorway and the arc\n"
+                      "// of torches. Lengths are drawing units.\n"
+                      f"export const WORLD_LAYOUTS_CONFIGURATION = {json.dumps(key)};\n"
+                      "export const WORLD_LAYOUTS = Object.freeze(\n"
+                      + json.dumps(layout_worlds, indent=2, ensure_ascii=False) + ",\n);\n")
+            sdk_path = os.path.join(ROOT, "sdk", "game", "WorldLayouts.js")
+            open(sdk_path, "w", encoding="utf-8", newline="").write(module)
+            print("wrote", sdk_path)
+            prettier = os.path.join(ROOT, "node_modules", "prettier", "bin", "prettier.cjs")
+            try:  # keep the generated module in the project's code style
+                subprocess.run(["node", prettier, "--write", sdk_path], check=True, capture_output=True)
+            except (OSError, subprocess.CalledProcessError) as error:
+                print("not formatted (run Prettier on it):", error)
     overview += world_index
     print("wrote", write("MANIFEST.md", overview))
 
