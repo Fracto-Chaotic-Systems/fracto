@@ -67,11 +67,22 @@ function tap(grid, x, y) {
     : -1;
 }
 
-export function build_terrain_geometry_v2({ tiles, metadata }) {
+export function build_terrain_geometry_v2({ tiles, metadata }, timing) {
   const { axis } = window_layout(metadata.short_code);
   const grid = metadata.slots.map((slot) => slot && tiles.get(slot.short_code));
   grid.splice(4, 0, tiles.get(metadata.short_code));
-  if (grid.includes(undefined)) throw Error("Incomplete terrain window");
+  if (grid.length !== 9) throw Error("Invalid v2 terrain window");
+  const surface = build_terrain_surface(grid, axis);
+  const start = timing && performance.now();
+  const tones = tones_for(grid);
+  if (timing) timing.tone_ms = performance.now() - start;
+  return { ...surface, tones };
+}
+
+// Shared 3x3 height halo, independent of the tone policy.
+export function build_terrain_surface(grid, axis) {
+  if (grid.length !== 9 || grid.includes(undefined))
+    throw Error("Incomplete terrain window");
   const heights = new Float32Array(edge * edge),
     validity = new Uint8Array(Math.ceil(heights.length / 8));
   const row = new Float64Array(extended),
@@ -116,7 +127,6 @@ export function build_terrain_geometry_v2({ tiles, metadata }) {
     validity,
     patterns: patterns.slice(),
     iterations: iterations.slice(),
-    tones: tones_for(grid),
     source_sha256,
     minimum_height,
     maximum_height,

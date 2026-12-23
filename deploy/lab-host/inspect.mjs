@@ -232,11 +232,17 @@ export function cleanScripts(root, flightProduction = false) {
       scripts.map((n) => [n, codeHash(localPath(root, "scripts", n))]),
     ),
   );
+  if (
+    flightProduction &&
+    sum === "ba82dcf10b5d57fd5b4aa896c43696d804434dd3f5f655cc4c874218ebc268b9"
+  )
+    return;
   check(
-    sum ===
-      (flightProduction
-        ? "3adb737784b637393099395b9c0d7406d1b7610afe5b6551c6889ce6f6a24201"
-        : "da5979baddb342a03693c7afdaeeb1e31553eb9d2f165fcf01aaa27e427ba456"),
+    flightProduction !== "v3" &&
+      sum ===
+        (flightProduction
+          ? "3adb737784b637393099395b9c0d7406d1b7610afe5b6551c6889ce6f6a24201"
+          : "da5979baddb342a03693c7afdaeeb1e31553eb9d2f165fcf01aaa27e427ba456"),
     "unreviewed-mesh-scripts",
   );
 }

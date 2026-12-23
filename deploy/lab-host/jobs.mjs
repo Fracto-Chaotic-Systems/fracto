@@ -9,7 +9,8 @@ import {
 import { RuntimeJournal, runtimeView } from "./runtime-journal.mjs";
 import {
   Workflows,
-  automatic,
+  candidate,
+  managedMesh,
   stages,
   planSteps,
   view,
@@ -680,7 +681,7 @@ export class Journal {
       check(
         !head ||
           fleet.acceptsFrozenHead(head) ||
-          (head.plan.operation === automatic && head.state === "succeeded") ||
+          (managedMesh(head.plan.operation) && head.state === "succeeded") ||
           (observed &&
             this.work.checkListenerRecovery(
               head,
@@ -906,15 +907,25 @@ export class Journal {
         b.ticket,
       );
     }
-    if (action === "workflow" && b.operation === automatic) {
+    if (action === "workflow" && managedMesh(b.operation)) {
       if (b.control) {
-        exact(b, ["operation", "control"]);
+        exact(
+          b,
+          b.operation === candidate && b.control !== "status"
+            ? ["operation", "control", "run"]
+            : ["operation", "control"],
+        );
         check(actor === "operator" || b.control === "status");
-        return this.work.control(b.control);
+        return this.work.control(b.control, b.operation, b.run);
       }
       exact(b, ["operation", "scope"]);
       check(actor === "operator");
-      const plan = this.work.automaticPlan(registry, host, b.scope);
+      const plan = this.work.automaticPlan(
+        registry,
+        host,
+        b.scope,
+        b.operation,
+      );
       return { plan, digest: fingerprint(plan) };
     }
     if (action === "workflow") {

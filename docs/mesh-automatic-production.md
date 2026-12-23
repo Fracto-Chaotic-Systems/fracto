@@ -2,6 +2,8 @@
 
 Listener **1.11.0** implements A1 and A2 for the existing paired stores. Fracto-4 coordinates, .98 generates and .182 receives. Installing the listener leaves production at its current level. A3 adds a read-only flight renderer in the UI. A4 remains future work.
 
+The [v3 blended-gradient plan](mesh-v3-plan.md) describes a future profile transition through level 5. The commands below operate on v2 only.
+
 ## Operator controls on Fracto-4
 
 After the coordinated listener rollout to all three hosts, use the enrolled operator account. Check the baseline before starting.

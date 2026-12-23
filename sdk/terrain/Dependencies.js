@@ -1,12 +1,12 @@
-import { window_layout } from "./Window.js";
+import { window_layout, tone_layout_v3 } from "./Window.js";
 
-export function window_fields(record) {
+export function window_fields(record, profile = record.profile) {
   const { neighbor_mask, window_sha256 } = record;
   if (neighbor_mask == null && window_sha256 == null) return {};
   if (
     !Number.isInteger(neighbor_mask) ||
     neighbor_mask < 0 ||
-    neighbor_mask > 255 ||
+    neighbor_mask > (profile?.version === 3 ? 0xffffff : 255) ||
     typeof window_sha256 !== "string" ||
     !/^[a-f0-9]{64}$/.test(window_sha256)
   )
@@ -14,8 +14,8 @@ export function window_fields(record) {
   return { neighbor_mask, window_sha256 };
 }
 
-export function dependency_fields(record) {
-  const fields = window_fields(record);
+export function dependency_fields(record, profile) {
+  const fields = window_fields(record, profile);
   const current = record.dependency_current;
   if (!fields.window_sha256) {
     if (current != null) throw Error("Missing mesh window");
@@ -32,6 +32,7 @@ export const same_window = (a, b) =>
 
 export function current_window(index, code, record) {
   if (!record?.window_sha256 || !/^[01][0-3]{1,33}$/.test(code)) return false;
+  if (typeof index.matches === "function") return index.matches(code, record);
   const present = (key) => {
     const value = index.has(key);
     if (typeof value !== "boolean") throw Error("Unknown numerical coverage");
@@ -85,7 +86,9 @@ export function coverage_changes(inventory, index, delta) {
   else {
     const codes = new Set(delta);
     for (const code of [...codes])
-      for (const slot of window_layout(code).slots)
+      for (const slot of (inventory.profile.version === 3
+        ? tone_layout_v3
+        : window_layout)(code).slots)
         if (slot) codes.add(slot.short_code);
     rows = Array.from(codes, (code) => inventory.get(code));
   }

@@ -118,7 +118,7 @@ try {
     if (
       data.ok === false &&
       (data.done !== false ||
-        !["run","auto"].includes(process.argv[3]) ||
+        !["run", "auto", "v3"].includes(process.argv[3]) ||
         process.argv.includes("--wait"))
     )
       process.exitCode = 2;

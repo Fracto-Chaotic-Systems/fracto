@@ -1,6 +1,18 @@
+import { resolve_terrain_profile } from "./Profile.js";
 // Staged consumers keep one complete selection visible until its replacement
 // is ready. A stale response cannot reinstall an older selection.
 export function same_inventory_revision(plan, summary) {
+  if (plan.profile || summary.profile) {
+    try {
+      if (
+        resolve_terrain_profile(plan.profile) !==
+        resolve_terrain_profile(summary.profile)
+      )
+        return false;
+    } catch {
+      return false;
+    }
+  }
   return (
     plan.namespace === summary.namespace &&
     plan.inventory_epoch === summary.inventory_epoch &&

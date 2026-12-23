@@ -28,7 +28,7 @@ import { isDeepStrictEqual as same } from "node:util";
 import { flight } from "./common.mjs";
 import { cleanReadiness } from "./inspect.mjs";
 import {
-  automatic, cleanGate, cleanPlan, cleanOperations, meshApproval, pausedStartup,
+  automatic, candidate, cleanGate, cleanPlan, cleanOperations, meshApproval, pausedStartup,
   authorize, fingerprint, maintenance, stages,
 } from "./workflow.mjs";
 import path from "node:path";
@@ -76,7 +76,7 @@ const routes = new Set([
   "releaseplan", "releasestart", "deploymentresult", "rebootplan",
   "rebootstart", "rebootresult", "reconcile",
 ]);
-const names = new Set([automatic, ...operations, ...workflows, "listener.update",
+const names = new Set([automatic,candidate, ...operations, ...workflows, "listener.update",
   "release.prepare", "release.update", "runtime.update", "host.reboot"]);
 const phases = new Set(["preflight","stage","switch","verify","ack","prepare",
   "commit","rollback","restart","reboot","confirm","apply","check"]);
@@ -288,7 +288,7 @@ export function coordinator(home, log) {
           if (req.url === "/v1/submit")
             check(
               data.plan?.operation === "mesh.report" ||
-                ((data.plan?.operation===automatic||cleanOperations.includes(data.plan?.operation)) && data.plan.context?.authority),
+                ((managedMesh(data.plan?.operation)||cleanOperations.includes(data.plan?.operation)) && data.plan.context?.authority),
             );
         }
         let observed;
@@ -741,6 +741,76 @@ export async function cli(home, args) {
     (a) => !["--observer", "--json"].includes(a),
   );
   const send = client(home, observer ? "observer" : "operator");
+  if (action === "v3") {
+    check(!observer || value === "status");
+    check(
+      [
+        "check",
+        "prepare",
+        "rollback",
+        "status",
+        "pause",
+        "resume",
+        "stop-after-level",
+      ].includes(value),
+      "unknown-v3-action",
+    );
+    const operation = candidate;
+    const status = () => send("workflow", { operation, control: "status" });
+    const active = await status();
+    if (value === "status") {
+      check(!flags.length);
+      return active;
+    }
+    if (["pause", "resume", "stop-after-level"].includes(value)) {
+      check(flags.length === 1 && uuid(flags[0]), "expected-v3-run-id");
+      return send("workflow", { operation, control: value, run: flags[0] });
+    }
+    const prior = active.context?.scope;
+    if (value === "rollback")
+      check(
+        flags.length === 1 && uuid(flags[0]) && flags[0] === prior?.run,
+        "expected-v3-run-id",
+      );
+    else check(!flags.length);
+    if (active.state === "running" && value === prior.action) return active;
+    if (
+      ["prepare", "rollback"].includes(value) &&
+      prior?.action === value &&
+      active.ok
+    )
+      return active;
+    const { hosts } = await send("hosts", {});
+    const origin = "http://" + flight.lab98 + ":3000";
+    const response = await fetch(origin + "/api/tiles/mesh-production", {
+      headers: { Origin: origin },
+      redirect: "error",
+      signal: AbortSignal.timeout(10000),
+    });
+    check(response.ok, "owner-unavailable");
+    const baseline = await response.json(),
+      gate = cleanGate(home);
+    check(
+      baseline.v3_preparation === 1 && baseline.fresh?.last === 5,
+      "deploy-compatible-v2-first",
+    );
+    const scope = {
+      action: value,
+      run: prior?.run ?? randomUUID(),
+      namespace: baseline.fresh.namespace,
+      owner: "lab98",
+      first: 3,
+      ceiling: 5,
+      application: hosts.find((h) => h.id === "lab98").meshTrust?.application,
+      profile: gate.clean.policy.candidate.profile,
+    };
+    const { plan } = await send("workflow", { operation, scope });
+    check(same(plan.context.scope, scope), "unexpected-v3-plan");
+    return send(
+      "submit",
+      await confirmMeshOnly(home, operation, plan, fingerprint(plan)),
+    );
+  }
   if (action === "auto") {
     check(!observer || value === "status");
     const control = (control) =>

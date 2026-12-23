@@ -951,3 +951,48 @@ test("equal sized numerical indexes still identify every differing code", async 
     /bad-index-0000/,
   );
 });
+
+test("G6 activation requires explicit paired v3 configuration and admits only level 3", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "g6-launch-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const run = randomUUID(),
+    binding = hash("pair"),
+    proof = hash("inputs");
+  const rows = roster.map((r) => ({
+    ...r,
+    schema: 3,
+    profile: { version: 3 },
+    run,
+    binding,
+    proof,
+    ceiling: 5,
+  }));
+  fs.mkdirSync(path.join(dir, "v3"));
+  fs.writeFileSync(path.join(dir, "v3", "roster.json"), JSON.stringify(rows));
+  fs.writeFileSync(path.join(dir, "roster.json"), JSON.stringify(roster));
+  const start = (launch) => {
+    const args = [];
+    fs.writeFileSync(path.join(dir, "launch.json"), JSON.stringify(launch));
+    configure_mesh_launch("fracto-tiles-server", { ...env }, args, dir);
+    return args;
+  };
+  assert.match(
+    start({ mode: "fresh-level-3", host: owner, release })[0],
+    /^--mesh-v2=/,
+  );
+  const launch = {
+    mode: "fresh-v3",
+    host: owner,
+    release,
+    run,
+    binding,
+    proof,
+    replicaMaxLevel: 3,
+  };
+  assert.throws(() => start({ ...launch, run: randomUUID() }));
+  assert.throws(() => start({ ...launch, replicaMaxLevel: 5 }));
+  assert.deepEqual(start(launch), [
+    "--mesh-v3=" + [release, run, binding, proof, 3, 5].join(":"),
+    "--mesh-roster=" + path.join(dir, "v3", "roster.json"),
+  ]);
+});

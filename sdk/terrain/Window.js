@@ -1,5 +1,9 @@
 import { stable_json, valid_source_generation } from "./Identity.js";
-import { TERRAIN_MESH_PROFILE_V2 } from "./Profile.js";
+import {
+  TERRAIN_MESH_PROFILE_V2,
+  TERRAIN_MESH_PROFILE_V3,
+  inventory_profile,
+} from "./Profile.js";
 import { terrain_samples } from "./Geometry.js";
 
 const encoder = new TextEncoder();
@@ -11,7 +15,7 @@ async function hash(string, digest) {
 }
 
 // Arithmetic stays exact through level 34. The first digit selects the northern half.
-export function window_layout(code) {
+function layout(code, radius) {
   if (typeof code !== "string" || !/^[01][0-3]{1,33}$/.test(code))
     throw Error("Invalid northern mesh code");
   let x = 0,
@@ -22,13 +26,13 @@ export function window_layout(code) {
   }
   const width = 2 ** code.length;
   const slots = [];
-  for (let dy = -1; dy <= 1; dy++)
-    for (let dx = -1; dx <= 1; dx++) {
+  for (let dy = -radius; dy <= radius; dy++)
+    for (let dx = -radius; dx <= radius; dx++) {
       if (!dx && !dy) continue;
       const col = x + dx,
-        mirror_y = y + dy === width / 2,
-        row = mirror_y ? y : y + dy;
-      if (col < 0 || col >= width || row < 0) {
+        mirror_y = y + dy >= width / 2,
+        row = mirror_y ? width - 1 - (y + dy) : y + dy;
+      if (col < 0 || col >= width || row < 0 || row >= width / 2) {
         slots.push(null);
         continue;
       }
@@ -48,14 +52,24 @@ export function window_layout(code) {
   };
 }
 
-export async function window_hashes(
+export function window_layout(code) {
+  return layout(code, 1);
+}
+
+// Geometry still uses window_layout. The second ring is for color only.
+export function tone_layout_v3(code) {
+  return layout(code, 2);
+}
+
+async function hashes(
+  profile,
   { short_code, source_sha256, slots, source_generation },
   digest = webDigest,
 ) {
   const namespace = await hash(
     stable_json({
       source_identity: { source_generation },
-      profile: TERRAIN_MESH_PROFILE_V2,
+      profile,
     }),
     digest,
   );
@@ -66,18 +80,45 @@ export async function window_hashes(
   return { namespace: namespace.slice(0, 32), window_sha256 };
 }
 
+function require_profile(options, expected) {
+  if (
+    (Object.hasOwn(options, "profile") ||
+      Object.hasOwn(options, "terrain_profile")) &&
+    inventory_profile(options) !== expected
+  )
+    throw Error("Wrong terrain window profile");
+}
+
+export function window_hashes(identity, digest) {
+  require_profile(identity, TERRAIN_MESH_PROFILE_V2);
+  return hashes(TERRAIN_MESH_PROFILE_V2, identity, digest);
+}
+
+export function window_hashes_v3(identity, digest) {
+  require_profile(identity, TERRAIN_MESH_PROFILE_V3);
+  return hashes(TERRAIN_MESH_PROFILE_V3, identity, digest);
+}
+
 /** Bind a complete, immutable index snapshot to one generation and one bounded cache.
  * has(code) is synchronous and must distinguish absence from unknown coverage.
  * read_tile(code,generation) returns a numerical tile or rejects. */
-export function create_window_reader({
-  source_generation,
-  has,
-  read_tile,
-  digest = webDigest,
-  concurrency = 3,
-  capacity = 16,
-  retain_json = false,
-}) {
+function create_reader(
+  layoutFor,
+  identify,
+  {
+    source_generation,
+    has,
+    read_tile,
+    digest = webDigest,
+    concurrency = 3,
+    capacity = 16,
+    on_cache,
+    cache_bytes = 64 * 1024 * 1024,
+    expected_digest,
+    shared = false,
+    retain_json = false,
+  },
+) {
   if (
     !valid_source_generation(source_generation) ||
     typeof has !== "function" ||
@@ -85,9 +126,17 @@ export function create_window_reader({
     !Number.isSafeInteger(concurrency) ||
     concurrency < 1 ||
     !Number.isSafeInteger(capacity) ||
-    capacity < 1
+    capacity < 1 ||
+    !Number.isSafeInteger(cache_bytes) ||
+    cache_bytes < 1
   )
     throw Error("Invalid terrain window reader");
+  let used = 0;
+  const weight = (v) =>
+    v.patterns.byteLength +
+    v.iterations.byteLength +
+    2 * (v.json?.length ?? 0) +
+    512;
   const cache = new Map(),
     pending = new Map(),
     known = new Map(),
@@ -98,26 +147,34 @@ export function create_window_reader({
       await new Promise((resolve) => waiting.push(resolve));
     else active++;
     try {
+      on_cache?.("source_reads", code);
       const tile = await read_tile(code, source_generation);
       if (!tile) throw Error("Indexed terrain source unavailable: " + code);
-      const samples = terrain_samples(tile);
+      const samples = terrain_samples(tile, shared);
       // JSON.stringify canonicalizes -0 to 0. Match the exact samples a
       // browser can recover from the hashed source payload.
       for (let i = 0; i < samples.iterations.length; i++)
         if (Object.is(samples.iterations[i], -0)) samples.iterations[i] = 0;
       const json = JSON.stringify(tile);
       const sha = await hash(json, digest);
+      if (expected_digest && expected_digest(code) !== sha)
+        throw Error("Snapshot mismatch");
       if (known.has(code) && known.get(code) !== sha) {
         // Keep the conflict quarantined even if the next read switches back.
         known.set(code, null);
         throw Error("Contradictory terrain source: " + code);
       }
-      known.set(code, sha);
+      if (!expected_digest) known.set(code, sha);
       const value = { ...samples, source_sha256: sha };
       // Do not duplicate the transport string in structured clones to compute workers.
       if (retain_json) Object.defineProperty(value, "json", { value: json });
       cache.set(code, value);
-      if (cache.size > capacity) cache.delete(cache.keys().next().value);
+      used += weight(value);
+      while (cache.size > capacity || used > cache_bytes) {
+        const oldest = cache.keys().next().value;
+        used -= weight(cache.get(oldest));
+        cache.delete(oldest);
+      }
       return value;
     } finally {
       if (waiting.length) waiting.shift()();
@@ -128,12 +185,14 @@ export function create_window_reader({
     if (known.get(code) === null)
       throw Error("Quarantined terrain source: " + code);
     if (cache.has(code)) {
+      on_cache?.("source_hits", code);
       const value = cache.get(code);
       cache.delete(code);
       cache.set(code, value);
       return value;
     }
-    if (!pending.has(code))
+    if (pending.has(code)) on_cache?.("source_shared", code);
+    else
       pending.set(
         code,
         load(code).finally(() => pending.delete(code)),
@@ -141,7 +200,7 @@ export function create_window_reader({
     return pending.get(code);
   }
   return async function read_window(short_code) {
-    const { slots, bounds } = window_layout(short_code);
+    const { slots, bounds } = layoutFor(short_code);
     if (has(short_code) !== true)
       throw Error("Centre missing from numerical index");
     const codes = new Set([short_code]);
@@ -172,9 +231,34 @@ export function create_window_reader({
       neighbor_mask,
       bounds,
     };
-    return {
-      tiles,
-      metadata: { ...identity, ...(await window_hashes(identity, digest)) },
-    };
+    if (identify) Object.assign(identity, await identify(identity, digest));
+    return { tiles, metadata: identity };
+  };
+}
+
+export function create_window_reader(options) {
+  require_profile(options, TERRAIN_MESH_PROFILE_V2);
+  return create_reader(window_layout, window_hashes, options);
+}
+
+// Numerical inputs only. Do not attach v2 namespace or window hashes.
+export function create_tone_window_reader_v3(options) {
+  require_profile(options, TERRAIN_MESH_PROFILE_V3);
+  return create_reader(tone_layout_v3, null, {
+    ...options,
+    capacity: options.capacity ?? 64,
+  });
+}
+
+export function create_window_reader_v3(options) {
+  require_profile(options, TERRAIN_MESH_PROFILE_V3);
+  const read = create_reader(tone_layout_v3, window_hashes_v3, {
+    ...options,
+    capacity: options.capacity ?? 64,
+  });
+  return async function read_window_v3(code) {
+    const window = await read(code);
+    window.metadata.profile = TERRAIN_MESH_PROFILE_V3;
+    return window;
   };
 }

@@ -1,14 +1,18 @@
 const KERNEL = [1, 4, 6, 4, 1];
 
-export function terrain_samples(tile) {
+export function terrain_samples(tile, shared = false) {
   if (
     !Array.isArray(tile) ||
     tile.length !== 256 ||
     tile.some((column) => !Array.isArray(column) || column.length !== 256)
   )
     throw new Error("Terrain source tile must be 256 by 256");
-  const patterns = new Int32Array(256 * 256),
-    iterations = new Float64Array(256 * 256);
+  const patterns = new Int32Array(
+      shared ? new SharedArrayBuffer(256 * 256 * 4) : 256 * 256,
+    ),
+    iterations = new Float64Array(
+      shared ? new SharedArrayBuffer(256 * 256 * 8) : 256 * 256,
+    );
   patterns.fill(-2147483648);
   iterations.fill(NaN);
   for (let y = 0; y < 256; y++)

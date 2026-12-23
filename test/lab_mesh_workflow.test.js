@@ -499,7 +499,7 @@ test("mesh-only recovery binds the signed 1.10.0 start and can only verify both 
     () => f.setBundle(old.tools.bundle, "1.10.0"),
     /invalid-request/,
   );
-  f.setBundle(hash("prior"), "1.10.3");
+  f.setBundle(hash("prior"), "1.11.0");
   const head = { plan: original, state: "uncertain" };
   const probe = (patch = {}) =>
     pausedStartup(head, async (url) => {
@@ -1895,3 +1895,206 @@ test("automatic flight stops at an accepted level and prevents a second run", (t
   assert.equal(f.ctl("status").context.replica.level, 4);
   assert.equal(f.ctl("status").state, "succeeded");
 });
+
+import { v3Step } from "../deploy/lab-host/mesh-worker.mjs";
+import { TERRAIN_MESH_PROFILE_V3 } from "@fracto/sdk/terrain/Profile.js";
+const v3Profile = hash(JSON.stringify(TERRAIN_MESH_PROFILE_V3));
+test("v3 pairs the signed release and pauses on disagreement before preparing, confirming and withdrawing", (t) => {
+  const f = setup(t, true),
+    operation = "mesh.v3",
+    run = randomUUID();
+  const scope = {
+    action: "prepare",
+    run,
+    namespace: "a".repeat(32),
+    owner,
+    first: 3,
+    ceiling: 5,
+    application: f.identity.tools.tools,
+    profile: v3Profile,
+  };
+  f.useTrust((h) => ({
+    authority: fingerprint(f.identity),
+    application: scope.application,
+    image: "sha256:" + hash(h),
+  }));
+  const draft = (patch = {}) =>
+    f.call("operator", "workflow", { operation, scope: { ...scope, ...patch } })
+      .plan;
+  const ctl = (control, id = run) =>
+    f.call("operator", "workflow", {
+      operation,
+      control,
+      ...(control === "status" ? {} : { run: id }),
+    });
+  for (const patch of [
+    { action: "start" },
+    { ceiling: 6 },
+    { owner: witness },
+    { profile: hash("v2") },
+    { application: hash("other") },
+    { action: "rollback" },
+  ])
+    assert.throws(() => draft(patch));
+  const members = hosts.map(() => randomUUID());
+  function pair(prepared = false, mismatch = false) {
+    for (const [j, h] of hosts.entries()) {
+      const w = f.poll(h);
+      assert.ok(w);
+      const result = {
+        baseline: hash("v2"),
+        proof: hash(mismatch ? h : "v3"),
+        local: hash(h),
+        binding: hash("bound"),
+        profile: v3Profile,
+        bytes: 100,
+        reserve: 200,
+        server: prepared ? members[j] : null,
+        namespace: prepared ? "b".repeat(32) : null,
+      };
+      f.call(h, "record", {
+        id: w.plan.id,
+        stage: w.stage,
+        lease: w.lease,
+        result,
+      });
+    }
+  }
+  f.submit(f.ticket(draft({ action: "check" })));
+  pair();
+  assert.equal(ctl("status").context.outcome, "checked-v2");
+  const plan = draft();
+  f.submit(f.ticket(plan));
+  assert.throws(() => ctl("pause", randomUUID()));
+  ctl("pause");
+  f.restart();
+  assert.equal(f.poll(owner), undefined);
+  ctl("resume");
+  pair(false, true);
+  assert.match(ctl("status").issue, /mismatch/);
+  assert.equal(f.poll(owner), undefined);
+  ctl("resume");
+  ctl("stop-after-level");
+  pair();
+  pair(true);
+  pair(true);
+  assert.equal(ctl("status").context.outcome, "paused-v3-siblings");
+  assert.throws(() => draft({ action: "rollback", run: randomUUID() }));
+  f.submit(f.ticket(draft({ action: "rollback" })));
+  pair();
+  assert.equal(ctl("status").context.outcome, "v2-retained");
+});
+test("v3 worker pins complete served coverage and local revisions before sibling initialization", async (t) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "g6-"));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const scope = {
+    run: randomUUID(),
+    namespace: "a".repeat(32),
+    profile: v3Profile,
+    action: "prepare",
+  };
+  const plan = {
+    id: randomUUID(),
+    release: hash("release"),
+    context: { scope },
+    members: {},
+  };
+  const ref = (level) => ({
+    level,
+    windows: hash("w" + level),
+    coverage: hash("c" + level),
+  });
+  const p = {
+    v3_preparation: 1,
+    fresh: {
+      namespace: scope.namespace,
+      last: 5,
+      extensions: [ref(4), ref(5)],
+    },
+    workers: { active: 0, waiting: 0 },
+    queue: { paused: true },
+    repairs: { total: 0 },
+    replication: {
+      settings: {
+        enabled: true,
+        maxLevel: 5,
+        direction: "send",
+        revision: "flight",
+      },
+      stats: { pending: 0, active: 0, retrying: 0, conflicts: 0 },
+    },
+  };
+  const i = {
+    revision: 2,
+    inventory_epoch: "epoch",
+    profile: { version: 2 },
+    ready: 290,
+  };
+  const levels = [3, 4, 5],
+    sources = levels.map((n) => hash("s" + n)),
+    actions = [];
+  const server = randomUUID();
+  const step = (name) =>
+    v3Step({
+      home,
+      host: owner,
+      plan,
+      name,
+      guard() {},
+      m3: { launchGate() {} },
+      roster: [ref(3)],
+      launch: { ...ref(3), replicaMaxLevel: 5 },
+      read: async () => ({ p, i, policy: { local: { revision: 1 } } }),
+      snapshot: (n) => ({
+        ...ref(n),
+        revision: i.revision,
+        count: [20, 64, 206][n - 3],
+        sources: hash("s" + n),
+        digest: hash("d" + n),
+        bytes: 100,
+      }),
+      invoke: async ({ action, binding }) => {
+        actions.push(action);
+        return {
+          sources,
+          coverage: levels.map((n) => ref(n).coverage),
+          proof: hash("v3"),
+          profile: v3Profile,
+          budget: { outputs: 100 },
+          receipt: {
+            namespace: "b".repeat(32),
+            server,
+            binding,
+            run: scope.run,
+            release: plan.release,
+            paused: true,
+            proof: hash("v3"),
+          },
+        };
+      },
+    });
+  p.replication.stats.active = 1;
+  await assert.rejects(step("v3-probe"), /quiescent/);
+  p.replication.stats.active = 0;
+  sources[2] = hash("wrong");
+  await assert.rejects(step("v3-probe"), /sources/);
+  sources[2] = hash("s5");
+  await step("v3-probe");
+  i.revision++;
+  await assert.rejects(step("v3-initialize"), /changed/);
+  i.revision--;
+  assert.ok(actions.every((a) => a === "probe"));
+  assert.equal((await step("v3-initialize")).server, server);
+  await step("v3-confirm");
+  scope.action = "rollback";
+  await step("v3-rollback");
+  assert.equal(actions.at(-1), "probe");
+  assert.ok(
+    JSON.parse(fs.readFileSync(path.join(home, "v3-" + scope.run + ".json")))
+      .withdrawn,
+  );
+});
+
+import { cleanScripts } from "../deploy/lab-host/inspect.mjs";
+test("G6 launcher matches the listener pin", () =>
+  cleanScripts(path.resolve(import.meta.dirname, ".."), "v3"));

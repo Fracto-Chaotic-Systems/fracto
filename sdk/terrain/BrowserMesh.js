@@ -1,9 +1,6 @@
-import { read_work_window, WINDOW_WORK_VERSION } from "./WindowWork.js";
-import {
-  build_terrain_geometry_v2,
-  derive_terrain_geometry_v2,
-} from "./GeometryV2.js";
-import { pack_geometry_v2 } from "./MeshV2.js";
+import { read_work_window } from "./WindowWork.js";
+import { derive_terrain_geometry_v2 } from "./GeometryV2.js";
+import { window_codec } from "./WindowCodec.js";
 import { build_terrain_geometry } from "./Geometry.js";
 import { pack_terrain_mesh } from "./Pack.js";
 
@@ -18,14 +15,15 @@ export async function build_browser_mesh(
 ) {
   if (metadata?.window_sha256 || tile?.work_version) {
     const window = await read_work_window(tile, metadata, digest);
-    const mesh = build_terrain_geometry_v2(window);
-    const raw = pack_geometry_v2(mesh, window.metadata);
+    const codec = window_codec(window.metadata.profile);
+    const mesh = codec.build(window);
+    const raw = codec.pack(mesh, window.metadata);
     const compressed = await compress(raw);
     const result = {
       compressed,
       raw_bytes: raw.length,
       source_sha256: mesh.source_sha256,
-      work_version: WINDOW_WORK_VERSION,
+      work_version: codec.work,
       window_sha256: metadata.window_sha256,
       submitted_sha256: hex(await digest(new Uint8Array(compressed))),
     };

@@ -1,4 +1,4 @@
-import { inventory_profile, TERRAIN_MESH_PROFILE_V2 } from "./Profile.js";
+import { store_profile, TERRAIN_MESH_PROFILE_V2 } from "./Profile.js";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -11,6 +11,7 @@ export class SqliteInventoryJournal {
   constructor(root, source_identity) {
     this.root = root;
     this.source_identity = source_identity;
+    const profile = store_profile(source_identity);
     this.db = new DatabaseSync(path.join(root, "inventory.sqlite"));
     this.db
       .exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA cache_size=-32768;
@@ -24,7 +25,7 @@ export class SqliteInventoryJournal {
     this.meta = new SqliteCollection(this.db, "meta");
     if (
       this.meta.get("mesh_retirement") &&
-      inventory_profile(source_identity) !== TERRAIN_MESH_PROFILE_V2
+      profile !== TERRAIN_MESH_PROFILE_V2
     ) {
       this.db.close();
       throw Error("Accepted mesh store requires the windowed profile");
@@ -46,10 +47,7 @@ export class SqliteInventoryJournal {
         throw error;
       }
     }
-    if (
-      this.meta.get("schema") === 1 &&
-      inventory_profile(source_identity) === TERRAIN_MESH_PROFILE_V2
-    ) {
+    if (this.meta.get("schema") === 1 && profile.version >= 2) {
       this.db.exec("BEGIN IMMEDIATE");
       try {
         this.db.exec(`ALTER TABLE meshes ADD COLUMN neighbor_mask INTEGER;
@@ -79,7 +77,19 @@ export class SqliteInventoryJournal {
     return this.meta.get("sequence");
   }
   apply(event) {
-    return InventoryJournal.prototype.apply.call(this, event);
+    InventoryJournal.prototype.apply.call(this, event);
+    if (
+      event.type === "validated" &&
+      event.recovered &&
+      this.inventory.profile.version === 3 &&
+      this.validations.has(event.short_code)
+    ) {
+      this.db
+        .prepare(
+          "INSERT OR REPLACE INTO inventory_values(collection,key,value) VALUES('recovered-outbox',?,?)",
+        )
+        .run(event.short_code, event.sha256);
+    }
   }
   matches_validation(code, receipt) {
     return InventoryJournal.prototype.matches_validation.call(

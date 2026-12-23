@@ -1,5 +1,10 @@
-import { window_layout } from "./Window.js";
-import { TERRAIN_MESH_PROFILE_V2 } from "./Profile.js";
+import { capture_snapshot } from "./SourceSnapshot.js";
+import { window_codec } from "./WindowCodec.js";
+import {
+  TERRAIN_MESH_PROFILE_V2,
+  store_profile,
+  resolve_terrain_profile,
+} from "./Profile.js";
 import {
   coverage_changes,
   current_window,
@@ -7,12 +12,11 @@ import {
   window_fields,
   dependency_fields,
 } from "./Dependencies.js";
-import { decode_terrain_gzip_v2 } from "./MeshV2.js";
 import { EventEmitter } from "node:events";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { decode_terrain_mesh } from "./Cache.js";
+import { decode_terrain_mesh, terrain_namespace } from "./Cache.js";
 import {
   initialize_mesh_storage,
   MESH_DIRECTORY,
@@ -41,12 +45,31 @@ export class MeshInventoryStore extends EventEmitter {
     if (!["journal", "sqlite"].includes(backend))
       throw Error("Invalid inventory backend");
     this.backend = backend;
+    const profile = store_profile(source_identity);
+    if (
+      window_index &&
+      profile.version === 1 &&
+      source_identity &&
+      (Object.hasOwn(source_identity, "terrain_profile") ||
+        Object.hasOwn(source_identity, "profile"))
+    )
+      throw Error("Window index conflicts with terrain profile");
     if (window_index)
       source_identity = {
         ...source_identity,
-        terrain_profile: TERRAIN_MESH_PROFILE_V2,
+        terrain_profile:
+          profile.version === 1 ? TERRAIN_MESH_PROFILE_V2 : profile,
       };
-    this.window_index = window_index;
+    this.v3 = profile.version === 3;
+    this.window_index = this.v3
+      ? capture_snapshot(source_identity.source_generation, window_index)
+      : window_index;
+    if (this.v3)
+      source_identity = Object.freeze({
+        ...source_identity,
+        terrain_profile: profile,
+        ...(source_identity.profile && { profile }),
+      });
     this.source_identity = source_identity;
     this.journal =
       backend === "journal"
@@ -82,8 +105,8 @@ export class MeshInventoryStore extends EventEmitter {
     await this.journal.append({
       type: "validated",
       short_code: code,
-      version: validation_version(record),
-      ...window_fields(record),
+      version: validation_version(record, this.inventory.profile),
+      ...window_fields(record, this.inventory.profile),
       namespace: this.inventory.namespace,
       sha256,
     });
@@ -102,7 +125,13 @@ export class MeshInventoryStore extends EventEmitter {
     this.journal?.close?.();
   }
   async initialize() {
-    await initialize_mesh_storage({ root: this.root, layout: this.layout });
+    await initialize_mesh_storage({
+      namespace_v3: this.v3
+        ? terrain_namespace(this.source_identity)
+        : undefined,
+      root: this.root,
+      layout: this.layout,
+    });
     if (this.backend === "sqlite") {
       const { SqliteInventoryJournal } =
         await import("./SqliteInventoryJournal.js");
@@ -112,21 +141,26 @@ export class MeshInventoryStore extends EventEmitter {
       );
     }
     const loaded = await this.journal.load();
-    if (this.inventory.windowed) await this.activate_index(this.window_index);
+    if (this.inventory.windowed)
+      await this.activate_index(this.window_index, undefined, true);
     if (loaded) await this.recover_pending();
     else await this.reconcile({ force: true });
     return this;
   }
-  activate_index(index, delta) {
+  activate_index(index, delta, startup = false) {
+    if (this.v3)
+      index = capture_snapshot(this.source_identity.source_generation, index);
     // Callers often reuse a mutable coverage set to prepare the next release.
     // Capture this release before waiting behind any queued publication.
     if (index instanceof Set) index = new Set(index);
     if (delta != null) delta = [...delta];
     return this.enqueue(async () => {
       if (!this.inventory.windowed)
-        throw Error("Window activation requires v2");
+        throw Error("Window activation requires a windowed profile");
       if (this.sync_owner || this.paged_sync_owner)
         throw Error("Mesh sync owns the inventory");
+      if (this.v3)
+        delta = startup === true ? undefined : index.changes(this.window_index);
       const changes = coverage_changes(this.inventory, index, delta);
       if (changes.length)
         await this.journal.append({ type: "coverage", changes });
@@ -135,12 +169,16 @@ export class MeshInventoryStore extends EventEmitter {
       return changes.map(([code]) => code);
     });
   }
-  // Only trusted windows may establish source identity. A coverage change
+  // V3 checks the snapshot. V2 pins trusted window sources. A v2 coverage change
   // can change membership, never the digest of a tile in this namespace.
   // Caller holds the inventory queue.
   async pin_sources(metadata) {
     const ns = this.inventory.namespace;
     if (metadata.namespace !== ns) throw Error("Mesh namespace changed");
+    if (this.v3) {
+      this.assert_window(metadata.short_code, metadata);
+      return;
+    }
     const entries = new Map(),
       affected = new Set();
     for (const { short_code, source_sha256 } of [
@@ -154,7 +192,9 @@ export class MeshInventoryStore extends EventEmitter {
       else {
         entries.set(key, null);
         affected.add(short_code);
-        for (const slot of window_layout(short_code).slots)
+        for (const slot of window_codec(this.inventory.profile).layout(
+          short_code,
+        ).slots)
           if (slot) affected.add(slot.short_code);
       }
     }
@@ -182,6 +222,11 @@ export class MeshInventoryStore extends EventEmitter {
       });
   }
   sources_match(metadata) {
+    if (this.v3)
+      return (
+        metadata.namespace === this.inventory.namespace &&
+        metadata.source_generation === this.source_identity.source_generation
+      );
     return [metadata, ...metadata.slots.filter(Boolean)].every(
       ({ short_code, source_sha256 }) => {
         const known = this.journal.sources.get(
@@ -194,19 +239,29 @@ export class MeshInventoryStore extends EventEmitter {
   assert_window(code, record) {
     if (
       this.inventory.windowed &&
-      !current_window(this.window_index, code, record)
+      (!current_window(this.window_index, code, record) ||
+        (this.v3 &&
+          ((record.short_code !== undefined && record.short_code !== code) ||
+            (record.profile !== undefined &&
+              resolve_terrain_profile(record.profile) !==
+                this.inventory.profile) ||
+            (record.namespace !== undefined &&
+              record.namespace !== this.inventory.namespace) ||
+            (record.source_generation !== undefined &&
+              record.source_generation !==
+                this.source_identity.source_generation))))
     )
       throw Object.assign(Error("mesh_window_mismatch"), {
         code: "mesh_window_mismatch",
         status: 409,
       });
   }
-  intent(short_code, record) {
+  intent(short_code, record, local = false) {
     this.assert_window(short_code, record);
     const intent = {
       type: "begin",
       short_code,
-      ...window_fields(record ?? {}),
+      ...window_fields(record ?? {}, this.inventory.profile),
     };
     if (this.inventory.windowed) {
       const prior = this.inventory.get(short_code);
@@ -217,6 +272,7 @@ export class MeshInventoryStore extends EventEmitter {
         )
           throw Error("Invalid publication digest");
         intent.target_sha256 = record.sha256;
+        if (this.v3 && local) intent.local = true;
       }
       // A crash before rename can leave the stale original in place. Preserve
       // its eligibility for repair without trusting arbitrary replacement bytes.
@@ -312,9 +368,15 @@ export class MeshInventoryStore extends EventEmitter {
           let metadata;
           if (this.inventory.windowed) {
             try {
-              ({ metadata } = await decode_terrain_gzip_v2(compressed));
+              ({ metadata } = await window_codec(
+                this.inventory.profile,
+              ).inflate(compressed));
             } catch (error) {
-              if (error.code !== "MESH_STALE" || this.migration_retired)
+              if (
+                error.code !== "MESH_STALE" ||
+                this.v3 ||
+                this.migration_retired
+              )
                 throw error;
               // Keep structurally valid older files as stale observations.
               ({ metadata } = decode_terrain_mesh(compressed, false));
@@ -324,7 +386,7 @@ export class MeshInventoryStore extends EventEmitter {
           } else ({ metadata } = decode_terrain_mesh(compressed, false));
           if (
             this.inventory.windowed &&
-            metadata.profile.version === 2 &&
+            metadata.profile.version === this.inventory.profile.version &&
             !this.sources_match(metadata)
           )
             throw Error("Contradictory mesh source");
@@ -336,7 +398,8 @@ export class MeshInventoryStore extends EventEmitter {
               ...record,
               namespace: metadata.namespace,
               status: "ready",
-              ...(this.inventory.windowed && metadata.profile.version === 2
+              ...(this.inventory.windowed &&
+              metadata.profile.version === this.inventory.profile.version
                 ? {
                     ...window_fields(metadata),
                     dependency_current: current_window(
@@ -379,6 +442,16 @@ export class MeshInventoryStore extends EventEmitter {
     )
       record.status = "invalid";
     const current = this.inventory.get(short_code);
+    // A rescan must not promote externally replaced v3 bytes solely on a
+    // self-consistent header. Only a matching write intent can replace a digest.
+    if (
+      this.v3 &&
+      current?.sha256 &&
+      record?.sha256 &&
+      current.sha256 !== record.sha256 &&
+      intent?.target_sha256 !== record.sha256
+    )
+      record.status = "invalid";
     // A structural rescan cannot reverse a failed numerical comparison.
     // A pending intent also marks the old file invalid during replacement.
     if (
@@ -395,7 +468,7 @@ export class MeshInventoryStore extends EventEmitter {
       compressed_bytes: current.compressed_bytes,
       sha256: current.sha256,
       status: current.status === "invalid" ? "invalid" : "ready",
-      ...dependency_fields(current),
+      ...dependency_fields(current, this.inventory.profile),
     };
     if (
       JSON.stringify(existing || null) === JSON.stringify(record) &&
@@ -413,8 +486,31 @@ export class MeshInventoryStore extends EventEmitter {
   }
   recover_pending() {
     return this.enqueue(async () => {
-      for (const code of this.journal.pending)
-        await this.observe_file(code, true);
+      for (const code of this.journal.pending) {
+        const intent = this.journal.intents.get(code);
+        if (!this.v3 || !intent?.local) {
+          await this.observe_file(code, true);
+          continue;
+        }
+        const event = await this.observation_event(code, true, true);
+        const record = event?.record;
+        const events = event ? [event] : [];
+        if (
+          record?.status === "ready" &&
+          record.dependency_current &&
+          record.sha256 === intent.target_sha256
+        )
+          events.push({
+            type: "validated",
+            short_code: code,
+            version: 3,
+            ...window_fields(record, this.inventory.profile),
+            namespace: this.inventory.namespace,
+            sha256: record.sha256,
+            recovered: true,
+          });
+        await this.journal.append_many(events);
+      }
       await this.journal.checkpoint();
     });
   }

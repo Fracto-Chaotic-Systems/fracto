@@ -1,5 +1,5 @@
 import { stable_json } from "./Identity.js";
-import { TERRAIN_MESH_PROFILE } from "./Profile.js";
+import { TERRAIN_MESH_PROFILE, inventory_profile } from "./Profile.js";
 const encoder = new TextEncoder();
 const MAGIC = "FTMESH01";
 const TYPES = {
@@ -15,6 +15,13 @@ export function pack_terrain_mesh(mesh, metadata) {
 }
 
 export function pack_mesh_attributes(mesh, metadata, profile, types) {
+  if (
+    metadata &&
+    (Object.hasOwn(metadata, "profile") ||
+      Object.hasOwn(metadata, "terrain_profile")) &&
+    inventory_profile(metadata) !== profile
+  )
+    throw Error("Contradictory mesh packing profile");
   if (new Uint8Array(new Uint16Array([1]).buffer)[0] !== 1)
     throw new Error("Terrain binary encoding requires a little-endian host");
   let byte_length = 0;

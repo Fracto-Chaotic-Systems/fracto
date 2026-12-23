@@ -24,6 +24,7 @@ export function mesh_relative_path(short_code, layout = MESH_LAYOUT) {
 
 /** Creates only the mesh subtree; verifies that atomic writes and reads work. */
 export async function initialize_mesh_storage({
+  namespace_v3,
   root = MESH_DIRECTORY,
   layout = MESH_LAYOUT,
 } = {}) {
@@ -32,7 +33,12 @@ export async function initialize_mesh_storage({
   root = path.resolve(root);
   await fs.mkdir(root, { recursive: true });
   const marker = path.join(root, ".fracto-mesh-store.json");
-  const expected = { schema_version: 1, layout, encoding: "FTMESH01+gzip" };
+  const expected = {
+    schema_version: 1,
+    layout,
+    encoding: "FTMESH01+gzip",
+    ...(namespace_v3 && { namespace_v3 }),
+  };
   try {
     const stored = JSON.parse(await fs.readFile(marker, "utf8"));
     if (JSON.stringify(stored) !== JSON.stringify(expected))
@@ -41,6 +47,8 @@ export async function initialize_mesh_storage({
       );
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
+    if (namespace_v3 && (await fs.readdir(root)).length)
+      throw Error("V3 requires its own empty store");
     const temporary = `${marker}.${randomUUID()}.tmp`;
     try {
       await fs.writeFile(temporary, JSON.stringify(expected) + "\n", {

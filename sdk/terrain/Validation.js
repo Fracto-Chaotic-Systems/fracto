@@ -1,8 +1,8 @@
 import { inventory_profile } from "./Profile.js";
 import { gunzipSync } from "node:zlib";
-import { decode_terrain_bytes_v2, validate_mesh_source_v2 } from "./MeshV2.js";
+import { window_codec } from "./WindowCodec.js";
+import { MAX_COMPACT_BYTES } from "./CompactMesh.js";
 import { same_window, current_window } from "./Dependencies.js";
-import { create_window_reader } from "./Window.js";
 import { createHash } from "node:crypto";
 import {
   decode_terrain_mesh,
@@ -139,19 +139,24 @@ export function validate_mesh_source(
   };
 }
 
+// Only online v3 receives opt in. An independent audit always reads fresh samples.
+const receivingReaders = new WeakMap();
 // The caller verifies the transport SHA-256 and authenticates peer receipts.
 // Even trusted transfers must agree with the actual header and active coverage.
 export async function validate_window_mesh(
   bytes,
   code,
   store,
-  { record, trusted = false, read_tile } = {},
+  { record, trusted = false, read_tile, reuse_sources = false } = {},
 ) {
   const index = store.window_index;
+  const codec = window_codec(store.inventory.profile);
   let raw, metadata;
   try {
-    raw = gunzipSync(bytes, { maxOutputLength: 16 * 1024 * 1024 });
-    ({ metadata } = await decode_terrain_bytes_v2(raw));
+    raw = gunzipSync(bytes, {
+      maxOutputLength: codec.work === 3 ? MAX_COMPACT_BYTES : 16 * 1024 * 1024,
+    });
+    ({ metadata } = await codec.decode(raw));
   } catch {
     throw fail("invalid_mesh_file");
   }
@@ -167,17 +172,30 @@ export async function validate_window_mesh(
   if (!trusted) {
     let window;
     try {
-      const reader = create_window_reader({
-        source_generation: metadata.source_generation,
-        has: (c) => index.has(c),
-        read_tile,
-      });
-      window = await reader(code);
+      const reuse =
+        reuse_sources && codec.work === 3 && typeof index.digest === "function";
+      let cached = reuse && receivingReaders.get(store);
+      if (
+        !cached ||
+        cached.index !== index ||
+        cached.read_tile !== read_tile ||
+        cached.namespace !== metadata.namespace
+      ) {
+        const reader = codec.reader({
+          source_generation: metadata.source_generation,
+          has: (c) => index.has(c),
+          read_tile,
+          expected_digest: reuse ? (c) => index.digest(c) : undefined,
+        });
+        cached = { reader, index, read_tile, namespace: metadata.namespace };
+        if (reuse) receivingReaders.set(store, cached);
+      }
+      window = await cached.reader(code);
     } catch {
       throw fail("mesh_source_unavailable");
     }
     try {
-      await validate_mesh_source_v2(raw, window);
+      await codec.validate(raw, window);
     } catch {
       throw fail("mesh_content_mismatch");
     }

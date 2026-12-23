@@ -158,6 +158,7 @@ export function mesh_heat_map(inventory, query, { count_tiles_in_scope } = {}) {
     heat_map_buffer,
     coverage,
     inventory_revision,
+    profile: inventory.profile,
     inventory_epoch: inventory.epoch,
     namespace,
     width_px,

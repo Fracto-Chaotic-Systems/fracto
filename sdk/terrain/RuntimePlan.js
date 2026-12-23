@@ -127,10 +127,12 @@ export function plan_runtime_terrain(inventory, query, count_tiles) {
     missing_count: selected?.missing_count ?? null,
     tiles,
     refinements: terrain_refinements(inventory, tiles, region),
+    profile: inventory.profile ?? TERRAIN_MESH_PROFILE,
     namespace: summary.namespace,
     inventory_epoch: summary.inventory_epoch,
     inventory_revision: summary.revision,
     mesh_limit: MAX_RUNTIME_MESHES,
-    boundary_policy: (inventory.profile ?? TERRAIN_MESH_PROFILE).boundary_policy,
+    boundary_policy: (inventory.profile ?? TERRAIN_MESH_PROFILE)
+      .boundary_policy,
   };
 }

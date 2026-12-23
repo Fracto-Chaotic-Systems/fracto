@@ -1,5 +1,5 @@
 import { same_window } from "./Dependencies.js";
-import { decode_terrain_gzip_v2 } from "./MeshV2.js";
+import { window_codec } from "./WindowCodec.js";
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -21,7 +21,7 @@ export async function read_mesh_file(
   const compressed = await fs.readFile(path.join(root, relative));
   const staged = inventory?.windowed;
   const decoded = staged
-    ? await decode_terrain_gzip_v2(compressed)
+    ? await window_codec(inventory.profile).inflate(compressed)
     : decode_terrain_mesh(compressed, include_attributes);
   const record = staged ? inventory.get(short_code) : null;
   if (

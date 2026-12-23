@@ -34,7 +34,8 @@ import {
   matchesImageNode,
 } from "./inspect.mjs";
 import {
-  automatic,
+  managedMesh,
+  candidate,
   cleanRelease,
   checkCleanApplication,
   cleanGate,
@@ -54,8 +55,11 @@ export function checkTicket(home, ticket) {
     host === id &&
       Object.hasOwn(flight, id) &&
       flight[id] === ip &&
-      (plan.context.authority ? cleanRelease : catalog.release) ===
-        plan.release &&
+      (plan.operation === candidate
+        ? plan.context.scope.application
+        : plan.context.authority
+          ? cleanRelease
+          : catalog.release) === plan.release &&
       uuid(lease) &&
       Number.isInteger(stage),
   );
@@ -768,7 +772,7 @@ async function execute(home, ticket) {
       timeout: Math.max(1, plan.expires - Date.now()),
     }).trim();
   const docker = (...args) => run("docker", args);
-  if (plan.operation === automatic) {
+  if (managedMesh(plan.operation)) {
     try {
       return await runAutomatic(home, ticket, step, root, docker);
     } catch (error) {
@@ -1252,7 +1256,7 @@ export async function flightSnapshot(
       inodes: space.ffree,
       free: space.bavail * space.bsize,
     };
-    if (mode !== "manifest") return result;
+    if (mode !== "manifest" && mode !== "v3") return result;
     const stamp = meta("fresh-v2"),
       rows = db
         .prepare(
@@ -1260,7 +1264,8 @@ export async function flightSnapshot(
     ON v.collection='validations' AND v.key=m.code WHERE m.level=? ORDER BY m.code`,
         )
         .all(level);
-    const coverage = createHash("sha256"),
+    const sources = createHash("sha256"),
+      coverage = createHash("sha256"),
       windows = createHash("sha256"),
       manifest = createHash("sha256");
     let bytes = 0;
@@ -1297,6 +1302,7 @@ export async function flightSnapshot(
           receipt.window_sha256 !== m.window_sha256
         )
           throw Error();
+        sources.update(code + " " + m.source_sha256 + "\n");
         coverage.update(code + "\n");
         windows.update(code + " " + m.window_sha256 + "\n");
         manifest.update(code).update(Buffer.from(sha, "hex"));
@@ -1309,6 +1315,7 @@ export async function flightSnapshot(
       return { issue: "inventory-changed" };
     return {
       ...result,
+      ...(mode === "v3" && { sources: sources.digest("hex") }),
       coverage: coverage.digest("hex"),
       windows: windows.digest("hex"),
       digest: manifest.digest("hex"),
@@ -1652,6 +1659,179 @@ export async function automaticStep({
   }
   return autoReceipt(row(), fingerprint(proof), i.revision, 0, job);
 }
+// G6 never edits the running service or its v2 configuration. The only
+// writable targets are the fixed sibling and this agent's preparation record.
+export async function v3Step({
+  home,
+  plan,
+  host,
+  name,
+  guard,
+  read,
+  m3,
+  launch,
+  roster,
+  snapshot,
+  invoke,
+}) {
+  const { scope } = plan.context;
+  check(launch.replicaMaxLevel === 5, "unexpected-launch-limit");
+  const binding = fingerprint([
+    scope.run,
+    plan.release,
+    plan.members,
+    roster,
+    scope.profile,
+    scope.namespace,
+  ]);
+  const file = "v3-" + scope.run + ".json";
+  const state = async () => {
+    const current = await read();
+    const { p, i, policy } = current;
+    m3.launchGate(flight[host], roster, cleanRelease, current, true);
+    const { settings, stats } = p.replication;
+    check(
+      p.v3_preparation === 1 &&
+        p.fresh.namespace === scope.namespace &&
+        p.fresh.last === 5 &&
+        p.queue.paused &&
+        !p.job &&
+        !p.queue.run &&
+        !p.queue.counting &&
+        !p.queue.scanning &&
+        p.workers.active === 0 &&
+        p.workers.waiting === 0 &&
+        !p.rollout?.browserPrefix &&
+        p.repairs?.total === 0 &&
+        settings.enabled &&
+        settings.maxLevel === 5 &&
+        settings.revision === "flight" &&
+        settings.direction === (host === "lab98" ? "send" : "receive") &&
+        ["pending", "active", "retrying", "conflicts"].every(
+          (k) => stats[k] === 0,
+        ) &&
+        i.profile.version === 2 &&
+        i.ready === 290 &&
+        i.inventory_epoch &&
+        i.revision != null,
+      "v2-not-quiescent",
+    );
+    return {
+      stamp: p.fresh,
+      revision: i.revision,
+      local: fingerprint([
+        i.inventory_epoch,
+        i.revision,
+        policy.local.revision,
+        p.queue.revision,
+        p.fresh,
+        settings,
+      ]),
+    };
+  };
+  const { stamp, revision, local } = await state();
+  const manifests = [];
+  for (const level of [3, 4, 5]) {
+    const m = await snapshot(level, "v3");
+    const ref =
+      level === 3
+        ? { ...roster[0], windows: launch.windows }
+        : stamp.extensions.find((x) => x.level === level);
+    check(
+      !m.issue &&
+        m.revision === revision &&
+        m.count === [20, 64, 206][level - 3] &&
+        m.windows === ref.windows &&
+        m.coverage === ref.coverage &&
+        digest(m.digest) &&
+        digest(m.sources) &&
+        m.bytes > 0,
+      "invalid-v2-level-" + level,
+    );
+    manifests.push({
+      level,
+      count: m.count,
+      coverage: m.coverage,
+      windows: m.windows,
+      sources: m.sources,
+      digest: m.digest,
+      bytes: m.bytes,
+    });
+  }
+  const baseline = fingerprint([roster, stamp, manifests]);
+  const args = {
+    source: stamp.source,
+    release: plan.release,
+    run: scope.run,
+    binding,
+  };
+  const data = await invoke({ ...args, action: "probe" });
+  check(
+    data.profile === scope.profile &&
+      digest(data.proof) &&
+      manifests.every(
+        (m, j) =>
+          m.coverage === data.coverage[j] && m.sources === data.sources[j],
+      ),
+    "inconsistent-sources",
+  );
+  const result = {
+    baseline,
+    local,
+    binding,
+    proof: data.proof,
+    profile: data.profile,
+    bytes: manifests.reduce((s, m) => s + m.bytes, 0),
+    reserve: Object.values(data.budget).reduce((s, n) => s + n, 0),
+    server: null,
+    namespace: null,
+  };
+  const verify = async () => {
+    check((await state()).local === local, "changed-v2-inventory");
+    guard();
+  };
+  await verify();
+  if (scope.action === "check") return result;
+  const save = (record) => write(path.join(home, file), record);
+  if (name === "v3-probe") {
+    save({ plan: plan.id, result });
+  } else {
+    const saved = bounded(localPath(home, file));
+    check(same(saved.result, result), "changed-preparation");
+    if (name === "v3-rollback") {
+      check(saved.receipt?.binding === binding, "wrong-preparation");
+      save({ ...saved, withdrawn: true });
+    } else {
+      const confirm = name === "v3-confirm";
+      check(
+        saved.plan === plan.id &&
+          !saved.withdrawn &&
+          (!confirm || saved.receipt),
+        "wrong-preparation",
+      );
+      const { receipt } = await invoke({
+        ...args,
+        action: confirm ? "confirm" : "initialize",
+        expected: result.proof,
+      });
+      check(
+        receipt.binding === binding &&
+          receipt.run === scope.run &&
+          receipt.release === plan.release &&
+          receipt.proof === result.proof &&
+          receipt.paused === true &&
+          receipt.namespace !== scope.namespace &&
+          (!saved.receipt || same(saved.receipt, receipt)),
+        "changed-v3-receipt",
+      );
+      await verify();
+      save({ ...saved, receipt, confirmed: confirm });
+      result.server = receipt.server;
+      result.namespace = receipt.namespace;
+    }
+  }
+  return result;
+}
 async function runAutomatic(home, ticket, step, root, docker) {
   const { host, plan } = ticket,
     ip = flight[host],
@@ -1660,7 +1840,7 @@ async function runAutomatic(home, ticket, step, root, docker) {
   const headers = { "X-Fracto-Mesh-Client": randomUUID() };
   const guard = () => {
     checkTicket(home, ticket);
-    cleanScripts(root, true);
+    cleanScripts(root, plan.operation === candidate ? "v3" : true);
   };
   guard();
   const config = localPath(root, "config", "mesh-m3");
@@ -1729,6 +1909,33 @@ async function runAutomatic(home, ticket, step, root, docker) {
         .split("\n")
         .at(-1),
     );
+  if (plan.operation === candidate) {
+    const invoke = (args) => {
+      guard();
+      const code =
+        "import {prepareSibling} from '/app/servers/fracto-tiles-server/terrain/PrepareV3.js'; console.log(JSON.stringify(await prepareSibling(" +
+        JSON.stringify(args) +
+        ")))";
+      return JSON.parse(
+        docker("exec", info.id, "node", "--input-type=module", "-e", code)
+          .split("\n")
+          .at(-1),
+      );
+    };
+    return v3Step({
+      home,
+      plan,
+      host,
+      name: step.name,
+      guard,
+      read,
+      m3,
+      launch,
+      roster,
+      snapshot,
+      invoke,
+    });
+  }
   const setLimit = async (limit) => {
     check(
       limit === plan.level &&

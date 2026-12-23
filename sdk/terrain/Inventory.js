@@ -1,4 +1,4 @@
-import { inventory_profile, TERRAIN_MESH_PROFILE_V2 } from "./Profile.js";
+import { store_profile } from "./Profile.js";
 import { dependency_fields } from "./Dependencies.js";
 import FractoUtil from "../FractoUtil.js";
 import { randomUUID } from "node:crypto";
@@ -36,8 +36,8 @@ export class MeshInventory {
       Array.isArray(source_identity)
     )
       throw new Error("Mesh inventory requires a source identity");
-    this.profile = inventory_profile(source_identity);
-    this.windowed = this.profile === TERRAIN_MESH_PROFILE_V2;
+    this.profile = store_profile(source_identity);
+    this.windowed = this.profile.version >= 2;
     this.#namespace = terrain_namespace(source_identity);
   }
 
@@ -62,7 +62,7 @@ export class MeshInventory {
         compressed_bytes: record.compressed_bytes,
         sha256: record.sha256,
         status: record.status,
-        ...dependency_fields(record),
+        ...dependency_fields(record, this.profile),
       })),
     };
   }
@@ -146,7 +146,7 @@ export class MeshInventory {
       compressed_bytes,
       sha256,
       status,
-      ...dependency_fields(extra),
+      ...dependency_fields(extra, this.profile),
       bounds: FractoUtil.bounds_from_short_code(short_code),
     };
     if (
@@ -308,6 +308,7 @@ export class MeshInventory {
       compressed_bytes: 0,
     });
     const result = {
+      profile: this.profile,
       inventory_epoch: this.#epoch,
       revision: this.#revision,
       namespace: this.#namespace,

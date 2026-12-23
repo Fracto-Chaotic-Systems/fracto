@@ -1,7 +1,12 @@
-import { TERRAIN_MESH_PROFILE_V2 } from "./Profile.js";
+import {
+  TERRAIN_MESH_PROFILE,
+  TERRAIN_MESH_PROFILE_V2,
+  TERRAIN_MESH_PROFILE_V3,
+} from "./Profile.js";
 import { stable_json, valid_source_generation } from "./Identity.js";
 export const MESH_SYNC_VERSION = 3;
 export const WINDOW_SYNC_VERSION = 4;
+export const WINDOW_SYNC_VERSION_V3 = 5;
 export const MESH_PAGE_SIZE = 1024;
 export const MESH_PAGE_BYTES = 2 * 1024 * 1024;
 export const MESH_BATCH_FILES = 8;
@@ -11,11 +16,17 @@ export const mesh_sync_error = (code, status = 409) =>
 export function check_mesh_identity(value) {
   if (
     value?.version !==
-      (value?.profile?.version === 2
-        ? WINDOW_SYNC_VERSION
-        : MESH_SYNC_VERSION) ||
+      (value?.profile?.version === 3
+        ? WINDOW_SYNC_VERSION_V3
+        : value?.profile?.version === 2
+          ? WINDOW_SYNC_VERSION
+          : MESH_SYNC_VERSION) ||
+    (value.version === MESH_SYNC_VERSION &&
+      stable_json(value.profile) !== stable_json(TERRAIN_MESH_PROFILE)) ||
     (value.version === WINDOW_SYNC_VERSION &&
       stable_json(value.profile) !== stable_json(TERRAIN_MESH_PROFILE_V2)) ||
+    (value.version === WINDOW_SYNC_VERSION_V3 &&
+      stable_json(value.profile) !== stable_json(TERRAIN_MESH_PROFILE_V3)) ||
     !valid_source_generation(value.source_generation) ||
     !/^[a-f0-9]{32}$/.test(value.namespace || "") ||
     !value.profile ||
@@ -37,6 +48,7 @@ export function compatible_meshes(a, b) {
 export const mesh_count = (value) => Number.isSafeInteger(value) && value >= 0;
 export function check_mesh_record(row, version) {
   const windowed =
+    version === WINDOW_SYNC_VERSION_V3 ||
     version === WINDOW_SYNC_VERSION ||
     (version === undefined && row && "window_sha256" in Object(row));
   const hasWindow =
@@ -50,7 +62,8 @@ export function check_mesh_record(row, version) {
     (hasWindow &&
       (!Number.isInteger(row.neighbor_mask) ||
         row.neighbor_mask < 0 ||
-        row.neighbor_mask > 255 ||
+        row.neighbor_mask >
+          (version === WINDOW_SYNC_VERSION_V3 ? 0xffffff : 255) ||
         typeof row.window_sha256 !== "string" ||
         !/^[0-9a-f]{64}$/.test(row.window_sha256))) ||
     !/^[0-3]{2,34}$/.test(row.short_code || "") ||

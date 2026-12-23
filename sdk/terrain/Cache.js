@@ -1,12 +1,7 @@
-import { create_window_reader } from "./Window.js";
-import { build_terrain_geometry_v2 } from "./GeometryV2.js";
-import {
-  pack_geometry_v2,
-  decode_terrain_bytes_v2,
-  validate_mesh_source_v2,
-} from "./MeshV2.js";
+import { window_codec } from "./WindowCodec.js";
+import { capture_snapshot } from "./SourceSnapshot.js";
 import { window_fields, same_window } from "./Dependencies.js";
-import { inventory_profile } from "./Profile.js";
+import { inventory_profile, store_profile } from "./Profile.js";
 import { decode_terrain_bytes } from "./Decode.js";
 import { mesh_source_identity, stable_json } from "./Identity.js";
 import fs from "node:fs/promises";
@@ -42,8 +37,10 @@ export function encode_terrain_mesh(mesh, metadata) {
 // Only the owner encoding is durable. Browser gzip is a transport wrapper.
 export function encode_window_mesh(window, submitted, timing) {
   const started = timing && performance.now();
-  const geometry = build_terrain_geometry_v2(window);
-  const raw = pack_geometry_v2(geometry, window.metadata);
+  const codec = window_codec(window.metadata.profile);
+  const geometry = codec.build(window, timing);
+  const built = timing && performance.now();
+  const raw = codec.pack(geometry, window.metadata);
   if (
     submitted &&
     !gunzipSync(submitted, { maxOutputLength: raw.length }).equals(raw)
@@ -57,6 +54,8 @@ export function encode_window_mesh(window, submitted, timing) {
     strategy: 0,
   });
   if (timing) {
+    timing.pack_ms = packing - built;
+    timing.geometry_ms = built - started;
     timing.geometry_pack_ms = packing - started;
     timing.gzip_ms = performance.now() - packing;
   }
@@ -99,15 +98,20 @@ export async function cache_terrain_plan({
   before_write = async () => {},
   after_tile = async () => {},
 }) {
-  const windowed = inventory_profile(source_identity).version === 2;
+  const profile = store_profile(source_identity);
+  const windowed = profile.version >= 2;
   if (windowed && !window_index && !(window_context && commit_window))
     throw Error("Windowed cache requires a numerical index");
   if (!windowed && (window_index || window_context || commit_window))
     throw Error("Windowed cache requires the staged profile");
-  let coverage = window_index;
+  let coverage =
+    profile.version === 3 && !window_context
+      ? capture_snapshot(source_identity.source_generation, window_index)
+      : window_index;
+  const codec = windowed && window_codec(profile);
   const readWindow =
     windowed &&
-    create_window_reader({
+    codec.reader({
       source_generation: source_identity.source_generation,
       read_tile,
       has: (code) => coverage.has(code),
@@ -117,7 +121,12 @@ export async function cache_terrain_plan({
     (!Number.isSafeInteger(plan.bailiwick_id) || plan.bailiwick_id <= 0)
   )
     throw new Error("Invalid bailiwick id");
-  await initialize_mesh_storage({ root: cache_root, layout: mesh_layout });
+  await initialize_mesh_storage({
+    namespace_v3:
+      profile.version === 3 ? terrain_namespace(source_identity) : undefined,
+    root: cache_root,
+    layout: mesh_layout,
+  });
   const namespace = terrain_namespace(source_identity);
   const completed = [],
     failed_tiles = [];
@@ -138,8 +147,17 @@ export async function cache_terrain_plan({
       // Managed hits require the exact ready file. Standalone builds compare
       // the complete input identity before reusing an existing file.
       const window = windowed && !context ? await readWindow(short_code) : null;
+      if (
+        window &&
+        profile.version === 3 &&
+        !coverage.matches(short_code, window.metadata)
+      )
+        throw Error("Snapshot mismatch");
       try {
-        if (tile.force_rebuild)
+        if (
+          tile.force_rebuild ||
+          (profile.version === 3 && context && !context.validated)
+        )
           throw new Error("Inventory rejected the existing mesh");
         compressed = await fs.readFile(filename);
         if (windowed) {
@@ -157,8 +175,8 @@ export async function cache_terrain_plan({
           // Standalone caches lack a trusted inventory checksum. A matching
           // header cannot prove the stored heights or tones are unchanged.
           decoded = context
-            ? await decode_terrain_bytes_v2(raw)
-            : await validate_mesh_source_v2(raw, window);
+            ? await codec.decode(raw)
+            : await codec.validate(raw, window);
           if (!same_window(expected, decoded.metadata))
             throw Error("Cache window changed");
         } else decoded = decode_terrain_mesh(compressed, false);
@@ -193,7 +211,7 @@ export async function cache_terrain_plan({
             compressed,
             expected: context?.record?.sha256,
             metadata: sources.metadata,
-            ...window_fields(encoded),
+            ...window_fields(encoded, profile),
           });
         else {
           await before_write(short_code, sources.metadata);
@@ -237,7 +255,7 @@ export async function cache_terrain_plan({
         vertex_count: decoded.metadata.vertex_count,
         triangle_count: decoded.metadata.triangle_count,
         source_sha256: decoded.metadata.source_sha256,
-        ...(windowed ? window_fields(decoded.metadata) : {}),
+        ...(windowed ? window_fields(decoded.metadata, profile) : {}),
         sha256: validated_sha256 || hash(compressed),
       });
     } catch (error) {
@@ -282,6 +300,7 @@ export async function write_terrain_manifest({
   created,
   reused,
 }) {
+  const profile = store_profile(source_identity);
   const namespace = terrain_namespace(source_identity);
   const status =
     completed.length === 0
@@ -299,9 +318,9 @@ export async function write_terrain_manifest({
     source_identity,
     namespace,
     mesh_layout,
-    profile: inventory_profile(source_identity),
-    ...(inventory_profile(source_identity).version === 2
-      ? { boundary_policy: inventory_profile(source_identity).boundary_policy }
+    profile,
+    ...(profile.version >= 2
+      ? { boundary_policy: profile.boundary_policy }
       : {}),
     created_at: new Date().toISOString(),
     status,

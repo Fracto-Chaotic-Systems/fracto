@@ -97,19 +97,45 @@ export function configure_mesh_launch(
     throw e;
   }
   ensure(stat.isDirectory(), "Invalid M3 configuration directory");
-  const {
-    host,
-    release,
-    mode,
-    replicaMaxLevel = 3,
-  } = read(path.join(dir, "launch.json"));
+  const launch = read(path.join(dir, "launch.json"));
+  const { host, release, mode, replicaMaxLevel = 3 } = launch;
+  const v3 = mode === "fresh-v3";
   ensure(
-    mode === "fresh-level-3" && env.FRACTO_MESH_PRODUCTION === "true",
+    (mode === "fresh-level-3" || v3) && env.FRACTO_MESH_PRODUCTION === "true",
     "Invalid M3 launch mode",
   );
-  const file = path.join(dir, "roster.json");
+  const config = v3 ? path.join(dir, "v3") : dir;
+  if (v3)
+    ensure(fs.lstatSync(config).isDirectory(), "Invalid v3 configuration");
+  const file = path.join(config, "roster.json");
+  if (v3) ensure(fs.lstatSync(file).isFile(), "Invalid v3 roster");
   const roster = read(file);
-  verifyRoster(roster, release);
+  const stamp = verifyRoster(roster, release);
+  let flag = "--mesh-v2=" + release + ":3:3";
+  if (v3) {
+    const { run, binding, proof } = stamp;
+    ensure(
+      stamp.schema === 3 &&
+        stamp.profile?.version === 3 &&
+        stamp.ceiling === 5 &&
+        replicaMaxLevel === 3 &&
+        /^[a-f0-9-]{36}$/.test(run) &&
+        digest(binding) &&
+        digest(proof) &&
+        same(launch, {
+          mode,
+          host,
+          release,
+          run,
+          binding,
+          proof,
+          replicaMaxLevel: 3,
+        }),
+      "Unbound v3 launch",
+    );
+    flag = "--mesh-v3=" + [release, run, binding, proof, 3, 5].join(":");
+  } else ensure(!stamp.schema && !stamp.profile, "Expected v2 roster");
+
   ensure(
     Number.isInteger(replicaMaxLevel) &&
       replicaMaxLevel >= 3 &&
@@ -121,6 +147,5 @@ export function configure_mesh_launch(
   env.FRACTO_MESH_REPLICATION_PEERS = env.FRACTO_MESH_LEVEL_PEERS;
   env.FRACTO_MESH_FLIGHT_MEMBER = roster[labs.indexOf(host)].server;
   env.FRACTO_MESH_REPLICA_MAX_LEVEL = String(replicaMaxLevel);
-  if (service === SERVICE_NAME_TILES)
-    args.push("--mesh-v2=" + release + ":3:3", "--mesh-roster=" + file);
+  if (service === SERVICE_NAME_TILES) args.push(flag, "--mesh-roster=" + file);
 }

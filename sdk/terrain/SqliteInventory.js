@@ -66,7 +66,7 @@ export class SqliteMeshInventory {
       namespace: row.namespace,
       compressed_bytes: row.bytes,
       sha256: row.sha256,
-      ...dependency_fields(row),
+      ...dependency_fields(row, this.profile),
       status:
         row.status === "invalid"
           ? "invalid"
@@ -227,7 +227,7 @@ export class SqliteMeshInventory {
           status,
           ...rest
         }) => ({
-          ...dependency_fields(rest),
+          ...dependency_fields(rest, this.profile),
           short_code,
           namespace,
           compressed_bytes,
@@ -246,6 +246,7 @@ export class SqliteMeshInventory {
       compressed_bytes: 0,
     });
     const result = {
+      profile: this.profile,
       inventory_epoch: this.epoch,
       revision: this.revision,
       namespace: this.namespace,

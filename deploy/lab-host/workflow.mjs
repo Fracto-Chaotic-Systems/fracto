@@ -78,6 +78,8 @@ check(same(Object.keys(stages), workflows));
 // The same enrolled operator may verify an interrupted activation. Preserve
 // the original signed plan and journal, and never replay the startup stages.
 export function planSteps(plan) {
+  if (plan.operation === candidate)
+    return candidateSteps(plan.context.scope.action);
   if (plan.operation === "mesh.auto") return automaticSteps(plan.level);
   if (plan.operation === "mesh.activate" && plan.context.reverify) {
     check(plan.context.authority && uuid(plan.context.reverify));
@@ -321,7 +323,7 @@ export function meshHeartbeat(home) {
 }
 export function checkCleanApplication(home, id, plan) {
   check(
-    plan.operation === automatic
+    managedMesh(plan.operation)
       ? applicationImage(home, plan.context.scope) === plan.context.images[id]
       : applicationImage(home) === plan.context.frozen[id].image,
     "application-changed",
@@ -348,6 +350,7 @@ export function meshApproval(plan) {
   return { kind: meshAuthority.kind, digest: fingerprint(plan) };
 }
 export function cleanPlan(plan, g) {
+  if (plan.operation === candidate) return candidatePlan(plan, g);
   if (plan.operation === automatic) return autoPlan(plan, g);
   const c = plan.context;
   check(
@@ -405,7 +408,7 @@ export function authorize(plan, signature, gate, now) {
     "expires",
   ]);
   check(
-    (workflows.includes(plan.operation) || plan.operation === automatic) &&
+    (workflows.includes(plan.operation) || managedMesh(plan.operation)) &&
       uuid(plan.id) &&
       digest(plan.release) &&
       plan.version === version &&
@@ -443,8 +446,7 @@ export function authorize(plan, signature, gate, now) {
         plan.operation === "mesh.activate" &&
         uuid(plan.context.reverify),
     );
-  if (plan.operation === automatic)
-    check(clean, "automatic-authority-required");
+  if (managedMesh(plan.operation)) check(clean, "automatic-authority-required");
   if (clean) cleanPlan(plan, clean);
   else
     check(
@@ -454,8 +456,7 @@ export function authorize(plan, signature, gate, now) {
     );
   check(
     (clean
-      ? plan.expires <=
-        now + (plan.operation === automatic ? 86400000 : 3600000)
+      ? plan.expires <= now + (managedMesh(plan.operation) ? 86400000 : 3600000)
       : plan.expires <= until) &&
       typeof signature === "string" &&
       (clean ? /^[A-Za-z0-9+/]{512}$/ : /^[A-Za-z0-9+/]{86}==$/).test(
@@ -513,6 +514,7 @@ function receipt(x, host, plan) {
   );
 }
 export function validateStep(plan, { host, name, level: stepLevel }, x) {
+  if (plan.operation === candidate) return candidateResult(name, x);
   if (plan.operation === automatic) return autoResult({ level: stepLevel }, x);
   const { level, context: c } = plan;
   if (name === "recheck") {
@@ -624,6 +626,7 @@ function advance(r) {
   const stage = steps[r.stage],
     [a, b] = stage.map((s) => s.result);
   const byHost = () => Object.fromEntries(stage.map((s) => [s.host, s.result]));
+  if (p.operation === candidate) return advanceCandidate(r, stage, a, b);
   if (p.operation === automatic) return advanceAuto(r, stage, a, b);
   switch (stage[0].name) {
     case "recheck":
@@ -835,7 +838,11 @@ export class Workflows {
           : "blocked",
         hosts,
         level: application ? 5 : 3,
-        operations: application ? [automatic] : cleanOperations,
+        operations: application
+          ? application === clean.tools.tools
+            ? [automatic, candidate]
+            : [automatic]
+          : cleanOperations,
         bundle: clean.tools.bundle,
         application: application ?? cleanRelease,
       };
@@ -843,8 +850,10 @@ export class Workflows {
       return { state: "blocked", reason: reason(error) };
     }
   }
-  automaticPlan(registry, host, scope) {
-    checkScope(scope, scope.ceiling);
+  automaticPlan(registry, host, scope, operation = automatic) {
+    const v3 = operation === candidate;
+    if (v3) candidateScope(scope);
+    else checkScope(scope, scope.ceiling);
     const clean = this.clean();
     const images = {};
     for (const id of both) {
@@ -861,24 +870,49 @@ export class Workflows {
       !prev ||
         (["mesh.audit", "mesh.report"].includes(prev.plan.operation) &&
           prev.state === "succeeded") ||
-        (prev.plan.operation === automatic && prev.state !== "running"),
+        (prev.plan.operation === automatic &&
+          (v3 ? prev.state === "succeeded" : prev.state !== "running")) ||
+        (v3 && prev.plan.operation === candidate && prev.state === "succeeded"),
       "unresolved-operation",
     );
+    if (v3) {
+      check(
+        scope.application === clean.tools.tools,
+        "incompatible-application",
+      );
+      const prior =
+        prev?.plan.operation === candidate ? prev.plan.context.scope : null;
+      if (scope.action === "rollback")
+        check(
+          prior?.action === "prepare" &&
+            same({ ...prior, action: "rollback" }, scope) &&
+            same(prev.plan.members, this.members(registry)) &&
+            same(prev.plan.context.images, images),
+          "wrong-preparation",
+        );
+      else if (prior?.action === "prepare")
+        check(same(prior, scope), "prepared-run-exists");
+    }
     return {
       id: randomUUID(),
-      operation: automatic,
+      operation,
       level: scope.ceiling,
       version,
       context: { scope, images, authority: fingerprint(clean) },
       members: this.members(registry),
-      release: cleanRelease,
+      release: v3 ? scope.application : cleanRelease,
       previous: prev ? fingerprint(view(prev)) : null,
       expires: this.clock() + 86400000,
     };
   }
-  control(action) {
+  control(action, operation = automatic, run) {
     const r = this.head();
-    if (r?.plan.operation !== automatic) return { state: "idle" };
+    if (r?.plan.operation !== operation) {
+      check(action === "status" || operation === automatic, "wrong-run");
+      return { state: "idle" };
+    }
+    if (operation === candidate && action !== "status")
+      check(uuid(run) && r.plan.context.scope.run === run, "wrong-run");
     if (action === "status") {
       const pending =
         r.state === "running"
@@ -915,7 +949,8 @@ export class Workflows {
       delete r.next;
     } else {
       check(action === "stop-after-level");
-      r.context.stopAfter = Math.max(4, r.steps[r.stage][0].level);
+      r.context.stopAfter =
+        operation === candidate ? 3 : Math.max(4, r.steps[r.stage][0].level);
     }
     this.save(r);
     return view(r);
@@ -1071,16 +1106,15 @@ export class Workflows {
     authorize(plan, signature, this.gate, this.clock());
     const head = this.head();
     check(head?.state !== "running" && both.every(online), "incomplete-group");
-    const expected =
-      plan.operation === automatic
-        ? this.automaticPlan(registry, host, plan.context.scope)
-        : this.plan(
-            plan.operation,
-            registry,
-            plan.context.inspection,
-            host,
-            plan.context.reverify,
-          );
+    const expected = managedMesh(plan.operation)
+      ? this.automaticPlan(registry, host, plan.context.scope, plan.operation)
+      : this.plan(
+          plan.operation,
+          registry,
+          plan.context.inspection,
+          host,
+          plan.context.reverify,
+        );
     if (plan.operation === "mesh.report")
       check(plan.expires <= expected.expires, "stale-plan");
     check(
@@ -1124,7 +1158,7 @@ export class Workflows {
     const r = this.current();
     if (r?.state !== "running" || !both.includes(actor)) return;
     const step = r.steps[r.stage].find((s) => s.host === actor);
-    if (r.plan.operation === automatic && step && step.state !== "succeeded")
+    if (managedMesh(r.plan.operation) && step && step.state !== "succeeded")
       return this.autoClaim(r, step, registry, online, host);
     if (step?.state !== "queued") return {};
     try {
@@ -1180,12 +1214,12 @@ export class Workflows {
       return { accepted: true };
     }
     // A response can be lost after a retry or a paired mismatch was saved.
-    if (r.plan.operation === automatic && s.state === "queued")
+    if (managedMesh(r.plan.operation) && s.state === "queued")
       return { accepted: true };
     check(s.state === "running");
     if (b.result !== null) validateStep(r.plan, s, b.result);
     if (
-      r.plan.operation === automatic &&
+      managedMesh(r.plan.operation) &&
       r.state === "running" &&
       (!b.result || b.result.issue)
     ) {
@@ -1225,7 +1259,7 @@ export class Workflows {
         try {
           advance(r);
         } catch (error) {
-          if (r.plan.operation === automatic) {
+          if (managedMesh(r.plan.operation)) {
             r.issue = error.message;
             r.context.paused = true;
             if (s.name === "warm") rewindWarm(r);
@@ -1363,4 +1397,120 @@ function advanceAuto(r, stage, a, b) {
   r.stage++;
   if (r.stage === r.steps.length) r.state = "succeeded";
   delete r.issue;
+}
+
+export const candidate = "mesh.v3";
+export const managedMesh = (op) => op === candidate || op === automatic;
+export function candidateSteps(action) {
+  check(["check", "prepare", "rollback"].includes(action), "unknown-v3-action");
+  return (
+    action === "prepare"
+      ? ["v3-probe", "v3-initialize", "v3-confirm"]
+      : action === "check"
+        ? ["v3-probe"]
+        : ["v3-rollback"]
+  ).map((name) => paired(name).map((s) => ({ ...s, level: 3 })));
+}
+function candidateScope(s) {
+  exact(s, [
+    "action",
+    "run",
+    "namespace",
+    "owner",
+    "first",
+    "ceiling",
+    "application",
+    "profile",
+  ]);
+  candidateSteps(s.action);
+  check(
+    uuid(s.run) &&
+      s.profile === meshAuthority.candidate.profile &&
+      s.first === 3 &&
+      s.ceiling === 5 &&
+      s.owner === owner &&
+      digest(s.application) &&
+      /^[0-9a-f]{32}$/.test(s.namespace),
+    "invalid-v3-scope",
+  );
+}
+function candidatePlan(p, g) {
+  const c = p.context;
+  exact(c, ["authority", "scope", "images"]);
+  exact(c.images, both);
+  candidateScope(c.scope);
+  check(
+    p.level === 5 &&
+      p.release === c.scope.application &&
+      p.release === g.tools.tools &&
+      same(g.policy, meshAuthority) &&
+      c.authority === fingerprint(g) &&
+      both.every((h) => /^sha256:[a-f0-9]{64}$/.test(c.images[h])),
+    "invalid-v3-authority",
+  );
+}
+function candidateResult(name, x) {
+  if (x?.issue) return autoResult({ level: 3 }, x);
+  exact(x, [
+    "baseline",
+    "proof",
+    "profile",
+    "binding",
+    "namespace",
+    "server",
+    "local",
+    "bytes",
+    "reserve",
+  ]);
+  const prepared = ["v3-initialize", "v3-confirm"].includes(name);
+  check(
+    [x.baseline, x.proof, x.binding, x.local].every(digest) &&
+      x.profile === meshAuthority.candidate.profile &&
+      count(x.bytes) &&
+      x.bytes > 0 &&
+      count(x.reserve) &&
+      x.reserve > 0 &&
+      (prepared
+        ? uuid(x.server) && /^[a-f0-9]{32}$/.test(x.namespace)
+        : x.server === null && x.namespace === null),
+    "invalid-v3-receipt",
+  );
+  return x;
+}
+function advanceCandidate(r, stage, a, b) {
+  const c = r.context;
+  const publicPart = ({ server, local, ...common }) => common;
+  check(same(publicPart(a), publicPart(b)), "paired-v3-mismatch");
+  if (c.baseline) {
+    for (const k of [
+      "proof",
+      "baseline",
+      "binding",
+      "profile",
+      "bytes",
+      "reserve",
+    ])
+      check(c.baseline[k] === a[k], "changed-v3-inputs");
+    check(same(c.locals, [a.local, b.local]), "changed-v2-inventory");
+  } else {
+    c.baseline = publicPart(a);
+    c.locals = [a.local, b.local];
+  }
+  if (a.server) {
+    check(a.server !== b.server, "duplicate-v3-server");
+    const pair = { namespace: a.namespace, members: [a.server, b.server] };
+    if (c.prepared) check(same(c.prepared, pair), "changed-v3-receipts");
+    c.prepared = pair;
+  }
+  r.stage++;
+  delete r.issue;
+  if (r.stage === r.steps.length) {
+    r.state = "succeeded";
+    c.outcome =
+      c.scope.action === "prepare"
+        ? "paused-v3-siblings"
+        : c.scope.action === "rollback"
+          ? "v2-retained"
+          : "checked-v2";
+  }
 }

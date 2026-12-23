@@ -88,7 +88,10 @@ export async function decode_terrain_gzip(compressed) {
   return decode_terrain_bytes(await decompress_terrain_gzip(compressed));
 }
 
-export async function decompress_terrain_gzip(compressed) {
+export async function decompress_terrain_gzip(
+  compressed,
+  limit = 16 * 1024 * 1024,
+) {
   const reader = new Blob([compressed])
     .stream()
     .pipeThrough(new DecompressionStream("gzip"))
@@ -100,7 +103,7 @@ export async function decompress_terrain_gzip(compressed) {
       const { value, done } = await reader.read();
       if (done) break;
       length += value.length;
-      if (length > 16 * 1024 * 1024) throw new Error("Mesh preview too large");
+      if (length > limit) throw new Error("Mesh preview too large");
       chunks.push(value);
     }
   } finally {

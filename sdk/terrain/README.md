@@ -1,8 +1,83 @@
 # Cached terrain tiles
 
+## Profile-aware readers and measurement (G4)
+
+Inventory summaries, heat maps and runtime plans expose the canonical profile.
+Use `plan_profile(plan)` to check the boundary policy, `mesh_scope(plan)` for
+decoded and GPU cache identity and `mesh_query(plan)` for generation-bound
+file requests. The shared height policy alone cannot distinguish v2 from v3.
+Both compact profiles render the stored tone bytes directly.
+
+V3 readers retain up to 64 numerical tiles within a 64 MiB budget. Supply
+`expected_digest(code)` from the same immutable snapshot as `has(code)` to
+avoid a second per-code digest ledger. The local v3 producer shares read-only
+sample arrays with the compute worker. Online receive validation reuses
+samples only within one snapshot. Independent audits read sources afresh.
+See the [G4 measurements](../../docs/mesh-v3-g4.md) for methodology and limits.
+
+## Staged v3 production and replication (G3)
+
+For a separate test store, pass an explicit `root`, a `source_identity` with
+`source_generation` and `terrain_profile: TERRAIN_MESH_PROFILE_V3`, and
+`window_index: source_snapshot(generation, entries)` to `MeshInventoryStore`.
+Use SQLite for production workers and the durable replication queue.
+`SourceSnapshot.js` takes pairs of northern shortcode and lower-case SHA-256
+of the UTF-8 numerical tile JSON, as hashed by `Window.js`. A Map is also
+accepted and copied. Supply the complete admitted index for the generation.
+A presence-only Set cannot establish freshness. The store marker binds the
+root to the namespace. A different generation requires a separate root.
+
+Publish a complete replacement snapshot with `await store.activate_index(next)`.
+V3 derives the changes independently of any caller-supplied delta. Activation
+checks each affected centre once, including reflected placements. Startup
+checks every tracked window. The owner rebuilds stale windows through the
+repair queue. Invalidating a receipt also supersedes pending deliveries.
+A verified owner intent interrupted after rename can recover the receipt
+and replay its delivery when the replication queue opens.
+
+V3 uses work version 3, validation receipts version 3 and sync version 5.
+A receiver reconstructs new content from its own source tiles even with
+a matching peer receipt. V2 keeps work version 2 and sync version 4.
+Browser generation is testable offline. The v3 pilot accepts local workers
+only. For a portability check, save the result of `window_source_json` from a
+reader with `retain_json: true` outside any store, then run
+`node scripts/build_mesh_v3.mjs work.json output.gz` from the workspace root.
+The CLI verifies the work payload and exclusively creates a new file.
+It does not publish a receipt or change inventory.
+
+## Isolated v3 compact meshes (G2)
+
+Use `create_window_reader_v3({source_generation, has, read_tile})` in
+`Window.js` on one immutable snapshot. The returned reader resolves a
+centre code to numerical tiles and metadata. Keep the profile namespace
+and window SHA-256 together. A row-major 24-bit mask covers offsets
+−2 through +2 on each axis, skipping the centre. The eight immediate
+placements supply the v2 height halo. All placements contribute to tones.
+
+`MeshV3.js` provides `pack_terrain_mesh_v3(window)`, `decode_terrain_bytes_v3(raw)`
+and `decode_terrain_gzip_v3(compressed)`. Node callers can use
+`encode_terrain_mesh_v3(window)` and `decode_terrain_mesh_v3(compressed)`
+from `MeshV3Node.js` for canonical gzip and bounded inflation. Decoding
+checks structure and internal identity. Use `validate_mesh_source_v3(raw, window)`
+with a trusted window to verify source coverage and every payload byte.
+V3 reserves up to 64 KiB for the header and keeps the 1,124,432-byte
+aligned v2 payload. V3 requires the explicit store configuration above.
+
+## Staged v3 tone calculation (G1)
+
+[Mesh v3 plan](../../docs/mesh-v3-plan.md) defines the 5×5 blended palette. Use
+`create_tone_window_reader_v3({source_generation, has, read_tile})` from
+`Window.js` with a complete, immutable numerical index. Reuse the returned
+reader and a `create_tone_builder_v3()` from `TonesV3.js` across the same
+snapshot. `build(await read(short_code))` returns 65,536 row-major tone bytes.
+Treat the cached input arrays as immutable. Replace the reader when the
+snapshot changes. The staged window has no profile namespace or window
+digest and cannot be published as a mesh. Existing v2 builders still use
+their original eight-neighbor layout and palette.
+
 ## Staged v2 meshes
 
-The production profile, namespace, manifests and gzip readers still use v1.
+The default legacy profile is v1. The lab uses explicitly activated v2 stores.
 Windowed stores reject v1 sharing and recovery. During migration, observation
 can still classify old files as stale. After explicit [local retirement](../../docs/mesh-production-operations.md#staged-v2-acceptance),
 old files are invalid and the SQLite inventory requires a windowed identity
