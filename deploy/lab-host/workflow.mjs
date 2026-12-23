@@ -102,29 +102,31 @@ export function activationOrigin(clean) {
     policy: clean.policy,
   };
 }
-// 1.13.2 changes the listener only. Recompute the previous fingerprint
+// This release changes the listener only. Recompute the previous fingerprint
 // with the current enrollment, trust pins and unchanged mesh policy.
 export function preparationOrigin(clean) {
   return {
     tools: {
       ...clean.tools,
-      bundle: "2cce3ea957481913d2e69292a948d26cc0bfc49fdfa291434a8eaca19b3f016c",
-      tools: "2d65b997e5ec3b32ddba01821e45f4eee051512ff23689091ce4a8131edb9236",
-      source: "4c2a398fb2ed6c1b2a4ac7db47326a3d1249055a",
+      bundle: "7467f21fb75b9b430fd1d62b7c1b357eebb9377f8516c08895eda1551361b83e",
+      tools: "93eab67465ad5838d2d7d1ad4a0f5a3ed4c1dace9460dfa161e80e6674b814bc",
+      source: "042729e5c69d015a957cd2b29fbf7a4099b7ae7f",
     },
     policy: clean.policy,
   };
 }
 function preparationRecovery(p, clean) {
-  return bundleVersion === "1.13.2" && p.operation === candidate &&
+  return bundleVersion === "1.14.0" && p.operation === candidate &&
     p.context.scope.action === "prepare" &&
-    p.release === preparationOrigin(clean).tools.tools &&
+    p.release === preparedApplication &&
     p.context.authority === fingerprint(preparationOrigin(clean));
 }
+// Exact application that produced the sibling manifests. No redeployment.
+export const preparedApplication = "2d65b997e5ec3b32ddba01821e45f4eee051512ff23689091ce4a8131edb9236";
 function candidateApplication(scope, clean) {
   return scope.application === clean.tools.tools ||
-    (bundleVersion === "1.13.2" && scope.action !== "deploy" &&
-      scope.application === preparationOrigin(clean).tools.tools);
+    (bundleVersion === "1.14.0" && scope.action !== "deploy" &&
+      scope.application === preparedApplication);
 }
 function recoverActivation(prev, id, registryMembers, clean, key) {
   const p = prev?.plan;
@@ -568,6 +570,14 @@ export function validateStep(plan, { host, name, level: stepLevel }, x) {
     );
     return x;
   }
+  if (plan.operation === candidate && plan.context.scope.action === "activate" && !x?.issue) {
+    const target = plan.context.prepared;
+    exact(x, ["server", "namespace", "proof", "stage", "paused", "empty"]);
+    check(x.server === target.members[both.indexOf(host)] && x.namespace === target.namespace &&
+      x.proof === target.proof && x.stage === name && x.paused === true && x.empty === true,
+      "wrong-activation-receipt");
+    return x;
+  }
   if (plan.operation === candidate) return candidateResult(name, x);
   if (plan.operation === automatic) return autoResult({ level: stepLevel }, x);
   const { level, context: c } = plan;
@@ -886,7 +896,7 @@ export class Workflows {
     for (const id of both) {
       const h = host(id), info = h.listener?.info;
       const prior = info?.digest === preparationOrigin(clean).tools.bundle &&
-        info.version === "1.13.1";
+        info.version === "1.13.2";
       check(h.online && !h.busy &&
         (prior || (info?.digest === target && info.version === bundleVersion)) &&
         h.meshTrust?.authority === (prior ? p.context.authority : fingerprint(clean)) &&
@@ -921,7 +931,7 @@ export class Workflows {
         hosts,
         level: application ? 5 : 3,
         operations: application
-          ? application === clean.tools.tools
+          ? candidateApplication({ application, action: "check" }, clean)
             ? [automatic, candidate]
             : [automatic]
           : cleanOperations,
@@ -957,6 +967,7 @@ export class Workflows {
         (v3 && prev.plan.operation === candidate && prev.state === "succeeded"),
       "unresolved-operation",
     );
+    let prepared;
     if (v3) {
       check(
         candidateApplication(scope, clean),
@@ -964,15 +975,24 @@ export class Workflows {
       );
       const prior =
         prev?.plan.operation === candidate ? prev.plan.context.scope : null;
-      if (scope.action === "rollback")
+      if (["activate", "rollback"].includes(scope.action)) {
         check(
           prior?.action === "prepare" &&
-            same({ ...prior, action: "rollback" }, scope) &&
+            same({ ...prior, action: scope.action }, scope) &&
             same(prev.plan.members, this.members(registry)) &&
             same(prev.plan.context.images, images),
           "wrong-preparation",
         );
-      else if (prior?.action === "prepare")
+        if (scope.action === "activate") {
+          check(prev.context.outcome === "paused-v3-siblings", "unconfirmed-preparation");
+          prepared = {
+            ...prev.context.prepared, plan: prev.plan.id,
+            proof: prev.context.baseline.proof, binding: prev.context.baseline.binding,
+          };
+        }
+      } else if (prior?.action === "activate") {
+        throw Error("v3-already-selected");
+      } else if (prior?.action === "prepare")
         check(same(prior, scope), "prepared-run-exists");
     }
     return {
@@ -980,7 +1000,7 @@ export class Workflows {
       operation,
       level: scope.ceiling,
       version,
-      context: { scope, images, authority: fingerprint(clean) },
+      context: { scope, images, authority: fingerprint(clean), ...(prepared && { prepared }) },
       members: this.members(registry),
       release: v3 ? scope.application : cleanRelease,
       previous: prev ? fingerprint(view(prev)) : null,
@@ -1495,6 +1515,12 @@ export function deploymentPeerMatches(r, step, id, live) {
   return unchanged || (id === step.host && updated);
 }
 export function candidateSteps(action) {
+  if (action === "activate")
+    return [
+      paired("v3-arm"), paired("v3-stop"),
+      one("v3-select", witness), one("v3-select", owner),
+      paired("v3-verify"),
+    ].map(group => group.map(s => ({ ...s, level: 3 })));
   if (action === "deploy")
     return [
       paired("v3-preflight"),
@@ -1544,7 +1570,16 @@ function candidateScope(s) {
 }
 function candidatePlan(p, g) {
   const c = p.context;
-  exact(c, ["authority", "scope", "images"]);
+  const activation = c.scope.action === "activate";
+  exact(c, ["authority", "scope", "images", ...(activation ? ["prepared"] : [])]);
+  if (activation) {
+    const x = c.prepared;
+    exact(x, ["plan", "members", "namespace", "binding", "proof"]);
+    check(uuid(x.plan) && digest(p.previous) && digest(x.proof) && digest(x.binding) &&
+      /^[a-f0-9]{32}$/.test(x.namespace) && x.namespace !== c.scope.namespace &&
+      Array.isArray(x.members) && x.members.length === 2 && x.members.every(uuid) &&
+      x.members[0] !== x.members[1], "invalid-v3-preparation");
+  }
   exact(c.images, both);
   candidateScope(c.scope);
   check(
@@ -1586,6 +1621,15 @@ function candidateResult(name, x) {
   return x;
 }
 function advanceCandidate(r, stage, a, b) {
+  if (r.context.scope.action === "activate") {
+    r.stage++;
+    delete r.issue;
+    if (r.stage === r.steps.length) {
+      r.state = "succeeded";
+      r.context.outcome = "active-v3-empty-paused";
+    }
+    return;
+  }
   if (r.context.scope.action === "deploy") {
     if (stage[0].name === "v3-preflight") r.context.deployed = {};
     else r.context.deployed[stage[0].host] = a.image;

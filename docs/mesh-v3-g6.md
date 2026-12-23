@@ -35,3 +35,20 @@ The tile volume already contains the retained v2 data. In addition, require 290 
 ## Handoff to G7
 
 Preparation does not write a launch selector. The startup code requires an explicit `fresh-v3` selector bound to the release, run, binding and proof, with a separate `mesh-m3/v3/roster.json` containing the two matching receipts in owner-first order. Initial activation permits only an empty paused store with no grants. A directory on disk cannot enable it. Keep the v2 selector and roster intact pending the separately authorized G7 cutover. Production, advancement, acceptance and restoration after activation belong to G7. Never use `auto start 5` for v3.
+
+## G7 paused activation through Fracto-4
+
+Listener 1.14.0 accepts the existing prepared application on the same two images. Run the following from the coordinator after both agents report the new listener and the previous outcome is `paused-v3-siblings`.
+
+```powershell
+$ctl = Join-Path $env:LOCALAPPDATA 'FractoLabH1\labctl.ps1'
+$prepared = & $ctl v3 status | Out-String | ConvertFrom-Json
+if ($prepared.context.outcome -ne 'paused-v3-siblings') { throw 'Check preparation' }
+$run = $prepared.context.scope.run
+& $ctl v3 activate $run
+& $ctl v3 status
+```
+
+Allow a service interruption. Both agents recheck the sibling receipts and stage identical owner-first rosters. The listener preserves each original v2 selector in its local run record. It stops both applications before starting the same containers on v3, replica first. It verifies the live namespace, stamp, empty inventory, level-3 replication limit, no assignments, paused queues and idle workers. Expect `active-v3-empty-paused` after both final checks. The journal pause control is separate from the production queue pause.
+
+If interrupted, inspect the current stage and issue. Resolve the cause and use `& $ctl v3 resume $run` for a paused operation. Keep any stopped member down until the coordinator reconciles the switch. The G6 withdrawal command applies only before activation. This operation neither grants work nor seeds level 3.

@@ -754,6 +754,7 @@ export async function cli(home, args) {
         "deploy",
         "check",
         "prepare",
+        "activate",
         "rollback",
         "status",
         "pause",
@@ -774,7 +775,7 @@ export async function cli(home, args) {
       return send("workflow", { operation, control: value, run: flags[0] });
     }
     const prior = active.context?.scope;
-    if (value === "rollback")
+    if (["activate", "rollback"].includes(value))
       check(
         flags.length === 1 && uuid(flags[0]) && flags[0] === prior?.run,
         "expected-v3-run-id",
@@ -782,13 +783,40 @@ export async function cli(home, args) {
     else check(!flags.length);
     if (active.state === "running" && value === prior.action) return active;
     if (
-      (["prepare", "rollback"].includes(value) ||
+      (["prepare", "activate", "rollback"].includes(value) ||
         (value === "deploy" &&
           prior?.application === cleanGate(home).clean.tools.tools)) &&
       prior?.action === value &&
       active.ok
     )
       return active;
+    if (value === "activate") {
+      check(
+        active.ok &&
+          active.context.outcome === "paused-v3-siblings" &&
+          prior.action === "prepare",
+        "expected-confirmed-preparation",
+      );
+      const scope = { ...prior, action: value };
+      const { plan } = await send("workflow", { operation, scope });
+      check(
+        same(plan.context.scope, scope) &&
+          plan.context.prepared.plan === active.id &&
+          same(
+            plan.context.prepared.members,
+            active.context.prepared.members,
+          ) &&
+          plan.context.prepared.namespace ===
+            active.context.prepared.namespace &&
+          plan.context.prepared.proof === active.context.baseline.proof &&
+          plan.context.prepared.binding === active.context.baseline.binding,
+        "unexpected-v3-activation",
+      );
+      return send(
+        "submit",
+        await confirmMeshOnly(home, operation, plan, fingerprint(plan)),
+      );
+    }
     const { hosts } = await send("hosts", {});
     const origin = "http://" + flight.lab98 + ":3000";
     const response = await fetch(origin + "/api/tiles/mesh-production", {

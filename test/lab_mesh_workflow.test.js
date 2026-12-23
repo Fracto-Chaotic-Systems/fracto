@@ -24,7 +24,7 @@ import {
 } from "../deploy/lab-host/listener.mjs";
 import { Journal, roots } from "../deploy/lab-host/jobs.mjs";
 import {
-  activationOrigin, preparationOrigin,
+  activationOrigin, preparationOrigin, preparedApplication,
   pausedStartup,
   planSteps,
   cleanRelease,
@@ -499,7 +499,7 @@ test("mesh-only recovery binds the signed 1.10.0 start and can only verify both 
     () => f.setBundle(old.tools.bundle, "1.10.0"),
     /invalid-request/,
   );
-  f.setBundle(hash("prior"), "1.13.1");
+  f.setBundle(hash("prior"), "1.13.2");
   const head = { plan: original, state: "uncertain" };
   const probe = (patch = {}) =>
     pausedStartup(head, async (url) => {
@@ -2261,7 +2261,7 @@ test("paused sibling recovery retains the signed plan and requires both updated 
   f.identity.tools = old.tools;
   const scope = {
     action: "prepare", run: randomUUID(), namespace: "a".repeat(32),
-    owner, first: 3, ceiling: 5, application: old.tools.tools, profile: v3Profile,
+    owner, first: 3, ceiling: 5, application: preparedApplication, profile: v3Profile,
   };
   const trust = (identity, image = hash(owner)) => (h) => ({
     authority: fingerprint(identity), application: scope.application,
@@ -2295,7 +2295,7 @@ test("paused sibling recovery retains the signed plan and requires both updated 
   control("pause");
   f.identity.tools = next;
   f.restart();
-  f.setBundle(old.tools.bundle, "1.13.1");
+  f.setBundle(old.tools.bundle, "1.13.2");
   assert.throws(() => f.recoveryPlan(hash("other")));
   f.useTrust(trust(old, hash("changed")));
   assert.throws(() => f.recoveryPlan(next.bundle));
@@ -2308,4 +2308,246 @@ test("paused sibling recovery retains the signed plan and requires both updated 
   complete(owner, true);
   for (const h of hosts) complete(h, true);
   assert.equal(f.details(plan.id).context.outcome, "paused-v3-siblings");
+});
+
+test("v3 activation pins the paired preparation, stops both and verifies replica before owner", (t) => {
+  const f = setup(t, true),
+    application = preparedApplication;
+  const scope = {
+    action: "prepare",
+    run: randomUUID(),
+    namespace: "a".repeat(32),
+    owner,
+    first: 3,
+    ceiling: 5,
+    application,
+    profile: v3Profile,
+  };
+  const draft = (action, patch = {}) =>
+    f.call("operator", "workflow", {
+      operation: "mesh.v3",
+      scope: { ...scope, action, ...patch },
+    }).plan;
+  f.useTrust((h) => ({
+    authority: fingerprint(f.identity),
+    application,
+    image: "sha256:" + hash(h),
+  }));
+  assert.throws(() => draft("activate"));
+  const prep = draft("prepare"),
+    members = hosts.map(() => randomUUID());
+  f.submit(f.ticket(prep));
+  function record(h, w, result) {
+    return f.call(h, "record", {
+      id: w.plan.id,
+      lease: w.lease,
+      stage: w.stage,
+      result,
+    });
+  }
+  for (let n = 0; n < 3; n++)
+    for (const h of hosts)
+      record(h, f.poll(h), {
+        baseline: hash("input"),
+        local: hash(h),
+        binding: hash("bound"),
+        proof: hash("proof"),
+        bytes: 100,
+        reserve: 200,
+        profile: v3Profile,
+        server: n ? members[hosts.indexOf(h)] : null,
+        namespace: n ? "b".repeat(32) : null,
+      });
+  assert.throws(() => draft("activate", { run: randomUUID() }));
+  const plan = draft("activate");
+  assert.equal(plan.context.prepared.plan, prep.id);
+  assert.deepEqual(plan.context.prepared.members, members);
+  const altered = structuredClone(plan);
+  altered.context.prepared.members.reverse();
+  assert.throws(() => f.submit(f.ticket(altered)));
+  f.submit(f.ticket(plan));
+  const steps = planSteps(plan);
+  assert.deepEqual(
+    steps.map((group) => group.map((s) => s.host)),
+    [hosts, hosts, [witness], [owner], hosts],
+  );
+  assert.deepEqual(
+    steps.map((group) => group[0].name),
+    ["v3-arm", "v3-stop", "v3-select", "v3-select", "v3-verify"],
+  );
+  for (const [j, group] of steps.entries()) {
+    if (j === 2) {
+      f.restart();
+      assert.equal(f.poll(owner), undefined);
+    }
+    for (const { name, host } of group) {
+      const w = f.poll(host);
+      assert.equal(w.stage, j);
+      const result = {
+        stage: name,
+        server: members[hosts.indexOf(host)],
+        namespace: "b".repeat(32),
+        proof: hash("proof"),
+        paused: true,
+        empty: true,
+      };
+      assert.throws(() => record(host, w, { ...result, empty: false }));
+      record(host, w, result);
+    }
+  }
+  assert.equal(f.details(plan.id).context.outcome, "active-v3-empty-paused");
+  assert.throws(() => draft("rollback"));
+});
+
+test("paused v3 switch preserves v2 launch evidence and reconciles lost stop and start replies", async (t) => {
+  const { activationFiles, switchPausedV3, verifyPausedV3 } =
+    await import("../deploy/lab-host/mesh-worker.mjs");
+  const config = fs.mkdtempSync(path.join(os.tmpdir(), "v3-select-"));
+  t.after(() => fs.rmSync(config, { recursive: true, force: true }));
+  const original = {
+    mode: "fresh-level-3",
+    host: flight[owner],
+    replicaMaxLevel: 5,
+  };
+  write(path.join(config, "launch.json"), original);
+  const profile = { version: 3 },
+    release = hash("release"),
+    roster = [{}, {}],
+    pins = {};
+  const scope = {
+    action: "activate",
+    run: randomUUID(),
+    namespace: "a".repeat(32),
+    profile: fingerprint(profile),
+  };
+  const prepared = {
+    members: hosts.map(() => randomUUID()),
+    plan: randomUUID(),
+    namespace: "b".repeat(32),
+    binding: fingerprint([
+      scope.run,
+      release,
+      pins,
+      roster,
+      scope.profile,
+      scope.namespace,
+    ]),
+    proof: hash("ok"),
+  };
+  const plan = { context: { scope, prepared }, release, members: pins };
+  const saved = {
+    confirmed: true,
+    plan: prepared.plan,
+    receipt: {
+      schema: 3,
+      server: prepared.members[0],
+      paused: true,
+      namespace: prepared.namespace,
+      proof: prepared.proof,
+      binding: prepared.binding,
+      source: "remote-default",
+      release,
+      run: scope.run,
+      profile,
+      first: 3,
+      last: 3,
+      ceiling: 5,
+      counts: { 3: 20 },
+    },
+  };
+  const files = activationFiles(plan, owner, saved, roster);
+  assert.throws(() => activationFiles(plan, witness, saved, roster));
+  assert.throws(() =>
+    activationFiles(plan, owner, { ...saved, withdrawn: true }, roster),
+  );
+  assert.throws(() => activationFiles(plan, owner, saved, []));
+  assert.deepEqual(
+    files.roster.map((r) => r.server),
+    prepared.members,
+  );
+  const events = [];
+  let running = true;
+  const step = (name) =>
+    switchPausedV3({
+      name,
+      config,
+      original,
+      files,
+      installed: () => running,
+      guard() {},
+      preflight() {
+        events.push("check");
+      },
+      stop() {
+        events.push("stop");
+        running = false;
+      },
+      start() {
+        events.push("start");
+        running = true;
+      },
+      verify() {
+        events.push("verified");
+      },
+    });
+  await assert.rejects(step("v3-select"));
+  await step("v3-arm");
+  await assert.rejects(step("v3-select"));
+  for (const name of [
+    "v3-stop",
+    "v3-stop",
+    "v3-select",
+    "v3-select",
+    "v3-verify",
+  ])
+    await step(name);
+  assert.deepEqual(events, [
+    "check",
+    "check",
+    "stop",
+    "start",
+    "verified",
+    "verified",
+    "verified",
+  ]);
+  assert.deepEqual(
+    JSON.parse(fs.readFileSync(path.join(config, "launch.json"))),
+    files.launch,
+  );
+  write(path.join(config, "v3", "roster.json"), []);
+  await assert.rejects(step("v3-verify"), /changed-v3-roster/);
+  const zero = { ready: 0, stale: 0, invalid: 0 };
+  const p = {
+    ...zero,
+    fresh: files.stamp,
+    queue: { paused: true },
+    workers: { active: 0, waiting: 0 },
+    enabled: true,
+    assigned_levels: [],
+    replication: {
+      settings: { maxLevel: 3, direction: "send" },
+      stats: { pending: 0, active: 0, retrying: 0, conflicts: 0 },
+    },
+  };
+  const i = {
+    ...zero,
+    total: 0,
+    inventory_epoch: "epoch",
+    namespace: prepared.namespace,
+    profile,
+  };
+  verifyPausedV3({ p, i }, files.stamp, true);
+  for (const patch of [
+    { assigned_levels: [3] },
+    { job: {} },
+    { queue: { paused: false } },
+    { ready: 1 },
+  ])
+    assert.throws(() =>
+      verifyPausedV3({ p: { ...p, ...patch }, i }, files.stamp, true),
+    );
+  assert.throws(() =>
+    verifyPausedV3({ p, i: { ...i, total: 1 } }, files.stamp, true),
+  );
+  assert.throws(() => verifyPausedV3({ p, i }, files.stamp, false));
 });

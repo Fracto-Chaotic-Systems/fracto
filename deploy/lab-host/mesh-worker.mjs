@@ -587,7 +587,7 @@ export function cleanAdapter(root, m3, tools, docker, guard) {
     },
   };
 }
-async function cleanRouting(info, commits, docker) {
+async function cleanRouting(info, commits, docker, addresses = Object.values(flight)) {
   const inside = JSON.parse(
     docker(
       "exec",
@@ -607,7 +607,7 @@ async function cleanRouting(info, commits, docker) {
       same(inside, [h.startup_id, i.inventory_epoch]),
     "routing-changed",
   );
-  for (const ip of Object.values(flight)) {
+  for (const ip of addresses) {
     const res = await fetch("http://" + ip + ":3000/api/main/healthz", {
       headers: { Connection: "close" },
       redirect: "error",
@@ -777,6 +777,8 @@ async function execute(home, ticket) {
   const docker = (...args) => run("docker", args);
   if (managedMesh(plan.operation)) {
     try {
+      if (plan.operation === candidate && c.scope.action === "activate")
+        return await activateV3(home, ticket, step, root, docker);
       if (plan.operation === candidate && c.scope.action === "deploy")
         return await deployV3(home, ticket, step, root, docker);
       return await runAutomatic(home, ticket, step, root, docker);
@@ -2103,6 +2105,320 @@ async function deployV3(home, ticket, step, root, docker) {
     "relay-check-failed",
   );
   return verifyNew();
+}
+
+// Only the coordinator's successful preparation can supply these identities.
+// Reconstruct the peer receipt from the common stamp and the paired IDs.
+export function activationFiles(plan, host, saved, roster) {
+  const { scope: s, prepared: a } = plan.context,
+    r = saved.receipt;
+  check(
+    s.action === "activate" &&
+      saved.plan === a.plan &&
+      saved.confirmed === true &&
+      !saved.withdrawn &&
+      r?.server === a.members[Object.keys(flight).indexOf(host)] &&
+      r.paused === true &&
+      r.schema === 3 &&
+      r.profile?.version === 3 &&
+      fingerprint(r.profile) === s.profile &&
+      r.source === "remote-default" &&
+      r.run === s.run &&
+      r.release === plan.release &&
+      r.proof === a.proof &&
+      r.binding === a.binding &&
+      r.namespace === a.namespace &&
+      r.first === 3 &&
+      r.last === 3 &&
+      r.ceiling === 5 &&
+      same(r.counts, { 3: 20 }) &&
+      a.binding ===
+        fingerprint([
+          s.run,
+          plan.release,
+          plan.members,
+          roster,
+          s.profile,
+          s.namespace,
+        ]),
+    "wrong-prepared-store",
+  );
+  const { server, paused, ...stamp } = r;
+  return {
+    server,
+    stamp,
+    roster: a.members.map((server) => ({ ...r, server })),
+    launch: {
+      mode: "fresh-v3",
+      host: flight[host],
+      release: plan.release,
+      run: s.run,
+      binding: a.binding,
+      proof: a.proof,
+      replicaMaxLevel: 3,
+    },
+  };
+}
+
+export function verifyPausedV3({ p, i }, stamp, owner) {
+  const q = p.queue,
+    repl = p.replication;
+  check(
+    same(p.fresh, stamp) &&
+      p.enabled === true &&
+      !p.job &&
+      q?.paused === true &&
+      !q.run &&
+      !q.scanning &&
+      !q.counting &&
+      p.workers?.active === 0 &&
+      p.workers.waiting === 0 &&
+      !p.assignment_pending &&
+      same(p.assigned_levels, []) &&
+      [p.ready, p.stale, p.invalid, i.ready, i.stale, i.invalid, i.total].every(
+        (v) => v === 0,
+      ) &&
+      i.namespace === stamp.namespace &&
+      same(i.profile, stamp.profile) &&
+      i.inventory_epoch &&
+      repl?.settings.maxLevel === 3 &&
+      repl.settings.direction === (owner ? "send" : "receive") &&
+      ["pending", "active", "retrying", "conflicts"].every(
+        (k) => repl.stats[k] === 0,
+      ),
+    "expected-empty-paused-v3",
+  );
+}
+
+// Both v2 services must be down before the first v3 service is started.
+// Stages can be reconciled after a lost reply without restarting a live v3.
+export async function switchPausedV3({
+  name,
+  config,
+  files,
+  installed,
+  guard,
+  preflight,
+  stop,
+  start,
+  verify,
+  original,
+}) {
+  const dir = path.join(config, "v3");
+  const launch = localPath(config, "launch.json");
+  const current = () => bounded(launch);
+  const checkRoster = () =>
+    check(
+      same(fs.readdirSync(localPath(config, "v3")), ["roster.json"]) &&
+        same(bounded(localPath(config, "v3", "roster.json")), files.roster),
+      "changed-v3-roster",
+    );
+  const checkLegacy = () =>
+    check(
+      same(current(), original) &&
+        original.mode === "fresh-level-3" &&
+        original.replicaMaxLevel === 5 &&
+        original.host === files.launch.host,
+      "changed-v2-launch",
+    );
+  guard();
+  if (name === "v3-arm") {
+    checkLegacy();
+    check(installed(), "application-offline");
+    await preflight(true);
+    guard();
+    checkLegacy();
+    if (!fs.lstatSync(dir, { throwIfNoEntry: false })) {
+      const tmp = dir + "-" + randomUUID();
+      fs.mkdirSync(tmp);
+      exclusive(path.join(tmp, "roster.json"), files.roster);
+      fs.renameSync(tmp, dir);
+    }
+    checkRoster();
+    return;
+  }
+  checkRoster();
+  if (name === "v3-stop") {
+    checkLegacy();
+    if (installed()) {
+      await preflight(false);
+      guard();
+      checkLegacy();
+      checkRoster();
+      stop();
+    }
+    check(!installed(), "still-running");
+    return;
+  }
+  check(["v3-select", "v3-verify"].includes(name));
+  if (name === "v3-select" && !installed()) {
+    guard();
+    if (!same(current(), files.launch)) {
+      checkLegacy();
+      write(launch, files.launch);
+    }
+    checkRoster();
+    check(same(current(), files.launch), "changed-v3-launch");
+    start();
+  }
+  check(same(current(), files.launch) && installed(), "not-running-v3");
+  await verify();
+  guard();
+  checkRoster();
+  check(same(current(), files.launch), "changed-v3-launch");
+}
+
+async function activateV3(home, ticket, step, root, docker) {
+  const { plan, host } = ticket,
+    { scope } = plan.context,
+    ip = flight[host];
+  const guard = () => {
+    checkTicket(home, ticket);
+    cleanScripts(root, "v3");
+  };
+  guard();
+  const config = localPath(root, "config", "mesh-m3"),
+    roster = bounded(localPath(config, "roster.json")),
+    saved = bounded(localPath(home, "v3-" + scope.run + ".json")),
+    files = activationFiles(plan, host, saved, roster),
+    build = bounded(localPath(root, ".git", "fracto-build.json")),
+    tools = await import(
+      pathToFileURL(localPath(root, "scripts", "prepare_mesh.mjs"))
+    ),
+    m3 = await import(pathToFileURL(localPath(root, "scripts", "mesh_m3.mjs")));
+  const seal = "v3-launch-" + scope.run + ".json";
+  const setup = step.name === "v3-arm";
+  const original = setup
+    ? bounded(localPath(config, "launch.json"))
+    : bounded(localPath(home, seal)).launch;
+  check(
+    original.host === ip && original.mode === "fresh-level-3",
+    "unexpected-launch",
+  );
+  let info;
+  const installed = () => {
+    let running = true,
+      live;
+    try {
+      live = tools.installation(false);
+    } catch {
+      running = false;
+      live = tools.installation(true);
+    }
+    check(
+      live.host === ip &&
+        live.image === build.image &&
+        (!info || same(live, info)),
+      "unexpected-container",
+    );
+    cleanAdapter(root, m3, tools, docker, guard).inspect(live);
+    if (!running) tools.offline(live);
+    info = live;
+    if (!setup)
+      check(
+        same(bounded(localPath(home, seal)), {
+          id: plan.id,
+          info,
+          launch: original,
+        }),
+        "changed-installation",
+      );
+    return running;
+  };
+  const read = async () => ({
+    p: await api(3004, "mesh-production", ip),
+    i: await api(3004, "mesh_inventory", ip),
+  });
+  const preflight = async (full) => {
+    const baseline = async () => {
+      const { p, i } = await read();
+      v3DeployIdle(p, scope.namespace, true);
+      check(
+        i.namespace === scope.namespace &&
+          i.profile.version === 2 &&
+          saved.result.local ===
+            fingerprint([
+              i.inventory_epoch,
+              i.revision,
+              p.queue.revision,
+              p.fresh.source,
+              original,
+            ]),
+        "changed-local-inventory",
+      );
+    };
+    await baseline();
+    if (!full) return;
+    await cleanRouting(info, build.commits, docker);
+    const args = {
+      source: files.stamp.source,
+      action: "confirm",
+      run: scope.run,
+      release: plan.release,
+      binding: files.stamp.binding,
+      expected: files.stamp.proof,
+    };
+    const result = JSON.parse(
+      docker(
+        "exec",
+        info.id,
+        "node",
+        "--input-type=module",
+        "-e",
+        "import {prepareSibling} from '/app/servers/fracto-tiles-server/terrain/PrepareV3.js';console.log(JSON.stringify(await prepareSibling(" +
+          JSON.stringify(args) +
+          ")))",
+      )
+        .split("\n")
+        .at(-1),
+    );
+    check(same(result.receipt, saved.receipt), "changed-v3-receipt");
+    await baseline();
+    guard();
+    const record = { id: plan.id, info, launch: original };
+    const file = path.join(home, seal);
+    if (!fs.lstatSync(file, { throwIfNoEntry: false })) exclusive(file, record);
+    check(same(record, bounded(localPath(home, seal))), "changed-installation");
+  };
+  const verify = async () => {
+    const final = step.name === "v3-verify";
+    for (let n = 0; ; n++) {
+      try {
+        await cleanRouting(
+          info,
+          build.commits,
+          docker,
+          final ? Object.values(flight) : [ip],
+        );
+        break;
+      } catch (e) {
+        if (e.message === "peer-application-changed") throw e;
+        if (n >= 29) throw Error("fetch failed");
+        await wait(2000);
+      }
+    }
+    verifyPausedV3(await read(), files.stamp, host === scope.owner);
+  };
+  await switchPausedV3({
+    name: step.name,
+    config,
+    files,
+    installed,
+    original,
+    preflight,
+    guard,
+    verify,
+    stop: () => docker("stop", "--time", "60", info.id),
+    start: () => docker("start", info.id),
+  });
+  return {
+    server: files.server,
+    namespace: files.stamp.namespace,
+    proof: files.stamp.proof,
+    stage: step.name,
+    paused: true,
+    empty: true,
+  };
 }
 
 async function runAutomatic(home, ticket, step, root, docker) {
