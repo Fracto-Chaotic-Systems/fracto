@@ -28,6 +28,54 @@ Accepted means the coordinator recorded the result. Use the journal for
 the full verdict. Console summaries omit payloads and secrets and leave
 CLI JSON output unchanged.
 
+## Live UI updates from Fracto-4
+
+Listener 1.18.0 adds three commands for managed lab machines. Upgrade the
+coordinator and the selected agent once. The other agent can stay offline.
+Use the existing operator account on Fracto-4. No server-side command,
+new enrollment, maintenance window or application restart is needed.
+
+Use this for a single compatible, already built Vite asset in `dist/assets`.
+Keep its imports and public exports compatible with the currently served
+build. The replacement must be a complete JS or CSS file of the same type,
+up to 44 KiB, so it fits in the existing 64 KiB request after encoding.
+The installed filename must end in a dash and eight Vite hash characters
+before the extension. The listener checks JS syntax and the bytes served
+over HTTP. It cannot check whether imports resolve or how the page looks.
+Use an application release for dependency changes or multi-file updates.
+
+For example, use the current preview filename from the browser's Network
+tab and a matching replacement file prepared on Fracto-4.
+
+```powershell
+$ctl = "$env:LOCALAPPDATA\FractoLabH1\labctl.ps1"
+$asset = 'MeshTilePreview-DG0jkBp3.js'
+$before = & $ctl ui.verify lab98 $asset | ConvertFrom-Json
+if (!$before.ok) { throw 'Check the installed asset' }
+$after = & $ctl ui.apply lab98 $asset $before.current .\preview-fix.js | ConvertFrom-Json
+$after
+```
+
+Apply checks the supplied SHA-256 against the file in the running managed
+container, saves one undo copy outside the web root, replaces the file
+atomically, and checks the public asset on port 3000. It keeps the URL.
+Reload the browser at a convenient pause to pick up the change. Already
+loaded tabs and mesh workers continue running.
+
+To recheck independently, run `& $ctl ui.verify lab98 $asset $after.current`.
+To restore the immediately previous version, run
+`& $ctl ui.undo lab98 $asset $after.current`. Both commands verify the HTTP
+response. For a missing reply or failed verification, run `ui.verify`
+without the hash first. Compare `current` with the intended replacement
+and check `backup` before deciding to undo. An expired dispatch reports
+`uncertain`. It says nothing about the lifetime of an installed update.
+
+The enrolled operator signs a request for one host session, filename and
+payload digest. The agent uses its existing authenticated poll channel.
+The update and undo copy last until container replacement. Include source
+changes in the next build. Undo covers only the latest listener-managed
+update to each asset. Earlier manual changes have no listener backup.
+
 ## Windows task repair in 1.6.4
 
 Stopping the Windows Script Host task can leave Node running. Before a

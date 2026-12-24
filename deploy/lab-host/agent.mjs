@@ -1,13 +1,13 @@
 import fs from "node:fs";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   report as listenerReport,
   localAction,
   liveCheck,
 } from "./listener-fleet.mjs";
-import { pinsAt } from "./listener.mjs";
+import { pinsAt, listenerOnly } from "./listener.mjs";
 import { runtimeClient } from "./runtime-agent.mjs";
-import { isNodePhase, activeApplication } from "./release.mjs";
+import { isNodePhase, activeApplication, uiTicket, uiFailures } from "./release.mjs";
 import { verifiedStep } from "./cutover.mjs";
 import os from "node:os";
 import path from "node:path";
@@ -26,7 +26,7 @@ import {
   version,
   write,
 } from "./common.mjs";
-import { empty } from "./inspect.mjs";
+import { empty, managedContainer } from "./inspect.mjs";
 import { validate, drift } from "./jobs.mjs";
 import { rebootBootId, rebootAgent } from "./reboot.mjs";
 import { client, listenerConsole } from "./network.mjs";
@@ -273,7 +273,7 @@ export function deploymentWorker(home, message, session) {
     child.stdin.end(JSON.stringify({ message, session }));
   });
 }
-export function agent(home, send = client(home, "agent"), execute = worker) {
+export function agent(home, send = client(home, "agent"), execute = worker, preview = runUI) {
   const { id } = jsonFile(home, "identity");
   const { catalog } = policy(home);
   const { release } = catalog;
@@ -304,6 +304,7 @@ export function agent(home, send = client(home, "agent"), execute = worker) {
   );
   let engine = "unknown",
     busy = false;
+  let lastUI;
   const heartbeat = () =>
     send("poll", {
       version,
@@ -333,6 +334,7 @@ export function agent(home, send = client(home, "agent"), execute = worker) {
       job,
       workflow,
       runtime: repair,
+      ui,
       listener,
       deployment,
       reboot,
@@ -352,6 +354,27 @@ export function agent(home, send = client(home, "agent"), execute = worker) {
               workflow.plan.context?.authority)),
         "listener-only",
       );
+    if (ui) {
+      check(scoped && listenerOnly(home, release));
+      const plan = uiTicket(ui, pinsAt(home).approver, release);
+      check(plan.host === id && plan.session === session);
+      if (lastUI?.id !== plan.id) {
+        check(!lastUI || plan.issued > lastUI.issued, "ui-stale-request");
+        busy = true;
+        try {
+          const result = fs.existsSync(path.join(home, "LISTENER-HOLD"))
+            ? { current: null, backup: null, issue: "ui-unavailable" }
+            : await preview(plan, ui.content, jsonFile(home, "identity").ip, (request) =>
+                dockerUI(home, request),
+              );
+          lastUI = { id: plan.id, issued: plan.issued, result };
+        } finally {
+          busy = false;
+        }
+      }
+      await send("uiresult", { id: plan.id, session, ...lastUI.result });
+      return;
+    }
     if (listener) {
       try {
         await liveCheck(home, activeApplication(home, catalog));
@@ -495,5 +518,141 @@ export async function serveAgent(home) {
       reported = undefined;
     }
     await wait(delay + Math.random() * 500);
+  }
+}
+
+// This function also runs inside the container. Only the fixed function is
+// code. All job data, including browser JS, travels separately on stdin.
+export function overlayUI(root, request, require) {
+  const fs = require("node:fs"),
+    crypto = require("node:crypto");
+  const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
+  const { file, operation, expected, target, content } = request;
+  const path = require("node:path");
+  const asset = path.join(root, "dist", "assets", file);
+  const save = path.join(root, ".fracto-undo-" + file);
+  function read(name, max) {
+    const stat = fs.lstatSync(name);
+    if (!stat.isFile() || stat.size > max || fs.realpathSync(name) !== name)
+      throw Error("ui-invalid-asset");
+    return fs.readFileSync(name);
+  }
+  function atomic(name, bytes, mode) {
+    const tmp = name + "." + crypto.randomUUID();
+    fs.writeFileSync(tmp, bytes, { flag: "wx", mode });
+    try {
+      fs.renameSync(tmp, name);
+    } finally {
+      if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
+    }
+  }
+  if (!/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,119}-[A-Za-z0-9_-]{8}\.(js|css)$/.test(file))
+    throw Error("ui-invalid-asset");
+  const old = read(asset, 4 * 1024 * 1024);
+  const current = sha(old);
+  const record = fs.existsSync(save) ? JSON.parse(read(save, 6 * 1024 * 1024)) : null;
+  const backup = record?.target === current ? record.previous : null;
+  if (expected && current !== expected) throw Error("ui-base-mismatch");
+  if (operation === "ui.verify") return { current, backup };
+  let bytes;
+  if (operation === "ui.undo") {
+    if (!backup) throw Error("ui-no-backup");
+    bytes = Buffer.from(record.content, "base64");
+    if (sha(bytes) !== backup) throw Error("ui-no-backup");
+  } else {
+    bytes = Buffer.from(content, "base64");
+    if (operation !== "ui.apply" || sha(bytes) !== target)
+      throw Error("ui-invalid-asset");
+    atomic(
+      save,
+      JSON.stringify({ target, previous: current, content: old.toString("base64") }),
+      0o600,
+    );
+  }
+  atomic(asset, bytes, 0o644);
+  return { current: sha(bytes), backup: operation === "ui.apply" ? current : null };
+}
+
+export function dockerUI(home, request, execute = execFileSync) {
+  const { root, context } = jsonFile(home, "machine");
+  const c = managedContainer(root);
+  const docker = (args, input) =>
+    execute("docker", args, {
+      input,
+      cwd: root,
+      env: workerEnvironment(),
+      encoding: "utf8",
+      windowsHide: true,
+      timeout: 12000,
+      maxBuffer: 8192,
+      stdio: ["pipe", "pipe", "pipe"],
+    }).trim();
+  check(
+    docker(["context", "show"]) === context &&
+      /^(npipe|unix):/.test(
+        docker([
+          "context",
+          "inspect",
+          "--format",
+          "{{.Endpoints.docker.Host}}",
+          context,
+        ]),
+      ),
+  );
+  check(
+    docker([
+      "container",
+      "inspect",
+      "--format",
+      "{{.Image}} {{.State.Running}}",
+      c.container_id,
+    ]) ===
+      c.image_id + " true",
+  );
+  const code =
+    "try {console.log(JSON.stringify((" +
+    overlayUI.toString() +
+    ')("/app/servers/fracto-ui",JSON.parse(require("node:fs").readFileSync(0)),require)))}' +
+    "catch(e){console.log(JSON.stringify({issue:e.message}))}";
+  const result = JSON.parse(
+    docker(
+      ["exec", "-i", c.container_id, "node", "--input-type=commonjs", "-e", code],
+      JSON.stringify(request),
+    ),
+  );
+  if (result.issue) throw Error(result.issue);
+  return result;
+}
+
+export async function runUI(plan, content, ip, execute, get = fetch) {
+  let current = null,
+    backup = null;
+  try {
+    ({ current, backup } = execute({ ...plan, content }));
+    const res = await get("http://" + ip + ":3000/assets/" + plan.file, {
+      redirect: "error",
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000),
+    });
+    check(res.status === 200, "ui-verification-failed");
+    const h = createHash("sha256");
+    let total = 0;
+    for await (const part of res.body) {
+      total += part.length;
+      check(total <= 4194304, "ui-verification-failed");
+      h.update(part);
+    }
+    check(h.digest("hex") === current, "ui-verification-failed");
+    return { current, backup, issue: null };
+  } catch (e) {
+    return {
+      current,
+      backup,
+      issue: uiFailures.includes(e.message)
+        ? e.message
+        : current
+          ? "ui-verification-failed"
+          : "ui-unavailable",
+    };
   }
 }

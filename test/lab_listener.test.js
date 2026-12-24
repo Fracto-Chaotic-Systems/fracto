@@ -1,4 +1,8 @@
 import test from "node:test";
+import { createRequire } from "node:module";
+import { agent, dockerUI, overlayUI, runUI } from "../deploy/lab-host/agent.mjs";
+import { uiCommand } from "../deploy/lab-host/network.mjs";
+import { uiTicket, uiLimit } from "../deploy/lab-host/release.mjs";
 import { createServer } from "node:net";
 import { once } from "node:events";
 import assert from "node:assert/strict";
@@ -137,8 +141,8 @@ test("signed tool publication reuses application-only pushes and retries immutab
   fs.writeFileSync(path.join(dir, "listener.key"), pub.key);
   const first = prepareBundle(dir, archive, commits);
   assert.equal(first.publish(home), "available");
-  assert.equal(first.meta.version, "1.17.1");
-  assert.deepEqual(first.meta.predecessors, ["1.17.0"]);
+  assert.equal(first.meta.version, "1.18.0");
+  assert.deepEqual(first.meta.predecessors, ["1.17.1"]);
   assert.equal(first.meta.windowsNode, ">=22.16.0 <23 || >=24.12.0 <25");
   const changed = seal(
     { ...unseal(first.artifact.packet, pub.pub), windowsNode: ">=22" },
@@ -168,7 +172,7 @@ test("signed tool publication reuses application-only pushes and retries immutab
     );
   const info = {
     contract,
-    version: "1.17.0",
+    version: "1.17.1",
     session: randomUUID(),
     digest: hash("prior"),
   };
@@ -205,14 +209,14 @@ async function lab(t) {
   const oldArchive = {
     ...archive,
     "listener.mjs": archive["listener.mjs"]
-      .replace('predecessors = ["1.17.0"]', 'predecessors = ["1.6.4"]')
-      .replace('bundleVersion = "1.17.1"', 'bundleVersion = "1.17.0"'),
+      .replace('predecessors = ["1.17.1"]', 'predecessors = ["1.6.4"]')
+      .replace('bundleVersion = "1.18.0"', 'bundleVersion = "1.17.1"'),
   };
   const prior = buildArtifact(oldArchive, commits, pub.key);
   prior.packet = seal(
     {
       ...unseal(prior.packet, pub.pub),
-      version: "1.17.0",
+      version: "1.17.1",
       predecessors: ["1.6.4"],
     },
     pub.key,
@@ -849,8 +853,8 @@ test(
     const mock = {
       ...archive,
       "listener.mjs": archive["listener.mjs"]
-        .replace('predecessors = ["1.17.0"]', 'predecessors = ["1.6.3"]')
-        .replace('bundleVersion = "1.17.1"', 'bundleVersion = "1.6.4"'),
+        .replace('predecessors = ["1.17.1"]', 'predecessors = ["1.6.3"]')
+        .replace('bundleVersion = "1.18.0"', 'bundleVersion = "1.6.4"'),
       "listener-launch.mjs": archive["listener-launch.mjs"].replace(
         "await liveCheck(base, policy(base).catalog);",
         "check(process.env.FIXTURE_IDLE === 'yes', 'busy-fixture');",
@@ -1372,3 +1376,242 @@ test(
     );
   },
 );
+
+const assetName = "MeshTilePreview-DG0jkBp3.js";
+const require = createRequire(import.meta.url);
+test("ui.apply, verify and undo reach only the selected agent and survive lost replies", async (t) => {
+  const root = fs.realpathSync(temp(t));
+  const home = child(root, "coordinator"),
+    worker = child(root, "worker");
+  const issuer = child(root, "issuer");
+  const { authority } = initialize(home, issuer, "127.0.0.1", 9443, catalog);
+  const req = path.join(root, "request"),
+    grant = req + ".grant";
+  approve(
+    home,
+    issuer,
+    req,
+    request(worker, "lab98", flight.lab98, req).fingerprint,
+    grant,
+  );
+  accept(worker, grant, authority);
+  for (const dir of [home, worker]) {
+    write(path.join(dir, "listener-keys.json"), {
+      ...pins,
+      scope: "listener-only",
+      release,
+    });
+    fs.writeFileSync(path.join(dir, "HOLD"), "frozen");
+  }
+  fs.writeFileSync(path.join(home, "listener-operator.key"), app.key);
+  const artifact = buildArtifact(archive, commits, pub.key);
+  stage(worker, artifact, pub.pub);
+  write(path.join(worker, "active.json"), { digest: manifestId(artifact.packet) });
+  const registry = read(path.join(home, "registry.json"));
+  const journal = new Journal(":memory:", catalog);
+  t.after(() => journal.close());
+  journal.uiKey = app.pub;
+  const call = (actor, action, data = {}) =>
+    journal.dispatch(actor, registry, action, data);
+  const dir = child(child(root, "dist"), "assets"),
+    asset = path.join(dir, assetName);
+  const original = "console.log('before')",
+    next = "console.log('after')";
+  fs.writeFileSync(asset, original);
+  const input = path.join(root, "updated.js");
+  fs.writeFileSync(input, next);
+  let executions = 0,
+    drop = true;
+  const poll = agent(
+    worker,
+    (action, data) => {
+      if (action === "uiresult" && drop) {
+        drop = false;
+        assert.throws(() => call("operator", action, data));
+        assert.throws(() => call("lab98", action, { ...data, current: hash("lie") }));
+        throw Error("lost reply");
+      }
+      return call("lab98", action, data);
+    },
+    undefined,
+    (plan, content, ip) =>
+      runUI(
+        plan,
+        content,
+        ip,
+        (request) => {
+          executions++;
+          return overlayUI(root, request, require);
+        },
+        (url) => {
+          assert.equal(url, "http://10.0.0.98:3000/assets/" + assetName);
+          return new Response(fs.readFileSync(asset));
+        },
+      ),
+  );
+  await poll();
+  const send = async (action, data) => {
+    if (action === "uistart") {
+      assert.throws(() => call("observer", action, data));
+      assert.throws(() => call("lab98", action, data));
+      const plan = uiTicket(data, app.pub, release);
+      assert.throws(() =>
+        call("operator", action, {
+          ...data,
+          ticket: seal({ ...plan, session: randomUUID() }, app.key),
+        }),
+      );
+      const reply = call("operator", action, data);
+      assert.throws(() => call("operator", action, data));
+      if (drop) await assert.rejects(poll(), /lost reply/);
+      await poll();
+      return reply;
+    }
+    return call("operator", action, data);
+  };
+  const run = (op, ...flags) =>
+    uiCommand(home, send, op, "lab98", [assetName, ...flags]);
+  const applied = await run("ui.apply", hash(original), input);
+  assert.equal(executions, 1);
+  assert.equal(applied.current, hash(next));
+  assert.equal(applied.backup, hash(original));
+  assert.equal(fs.readFileSync(asset, "utf8"), next);
+  assert.equal((await run("ui.verify", hash(next))).ok, true);
+  assert.equal((await run("ui.apply", hash("stale"), input)).issue, "ui-base-mismatch");
+  assert.equal((await run("ui.undo", hash(original))).issue, "ui-base-mismatch");
+  assert.equal((await run("ui.undo", hash(next))).current, hash(original));
+  assert.equal(fs.readFileSync(asset, "utf8"), original);
+  assert.equal((await run("ui.undo", hash(original))).issue, "ui-no-backup");
+  assert.equal((await run("ui.verify")).backup, null);
+  fs.writeFileSync(input, "function broken(");
+  await assert.rejects(run("ui.apply", hash(original), input), /ui-invalid-asset/);
+  assert.equal(fs.readFileSync(asset, "utf8"), original);
+  assert.equal(
+    journal.db.prepare("SELECT count(*) n FROM ui_jobs WHERE request IS NOT NULL").get()
+      .n,
+    0,
+  );
+});
+
+test("ui tickets reject altered, oversized, expired, wrong-release or non-asset requests", () => {
+  const bytes = Buffer.from("a{}");
+  const p = {
+    kind: "fracto.ui.v1",
+    host: "lab98",
+    operation: "ui.apply",
+    session: randomUUID(),
+    id: randomUUID(),
+    issued: Date.now(),
+    release,
+    file: "index-abcde123.css",
+    expected: hash("old"),
+    target: hash(bytes),
+  };
+  const ticket = (changes = {}, body = bytes, key = app.key) =>
+    uiTicket(
+      {
+        ticket: seal({ ...p, ...changes }, key),
+        content: body.toString("base64"),
+      },
+      app.pub,
+      release,
+    );
+  assert.deepEqual(ticket(), p);
+  for (const file of [
+    "../" + assetName,
+    "index.html",
+    "X-12345678.js.map",
+    "/tmp/" + assetName,
+    "a\\x-12345678.js",
+  ])
+    assert.throws(() => ticket({ file }));
+  assert.throws(() => ticket({ issued: p.issued - 91000 }));
+  assert.throws(() => ticket({ release: hash("another") }));
+  assert.throws(() => ticket({ operation: "shell" }));
+  assert.throws(() => ticket({}, Buffer.from("altered")));
+  assert.throws(() => ticket({}, bytes, pub.key));
+  const large = Buffer.alloc(uiLimit + 1);
+  assert.throws(() => ticket({ target: hash(large) }, large));
+});
+
+test("ui.verify compares served bytes with the installed file and redacts failures", async () => {
+  const execute = () => ({ current: hash("installed"), backup: null });
+  const run = (handler) =>
+    runUI({ file: assetName }, null, "127.0.0.1", handler, () => new Response("stale"));
+  assert.equal((await run(execute)).issue, "ui-verification-failed");
+  assert.deepEqual(
+    await run(() => {
+      throw Error("private docker error");
+    }),
+    { issue: "ui-unavailable", current: null, backup: null },
+  );
+});
+
+test("UI Docker adapter pins the managed image, sends data on stdin and keeps the latest undo outside dist", (t) => {
+  const root = fs.realpathSync(temp(t));
+  const asset = path.join(child(child(root, "dist"), "assets"), assetName);
+  fs.writeFileSync(asset, "original");
+  const context = "desktop-linux",
+    image = "sha256:" + hash("image"),
+    id = hash("container");
+  write(path.join(root, "machine.json"), { root, context });
+  write(path.join(root, ".fracto-production.json"), {
+    schema_version: 1,
+    current: { name: "fracto", container_id: id, image_id: image },
+  });
+  let running = image,
+    calls = 0;
+  function docker(cmd, args, options) {
+    assert.equal(cmd, "docker");
+    assert.equal(options.windowsHide, true);
+    if (args[0] === "context") return args[1] === "show" ? context : "npipe:local";
+    if (args[0] === "container") {
+      assert.equal(args.at(-1), id);
+      return running + " true";
+    }
+    calls++;
+    assert.deepEqual(args.slice(0, -1), [
+      "exec",
+      "-i",
+      id,
+      "node",
+      "--input-type=commonjs",
+      "-e",
+    ]);
+    const script = args.at(-1);
+    assert.ok(script.includes('"/app/servers/fracto-ui"'));
+    assert.ok(!script.includes("shouldNeverExecute"));
+    return execFileSync(
+      process.execPath,
+      [
+        ...args.slice(4, -1),
+        script.replace('"/app/servers/fracto-ui"', () => JSON.stringify(root)),
+      ],
+      { input: options.input, encoding: "utf8", windowsHide: true },
+    );
+  }
+  const run = (expected, value) =>
+    dockerUI(
+      root,
+      {
+        operation: value ? "ui.apply" : "ui.undo",
+        file: assetName,
+        expected: hash(expected),
+        content: value ? Buffer.from(value).toString("base64") : null,
+        target: value ? hash(value) : null,
+      },
+      docker,
+    );
+  const first = "throw Error('shouldNeverExecute')",
+    second = "console.log('second')";
+  running = "sha256:" + hash("different");
+  assert.throws(() => run("original", first));
+  assert.equal(calls, 0);
+  running = image;
+  assert.equal(run("original", first).backup, hash("original"));
+  assert.equal(run(first, second).backup, hash(first));
+  assert.deepEqual(fs.readdirSync(path.dirname(asset)), [assetName]);
+  assert.equal(run(second).current, hash(first));
+  assert.equal(fs.readFileSync(asset, "utf8"), first);
+  assert.throws(() => run(first), /ui-no-backup/);
+});

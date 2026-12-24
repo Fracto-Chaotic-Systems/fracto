@@ -1,4 +1,6 @@
 import { validateListener } from "./listener-fleet.mjs";
+import { bundleVersion } from "./listener.mjs";
+import { uiTicket, uiFailures } from "./release.mjs";
 import { DatabaseSync } from "node:sqlite";
 import {
   validateInventory,
@@ -286,6 +288,9 @@ export class Journal {
     this.catalog = catalog;
     this.clock = clock;
     this.db = new DatabaseSync(file);
+    this.db.exec(
+      "CREATE TABLE IF NOT EXISTS ui_jobs(id TEXT PRIMARY KEY,host TEXT,cert TEXT,expires INTEGER,request TEXT,result TEXT)",
+    );
     this.work = new Workflows(
       this.db,
       catalog,
@@ -531,6 +536,79 @@ export class Journal {
     const fleet = this.listener;
     const deploy = this.deploy;
     const reboot = this.reboot;
+    if (this.uiKey && ["uistart", "uiresult", "uistatus"].includes(action)) {
+      if (action === "uistart") {
+        check(
+          actor === "operator" &&
+            !fleet?.locked() &&
+            !deploy?.locked() &&
+            !reboot?.locked(),
+        );
+        const p = uiTicket(b, this.uiKey, release, now);
+        check(Object.hasOwn(agents, p.host));
+        const h = host(p.host);
+        check(
+          h.online &&
+            !h.busy &&
+            h.session === p.session &&
+            h.listener?.info?.version === bundleVersion,
+          "ui-unavailable",
+        );
+        this.db.prepare("UPDATE ui_jobs SET request=NULL WHERE expires<=?").run(now);
+        check(
+          !this.db
+            .prepare("SELECT 1 FROM ui_jobs WHERE host=? AND request IS NOT NULL")
+            .get(p.host),
+        );
+        this.db
+          .prepare("INSERT INTO ui_jobs VALUES(?,?,?,?,?,NULL)")
+          .run(p.id, p.host, agents[p.host].cert, p.issued + 90000, JSON.stringify(b));
+        auditSinks.get(this.db)(p.id, p.operation);
+        return { id: p.id, operation: p.operation, state: "queued" };
+      }
+      check(uuid(b.id));
+      const row = this.db.prepare("SELECT * FROM ui_jobs WHERE id=?").get(b.id);
+      check(row);
+      if (action === "uistatus") {
+        check(actor === "operator" || actor === "observer");
+        exact(b, ["id"]);
+        return row.result
+          ? JSON.parse(row.result)
+          : { id: b.id, state: now >= row.expires ? "uncertain" : "queued" };
+      }
+      check(agent?.enabled && row.host === actor && row.cert === agent.cert && row.request);
+      const p = uiTicket(JSON.parse(row.request), this.uiKey, release, now);
+      exact(b, ["id", "session", "issue", "current", "backup"]);
+      check(b.session === p.session && host(actor).session === p.session);
+      check(b.issue === null || uiFailures.includes(b.issue));
+      check(
+        (b.current === null || digest(b.current)) &&
+          (b.backup === null || digest(b.backup)),
+      );
+      if (!b.issue) {
+        check(digest(b.current));
+        if (p.operation === "ui.apply")
+          check(b.current === p.target && b.backup === p.expected);
+        if (p.operation === "ui.verify" && p.expected) check(b.current === p.expected);
+        if (p.operation === "ui.undo") check(b.current !== p.expected && b.backup === null);
+      }
+      const result = {
+        id: p.id,
+        operation: p.operation,
+        host: actor,
+        file: p.file,
+        current: b.current,
+        backup: b.backup,
+        issue: b.issue,
+        ok: !b.issue,
+        state: b.issue ? "failed" : "succeeded",
+      };
+      this.db
+        .prepare("UPDATE ui_jobs SET request=NULL,result=? WHERE id=?")
+        .run(JSON.stringify(result), b.id);
+      auditSinks.get(this.db)(p.id, result.state);
+      return { accepted: true };
+    }
     if (reboot && action === "rebootresult") {
       check(agent?.enabled);
       return reboot.record(actor, registry, host, b);
@@ -830,6 +908,18 @@ export class Journal {
         return {};
       const runtime = this.runtime.poll(actor, registry, host);
       if (runtime) return runtime;
+      if (this.uiKey && b.listener?.info?.version === bundleVersion) {
+        const row = this.db
+          .prepare(
+            "SELECT request FROM ui_jobs WHERE host=? AND cert=? AND expires>? AND request IS NOT NULL",
+          )
+          .get(actor, agent.cert, now);
+        if (row) {
+          const ui = JSON.parse(row.request);
+          const p = uiTicket(ui, this.uiKey, release, now);
+          if (p.session === b.session) return { ui, operation: p.operation, id: p.id };
+        }
+      }
       const claim = this.work.claim(actor, registry, online, host);
       if (claim) return claim;
       for (const { id } of this.db
