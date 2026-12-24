@@ -68,7 +68,8 @@ of their own."
 - **Body:** muscular but lean, with the upper body slightly broad and the waist narrow;
   "sometimes lots of body hair".
 - **Hair:** full in volume and "**a distinctive aspect of their individuality**". See "Hair, lobes and age" below.
-- **Baldness** is "extremely uncommon", "almost unheard of in the species even at an elderly age".
+- **Baldness** is "extremely uncommon", "almost unheard of in the species even at an elderly age". It is a form of
+  disability: see "Disability and care" below.
 - **Dress:** tunic style with capri pants, **always barefoot**.
 - **Jewellery is never worn.** (2026-12-23)
 - **Gender ambiguous:** "some varieties of this character will have qualities of both or neither genders".
@@ -96,6 +97,32 @@ of their own."
   less prominent".
 - **An inventory of hairstyles** is to be developed independently, for the technical complexity and for
   creative control, "to assure that each member is unique". See [docents/hairstyles.json](docents/hairstyles.json).
+
+### Hair and ears speak together (user, 2026-12-24)
+
+"Hair and ears will often work in coordination."
+
+| State of mind | Hair | Ears | Clip |
+| --- | --- | --- | --- |
+| Passivity or rejection | wraps tightly behind the head | wrap tightly behind the head | `withdraw` |
+| Active confrontation | stands high, "and even curl towards the front" | "flare out and tremble slightly" | `confront` |
+| Happy or laughing | rolls "as if water waves" | "flutter back and forth gently" | `delight` |
+
+- **Under muscular control.** The hair moves by itself, "not because of head motion".
+- **One language for the species.** The gestures are "defined identically across the set of characters, no matter what
+  the hair length or other styling, for efficiency and ease of control". Defined once in
+  [docents/gestures.json](docents/gestures.json).
+- **Short hair says less, but still speaks:** "less telling or obvious with short hair, but still visible".
+- **Never random.** Hair can "wave in various directions like grass in the wind, but never randomly, always connected
+  to their mental or emotional state".
+
+### Disability and care (user, 2026-12-24)
+
+- Because hair is part of how a docent speaks and serves, baldness is "a form of disability, to the extent that one is
+  unable to perform docent duties altogether".
+- "However any form of disability, even the most serious or consequential, is always treated with **grace and
+  acceptance** by the others."
+- "**All docents protect each other.**"
 
 ## Role in play
 
@@ -166,11 +193,15 @@ From building the species (docent-characters, 2026-12-23), none decided:
 - **Twelve hairstyles** named for what they move like: heron, breaker, cascade, willow, windward, wings,
   plumage, flame, nautilus, fern, corona, eddy. Within a world they are dealt out, so no two of its first
   twelve docents share one; parting, lean, wave, curl, length and volume then vary by docent. Some
-  have one pale lock. Baldness is set at 1 in 500.
-- **Hair movements built in:** rising in surprise, withdrawing from the face, leaning left or right.
+  have one pale lock. The builder makes serving docents, so none is bald (2026-12-24).
+- **Hair movements built in:** rising in surprise, withdrawing from the face, leaning left or right, wrapping, standing
+  to confront, and a wave that travels through it.
   In the startle clip the hair rises before the face reacts and settles last.
-- Hair could be a second voice for the docents, as light is for the fireflies (C-0004): it tells the
-  attentive player what a dignified docent would not say.
+- Hair and ears are the docents' second voice, as light is for the fireflies (C-0004): they may tell the attentive
+  player what a dignified docent would not say. Reading them is observation, not knowledge (VISION), and could be
+  learned from docent to docent, since the language is the same for all. Young, short-haired docents are harder to read.
+- A docent who can no longer serve would still speak with ears, brows and voice, and could be met in a side room,
+  among friends, as an elder, teacher or keeper of memory: never pitied, never a puzzle to solve.
 - Two independent gender qualities (masculine 0 to 1, feminine 0 to 1) instead of one scale.
 - Rank could show in dress: a longer tunic or wider trim for presiding docents.
 - Earlobes can lengthen to about two and a half times their rest while they gesture (a choice made in building, not the user's).
@@ -187,6 +218,10 @@ From building the species (docent-characters, 2026-12-23), none decided:
 - Are docents among the advisors who may be misinformed or riddling (I-0002)?
 - How a docent's form relates to its world's symbols (I-0003).
 - What the advantages are of a world with no presiding docent.
+- Can a docent hold back or feign these gestures, or do hair and ears always tell the truth? (It decides whether they
+  are clues the player may trust, I-0002.)
+- Should passivity and rejection look different? They share hair and ears now; face and body could part them.
+- What does a docent who cannot perform the duties do, and does the player ever meet one?
 - What the merit in the hierarchy is based on (magnitude, kind, something earned).
 
 ## Existing work
@@ -194,7 +229,7 @@ From building the species (docent-characters, 2026-12-23), none decided:
 - **The archetype:** [docents/archetype.json](docents/archetype.json) (107 genes), built by
   `skills/character-archetype` (ADR-0026).
 - **First population (2026-12-23):** one docent for each of the eight torch worlds, rigged (103 bones,
-  52 ARKit expressions, Rigify controls) with idle, hop, startle, attend, shy and flirt clips, in
+  52 ARKit expressions, Rigify controls) with idle, hop, startle, attend, shy, flirt, withdraw, confront and delight clips, in
   the asset library as `docent-world-01` to `docent-world-15` (folder `docents`). Not yet in the game.
 - **Hairstyle designs:** the twelve styles, each on the same elder's head and shoulders, in the asset library as
   `docent-hair-<style>` (folder `docents/hairstyles`). See [docents/README.md](docents/README.md) for making
@@ -213,3 +248,4 @@ From building the species (docent-characters, 2026-12-23), none decided:
 - 2026-12-23 (fourth pass): the eight docents and twelve hairstyles imported into the asset library (user request).
 - 2026-12-24: faces rounded, ears smaller, skin tone evened, earlobes rigged, neck and brow hair slicked, room above the mouth (user
   notes). All eight and the twelve hairstyles replaced in the asset library.
+- 2026-12-24 (later): hair and ears as one language (withdraw, confront, delight); baldness as a disability; care among docents (user).

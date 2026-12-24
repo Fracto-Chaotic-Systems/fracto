@@ -83,10 +83,12 @@ def deliver(bc, archetype, world, individual, folder, **kw):
 
 def clips(ctl, rig):
     """Every clip a docent has so far, ready for export."""
+    import json
     import controls
     out = []
     for name, make, last in (("idle", controls.idle, 90), ("hop", controls.hop, 40), ("startle", controls.startle, 45), ("attend", controls.attend, 80),
-                             ("shy", controls.shy, 90), ("flirt", controls.flirt, 96)):
+                             ("shy", controls.shy, 90), ("flirt", controls.flirt, 96),
+                             *((n, lambda c, r, n=n: controls.gesture(c, r, n), controls.length(rig, n)) for n in json.loads(rig["gestures"]))):
         if rig.animation_data:
             rig.animation_data.action = None
         action = make(ctl, rig)

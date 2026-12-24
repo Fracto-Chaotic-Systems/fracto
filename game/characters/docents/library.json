@@ -5,7 +5,7 @@
       "name": "docent world 01",
       "source": "export/docent_w01_01",
       "folder_path": "docents",
-      "description": "Docent of torch world 1, first individual (C-0003). 1.28 m tall; hair grows in the willow style. 103-bone game skeleton with four-joint earlobes, 52 ARKit expressions, 4 hair movements; clips idle, hop, startle, attend, shy, flirt. genome.json rebuilds this docent with skills/character-archetype. The world's look is a placeholder.",
+      "description": "Docent of torch world 1, first individual (C-0003). 1.28 m tall; hair grows in the willow style. 103-bone game skeleton with four-joint earlobes, 52 ARKit expressions, 6 hair movements and a travelling hair wave; clips idle, hop, startle, attend, shy, flirt and the shared gestures withdraw, confront, delight (gestures.json). genome.json rebuilds this docent with skills/character-archetype. The world's look is a placeholder.",
       "tags": [
         "docent",
         "character",
@@ -18,7 +18,7 @@
       "name": "docent world 03",
       "source": "export/docent_w03_01",
       "folder_path": "docents",
-      "description": "Docent of torch world 3, first individual (C-0003). 1.31 m tall; hair grows in the nautilus style. 103-bone game skeleton with four-joint earlobes, 52 ARKit expressions, 4 hair movements; clips idle, hop, startle, attend, shy, flirt. genome.json rebuilds this docent with skills/character-archetype. The world's look is a placeholder.",
+      "description": "Docent of torch world 3, first individual (C-0003). 1.31 m tall; hair grows in the nautilus style. 103-bone game skeleton with four-joint earlobes, 52 ARKit expressions, 6 hair movements and a travelling hair wave; clips idle, hop, startle, attend, shy, flirt and the shared gestures withdraw, confront, delight (gestures.json). genome.json rebuilds this docent with skills/character-archetype. The world's look is a placeholder.",
       "tags": [
         "docent",
         "character",
@@ -31,7 +31,7 @@
       "name": "docent world 05",
       "source": "export/docent_w05_01",
       "folder_path": "docents",
-      "description": "Docent of torch world 5, first individual (C-0003). 1.33 m tall; hair grows in the breaker style. 103-bone game skeleton with four-joint earlobes, 52 ARKit expressions, 4 hair movements; clips idle, hop, startle, attend, shy, flirt. genome.json rebuilds this docent with skills/character-archetype. The world's look is a placeholder.",
+      "description": "Docent of torch world 5, first individual (C-0003). 1.33 m tall; hair grows in the breaker style. 103-bone game skeleton with four-joint earlobes, 52 ARKit expressions, 6 hair movements and a travelling hair wave; clips idle, hop, startle, attend, shy, flirt and the shared gestures withdraw, confront, delight (gestures.json). genome.json rebuilds this docent with skills/character-archetype. The world's look is a placeholder.",
       "tags": [
         "docent",
         "character",
@@ -44,7 +44,7 @@
       "name": "docent world 07",
       "source": "export/docent_w07_01",
       "folder_path": "docents",
-      "description": "Docent of torch world 7, first individual (C-0003). 1.27 m tall; hair grows in the nautilus style. 103-bone game skeleton with four-joint earlobes, 52 ARKit expressions, 4 hair movements; clips idle, hop, startle, attend, shy, flirt. genome.json rebuilds this docent with skills/character-archetype. The world's look is a placeholder.",
+      "description": "Docent of torch world 7, first individual (C-0003). 1.27 m tall; hair grows in the nautilus style. 103-bone game skeleton with four-joint earlobes, 52 ARKit expressions, 6 hair movements and a travelling hair wave; clips idle, hop, startle, attend, shy, flirt and the shared gestures withdraw, confront, delight (gestures.json). genome.json rebuilds this docent with skills/character-archetype. The world's look is a placeholder.",
       "tags": [
         "docent",
         "character",
@@ -57,7 +57,7 @@
       "name": "docent world 09",
       "source": "export/docent_w09_01",
       "folder_path": "docents",
-      "description": "Docent of torch world 9, first individual (C-0003). 1.30 m tall; hair grows in the cascade style. 103-bone game skeleton with four-joint earlobes, 52 ARKit expressions, 4 hair movements; clips idle, hop, startle, attend, shy, flirt. genome.json rebuilds this docent with skills/character-archetype. The world's look is a placeholder.",
+      "description": "Docent of torch world 9, first individual (C-0003). 1.30 m tall; hair grows in the cascade style. 103-bone game skeleton with four-joint earlobes, 52 ARKit expressions, 6 hair movements and a travelling hair wave; clips idle, hop, startle, attend, shy, flirt and the shared gestures withdraw, confront, delight (gestures.json). genome.json rebuilds this docent with skills/character-archetype. The world's look is a placeholder.",
       "tags": [
         "docent",
         "character",
@@ -70,7 +70,7 @@
       "name": "docent world 11",
       "source": "export/docent_w11_01",
       "folder_path": "docents",
-      "description": "Docent of torch world 11, first individual (C-0003). 1.26 m tall; hair grows in the heron style. 103-bone game skeleton with four-joint earlobes, 52 ARKit expressions, 4 hair movements; clips idle, hop, startle, attend, shy, flirt. genome.json rebuilds this docent with skills/character-archetype. The world's look is a placeholder.",
+      "description": "Docent of torch world 11, first individual (C-0003). 1.26 m tall; hair grows in the heron style. 103-bone game skeleton with four-joint earlobes, 52 ARKit expressions, 6 hair movements and a travelling hair wave; clips idle, hop, startle, attend, shy, flirt and the shared gestures withdraw, confront, delight (gestures.json). genome.json rebuilds this docent with skills/character-archetype. The world's look is a placeholder.",
       "tags": [
         "docent",
         "character",
@@ -83,7 +83,7 @@
       "name": "docent world 13",
       "source": "export/docent_w13_01",
       "folder_path": "docents",
-      "description": "Docent of torch world 13, first individual (C-0003). 1.36 m tall; hair grows in the plumage style. 103-bone game skeleton with four-joint earlobes, 52 ARKit expressions, 4 hair movements; clips idle, hop, startle, attend, shy, flirt. genome.json rebuilds this docent with skills/character-archetype. The world's look is a placeholder.",
+      "description": "Docent of torch world 13, first individual (C-0003). 1.36 m tall; hair grows in the plumage style. 103-bone game skeleton with four-joint earlobes, 52 ARKit expressions, 6 hair movements and a travelling hair wave; clips idle, hop, startle, attend, shy, flirt and the shared gestures withdraw, confront, delight (gestures.json). genome.json rebuilds this docent with skills/character-archetype. The world's look is a placeholder.",
       "tags": [
         "docent",
         "character",
@@ -96,7 +96,7 @@
       "name": "docent world 15",
       "source": "export/docent_w15_01",
       "folder_path": "docents",
-      "description": "Docent of torch world 15, first individual (C-0003). 1.28 m tall; hair grows in the nautilus style. 103-bone game skeleton with four-joint earlobes, 52 ARKit expressions, 4 hair movements; clips idle, hop, startle, attend, shy, flirt. genome.json rebuilds this docent with skills/character-archetype. The world's look is a placeholder.",
+      "description": "Docent of torch world 15, first individual (C-0003). 1.28 m tall; hair grows in the nautilus style. 103-bone game skeleton with four-joint earlobes, 52 ARKit expressions, 6 hair movements and a travelling hair wave; clips idle, hop, startle, attend, shy, flirt and the shared gestures withdraw, confront, delight (gestures.json). genome.json rebuilds this docent with skills/character-archetype. The world's look is a placeholder.",
       "tags": [
         "docent",
         "character",
@@ -109,7 +109,7 @@
       "name": "docent hair heron",
       "source": "export_hair/docent_hair_heron",
       "folder_path": "docents/hairstyles",
-      "description": "Docent hairstyle \"heron\": Long plumes laid back from the brow, tips lifting. Shown on the head and shoulders of one elder docent so styles can be compared. Carries the 4 hair movements (hairAlert, hairClear, hairLeanLeft, hairLeanRight). hairstyle.json holds its recipe.",
+      "description": "Docent hairstyle \"heron\": Long plumes laid back from the brow, tips lifting. Shown on the head and shoulders of one elder docent so styles can be compared. Carries every hair movement of the species (hairAlert, hairClear, hairLeanLeft, hairLeanRight, hairWrap, hairConfront, and the wave hairRoll1 to 3). hairstyle.json holds its recipe.",
       "tags": [
         "docent",
         "hairstyle",
@@ -120,7 +120,7 @@
       "name": "docent hair flame",
       "source": "export_hair/docent_hair_flame",
       "folder_path": "docents/hairstyles",
-      "description": "Docent hairstyle \"flame\": Licks that rise from the crown, lean back and turn over at the tip. Shown on the head and shoulders of one elder docent so styles can be compared. Carries the 4 hair movements (hairAlert, hairClear, hairLeanLeft, hairLeanRight). hairstyle.json holds its recipe.",
+      "description": "Docent hairstyle \"flame\": Licks that rise from the crown, lean back and turn over at the tip. Shown on the head and shoulders of one elder docent so styles can be compared. Carries every hair movement of the species (hairAlert, hairClear, hairLeanLeft, hairLeanRight, hairWrap, hairConfront, and the wave hairRoll1 to 3). hairstyle.json holds its recipe.",
       "tags": [
         "docent",
         "hairstyle",
@@ -131,7 +131,7 @@
       "name": "docent hair windward",
       "source": "export_hair/docent_hair_windward",
       "folder_path": "docents/hairstyles",
-      "description": "Docent hairstyle \"windward\": Everything carried to one side, as by a steady wind. Shown on the head and shoulders of one elder docent so styles can be compared. Carries the 4 hair movements (hairAlert, hairClear, hairLeanLeft, hairLeanRight). hairstyle.json holds its recipe.",
+      "description": "Docent hairstyle \"windward\": Everything carried to one side, as by a steady wind. Shown on the head and shoulders of one elder docent so styles can be compared. Carries every hair movement of the species (hairAlert, hairClear, hairLeanLeft, hairLeanRight, hairWrap, hairConfront, and the wave hairRoll1 to 3). hairstyle.json holds its recipe.",
       "tags": [
         "docent",
         "hairstyle",
@@ -142,7 +142,7 @@
       "name": "docent hair cascade",
       "source": "export_hair/docent_hair_cascade",
       "folder_path": "docents/hairstyles",
-      "description": "Docent hairstyle \"cascade\": Parted and falling in long waves behind the ears. Shown on the head and shoulders of one elder docent so styles can be compared. Carries the 4 hair movements (hairAlert, hairClear, hairLeanLeft, hairLeanRight). hairstyle.json holds its recipe.",
+      "description": "Docent hairstyle \"cascade\": Parted and falling in long waves behind the ears. Shown on the head and shoulders of one elder docent so styles can be compared. Carries every hair movement of the species (hairAlert, hairClear, hairLeanLeft, hairLeanRight, hairWrap, hairConfront, and the wave hairRoll1 to 3). hairstyle.json holds its recipe.",
       "tags": [
         "docent",
         "hairstyle",
@@ -153,7 +153,7 @@
       "name": "docent hair nautilus",
       "source": "export_hair/docent_hair_nautilus",
       "folder_path": "docents/hairstyles",
-      "description": "Docent hairstyle \"nautilus\": Broad locks that sweep back and roll up into open spirals. Shown on the head and shoulders of one elder docent so styles can be compared. Carries the 4 hair movements (hairAlert, hairClear, hairLeanLeft, hairLeanRight). hairstyle.json holds its recipe.",
+      "description": "Docent hairstyle \"nautilus\": Broad locks that sweep back and roll up into open spirals. Shown on the head and shoulders of one elder docent so styles can be compared. Carries every hair movement of the species (hairAlert, hairClear, hairLeanLeft, hairLeanRight, hairWrap, hairConfront, and the wave hairRoll1 to 3). hairstyle.json holds its recipe.",
       "tags": [
         "docent",
         "hairstyle",
@@ -164,7 +164,7 @@
       "name": "docent hair wings",
       "source": "export_hair/docent_hair_wings",
       "folder_path": "docents/hairstyles",
-      "description": "Docent hairstyle \"wings\": Two sweeps spreading above and behind the ears. Shown on the head and shoulders of one elder docent so styles can be compared. Carries the 4 hair movements (hairAlert, hairClear, hairLeanLeft, hairLeanRight). hairstyle.json holds its recipe.",
+      "description": "Docent hairstyle \"wings\": Two sweeps spreading above and behind the ears. Shown on the head and shoulders of one elder docent so styles can be compared. Carries every hair movement of the species (hairAlert, hairClear, hairLeanLeft, hairLeanRight, hairWrap, hairConfront, and the wave hairRoll1 to 3). hairstyle.json holds its recipe.",
       "tags": [
         "docent",
         "hairstyle",
@@ -175,7 +175,7 @@
       "name": "docent hair willow",
       "source": "export_hair/docent_hair_willow",
       "folder_path": "docents/hairstyles",
-      "description": "Docent hairstyle \"willow\": Rises at the crown, arches over and hangs. Shown on the head and shoulders of one elder docent so styles can be compared. Carries the 4 hair movements (hairAlert, hairClear, hairLeanLeft, hairLeanRight). hairstyle.json holds its recipe.",
+      "description": "Docent hairstyle \"willow\": Rises at the crown, arches over and hangs. Shown on the head and shoulders of one elder docent so styles can be compared. Carries every hair movement of the species (hairAlert, hairClear, hairLeanLeft, hairLeanRight, hairWrap, hairConfront, and the wave hairRoll1 to 3). hairstyle.json holds its recipe.",
       "tags": [
         "docent",
         "hairstyle",
@@ -186,7 +186,7 @@
       "name": "docent hair fern",
       "source": "export_hair/docent_hair_fern",
       "folder_path": "docents/hairstyles",
-      "description": "Docent hairstyle \"fern\": Slender fronds arching back, each coiled at the tip. Shown on the head and shoulders of one elder docent so styles can be compared. Carries the 4 hair movements (hairAlert, hairClear, hairLeanLeft, hairLeanRight). hairstyle.json holds its recipe.",
+      "description": "Docent hairstyle \"fern\": Slender fronds arching back, each coiled at the tip. Shown on the head and shoulders of one elder docent so styles can be compared. Carries every hair movement of the species (hairAlert, hairClear, hairLeanLeft, hairLeanRight, hairWrap, hairConfront, and the wave hairRoll1 to 3). hairstyle.json holds its recipe.",
       "tags": [
         "docent",
         "hairstyle",
@@ -197,7 +197,7 @@
       "name": "docent hair corona",
       "source": "export_hair/docent_hair_corona",
       "folder_path": "docents/hairstyles",
-      "description": "Docent hairstyle \"corona\": A rounded, open crown of soft loops. Shown on the head and shoulders of one elder docent so styles can be compared. Carries the 4 hair movements (hairAlert, hairClear, hairLeanLeft, hairLeanRight). hairstyle.json holds its recipe.",
+      "description": "Docent hairstyle \"corona\": A rounded, open crown of soft loops. Shown on the head and shoulders of one elder docent so styles can be compared. Carries every hair movement of the species (hairAlert, hairClear, hairLeanLeft, hairLeanRight, hairWrap, hairConfront, and the wave hairRoll1 to 3). hairstyle.json holds its recipe.",
       "tags": [
         "docent",
         "hairstyle",
@@ -208,7 +208,7 @@
       "name": "docent hair breaker",
       "source": "export_hair/docent_hair_breaker",
       "folder_path": "docents/hairstyles",
-      "description": "Docent hairstyle \"breaker\": Lifts off the forehead like a wave and rolls away behind. Shown on the head and shoulders of one elder docent so styles can be compared. Carries the 4 hair movements (hairAlert, hairClear, hairLeanLeft, hairLeanRight). hairstyle.json holds its recipe.",
+      "description": "Docent hairstyle \"breaker\": Lifts off the forehead like a wave and rolls away behind. Shown on the head and shoulders of one elder docent so styles can be compared. Carries every hair movement of the species (hairAlert, hairClear, hairLeanLeft, hairLeanRight, hairWrap, hairConfront, and the wave hairRoll1 to 3). hairstyle.json holds its recipe.",
       "tags": [
         "docent",
         "hairstyle",
@@ -219,7 +219,7 @@
       "name": "docent hair eddy",
       "source": "export_hair/docent_hair_eddy",
       "folder_path": "docents/hairstyles",
-      "description": "Docent hairstyle \"eddy\": Turns round the crown like water round a stone. Shown on the head and shoulders of one elder docent so styles can be compared. Carries the 4 hair movements (hairAlert, hairClear, hairLeanLeft, hairLeanRight). hairstyle.json holds its recipe.",
+      "description": "Docent hairstyle \"eddy\": Turns round the crown like water round a stone. Shown on the head and shoulders of one elder docent so styles can be compared. Carries every hair movement of the species (hairAlert, hairClear, hairLeanLeft, hairLeanRight, hairWrap, hairConfront, and the wave hairRoll1 to 3). hairstyle.json holds its recipe.",
       "tags": [
         "docent",
         "hairstyle",
@@ -230,7 +230,7 @@
       "name": "docent hair plumage",
       "source": "export_hair/docent_hair_plumage",
       "folder_path": "docents/hairstyles",
-      "description": "Docent hairstyle \"plumage\": Short layered feathers lying close, each tip lifted. Shown on the head and shoulders of one elder docent so styles can be compared. Carries the 4 hair movements (hairAlert, hairClear, hairLeanLeft, hairLeanRight). hairstyle.json holds its recipe.",
+      "description": "Docent hairstyle \"plumage\": Short layered feathers lying close, each tip lifted. Shown on the head and shoulders of one elder docent so styles can be compared. Carries every hair movement of the species (hairAlert, hairClear, hairLeanLeft, hairLeanRight, hairWrap, hairConfront, and the wave hairRoll1 to 3). hairstyle.json holds its recipe.",
       "tags": [
         "docent",
         "hairstyle",

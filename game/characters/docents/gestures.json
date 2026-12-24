@@ -1,0 +1,70 @@
+{
+  "schema": "fracto-gestures/1",
+  "character": "C-0003",
+  "notes": "How docents show a state of mind with hair and ears together. One definition for the whole species: the same channels, amounts and timing for every docent, whatever the hairstyle, length or age. Hair length only changes how large the movement looks. Frames at 30 per second: `in` leads to the hold, `hold` can be repeated for as long as the feeling lasts (its first and last frames match), `out` lets go.",
+  "channels": {
+    "hair.*": "0 to 1, a hair movement built into every docent (hairdo.STATES). `hairRoll` is a wave that travels through the hair; it needs `rolls`, the number of waves in one hold.",
+    "ears.flat": "0 to 1, ears laid back against the head",
+    "ears.flare": "0 to 1, ears and lobes spread outward",
+    "ears.wrap": "0 to 1, lobes round behind the neck",
+    "ears.tremble": "degrees, quick and small",
+    "ears.flutter": "degrees, slow, back and forth",
+    "body": "degrees: head and chest (X forward, Y tilt, Z turn); hands in metres (in, forward, up)",
+    "face": "ARKit expressions, 0 to 1"
+  },
+  "gestures": {
+    "withdraw": {
+      "meaning": "Passivity or rejection: hair and ears close tightly behind the head.",
+      "frames": {"in": 22, "hold": 48, "out": 30},
+      "hair": {"hairWrap": 1.0},
+      "ears": {"flat": 1.0, "wrap": 1.0},
+      "body": {"head": [7, 0, -16], "chest": [-3, 0, -5], "hands": [0.03, -0.02, 0.02]},
+      "face": {
+        "eyeLookOutRight": 0.35,
+        "eyeLookInLeft": 0.35,
+        "eyeLookDownLeft": 0.3,
+        "eyeLookDownRight": 0.3,
+        "mouthPressLeft": 0.4,
+        "mouthPressRight": 0.4,
+        "browInnerUp": 0.2,
+        "eyeSquintLeft": 0.2,
+        "eyeSquintRight": 0.2
+      }
+    },
+    "confront": {
+      "meaning": "Active confrontation: hair stands high and curls to the front, ears flare and tremble.",
+      "frames": {"in": 14, "hold": 48, "out": 34},
+      "hair": {"hairConfront": 1.0},
+      "ears": {"flare": 1.0, "tremble": 3.0, "trembles": 12},
+      "body": {"head": [-3, 0, 0], "chest": [5, 0, 0], "hands": [-0.03, 0.03, 0.05]},
+      "face": {
+        "browDownLeft": 0.55,
+        "browDownRight": 0.55,
+        "eyeWideLeft": 0.3,
+        "eyeWideRight": 0.3,
+        "mouthPressLeft": 0.35,
+        "mouthPressRight": 0.35,
+        "noseSneerLeft": 0.15,
+        "noseSneerRight": 0.15
+      }
+    },
+    "delight": {
+      "meaning": "Happiness or laughter: hair rolls like water, ears flutter back and forth.",
+      "frames": {"in": 16, "hold": 72, "out": 24},
+      "hair": {"hairRoll": 1.0, "rolls": 3},
+      "ears": {"flare": 0.25, "flutter": 11.0, "flutters": 6},
+      "body": {"head": [-5, 4, 0], "chest": [-3, 0, 0], "hands": [-0.02, -0.02, 0.03]},
+      "face": {
+        "mouthSmileLeft": 0.85,
+        "mouthSmileRight": 0.85,
+        "cheekSquintLeft": 0.6,
+        "cheekSquintRight": 0.6,
+        "eyeSquintLeft": 0.35,
+        "eyeSquintRight": 0.35,
+        "jawOpen": 0.18,
+        "browOuterUpLeft": 0.25,
+        "browOuterUpRight": 0.25
+      }
+    }
+  }
+}

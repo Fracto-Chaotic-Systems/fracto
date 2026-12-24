@@ -146,8 +146,8 @@ def export(rig, folder, clips=(), tail=""):
 
 def compact(path):
     """Rewrite the GLB smaller without needing any extension: bone weights as bytes,
-    vertex colours as 16 bits, normals and morph offsets rounded to 1/65536 (0.015 mm)
-    so version control can compress them. Positions, clips and images are untouched."""
+    vertex colours as 16 bits, normals and morph offsets rounded (face 0.015 mm, hair
+    0.12 mm) so version control can compress them. Positions, clips and images are untouched."""
     import numpy as np
     with open(path, "rb") as f:
         raw = f.read()
@@ -166,10 +166,10 @@ def compact(path):
         v = views[i]
         return shared[i] == 1 and i not in done and "byteStride" not in v
 
-    def finer(i):
+    def finer(i, unit=65536):
         if i is not None and floats(i):
             done.add(i)
-            data[i] = (np.round(np.frombuffer(data[i], "<f4").astype("f8") * 65536) / 65536 + 0.0).astype("<f4").tobytes()
+            data[i] = (np.round(np.frombuffer(data[i], "<f4").astype("f8") * unit) / unit + 0.0).astype("<f4").tobytes()
 
     for m in doc["meshes"]:
         for p in m["primitives"]:
@@ -179,7 +179,7 @@ def compact(path):
                 if a["componentType"] != 5126 or v is None or "sparse" in a or not floats(v):
                     continue
                 if key == "NORMAL":
-                    finer(v)
+                    finer(v, 2048)
                 elif key.startswith("WEIGHTS_"):
                     w = np.frombuffer(data[v], "<f4").reshape(-1, 4).astype("f8")
                     q = np.floor(w * 255 / w.sum(1, keepdims=True) + 0.5).astype("i4")
@@ -197,17 +197,18 @@ def compact(path):
                 done.add(v)
                 a.pop("min", None)
                 a.pop("max", None)
+            fine = 8192 if m["name"].split(".")[-1].startswith("hair") else 65536
             for t in p.get("targets", []):
                 for i in t.values():
                     a = acc[i]
                     if a["componentType"] != 5126:
                         continue
-                    finer(a.get("bufferView"))
+                    finer(a.get("bufferView"), fine)
                     if "sparse" in a:
-                        finer(a["sparse"]["values"]["bufferView"])
+                        finer(a["sparse"]["values"]["bufferView"], fine)
                     for k in ("min", "max"):
                         if k in a:
-                            a[k] = [round(x * 65536) / 65536 for x in a[k]]
+                            a[k] = [round(x * fine) / fine for x in a[k]]
     out = bytearray()
     for v, d in zip(views, data):
         v["byteOffset"], v["byteLength"] = len(out), len(d)

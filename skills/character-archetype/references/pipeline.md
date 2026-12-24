@@ -44,7 +44,7 @@ Rigify's 1,000-bone control rig drives it. Each game bone copies a `GAME-` helpe
 - **Relax cloth only along its normals.** Ordinary smoothing slides vertices and makes hems wavy.
 - **Cut hems by a scalar field** (`Cloth.trim`), not by deleting faces, or the edge is jagged. Trim is
   separate raised faces, so its colour edge is sharp without a texture.
-- **Skin photographs carry a shaved-hair shadow** on the scalp. `even_scalp` cancels it for bald heads.
+- **Skin photographs carry a shaved-hair shadow** on the scalp. `even_skin` takes it out.
 - **Hair needs its scalp's normals.** Lit by its own normals it glitters.
 - **Vertex colour, not new textures.** Skin, cloth and hair colours are vertex colours over shared
   textures, so a crowd needs few materials.
@@ -75,6 +75,11 @@ Rigify's 1,000-bone control rig drives it. Each game bone copies a `GAME-` helpe
 - **A material found by name alone may be an old one.** `material` compares its textures too.
 - **A chain that lengthens moves its joints apart**; the last joint has nothing after it, so the others make up
   for it. Location keys must be exported for such bones (`export_character.bake`).
+- **A travelling wave needs three shapes** a third of a turn apart (`hairRoll1` to `3`, `hairdo.roll_weights`): weights from
+  0 to 1 that go round make it move without swelling. Two shapes would also leave a standing wave.
+- **Lying hair sinks near its roots**: a straight segment cuts through a round head, and tight hair shows a bald patch.
+  Lying strands are therefore lifted a few millimetres from the root on.
+- **Check sight lines in every movement**, not only at rest: put a shape key's positions into the mesh, call `clear_view`.
 - **Lying hair needs its own rules** (`sleek` in a flow): little lift, no strays, roots that taper and fade into skin.
   The alert state takes `sleek` away again, which is what makes it scatter.
 - **Work in a fresh Blender session for a full rebuild.** In a session that already held several scenes each docent
@@ -87,7 +92,8 @@ Rigify's 1,000-bone control rig drives it. Each game bone copies a `GAME-` helpe
 - **Garment:** in `garments()`, take a `Cloth` from the tights or skirt shell, `cut`/`trim`, `arrays`,
   add ease along normals, `relax`, `clear`, `add`. Add what it hides to `hidden`.
 - **Hairstyle:** an entry in the archetype's hairstyle inventory; no code. See the inventory's README.
-- **Hair movement:** an entry in `hairdo.STATES` (changes to the flow). It becomes a slider and a morph.
+- **Shared gesture:** an entry in the archetype's `gestures.json`; `controls.gesture` plays it for anyone and it becomes a clip.
+- **Hair movement:** an entry in `hairdo.STATES` (`set` replaces the style's weights, for the same act in every style) (changes to the flow). It becomes a slider and a morph.
 - **Fixed look for one family:** `"worlds": {"14": {"hair.v": 0.9, "skin.h": 40}}`.
 - **One special individual:** pass `overrides={...}` to `build`.
 - **Earlobe gesture:** `controls.lobe(ctl, rig, side, "wrap" or "reach", amount, curl)`; a new way is a new path function.

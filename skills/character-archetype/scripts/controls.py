@@ -320,14 +320,14 @@ def shy(ctl, rig):
         turn(ctl, "chest", ("X", 4 * a))
         turn(ctl, "head", ("Y", 7 * a), ("X", 13 * a), ("Z", 14 * a))
         for S, x in (("L", 1), ("R", -1)):
-            turn(ctl, f"ear.{S}", ("Y", 6 * x * a))
+            turn(ctl, f"ear.{S}", ("Z", 7 * x * a))
             lobe(ctl, rig, S, "wrap", w)
             h = ctl.pose.bones[f"hand_ik.{S}"]
             h.location += offset(h, (-0.05 * x * a, -0.07 * a, 0.05 * a))
         key(ctl, f)
     for f, a, shut in ((1, 0, 0), (12, 0.4, 0), (28, 1, 0), (44, 1, 0), (47, 1, 0.9), (51, 1, 0), (62, 0.8, 0), (90, 0, 0)):
         face(rig, f, eyeLookDownLeft=0.55 * a, eyeLookDownRight=0.55 * a, browInnerUp=0.55 * a, mouthSmileLeft=0.3 * a, mouthSmileRight=0.22 * a,
-             cheekSquintLeft=0.3 * a, cheekSquintRight=0.3 * a, eyeBlinkLeft=max(shut, 0.25 * a), eyeBlinkRight=max(shut, 0.25 * a))
+             cheekSquintLeft=0.3 * a, cheekSquintRight=0.3 * a, eyeBlinkLeft=max(shut, 0.25 * a), eyeBlinkRight=max(shut, 0.25 * a), hairWrap=0.5 * a)
     rig.animation_data.action.name = rig.name + "_shy_face"
     return act
 
@@ -351,6 +351,71 @@ def flirt(ctl, rig):
              eyeSquintLeft=0.25 * a, eyeSquintRight=0.25 * a, eyeBlinkLeft=shut, eyeBlinkRight=shut, hairLeanRight=0.35 * a)
     rig.animation_data.action.name = rig.name + "_flirt_face"
     return act
+
+
+def ears(ctl, flat=0.0, flare=0.0, shake=0.0, lag=0.0):
+    """Both ears together. flat: laid back; flare: spread outward; shake: degrees
+    back and forth, which the lobes follow by `lag` (a little less, a little later)."""
+    for S, x in (("L", 1), ("R", -1)):
+        turn(ctl, f"ear.{S}", ("Z", x * (14 * flat - 34 * flare + shake)), ("Y", x * (4 * flat - 14 * flare)))
+        for n, d in ((1, 8), (2, 14), (3, 17), (4, 17)):
+            turn(ctl, f"lobe_0{n}.{S}", ("Z", x * lag * n / 4), ("Y", -x * d * flare))
+
+
+def gesture(ctl, rig, name):
+    """One of the species' shared gestures (gestures.json) as a clip. Nothing here
+    depends on who the docent is; only the hair's own length changes how it looks."""
+    import json
+    from hairdo import roll_weights
+    g = json.loads(rig["gestures"])[name]
+    act = _begin(ctl, rig, name, ["torso", "chest", "head", "ear.L", "ear.R", *LOBES])
+    a, b, c = (g["frames"][k] for k in ("in", "hold", "out"))
+    ear, hair, body = g["ears"], g["hair"], g["body"]
+    ease = lambda t: (lambda q: q * q * (3 - 2 * q))(min(1.0, max(0.0, t)))
+    # quick movements need every frame; quiet ones every third
+    step = 1 if ear.get("tremble") else 2 if ear.get("flutter") or hair.get("hairRoll") else 3
+    for f in sorted({*range(1, 1 + a + b + c, step), 1, 1 + a, 1 + a + b, 1 + a + b + c}):
+        h = (f - 1 - a) / b  # 0..1 through the hold
+        k = ease((f - 1) / a) if h < 0 else 1.0 if h <= 1 else ease(1 - (f - 1 - a - b) / c)
+        soon = ease((f - 1) / (0.6 * a)) if h < 0 else 1.0 if h <= 1 else ease(1 - (f - 1 - a - b) / (0.8 * c))
+        wave = lambda turns, late=0.0: math.sin(2 * math.pi * (h * turns - late))
+        breath = 0.5 - 0.5 * math.cos(2 * math.pi * min(1, max(0, h)))
+        rest(ctl)
+        stand(ctl)
+        turn(ctl, "chest", *zip("XYZ", [v * k - (1.2 * breath if i == 0 else 0) for i, v in enumerate(body["chest"])]))
+        turn(ctl, "head", *zip("XYZ", [v * k for v in body["head"]]))
+        for S, x in (("L", 1), ("R", -1)):
+            hand = ctl.pose.bones[f"hand_ik.{S}"]
+            inward, forward, up = body["hands"]
+            hand.location += offset(hand, (-x * inward * k, -forward * k, up * k))
+        shake = lag = 0.0
+        if ear.get("tremble"):
+            # both ears together, not quite evenly: strain, not a machine
+            shake = k * ear["tremble"] * wave(ear["trembles"]) * (0.75 + 0.25 * wave(2))
+            lag = k * ear["tremble"] * 1.5 * wave(ear["trembles"], 0.2)
+        if ear.get("flutter"):
+            shake = k * ear["flutter"] * wave(ear["flutters"])
+            lag = k * ear["flutter"] * 1.6 * wave(ear["flutters"], 0.18)
+        ears(ctl, ear.get("flat", 0) * soon, ear.get("flare", 0) * soon, shake, lag)
+        if ear.get("wrap"):
+            for S in "LR":
+                lobe(ctl, rig, S, "wrap", ear["wrap"] * k)
+        key(ctl, f)
+        moves = {n: v * soon for n, v in hair.items() if n not in ("hairRoll", "rolls")}
+        if hair.get("hairRoll"):
+            moves.update(roll_weights(hair["hairRoll"] * k, h * hair["rolls"]))
+        face(rig, f, **moves, **{n: v * k for n, v in g["face"].items()})
+    for d in (0.55,):  # one blink in the hold, never at its ends
+        at = 1 + a + round(b * d)
+        for f, v in ((at - 4, 0), (at, 0.95), (at + 4, 0)):
+            face(rig, f, eyeBlinkLeft=v, eyeBlinkRight=v)
+    rig.animation_data.action.name = f"{rig.name}_{name}_face"
+    return act
+
+
+def length(rig, name):
+    import json
+    return 1 + sum(json.loads(rig["gestures"])[name]["frames"].values())
 
 
 def _begin(ctl, rig, name, keyed):

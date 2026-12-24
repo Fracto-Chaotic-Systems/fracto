@@ -6,6 +6,7 @@ Working design data for [C-0003](../C-0003-docents.md).
 | --- | --- |
 | `archetype.json` | The docent species as numbers: 107 genes with their base value, how far a world's family may drift, and how far one docent may drift from its family; which traits are linked; the worlds' hues. |
 | `hairstyles.json` | The hairstyle inventory: twelve ways docent hair grows, each a few flow weights with a one-line description. Independent of the archetype, which only deals them out. |
+| `gestures.json` | What hair and ears do together in each state of mind: one definition for every docent, with timing. `hold` repeats for as long as the feeling lasts. |
 | `library.json` | What is in the app's asset library: name, folder, description and tags of the eight docents and twelve hairstyles, and where their built files come from. |
 
 Edit `archetype.json` to change what docents look like. `python skills/character-archetype/scripts/verify_archetype.py

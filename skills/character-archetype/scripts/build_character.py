@@ -941,7 +941,7 @@ def skin_colour(s, tree, V, N, hidden):
             np.add.at(a, ed[:, 0], cover[ed[:, 1]])
             np.add.at(a, ed[:, 1], cover[ed[:, 0]])
             cover = np.minimum(cover, a / np.maximum(deg, 1))
-        root = np.array(core.hsv(g["hair.h"], g["hair.s"], g["hair.v"] * 0.45))
+        root = np.array(core.hsv(g["hair.h"], g["hair.s"], g["hair.v"] * (0.4 + 0.35 * g["hair.v"])))
         c = c * (1 - 0.9 * cover[:, None]) + root * 0.9 * cover[:, None]
     c *= match_ears(s, s["even"])
     s["brow_distance"] = brow_distance(s, V)  # the skin under the brows takes their shade
@@ -1059,7 +1059,7 @@ def hair(s, rig, W, V, N, F, hidden, cloth):
     rest = np.nonzero(end)[0]
     lie = np.zeros(len(v))
     lie[rest] = sf.smooth(chin, collar, v[rest, 2])
-    torso = np.nonzero((T[mh.BODY][:, 2] > 0.95) & (T[mh.BODY][:, 2] < 1.4) & (np.abs(T[mh.BODY][:, 0]) < 0.2))[0]
+    torso = np.nonzero((T[mh.BODY][:, 2] > 0.95) & (T[mh.BODY][:, 2] < 1.4) & (np.abs(T[mh.BODY][:, 0]) < 0.12))[0]  # not the arms
     kd = KDTree(len(torso))
     for i in torso:
         kd.insert(V[i], int(i))
@@ -1168,7 +1168,7 @@ def hairstyle(s, V, N, F, tri, tc, cov, cloth, rng, colour):
     for w, (gr, style, answer) in enumerate(growths):
         v, nn = gr.shape(style, part)
         for n, change in hd.STATES.items():
-            moved, _ = gr.shape(hd.in_state(style, {k: x * answer / 0.7 for k, x in change.items()}), part)
+            moved, _ = gr.shape(hd.in_state(style, change, answer / 0.7, scalp=w == 0), part)
             states[n].append(moved - v)
         fc, root, along = gr.topology()
         tone = 0.92 + 0.13 * gr.lock_tone + 0.10 * gr.tone
@@ -1293,6 +1293,7 @@ def build(archetype, world, individual, location=(0, 0, 0), overrides=None, text
     rig.location = location
     rig["archetype"], rig["world"], rig["individual"] = arch["name"], world, individual
     rig["genome"] = __import__("json").dumps(g)
+    rig["gestures"] = __import__("json").dumps(arch.get("gestures", {}))
     t = s["T"][mh.BODY]
     ring = V[(np.abs(t[:, 0]) < 0.09) & (t[:, 2] > 1.43) & (t[:, 2] < 1.452) & (t[:, 1] > -0.085)]
     lo, hi = ring.min(0), ring.max(0)

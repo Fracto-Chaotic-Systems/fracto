@@ -24,7 +24,21 @@ STATES = {
     "hairClear": dict(back=1.5, up=0.5, side=0.5, gravity=-0.1, clear=1.0),
     "hairLeanLeft": dict(push=1.1, gravity=-0.15),
     "hairLeanRight": dict(push=-1.1, gravity=-0.15),
+    # Gestures. `set` replaces the style's own weights, so every docent does the same
+    # thing whatever the hairstyle; `mane` is the same for neck and under the chin.
+    "hairWrap": dict(set=dict(back=1.6, up=-0.2, out=-0.45, side=0, lean=0, swirl=0, gravity=0.7, curl=0, flick=0, wave=0, sleek=1, gather=1.1, clump=0.45)),
+    "hairConfront": dict(set=dict(back=0.0, up=1.7, out=0.12, side=0, lean=0, swirl=0, gravity=0, curl=0, flick=0, wave=0, stand=0.35, lift=0.45, fore=1.0),
+                         mane=dict(sleek=0, out=0.5, gravity=0.25, stand=0.45, lift=0.4)),
+    # one wave in three phases: weights that go round 1, 2, 3 make it travel
+    "hairRoll1": dict(set=dict(roll=0.0)),
+    "hairRoll2": dict(set=dict(roll=2 * math.pi / 3)),
+    "hairRoll3": dict(set=dict(roll=4 * math.pi / 3)),
 }
+
+
+def roll_weights(amount, turns):
+    """Slider values of the travelling wave after `turns` full waves."""
+    return {f"hairRoll{i + 1}": amount * (0.5 + 0.5 * math.cos(2 * math.pi * (turns - i / 3))) for i in range(3)}
 
 
 def smooth(a, b, x):
@@ -85,6 +99,8 @@ def flow(style, body, part):
         d[:, 2] += style["up"] * (0.35 + 0.65 * top) - 0.35 * back * past
         d += radial * style["out"]
         d[:, 0] += side * style["side"] * (0.4 + 0.6 * top) + style["lean"] * top + style.get("push", 0)
+        if style.get("gather"):  # behind the head the two sides close toward the middle
+            d[:, 0] -= np.tanh(q[:, 0] / 0.22) * style["gather"] * smooth(-0.1, 0.55, q[:, 1])
         if style["swirl"]:
             d += np.stack([-q[:, 1], q[:, 0], 0 * q[:, 0]], 1) * style["swirl"]
         return unit(d + 1e-6)
@@ -107,6 +123,10 @@ def walk(style, body, aim, root, normal, length, layer, phase, turn, segs, lift,
         t = s / segs
         g = min(1.0, g0 * t**1.15)
         want = unit(aim(p) * (1 - g) + down * g + nor * 0.8 * stand)
+        if style.get("fore"):  # up first, then over toward the front, the tip turning down
+            # only the crown does so: locks from the temples would pass the eyes
+            high = smooth(0.15, 0.75, (p[:, 2] - body.centre[2]) / body.radius)[:, None]
+            want = unit(want + high * np.array([0, -1.0, 0]) * style["fore"] * 3.6 * smooth(0.2, 0.8, t) + high * down * style["fore"] * 2.4 * smooth(0.6, 1.0, t))
         # a curling lock listens to the flow at its root and to its own roll after
         free = (min(0.92, 0.33 * style["curl"]) * t ** 0.6)
         d = unit(d * (0.5 + 0.5 * free) + want * (0.5 - 0.5 * free))
@@ -177,7 +197,18 @@ class Growth:
         belly = np.sin(np.pi * np.clip(t, 0, 1))[..., None]
         P = P + away * gather + self.fan[:, None] * 0.0032 * belly * (1 - 0.8 * lie) + N * (self.high[:, None, None] * belly * 0.8 * (1 - 0.7 * lie))
         for s in range(1, self.segs + 1):
-            P[:, s], _ = b.settle(P[:, s].copy(), np.full(len(P), 0.0012), self.under)
+            P[:, s], _ = b.settle(P[:, s].copy(), np.full(len(P), 0.0012 + 0.0062 * lie), self.under)
+        # lying hair must show from its very root, or tight hair looks like a bald patch
+        P[:, 0] += self.normal * 0.0068 * lie
+        if style.get("roll") is not None:
+            # water: crests run from the brow to the nape and out along the strands;
+            # long hair moves farther, short hair less but never invisibly
+            size = (0.011 + 0.125 * self.length[k])[:, None] * (1 - 0.5 * lie) * smooth(0.08, 0.7, t)
+            q = (P[..., 1] - b.centre[1]) / b.radius
+            wave = np.cos(2 * math.pi * (0.62 * q + 0.55 * t) - style["roll"])
+            P = P + N * (size * wave)[..., None]
+            for s in range(1, self.segs + 1):
+                P[:, s], _ = b.settle(P[:, s].copy(), np.full(len(P), 0.0012 + 0.0062 * lie), self.under)
         for _ in range(3):  # no kinks: hair bends, it does not fold
             P[:, 1:-1] = 0.5 * P[:, 1:-1] + 0.25 * (P[:, :-2] + P[:, 2:])
         return P, N
@@ -210,10 +241,15 @@ class Growth:
         return F, np.repeat(np.arange(n), k), np.tile(along, n)
 
 
-def in_state(style, change):
+def in_state(style, change, answer=1.0, scalp=True):
+    """The style as it is while a movement holds. Weights in `set` replace the
+    style's own; the others are added, scaled by how strongly this hair answers."""
     s = dict(style)
+    if "set" in change:
+        s.update(change["set"] if scalp or "mane" not in change else change["mane"])
+        return s
     for k, v in change.items():
-        s[k] = s.get(k, 0) + v
+        s[k] = s.get(k, 0) + v * answer
     if change.get("clear"):
         s["lean"] = s["lean"] * 0.3
     return s

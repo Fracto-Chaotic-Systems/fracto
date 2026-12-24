@@ -25,6 +25,9 @@ def load_archetype(path):
     if "hairstyles" in arch:
         with open(os.path.join(os.path.dirname(os.path.abspath(path)), arch["hairstyles"]), encoding="utf-8") as f:
             arch["inventory"] = json.load(f)["styles"]
+    if "gestures" in arch:
+        with open(os.path.join(os.path.dirname(os.path.abspath(path)), arch["gestures"]), encoding="utf-8") as f:
+            arch["gestures"] = json.load(f)["gestures"]
     return arch
 
 
