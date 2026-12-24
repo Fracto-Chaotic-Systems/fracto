@@ -76,7 +76,7 @@ None.
 - **The player's own hair and ears** are the slowest clue: a shadow, a reflection or a docent's glance that
   answers a gesture the player did not know they had made. (extends C-0003, gestures)
 - **Small slips:** a docent says "we" too early; the carpet rule is explained as if it will be needed. (extends C-0003)
-- **Meeting the shunned.** Not in the torch rooms, nor in the side rooms below them, but wherever docents live their ordinary lives. They are
+- **Meeting the shunned.** Not in the torch rooms, nor in the side rooms below them, but in the outer lands (I-0023). They are
   content, speak of the torch rooms with pride, and see nothing to complain of, which is what may trouble the player. (extends C-0003)
 - **Refusing the post is as honourable an ending as accepting it.** (extends VISION, "refusing to win is never punished")
 

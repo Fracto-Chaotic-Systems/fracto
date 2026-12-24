@@ -136,6 +136,9 @@ of their own."
 - Those "unable or unwilling to perform the duties which the species has self-selected to perform, are **shunned from
   the torch rooms**", which are "only for serious practitioners and those being trained to perform the duties of the '**sacred arts**'".
 - **No other separation.** "The achievers and non-achievers should normally comingle." Grace, acceptance and protection hold for all.
+- **Where they live.** Ordinary docents live out their lives in tenement-style encampments in the outer lands, the exterior the craft
+  flies over ([I-0023](../ideas/I-0023-the-outer-lands.md)).
+- **When the rule must bend.** Sometimes a torch room needs help that only one of them can give ([I-0024](../ideas/I-0024-when-the-rule-must-bend.md)).
 - **Perfectly normal to them.** Outsiders "see this class-based system for what it is, while the docents themselves, even those who are
   shunned from torch rooms, all accept this reality of their culture".
 - What the duties are for: the torch rooms catalog all possible expressions of reality ([I-0022](../ideas/I-0022-the-infinite-library.md)).
@@ -267,3 +270,4 @@ From building the species (docent-characters, 2026-12-23), none decided:
 - 2026-12-24 (population): 158 docents, one per emblem, assembled in the app from a shared kit for review (ADR-0027, user request).
 - 2026-12-24 (lore): the training and test regime; the shunned; the player as a recruit (user, I-0020).
 - 2026-12-24 (second round): no separation outside the torch rooms; accepted as normal; the purpose of the torch rooms (user, I-0022).
+- 2026-12-24 (third round): the outer lands; an ordinary docent needed in a torch room (user, I-0023, I-0024).

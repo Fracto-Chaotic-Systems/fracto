@@ -40,7 +40,7 @@ flowchart TD
 | Id | Step | Status | Today | To settle |
 | --- | --- | --- | --- | --- |
 | MA-01 | The player is given the first torch, red, for existence | stated | — | When and how it is given; relation to pre-play PP-06. |
-| MA-02 | Fly around the complex plane at will, or by autopilot to a pre-defined destination | stated | Flight over tiles and autopilot built (ui Play); mesh flight in development | Destinations are bailiwicks (minibrots and nodes on the main cardioid) from `free_bailiwicks`; The Concierge controls the flight plan; with autopilot off the player flies and The Concierge helps nervously (C-0002). |
+| MA-02 | Fly around the complex plane at will, or by autopilot to a pre-defined destination | stated | Flight over tiles and autopilot built (ui Play); mesh flight in development | The outer lands below are inhabited (I-0023). Destinations are bailiwicks (minibrots and nodes on the main cardioid) from `free_bailiwicks`; The Concierge controls the flight plan; with autopilot off the player flies and The Concierge helps nervously (C-0002). |
 | MA-03 | Arrival | placeholder | — | What counts as arriving in free flight. The Concierge states the location on arrival and gives official passage to the torch room (C-0002). |
 | MA-04 | Scene changes to a torch room, which informs the player of the next challenge | stated | `torch_wall` component exists; no scene change; not publishable yet | One torch room per destination (stated). How the room informs; what the torches show. |
 | MA-05 | Enter a realm of the world for that location | stated | no realm exists | The location's number gives the world (stated); which realm. |

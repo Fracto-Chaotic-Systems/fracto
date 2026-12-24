@@ -60,6 +60,7 @@ room, meet it in that place's realm, and over many challenges light all the torc
 - The player is a docent recruit and the challenges are the tests for acceptance; not revealed at first (I-0020). (user, 2026-12-24)
 - The player takes on another identity within each challenge (I-0021). (user, 2026-12-24)
 - The torch rooms catalog all possible expressions of reality; the Mandelbrot Set is the catalog system (I-0022). (user, 2026-12-24)
+- The terrain outside the set is the outer lands, home of the ordinary docents, to be covered in places with encampments (I-0023). (user, 2026-12-24)
 - **The user judged this an adequate outline of the game as a whole (2026-12-20).**
 - No cruel traps or set-ups for failure; surprises in good faith are allowed. (user)
 - Scope is the eight torches (worlds 1, 3, 5, 7, 9, 11, 13, 15); how each is acquired will emerge from development. (user)

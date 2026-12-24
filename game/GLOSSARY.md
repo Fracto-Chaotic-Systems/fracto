@@ -49,6 +49,9 @@ sense `provisional` here until a distinct name is chosen, and say which sense is
 | published package | Immutable component release that Play consumes | ADR-0005 |
 | realm | One place within a world: a torch room and its challenge combined, dedicated to a location on the complex plane and kept by its docent. A world is a collection of realms, like countries and cities on a planet. | user, 2026-12-20 |
 | mirrored pair | A destination and its reflection treated as one design: the same materials, reversed in some way (a track run the other way, a mirrored path). Built once, used for two torch rooms. | user, 2026-12-21; I-0012 |
+| ordinary docent | A docent who does not serve a torch room; the neutral word for "the shunned". | user, 2026-12-24; I-0023 |
+| outer lands | The exterior of the Mandelbrot Set as a place: the terrain the craft flies over, where ordinary docents live in encampments. | user, 2026-12-24; I-0023 |
+| outsider | Someone who is not a docent, such as CCTV or The Concierge. For a docent shut out of the torch rooms say "ordinary docent". | user, 2026-12-24; LORE |
 | recruit | A docent candidate under test. The player is one, which the player does not learn at first: **never use the word in anything the player can read before the reveal.** | user, 2026-12-24; I-0020 |
 | reflection | The negative-i counterpart of a node or freeform minibrot. Not stored in `free_bailiwicks` but always included with its positive-i form; similar but opposite in meaning. Inline minibrots have none. | user, 2026-12-21; I-0012 |
 | presiding docent | The senior docent or docents of a world: those of its inline minibrots. A world may have one, several, or none. | user, 2026-12-22; C-0003 |

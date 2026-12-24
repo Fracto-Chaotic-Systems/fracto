@@ -36,6 +36,10 @@ until the story reveals it.
 | Whoever serves must endure rigorous training and tests; the torch rooms are only for serious practitioners of the "sacred arts" and those in training. | user, 2026-12-24 | all | C-0003 |
 | Outside the torch rooms there is **no other separation**: achievers and non-achievers live together, with grace and mutual protection. | user, 2026-12-24 | all | C-0003 |
 | All docents accept this as perfectly normal, **the shunned included**. | user, 2026-12-24 | — | C-0003 |
+| Ordinary docents, those shunned from the torch rooms, live out their lives in tenement-style encampments in the **outer lands**, the exterior of the set that the craft flies over. | user, 2026-12-24 | all; the player sees it before understanding it | I-0023 |
+| Between their homes and the torch rooms lies the boundary of the set, a deep chasm. | Claude, 2026-12-24 | all, unremarked | I-0023 |
+| Serving docents have family in the outer lands and return there off duty. | Claude, 2026-12-24 | all | I-0023 |
+| At times a torch room needs the help of an ordinary docent, and the rule must bend or break. | user, 2026-12-24 | nobody, until it happens | I-0024 |
 | Outsiders, such as CCTV and The Concierge, see the class system for what it is. | user, 2026-12-24 | outsiders | C-0001, C-0002 |
 | The catalog of all expressions of reality has a blind spot: its keepers do not see their own order as one of the things to be examined. | Claude, 2026-12-24 | outsiders | I-0022 |
 
@@ -54,6 +58,8 @@ until the story reveals it.
 - **Grace and exclusion.** The user, 2026-12-24: "There is a cultural parallel to this today, where merit-based academic, religious and media
   institutions (to name a few) can be exclusionary in their own circles, while claiming to show 'grace' to those who can't or won't compete on
   the same intellectual, moral, or social-media plane."
+- **Order and exception.** The user, 2026-12-24: "Role-based social structures are good for the ordinary situations, but sometimes the rules of a
+  social order must bend or break in extraordinary circumstances."
 - **Show it, do not preach it.** The docents are sincere and kind, not villains. The criticism comes from CCTV and The Concierge, who
   each have their own bias; the player weighs both. (Claude, 2026-12-24; extends VISION, Characters)
 - **A false entry is the worst harm a library can suffer.** This gives pillar 3, trustworthy information, a reason inside the story, and explains
@@ -69,7 +75,7 @@ Unanswered questions about the background, kept for future sessions. Move an ans
 | Q2 | When and how does the player learn that they are a recruit: worked out, or told? | I-0020 |
 | Q3 | Did the recruit agree to be tested, forget, or were they never told? | I-0020 |
 | Q4 | Does the player know that they are a docent by species? | I-0020 |
-| Q5 | The "conflict in the story line": if the shunned accept their place, who is in conflict with whom? The player with the order, once they see it? | I-0020, C-0003 |
+| ~~Q5~~ | ~~Who is in conflict with whom?~~ Answered 2026-12-24: the order with itself, when a room needs help from someone it shuts out. | I-0024 |
 | Q6 | What does the ending offer the recruit: a post to accept or refuse, or more? | I-0020, I-0009 |
 | Q7 | What happens to a recruit who fails for good? May one who was shunned try again? | I-0020 |
 | Q8 | Who reads the library, and for what? Who began it? | I-0022 |
@@ -80,7 +86,13 @@ Unanswered questions about the background, kept for future sessions. Move an ans
 | Q13 | Should passivity and rejection look different? | C-0003 |
 | Q14 | What is merit in the docents' hierarchy based on? The tests passed? | C-0003 |
 | Q15 | Is it right that presiding docents are elders? (They are built at least 0.86 of the way through life.) | C-0003 |
+| Q16 | Do serving docents live in the outer lands too, or elsewhere? (Adopted for now: they return there off duty.) | I-0023 |
+| Q17 | Can the player land and walk there, or only fly over? | I-0023 |
+| Q18 | Why tenements: crowding, poverty, or a docent's idea of comfort? | I-0023 |
+| Q19 | For what reason is an ordinary docent needed in a torch room? Once in the game, or once per world? | I-0024 |
+| Q20 | What changes afterwards: for the one who helped, the keeper, and the order? | I-0024 |
 
 ## History
 
 - 2026-12-24: created, when the purpose of the torch rooms was revealed (user).
+- 2026-12-24 (third round): the outer lands; the rule that must bend.

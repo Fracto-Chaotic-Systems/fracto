@@ -41,6 +41,7 @@ the next challenge, returns here after every ending, and may use its side rooms.
   rooms, and **each leads to its own unique challenge**.
 - Access to some side rooms may require other accomplishments.
 - Torch rooms are only for practitioners of the "sacred arts" and those in training; each keeps one entry of the infinite library (I-0022, 2026-12-24).
+- In some situations a room needs the help of an ordinary docent, who may not enter (I-0024, 2026-12-24).
 - Passing through the challenge door turns the player into the avatar that challenge needs, until it ends (I-0021, 2026-12-24).
 - A challenge may be futile without enough energy; the player may still attempt it.
 - Octave destinations have torch rooms too; they open once the base torch is lit.

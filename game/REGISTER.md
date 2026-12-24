@@ -47,6 +47,8 @@ edit as the item. Sorted by id within each table.
 | [I-0020](ideas/I-0020-the-recruit.md) | The recruit: the player is a docent in training, the challenges are the tests, revealed later; the shunned | concept (direction) | main-arc, torch-room | 2026-12-24 |
 | [I-0021](ideas/I-0021-avatars.md) | Avatars: another identity behind every challenge door, for that challenge only | concept | torch-room, main-arc | 2026-12-24 |
 | [I-0022](ideas/I-0022-the-infinite-library.md) | The infinite library: the torch rooms catalog all expressions of reality; the Mandelbrot Set is the catalog system | concept (direction) | main-arc, torch-room | 2026-12-24 |
+| [I-0023](ideas/I-0023-the-outer-lands.md) | The outer lands: ordinary docents live in encampments on the terrain outside the set | concept | main-arc | 2026-12-24 |
+| [I-0024](ideas/I-0024-when-the-rule-must-bend.md) | When the rule must bend: a torch room needs help from an ordinary docent (reason TBD) | concept | torch-room, main-arc | 2026-12-24 |
 
 ## Working documents
 
