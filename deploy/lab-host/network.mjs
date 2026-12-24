@@ -296,6 +296,17 @@ export function coordinator(home, log) {
             check(fingerprint(registry) === fingerprint(jsonFile(home, "registry")));
           }
         }
+        if (scoped && actor === "operator" && req.url === "/v1/workflow" &&
+            data.operation === candidate && data.control === "resume") {
+          const head = journal.work.head();
+          if (head?.context.paused && !head.context.deferredReplica && head.stage === 2 &&
+              head.issue === "lab182-v3-select-expected-empty-paused-v3" &&
+              head.plan.context.scope.run === data.run) {
+            const { observePausedReplica } = await import("./mesh-worker.mjs");
+            observed = await observePausedReplica(head.plan);
+            check(fingerprint(registry) === fingerprint(jsonFile(home, "registry")));
+          }
+        }
         reply = journal.dispatch(actor, registry, req.url.slice(4), data, observed);
         if (scoped && req.url === "/v1/probe")
           reply.listenerPins = hash(JSON.stringify(pinsAt(home)));

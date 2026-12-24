@@ -108,15 +108,15 @@ export function preparationOrigin(clean) {
   return {
     tools: {
       ...clean.tools,
-      bundle: "7467f21fb75b9b430fd1d62b7c1b357eebb9377f8516c08895eda1551361b83e",
-      tools: "93eab67465ad5838d2d7d1ad4a0f5a3ed4c1dace9460dfa161e80e6674b814bc",
-      source: "042729e5c69d015a957cd2b29fbf7a4099b7ae7f",
+      bundle: "eb1ad596cc66b8d88d39139541a1fa0dbaf0f4eb0ccba7571b4a044d15a14722",
+      tools: "63e78dcbe76c21cd38bbba7d5fe710e962d3f10b3851c932af3bb0939ad6668f",
+      source: "9b303aae333ccef38f1a3b7f5f7c7826bfb580b1",
     },
     policy: clean.policy,
   };
 }
 function preparationRecovery(p, clean) {
-  return bundleVersion === "1.14.0" && p.operation === candidate &&
+  return bundleVersion === "1.14.1" && p.operation === candidate &&
     p.context.scope.action === "prepare" &&
     p.release === preparedApplication &&
     p.context.authority === fingerprint(preparationOrigin(clean));
@@ -125,7 +125,7 @@ function preparationRecovery(p, clean) {
 export const preparedApplication = "2d65b997e5ec3b32ddba01821e45f4eee051512ff23689091ce4a8131edb9236";
 function candidateApplication(scope, clean) {
   return scope.application === clean.tools.tools ||
-    (bundleVersion === "1.14.0" && scope.action !== "deploy" &&
+    (bundleVersion === "1.14.1" && scope.action !== "deploy" &&
       scope.application === preparedApplication);
 }
 function recoverActivation(prev, id, registryMembers, clean, key) {
@@ -896,7 +896,7 @@ export class Workflows {
     for (const id of both) {
       const h = host(id), info = h.listener?.info;
       const prior = info?.digest === preparationOrigin(clean).tools.bundle &&
-        info.version === "1.13.2";
+        info.version === "1.14.0";
       check(h.online && !h.busy &&
         (prior || (info?.digest === target && info.version === bundleVersion)) &&
         h.meshTrust?.authority === (prior ? p.context.authority : fingerprint(clean)) &&
@@ -1007,7 +1007,7 @@ export class Workflows {
       expires: this.clock() + (v3 ? 86340000 : 86400000),
     };
   }
-  control(action, operation = automatic, run) {
+  control(action, operation = automatic, run, observed) {
     const r = this.head();
     if (r?.plan.operation !== operation) {
       check(action === "status" || operation === automatic, "wrong-run");
@@ -1045,6 +1045,21 @@ export class Workflows {
     );
     if (action === "pause") r.context.paused = true;
     else if (action === "resume") {
+      if (observed) {
+        const clean = this.clean();
+        check(operation === candidate && r.plan.context.scope.action === "activate" &&
+          r.plan.release === preparedApplication && r.context.paused && r.stage === 2 &&
+          r.issue === "lab182-v3-select-expected-empty-paused-v3" &&
+          r.steps.slice(0,2).flat().every(s => s.state === "succeeded") &&
+          r.steps.slice(2).flat().every(s => s.state === "queued") &&
+          observed === fingerprint(r.plan) &&
+          r.plan.context.authority === fingerprint(preparationOrigin(clean)), "wrong-startup-recovery");
+        authorize(r.plan, r.signature, this.gate, this.clock());
+        // Defer the replica receipt. Both original selections still have
+        // to succeed before the paired final verification.
+        r.context.deferredReplica = true;
+        r.stage = 3;
+      }
       r.context.paused = false;
       for (const s of r.steps[r.stage]) s.retries = 0;
       delete r.issue;
@@ -1066,11 +1081,13 @@ export class Workflows {
     }
     try {
       const clean = authorize(r.plan, r.signature, this.gate, this.clock());
+      const authority = r.plan.operation === candidate &&
+        r.plan.context.scope.action === "activate" ? r.plan.context.authority : fingerprint(clean);
       check(same(this.members(registry), r.plan.members));
       for (const id of both) {
         const h = host(id);
         check(
-          h.meshTrust?.authority === fingerprint(clean) &&
+          h.meshTrust?.authority === authority &&
             deploymentPeerMatches(r, step, id, h.meshTrust),
         );
       }
@@ -1587,7 +1604,9 @@ function candidatePlan(p, g) {
       p.release === c.scope.application &&
       candidateApplication(c.scope, g) &&
       same(g.policy, meshAuthority) &&
-      (c.authority === fingerprint(g) || preparationRecovery(p, g)) &&
+      (c.authority === fingerprint(g) || preparationRecovery(p, g) ||
+        (activation && bundleVersion === "1.14.1" && p.release === preparedApplication &&
+          c.authority === fingerprint(preparationOrigin(g)))) &&
       both.every((h) => /^sha256:[a-f0-9]{64}$/.test(c.images[h])),
     "invalid-v3-authority",
   );
@@ -1622,7 +1641,12 @@ function candidateResult(name, x) {
 }
 function advanceCandidate(r, stage, a, b) {
   if (r.context.scope.action === "activate") {
-    r.stage++;
+    if (r.context.deferredReplica && r.stage === 3) r.stage = 2;
+    else if (r.context.deferredReplica && r.stage === 2) {
+      check(r.steps[3][0].state === "succeeded", "owner-not-ready");
+      delete r.context.deferredReplica;
+      r.stage = 4;
+    } else r.stage++;
     delete r.issue;
     if (r.stage === r.steps.length) {
       r.state = "succeeded";

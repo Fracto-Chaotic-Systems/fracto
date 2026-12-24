@@ -2160,7 +2160,87 @@ export function activationFiles(plan, host, saved, roster) {
   };
 }
 
-export function verifyPausedV3({ p, i }, stamp, owner) {
+// The first replica boot cannot discover its stopped peer. Its startup
+// hold is distinct from an allocation, membership change or active job.
+export function verifyReplicaHold(local, server, release) {
+  check(
+    local?.id === server &&
+      local.group_id === "flight-" + release &&
+      local.hold === "mesh_policy_starting" &&
+      local.pending === false &&
+      local.membership_pending === false &&
+      local.busy === false &&
+      local.members === null &&
+      local.membership_revision === null &&
+      local.migration === "new" &&
+      same(local.levels, []) &&
+      same(local.effective_levels, []),
+    "not-a-vacant-startup-hold",
+  );
+}
+
+// Read-only recovery for the signed 1.14.0 run. No synthetic receipts.
+// The original agents repeat their full checks once both apps are up.
+export async function observePausedReplica(plan, request = fetch) {
+  const { prepared, scope } = plan.context;
+  const origin = "http://" + flight.lab182 + ":3000";
+  const read = async (route, post = false) => {
+    const response = await request(origin + "/api/" + route, {
+      headers: {
+        Origin: origin,
+        Connection: "close",
+        "Content-Type": "application/json",
+      },
+      ...(post && { method: "POST", body: "{}" }),
+      redirect: "error",
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000),
+    });
+    check(response.ok, "replica-unavailable");
+    return response.json();
+  };
+  const [p, i, h, policy] = await Promise.all([
+    read("tiles/mesh-production"),
+    read("tiles/mesh_inventory"),
+    read("main/healthz"),
+    read("admin/mesh-levels/status", true),
+  ]);
+  const stamp = p.fresh;
+  check(
+    plan.operation === candidate &&
+      scope.action === "activate" &&
+      h.status === "ready" &&
+      repos.every((id) => h.build_info.repositories[id]?.dirty === false) &&
+      marker(
+        Object.fromEntries(
+          repos.map((id) => [id, h.build_info.repositories[id].revision]),
+        ),
+      ) === plan.release &&
+      stamp?.schema === 3 &&
+      stamp.namespace === prepared.namespace &&
+      stamp.release === plan.release &&
+      stamp.run === scope.run &&
+      stamp.binding === prepared.binding &&
+      stamp.proof === prepared.proof &&
+      fingerprint(stamp.profile) === scope.profile &&
+      stamp.source === "remote-default" &&
+      stamp.first === 3 &&
+      stamp.last === 3 &&
+      stamp.ceiling === 5 &&
+      same(stamp.counts, { 3: 20 }) &&
+      p.assignment_pending === true,
+    "changed-replica",
+  );
+  verifyReplicaHold(policy.local, prepared.members[1], plan.release);
+  verifyPausedV3({ p, i }, stamp, false, policy.local, prepared.members[1]);
+  return fingerprint(plan);
+}
+
+export function verifyPausedV3({ p, i }, stamp, owner, starting, member) {
+  if (starting) {
+    check(!owner && uuid(member), "invalid-startup-replica");
+    verifyReplicaHold(starting, member, stamp.release);
+  }
   const q = p.queue,
     repl = p.replication;
   check(
@@ -2173,7 +2253,7 @@ export function verifyPausedV3({ p, i }, stamp, owner) {
       !q.counting &&
       p.workers?.active === 0 &&
       p.workers.waiting === 0 &&
-      !p.assignment_pending &&
+      p.assignment_pending === Boolean(starting) &&
       same(p.assigned_levels, []) &&
       [p.ready, p.stale, p.invalid, i.ready, i.stale, i.invalid, i.total].every(
         (v) => v === 0,
@@ -2397,7 +2477,12 @@ async function activateV3(home, ticket, step, root, docker) {
         await wait(2000);
       }
     }
-    verifyPausedV3(await read(), files.stamp, host === scope.owner);
+    const live = await read();
+    const startup = !final && host === "lab182" && live.p.assignment_pending
+      ? (await api(3005, "mesh-levels/status", ip, {})).local : undefined;
+    if (!final && host === scope.owner && live.p.assignment_pending)
+      throw Error("fetch failed");
+    verifyPausedV3(live, files.stamp, host === scope.owner, startup, files.server);
   };
   await switchPausedV3({
     name: step.name,

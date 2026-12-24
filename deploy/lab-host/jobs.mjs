@@ -916,7 +916,7 @@ export class Journal {
             : ["operation", "control"],
         );
         check(actor === "operator" || b.control === "status");
-        return this.work.control(b.control, b.operation, b.run);
+        return this.work.control(b.control, b.operation, b.run, observed);
       }
       exact(b, ["operation", "scope"]);
       check(actor === "operator");
