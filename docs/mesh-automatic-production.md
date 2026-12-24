@@ -6,6 +6,14 @@ For a paused flight at the grant boundary, check both idle queues and the comple
 
 Open **Mesh levels on this server** in Admin. Saving switches the idle pair to operator control and prepares the selected levels. Use comma-separated levels 3–34, including nonconsecutive levels. The first server preparing a new level pins its indexed codes and source hashes on both hosts. If preparation stops, fix the reported source or connection and save again. The existing grants remain unchanged until save succeeds. To transfer a level, drain work and pending transfers and release it before claiming it elsewhere.
 
+### Taking over a level during an outage
+
+Both members need the takeover-capable admin and tile services. If the other server is offline, keep your current levels and add a level it previously owned. For example, a server covering 3–7 can save `3,4,5,6,7,8` if the other server previously held 8. Start the replacement clients as usual. Only an explicit operator save can take over work.
+
+The pair must already have prepared the level and recorded the previous grant. A first assignment of a new level still requires both servers. An online owner, rejected credentials, a different membership, or mismatched source data require resolution before transfer. The normal multi-server assignment rules still apply outside paired v3 operator mode.
+
+When connectivity returns, the former owner checks the replacement's committed assignment against its exact prior claim, run, and source digest. It drops the displaced level, retains its other assignments and local mesh files, and accepts replication from the replacement. Wait for that acknowledgment before releasing a transferred level. A network partition can leave both servers working briefly. The operator should avoid running clients on the disconnected machine.
+
 Open the mesh production panel on the assigned server in **Automation** and start each browser client. Each tab previews the mesh it builds. The default queue scans assigned levels, skips ready output and automatically sends validated meshes to the other server. Stopping a client leaves an already dispatched batch available for other workers and local completion. Pause discovery in Manager to stop new batches. Use the UI for subsequent changes. The coordinator's automatic flight commands below apply only before this handoff.
 
 
