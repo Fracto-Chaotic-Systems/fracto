@@ -255,3 +255,4 @@ From building the species (docent-characters, 2026-12-23), none decided:
   notes). All eight and the twelve hairstyles replaced in the asset library.
 - 2026-12-24 (later): hair and ears as one language (withdraw, confront, delight); baldness as a disability; care among docents (user).
 - 2026-12-24 (later still): hands follow the arms in every clip; joined fingertips when attending (user).
+- 2026-12-24 (population): 158 docents, one per emblem, assembled in the app from a shared kit for review (ADR-0027, user request).

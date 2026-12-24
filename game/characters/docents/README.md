@@ -9,6 +9,32 @@ Working design data for [C-0003](../C-0003-docents.md).
 | `gestures.json` | What hair and ears do together in each state of mind: one definition for every docent, with timing. `hold` repeats for as long as the feeling lasts. |
 | `library.json` | What is in the app's asset library: name, folder, description and tags of the eight docents and twelve hairstyles, and where their built files come from. |
 
+## The population
+
+There is one docent for every emblem (158 in configuration C). They are assembled in the app from one shared kit
+(ADR-0027) and are reviewed on the page games, **docents**: look, play movements, move the sliders, approve or mark "needs work",
+save. Reviews are kept in the asset server, `populations/docent/edits.json`.
+
+**To add a characteristic:** add a gene to `archetype.json` and let the builder use it (`shape` for form, a colour layer in
+`character_kit.COLOURS` for colour). Then rebuild the kit and run the population again:
+
+```python
+import session; session.reload_all(); import character_kit as ck, character_moves as cm
+P = r"D:\mediaplex\fracto\servers\fracto-asset-server\populations\docent"
+job = ck.Kit(A, P + r"\kit", T); job.start()     # about 12 minutes, in the background; job.status()
+cm.write_all(A, P + r"\movements", T)            # when movements changed, or the reference body did
+```
+
+`python skills/character-archetype/scripts/population.py game/characters/docents/archetype.json game/worlds
+servers/fracto-asset-server/populations/docent/population.json` (from the root) gives every docent the new gene. Nobody else's looks
+change, no one moves to another emblem, and reviews stay. The slider appears by itself.
+
+**To add a movement:** see `character_moves.py`. **To add a hairstyle:** see below, then rebuild the kit.
+
+Made in building, for the user to confirm: docents who preside (inline emblems) are at least 0.86 of the way through life.
+
+## The archetype
+
 Edit `archetype.json` to change what docents look like. `python skills/character-archetype/scripts/verify_archetype.py
 game/characters/docents/archetype.json` (from the root) checks it. The builder and workflow are in
 [skills/character-archetype](../../../skills/character-archetype/SKILL.md).
@@ -17,7 +43,7 @@ To settle a world's look, put its values under `worlds`, for example
 `"14": { "hair.v": 0.9, "cloth.v": 0.8 }`. Until then a world's look comes from its random
 seed and is a `placeholder`.
 
-The accepted models are version controlled in the asset server, `models/characters/docent-world-NN/`
+The first eight docents and twelve hairstyles, made before the kit, are finished models. They are version controlled in the asset server, `models/characters/docent-world-NN/`
 and `docent-hair-<style>/` (GLB, provenance, and the `genome.json` or `hairstyle.json` that rebuilds it).
 In the app they are under games, characters, in the folders `docents` and `docents/hairstyles`.
 

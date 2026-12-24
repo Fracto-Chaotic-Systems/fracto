@@ -49,7 +49,9 @@ call times out here but goes on in Blender, so check the scene before repeating 
 7. **Export and read the file back** (`check["ok"]`, then import the GLB and look at it).
 8. **Import what is accepted** into the asset library with `scripts/import_characters.js` (asset server) and the
    archetype's `library.json`; new versions go through `replace_model_file.js`.
-9. Update the character file, its archetype README and the memory files.
+9. **For a whole population, ship a kit, not models** (ADR-0027): `character_kit.py`, `character_moves.py`, `population.py`; the
+   steps are in `game/characters/docents/README.md`. Judge individuals in the app.
+10. Update the character file, its archetype README and the memory files.
 
 ## Design rules
 

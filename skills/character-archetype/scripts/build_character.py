@@ -40,8 +40,9 @@ TEXTURES = None  # folder for generated textures; set by build()
 
 # ---------------------------------------------------------------- shape
 
-def shape(arch, g):
-    """Base mesh deformed into this individual. Returns a dict of arrays."""
+def shape(arch, g, k=None):
+    """Base mesh deformed into this individual. Returns a dict of arrays.
+    k: a fixed scale instead of the one that gives this individual its stature."""
     obj, B, groups = mh.load_base()
     # Template: an average human. Regions for garments and hair are chosen on it,
     # so they never move when an individual's proportions do.
@@ -70,7 +71,7 @@ def shape(arch, g):
     handw = sf.hands(P, D, groups, g["hand.scale"])
     footw = sf.feet(P, D, groups, g["foot.scale"], g["foot.width"])
     body = P[mh.BODY]
-    k = g["stature"] / (body[:, 2].max() - body[:, 2].min())
+    k = k or g["stature"] / (body[:, 2].max() - body[:, 2].min())
     ground = body[:, 2].min()
     P = (P - np.array([0, 0, ground])) * k
     D *= k
@@ -467,6 +468,33 @@ class Cloth:
         bm.free()
         return self
 
+    def slide(self, lo, hi, W, move):
+        """Move the finished cut over the shell without changing its faces: each
+        point goes to `move(t)` on the template and takes the shape and the skin
+        weights found there. One cut can so have any length."""
+        self.cut_t = self.t.copy()
+        if move is None:
+            return
+        s = self.s
+        faces = base_faces(s["obj"], lo, hi)
+        tri = np.array([t for f in faces for t in ([f[0], f[1], f[2]], [f[0], f[2], f[3]])])
+        tree = BVHTree.FromPolygons([Vector(p) for p in s["T"][:hi]], [tuple(int(i) for i in t) for t in tri])
+        t = move(self.t.copy())
+        go = np.nonzero(np.abs(t - self.t).max(1) > 1e-7)[0]
+        for i in go:
+            hit, _, f, _ = tree.find_nearest(Vector(t[i]))
+            a, b, c = s["T"][tri[f]]
+            u, v, q = b - a, c - a, np.array(hit) - a
+            uu, uv, vv, qu, qv = u @ u, u @ v, v @ v, q @ u, q @ v
+            d = max(uu * vv - uv * uv, 1e-18)
+            x, y = (vv * qu - uv * qv) / d, (uu * qv - uv * qu) / d
+            bc = np.clip([1 - x - y, x, y], 0, 1)
+            bc /= bc.sum()
+            self.t[i] = np.array(hit)
+            self.v[i] = bc @ s["P"][tri[f]]
+            for k in self.bones:
+                self.w[k][i] = bc @ W[k][tri[f]]
+
     def relax(self, times, keep_rim=True):
         n = len(self.v)
         deg = np.bincount(self.edges.reshape(-1), minlength=n)[:, None]
@@ -558,6 +586,11 @@ def thicken(V, F, rim_edges, depth):
 CAPRI_WAIST, WAIST = 1.0, 0.985
 
 
+def knots(x, old, new):
+    """Piecewise linear map that carries the marks `old` to `new` (both rising)."""
+    return np.interp(x, old, new) + np.where(x < old[0], x - old[0], 0) + np.where(x > old[-1], x - old[-1], 0)
+
+
 def garments(s, rig, W, tree):
     """Tunic (bodice, skirt, sash) and capri pants. Returns objects and
     the mask of body skin they hide."""
@@ -581,7 +614,7 @@ def garments(s, rig, W, tree):
         V, FF, UV, C, w = [], [], [], [], {b: [] for b in c.w}
         nor, base = c.normals(), 0
         starts = np.cumsum([0] + [len(f) for f in c.f])
-        is_band = np.array([bool(band(c.t[f].mean(0))) for f in c.f])
+        is_band = np.array([bool(band(c.cut_t[f].mean(0))) for f in c.f])
         for on, col, up in ((False, colour, 0.0), (True, trim, 0.0016)):
             pick = np.nonzero(is_band == on)[0]
             if not len(pick):
@@ -625,10 +658,14 @@ def garments(s, rig, W, tree):
                 count[e] = count.get(e, 0) + 1
         c.border = {e for e, n in count.items() if n == 1}
 
-    tw = g["trim.width"]
+    # With a pattern (a kit's reference genome) every docent's clothes are cut alike,
+    # so that they share their faces, and are then slid to this docent's lengths.
+    p0 = s.get("pattern") or g
+    fixed = p0 is not g
+    tw, tw1 = p0["trim.width"], g["trim.width"]
 
     # -- capri pants
-    end = 0.36 - 0.13 * g["capri.length"]
+    end, end1 = (0.36 - 0.13 * x["capri.length"] for x in (p0, g))
     c = Cloth(s, *mh.TIGHTS, W)
     c.leg = True
     c.cut((0, 0, CAPRI_WAIST), (0, 0, 1))
@@ -637,6 +674,7 @@ def garments(s, rig, W, tree):
     c.bm.faces.ensure_lookup_table()
     bmesh.ops.bisect_plane(c.bm, geom=c.bm.verts[:] + c.bm.edges[:] + c.bm.faces[:], plane_co=(0, 0, end + tw), plane_no=(0, 0, 1))
     c.arrays()
+    c.slide(*mh.TIGHTS, W, (lambda t: np.stack([t[:, 0], t[:, 1], knots(t[:, 2], [end, end + tw, 0.8], [end1, end1 + tw1, 0.8])], 1)) if fixed else None)
     border(c)
     # slim under the tunic, easy below it
     c.v += c.normals() * (0.004 + (g["capri.ease"] - 0.004) * sf.smooth(0.7, 0.56, c.t[:, 2]))[:, None] * k
@@ -647,7 +685,7 @@ def garments(s, rig, W, tree):
     add(rig.name + ".capri", c, dark, lambda p: p[2] < end + tw)
 
     # -- bodice with sleeves
-    u = 0.35 + 0.62 * g["tunic.sleeve"]
+    u, u1 = (0.35 + 0.62 * x["tunic.sleeve"] for x in (p0, g))
     c = Cloth(s, *mh.TIGHTS, W)
     c.cut((0, 0, 0.955), (0, 0, -1), lambda p: abs(p.x) < 0.27)
     for sign in (1, -1):
@@ -664,8 +702,9 @@ def garments(s, rig, W, tree):
                 c.cut(q, ax * m, side)
     # neckline: signed distance (metres) to a V at the front joined to a round
     # opening at the back; positive inside the opening
-    wide, top_z = 0.074 + 0.022 * g["tunic.neck"], 1.392
-    low = top_z - (0.05 + 0.13 * g["tunic.neck"])
+    wide, top_z = 0.074 + 0.022 * p0["tunic.neck"], 1.392
+    low = top_z - (0.05 + 0.13 * p0["tunic.neck"])
+    wide1, low1 = 0.074 + 0.022 * g["tunic.neck"], top_z - (0.05 + 0.13 * g["tunic.neck"])
     slant = wide / (top_z - low)
 
     def neck(p):
@@ -681,6 +720,18 @@ def garments(s, rig, W, tree):
     c.trim(neck)
     c.split(lambda p: neck(p) + tw)
     c.arrays()
+
+    def fit_bodice(t):
+        mirror = np.where(t[:, :1] < 0, [[-1.0, 1, 1]], [[1.0, 1, 1]])
+        at = ((t * mirror - sh) @ ax) / arm_len
+        out = t + mirror * ax * ((knots(at, [0.25, u - tw / arm_len, u], [0.25, u1 - tw1 / arm_len, u1]) - at) * arm_len * (np.abs(t[:, 0]) > 0.17))[:, None]
+        near = sf.smooth(0.17, 0.13, np.abs(t[:, 0]))
+        front = sf.smooth(0.0, -0.02, t[:, 1]) * near
+        out[:, 2] += front * (knots(t[:, 2], [1.04, low - tw, low, top_z], [1.04, low1 - tw1, low1, top_z]) - t[:, 2])
+        out[:, 0] *= 1 + near * sf.smooth(1.25, 1.36, t[:, 2]) * (wide1 / wide - 1)
+        return out
+
+    c.slide(*mh.TIGHTS, W, fit_bodice if fixed else None)
     border(c)
     c.v += c.normals() * g["tunic.ease"] * k
     c.relax(6)
@@ -692,16 +743,17 @@ def garments(s, rig, W, tree):
     add(rig.name + ".bodice", c, main, lambda p: neck(p) + tw > 0 or (abs(p[0]) > 0.17 and along_arm(p) > u - tw / arm_len))
 
     # -- skirt of the tunic, with its own bone chains
-    hem = 0.735 - 0.2 * g["tunic.length"]
+    hem, hem1 = (0.735 - 0.2 * x["tunic.length"] for x in (p0, g))
     c = Cloth(s, *mh.SKIRT, W)
     c.subdivide()
     c.subdivide()
     c.cut((0, 0, hem), (0, 0, -1))
     bmesh.ops.bisect_plane(c.bm, geom=c.bm.verts[:] + c.bm.edges[:] + c.bm.faces[:], plane_co=(0, 0, hem + tw), plane_no=(0, 0, 1))
     c.arrays()
-    border(c)
     top = c.t[:, 2].max()
-    f = np.clip((top - c.t[:, 2]) / (top - hem), 0, 1)
+    c.slide(*mh.SKIRT, W, (lambda t: np.stack([t[:, 0], t[:, 1], knots(t[:, 2], [hem, hem + tw, top], [hem1, hem1 + tw1, top])], 1)) if fixed else None)
+    border(c)
+    f = np.clip((top - c.t[:, 2]) / (top - hem1), 0, 1)
     mid = np.array([0, c.v[:, 1].mean(), 0])
     r = (c.v - mid) * [1, 1, 0]
     ang = np.arctan2(r[:, 0], -r[:, 1])
@@ -732,6 +784,7 @@ def garments(s, rig, W, tree):
     bmesh.ops.delete(c.bm, geom=[q for q in c.bm.faces if abs(q.calc_center_median().x) > 0.25], context="FACES")
     c.subdivide()
     c.arrays()
+    c.cut_t = c.t
     border(c)
     c.v += c.normals() * 0.02 * k
     c.relax(4)
@@ -745,6 +798,9 @@ def garments(s, rig, W, tree):
     along = (t * np.where(t[:, :1] < 0, [[-1, 1, 1]], [[1, 1, 1]]) - sh) @ ax / arm_len
     arm = np.abs(t[:, 0]) > 0.17
     margin = 0.035
+    if fixed:  # one body for all: hide only what even the shortest clothes cover
+        end, u, wide, low = 0.36, 0.35 + 0.62 * 0.1, 0.096, top_z - 0.18
+        slant = wide / (top_z - low)
     hidden = (t[:, 2] > end + margin) & (t[:, 2] < 0.97) & (np.abs(t[:, 0]) < 0.27)
     hidden |= (t[:, 2] > 0.95) & (t[:, 2] < 1.40) & ~arm & np.array([neck(p) < -0.028 for p in t])
     hidden |= arm & (t[:, 2] > 1.1) & (along < u - 0.16)
@@ -919,17 +975,20 @@ def skin_colour(s, tree, V, N, hidden):
     g, T = s["g"], s["T"][mh.BODY]
     s["tint"] = tint = np.array(core.hsv(g["skin.h"], g["skin.s"], g["skin.v"]))
     c = np.repeat(tint[None], len(V), 0)
+    masks = s["masks"] = {}  # where each layer of colour lies (a kit paints with them)
     # one skin from head to toe; only the nose, the cheeks and faintly the ears are warmer
     warm = 0.04 * s["ear"][mh.BODY]
     nose = np.array([0, -0.165, 1.52])
     warm = np.maximum(warm, np.exp(-((np.linalg.norm(T - nose, axis=1) / 0.022) ** 2)))
     for x in (0.045, -0.045):
         warm = np.maximum(warm, 0.7 * np.exp(-((np.linalg.norm(T - np.array([x, -0.13, 1.51]), axis=1) / 0.02) ** 2)))
+    masks["warm"] = warm
     a = np.clip(warm * g["blush"], 0, 1)[:, None]
     c = c * (1 - a) + c * np.array([1.12, 0.66, 0.6]) * a
     nails = np.zeros(len(V), bool)
     for n in ("fingernails", "toenails"):
         nails[s["groups"][n]] = True
+    masks["nails"] = nails * 1.0
     c[nails] = c[nails] * 0.5 + np.array([0.5, 0.38, 0.3]) * 0.5 * g["skin.v"]
     if not g["hair.bald"]:  # the scalp under the hair is shaded with it
         cover = np.zeros(len(V))
@@ -941,17 +1000,20 @@ def skin_colour(s, tree, V, N, hidden):
             np.add.at(a, ed[:, 0], cover[ed[:, 1]])
             np.add.at(a, ed[:, 1], cover[ed[:, 0]])
             cover = np.minimum(cover, a / np.maximum(deg, 1))
+        masks["scalp"] = cover
         root = np.array(core.hsv(g["hair.h"], g["hair.s"], g["hair.v"] * (0.4 + 0.35 * g["hair.v"])))
         c = c * (1 - 0.9 * cover[:, None]) + root * 0.9 * cover[:, None]
     c *= match_ears(s, s["even"])
     s["brow_distance"] = brow_distance(s, V)  # the skin under the brows takes their shade
     under = 0.6 * sf.smooth(1.1, 0.35, s["brow_distance"] / (0.0065 * s["k"] * g["head.scale"])) * sf.smooth(0.009, 0.016, np.abs(T[:, 0]))
+    masks["brow"] = under
     c = c * (1 - under[:, None]) + np.array(core.hsv(g["hair.h"], g["hair.s"], g["hair.v"] * 0.7)) * under[:, None]
     show = np.nonzero(~hidden)[0]
     # only close creases are painted (nostrils, between fingers); wider shade is the light's work
     ao = occlusion(tree, V, N, show, 0.016 * s["k"] / 0.75)
     deep = 0.25 + 0.4 * s["ear"][mh.BODY]
-    c *= (deep + (1 - deep) * np.clip(ao / 0.8, 0, 1) ** 1.2)[:, None]
+    masks["open"] = deep + (1 - deep) * np.clip(ao / 0.8, 0, 1) ** 1.2
+    c *= masks["open"][:, None]
     return np.clip(c, 0, 1.0)
 
 
@@ -1265,7 +1327,7 @@ def build(archetype, world, individual, location=(0, 0, 0), overrides=None, text
         if max(f) < 13380 and not all(hidden[i] for i in f):
             F2.append(f)
             uv.append([tuple(uvl[l].uv) for l in p.loop_indices])
-    lobe = s["lobe"][mh.BODY]  # the lobes stretch and curl, so they need more vertices
+    lobe = s.get("lobe_cut", s["lobe"])[mh.BODY]  # the lobes stretch and curl, so they need more vertices
     F2, uv, carry = subdivide(F2, uv, lambda f: min(lobe[i] for i in f) > 0.22, 13380)
     uv = [u for q in uv for u in q]
     V0, V, colour, D = V, carry(V), carry(colour), carry(s["D"][:, mh.BODY], 1)

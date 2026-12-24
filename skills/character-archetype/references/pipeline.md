@@ -80,6 +80,10 @@ Rigify's 1,000-bone control rig drives it. Each game bone copies a `GAME-` helpe
 - **Lying hair sinks near its roots**: a straight segment cuts through a round head, and tight hair shows a bald patch.
   Lying strands are therefore lifted a few millimetres from the root on.
 - **Check sight lines in every movement**, not only at rest: put a shape key's positions into the mesh, call `clear_view`.
+- **One set of faces for everyone** (kit): clothes are cut once, on the reference genome, and slid over the template shell to other lengths
+  (`Cloth.slide`); choose anything that decides topology on the template or the reference, never on the individual.
+- **Measure, do not assume:** `Kit.compare(world, individual)` gives the distance between added-up genes and the same docent built whole.
+- **Strand placement jumps** when the skin area under it changes, since roots are drawn by area. For the kit, strands follow their root vertex instead.
 - **IK hands keep their own direction**, so a raised arm leaves its hand hanging. `controls.follow_arms` corrects every frame of
   each clip (every one: an old key left between corrected frames brings the droop back). `session.clips` does this for all.
 - **Hands that touch are solved per individual** (`controls.join_hands`): close in on the wrist with damping, since the elbow moves
