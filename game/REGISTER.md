@@ -30,7 +30,7 @@ edit as the item. Sorted by id within each table.
 | [I-0003](ideas/I-0003-world-identity.md) | World identity: colour, symbols, coat of arms | concept | torch-room, main-arc | 2026-12-20 |
 | [I-0004](ideas/I-0004-torch-resonance.md) | Torch resonance: held torches light related rooms; arc of eight over the door | concept | torch-room, main-arc | 2026-12-20 |
 | [I-0005](ideas/I-0005-colourless-maze.md) | Colourless maze found by torch glow | seed | — | 2026-12-20 |
-| [I-0006](ideas/I-0006-resonant-language.md) | Resonant language: kin understood, other harmonics partly, unrelated not until the torch is won | concept | — | 2026-12-20 |
+| [I-0006](ideas/I-0006-resonant-language.md) | Resonant language: kin understood, other harmonics partly, unrelated not until the torch is won; less musical congruity, less coherent words | concept | — | 2026-12-24 |
 | [I-0007](ideas/I-0007-accessibility-beyond-colour.md) | Representations that do not depend on colour (shapes in flames) | concept | torch-room, main-arc | 2026-12-20 |
 | [I-0008](ideas/I-0008-reverse-shadow.md) | Reverse shadow from a shared factor (9-torch in a 15 room) | seed | — | 2026-12-20 |
 | [I-0009](ideas/I-0009-the-sixteen-challenges.md) | The 16 challenges: final bosses, inline 16-node, promenade to the core | concept | main-arc | 2026-12-20 |

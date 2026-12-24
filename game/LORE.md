@@ -54,6 +54,7 @@ until the story reveals it.
 | Every clan has its musical note, the harmonic of its number; the eight torches form a scale that resolves at 16. | Claude, 2026-12-24 | all docents, by ear | I-0026 |
 | Clans speak to each other in music, building a tonal framework out of both harmonic systems; 3 and 5 agree easily, 11 and 13 hardly. | user, 2026-12-24 | all docents | I-0027 |
 | Every world has the same musical structure and calls its own tone the tonic. | user, 2026-12-24 | all docents | I-0027 |
+| Docents speak in words inflected by their own music. The less two speakers' music agrees, the less coherent the words. | user, 2026-12-24 | all docents | I-0027, I-0006 |
 | Docents have the rational numbers in their very existence; it is why the game is called Fracto. Notes are fractions, and close ones are not the same. | user, 2026-12-24 | all docents | I-0027, VISION |
 | Serving docents have family in the outer lands and return there off duty. | Claude, 2026-12-24 | all | I-0023 |
 | At times a torch room needs the help of an ordinary docent, and the rule must bend or break. | user, 2026-12-24 | nobody, until it happens | I-0024 |
@@ -114,13 +115,15 @@ Unanswered questions about the background, kept for future sessions. Move an ans
 | Q24 | Does the clan of World 1 understand everyone a little, or no one well? (Reopened 2026-12-24: every world is the tonic of its own music, World 1 no more than others.) | I-0026, I-0027 |
 | Q25 | Does the player meet the mechanics of the craft, and do they know who the player is? | I-0026, I-0020 |
 | Q26 | How does the player enter: also by falling through? What happens to one who climbs without a designated pedestal? | I-0025, I-0024 |
-| Q27 | Within one clan, do docents speak in words, in music, or both? | I-0027, I-0006 |
+| ~~Q27~~ | ~~Do docents speak in words, in music, or both?~~ Answered 2026-12-24: in words, inflected by their music. | I-0027, I-0006 |
 | Q28 | Does the player get a voice of their own that grows by a note with each torch? | I-0027 |
 | Q29 | Are there two clans that have never managed to find a common note? What happened between them? | I-0027 |
 | Q30 | What is the one structure all worlds share: the major scale (2, 3 and 5 only), the harmonics of the eight torches, or something that holds both? | I-0027 |
 | Q31 | Dividing gives notes that multiplying never reaches (the fourth). What does dividing mean to a docent: looking back, returning, listening? | I-0027 |
 | Q32 | When two worlds meet, whose tonic counts: one of the two, both at once, or a third that they find together? | I-0027 |
 | Q33 | Where else in a docent's life do the fractions show: names, counting, ages, sharing goods, building, dance? | I-0027, I-0026 |
+| Q34 | Is understanding measured by shared factors (I-0006, 2026-12-20) or by how well the music agrees? They differ for 3 and 5, for example. And with several torches held, which tonic does the player listen from? | I-0006, I-0027 |
+| Q35 | Which music besides the docents' should be in pure tones: none, the torch rooms, or more? | I-0027, ADR-0028 |
 
 ## History
 

@@ -38,11 +38,20 @@ And then:
 - "This discussion is more about **how the docents incorporate the rational number system into their very existence, and it's the basic reason the game is
   called 'Fracto'**."
 
+And on what this asks for:
+
+- "There is **a practical concern with making all the music pure tonal**, which is that it all has to be composed from scratch, using an unexplored (except for
+  pre-baroque works) set of tonal rules."
+- "But most definitely, **the docent music, and their tonal inflections while speaking, should be based on their own understanding of tonic**. Where there is
+  **less congruity between speakers, the words spoken should have less coherence**."
+
 ## Decided (user, 2026-12-24)
 
 - One musical structure for all worlds; each world's own tone is its tonic.
-- All music in the game uses pure harmonic tones, reckoned as fractions ([ADR-0028](../../docs/decisions/0028-game-music-in-pure-ratios.md)). How is for later;
-  so are the limits of MIDI.
+- The docents' music, and the inflection of their speech, use pure tones on their own tonic, reckoned as fractions
+  ([ADR-0028](../../docs/decisions/0028-docent-music-and-speech-in-pure-ratios.md)). How is for later; so are the limits of MIDI.
+- Whether the rest of the game's music follows is open, because it would all have to be composed for it (Q35).
+- The less two speakers' music agrees, the less coherent the words. Docents therefore speak in words, inflected by their music.
 - Notes that are close but not equal stay different notes.
 - Multiplying is not the only way to a note. The fourth is the tonic **divided by 3** (4/3 after two octaves up). 11 does not stand in for it.
 - 3 and 5 give traditional classical harmony; 7 is close to the dominant seventh; harmonics up to 10 lie near the chromatic notes, 11 does not.
@@ -81,6 +90,12 @@ Multiplying goes out from home, dividing returns.
 
 ## Ideas to weigh (Claude, 2026-12-24; none adopted)
 
+- **Which words are lost follows from the notes, not from chance.** Each word falls on a step of the speaker's scale. If the listener has exactly that note, the
+  word is clear. If the listener has only a near miss, it arrives as **a different, similar word**. If the listener has nothing there, it is only a sound.
+  The same pair always loses the same words, so an attentive player can learn them. On the major scale World 1 hears World 3 with five steps
+  clear, one mistaken (the A, 81/80 off) and one lost.
+- **The amount could come from the count of shared notes:** 5 of 7 for 1 and 3, 3 of 7 for 3 and 5, none for 11 and 13 (major scale). This depends on Q30.
+
 - **A docent has no absolute names for notes.** Everyone calls their own tone 1 and names all else by its fraction. Two docents name the same sound differently,
   and both are right; to translate is to multiply by the fraction between their worlds.
 - **The 81/80 as a misunderstanding.** Two friends of Worlds 1 and 3 agree on nearly everything, and there is one word, the A, that each hears as slightly wrong.
@@ -98,9 +113,10 @@ pure, but every clan is placed on one common home instead of singing from its ow
 
 ## Open questions
 
-Q24 and Q27 to Q33 in [LORE.md](../LORE.md#to-discuss).
+Q24 and Q28 to Q35 in [LORE.md](../LORE.md#to-discuss).
 
 ## History
 
 - 2026-12-24: captured, computed and made audible.
 - 2026-12-24: put on the user's foundation (own tonics, fractions only); earlier extensions returned to ideas to weigh; Q24 reopened.
+- 2026-12-24: pure tones certain for docents, open for other music; coherence of words follows congruity.
