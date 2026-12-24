@@ -28,6 +28,14 @@ until the story reveals it.
 | **Every** outcome belongs in the catalog, the absurd and the refused too. That is why refusing to win is never punished. | Claude, 2026-12-24 | docents, perhaps grudgingly | I-0022, I-0019 |
 | The catalog can never be finished, so there will always be need of docents. | Claude, 2026-12-24 | docents | I-0022 |
 
+## The geography
+
+| Fact | Whose idea | Who knows | Detail |
+| --- | --- | --- | --- |
+| **A sea surrounds the main cardioid**, and the minibrots are islands rising from the seabed. The escape regions are a shelf that falls away to the deep. | user, 2026-12-24 | all | I-0025 |
+| The main cardioid is the mainland, its nodes are headlands, and each torch room stands on a summit. | Claude, 2026-12-24 | all | I-0025 |
+| No island is alone: threads too fine to see join every one to the mainland. | Claude, 2026-12-24 (a proven property of the set) | docents | I-0025 |
+
 ## The docents
 
 | Fact | Whose idea | Who knows | Detail |
@@ -37,7 +45,7 @@ until the story reveals it.
 | Outside the torch rooms there is **no other separation**: achievers and non-achievers live together, with grace and mutual protection. | user, 2026-12-24 | all | C-0003 |
 | All docents accept this as perfectly normal, **the shunned included**. | user, 2026-12-24 | — | C-0003 |
 | Ordinary docents, those shunned from the torch rooms, live out their lives in tenement-style encampments in the **outer lands**, the exterior of the set that the craft flies over. | user, 2026-12-24 | all; the player sees it before understanding it | I-0023 |
-| Between their homes and the torch rooms lies the boundary of the set, a deep chasm. | Claude, 2026-12-24 | all, unremarked | I-0023 |
+| Between their homes and the ground of the torch rooms there is only a level shore. No wall stops anyone; custom does. | Claude, 2026-12-24 | all, unremarked | I-0023 |
 | Serving docents have family in the outer lands and return there off duty. | Claude, 2026-12-24 | all | I-0023 |
 | At times a torch room needs the help of an ordinary docent, and the rule must bend or break. | user, 2026-12-24 | nobody, until it happens | I-0024 |
 | Outsiders, such as CCTV and The Concierge, see the class system for what it is. | user, 2026-12-24 | outsiders | C-0001, C-0002 |
@@ -91,8 +99,11 @@ Unanswered questions about the background, kept for future sessions. Move an ans
 | Q18 | Why tenements: crowding, poverty, or a docent's idea of comfort? | I-0023 |
 | Q19 | For what reason is an ordinary docent needed in a torch room? Once in the game, or once per world? | I-0024 |
 | Q20 | What changes afterwards: for the one who helped, the keeper, and the order? | I-0024 |
+| Q21 | Is there water in the sea? If so, do the encampments stand on stilts, float, or fill dry ground on the shelf? | I-0025, I-0023 |
+| Q22 | How do ordinary docents cross to an island: by boat, by the threads, or not at all? | I-0025, I-0024 |
 
 ## History
 
 - 2026-12-24: created, when the purpose of the torch rooms was revealed (user).
 - 2026-12-24 (third round): the outer lands; the rule that must bend.
+- 2026-12-24 (fourth round): the sea; the chasm withdrawn.

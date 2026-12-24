@@ -50,12 +50,13 @@ sense `provisional` here until a distinct name is chosen, and say which sense is
 | realm | One place within a world: a torch room and its challenge combined, dedicated to a location on the complex plane and kept by its docent. A world is a collection of realms, like countries and cities on a planet. | user, 2026-12-20 |
 | mirrored pair | A destination and its reflection treated as one design: the same materials, reversed in some way (a track run the other way, a mirrored path). Built once, used for two torch rooms. | user, 2026-12-21; I-0012 |
 | ordinary docent | A docent who does not serve a torch room; the neutral word for "the shunned". | user, 2026-12-24; I-0023 |
-| outer lands | The exterior of the Mandelbrot Set as a place: the terrain the craft flies over, where ordinary docents live in encampments. | user, 2026-12-24; I-0023 |
+| outer lands | The exterior of the Mandelbrot Set as a place: the terrain the craft flies over, where ordinary docents live in encampments. In form a shelf falling away to a seabed. | user, 2026-12-24; I-0023, I-0025 |
 | outsider | Someone who is not a docent, such as CCTV or The Concierge. For a docent shut out of the torch rooms say "ordinary docent". | user, 2026-12-24; LORE |
 | recruit | A docent candidate under test. The player is one, which the player does not learn at first: **never use the word in anything the player can read before the reveal.** | user, 2026-12-24; I-0020 |
 | reflection | The negative-i counterpart of a node or freeform minibrot. Not stored in `free_bailiwicks` but always included with its positive-i form; similar but opposite in meaning. Inline minibrots have none. | user, 2026-12-21; I-0012 |
 | presiding docent | The senior docent or docents of a world: those of its inline minibrots. A world may have one, several, or none. | user, 2026-12-22; C-0003 |
 | primary emblem | The emblem of the torch room the player is in, shown large above the central plate; it returns to its pedestal when the disk is needed for hyper-transit. | user, 2026-12-21; I-0015, I-0011 |
+| sea | The whole exterior round the main cardioid, seen as an ocean from whose bed the minibrots rise as islands. | user, 2026-12-24; I-0025 |
 | relation (the number 2) | A special aspect of existence, present in half of all numbers. No torch of its own; it shares torch 1. World 2 is the first challenge after clearing world 1. | user, 2026-12-20 |
 | resonance | The effect of a held torch in rooms of related numbers. Its own number and octaves are fully lit; other multiples are lit in proportion (torch 3 gives 1/5 of a 15 room, torch 5 gives 1/3, both together 100%); unrelated numbers not at all. Also governs how well characters are understood. | user, 2026-12-20; I-0004, I-0006 |
 | torch | Central object of the lore. The player starts with the first torch (red, existence) and must light all the others. | user, 2026-12-20 |

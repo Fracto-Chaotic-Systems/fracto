@@ -5,7 +5,7 @@ type: idea
 state: concept
 experiences: [main-arc]
 layers: [design, content, presentation]
-links: [LORE, C-0003, I-0020, I-0022, I-0024, ADR-0020]
+links: [LORE, I-0025, C-0003, I-0020, I-0022, I-0024, ADR-0020]
 updated: 2026-12-24
 ---
 
@@ -31,10 +31,10 @@ Flies over them on every journey, at first without knowing whose homes they are.
 
 - **Exterior.** The points outside the Mandelbrot Set are those whose orbits escape; the points inside stay for ever. Docents identify with
   "continuous cyclical patterns" (C-0003): those who serve hold to a cycle, and the outer lands are the ground of what leaves it.
-- **How long each point stayed.** Every exterior point has a count of steps before it escapes, which gives the terrain its height. Neighbouring
-  bands of ground are those that held on for one step more or one less.
-- **The lie of the land (ADR-0020).** In mesh flight the centres of the nodes and minibrots, where the torch rooms are, stand as rounded peaks, and
-  the edge of the set is a deep chasm. From the outer lands, the torch rooms are the heights on the far side of that chasm.
+- **How long each point stayed.** Every exterior point has a count of steps before it escapes. Neighbouring bands of ground are those that
+  held on for one step more or one less.
+- **The lie of the land** is the sea and its shelf: see [I-0025](I-0025-the-sea.md). The outer lands are below the coastline; the torch rooms are on the
+  summits above it.
 
 ## Decided
 
@@ -43,8 +43,9 @@ Flies over them on every journey, at first without knowing whose homes they are.
 
 ## Extensions (Claude, 2026-12-24; they stand unless the user objects)
 
-- **The chasm between.** The boundary, endlessly detailed and hard to cross, lies between the encampments and the torch rooms. Nobody dug it;
-  docents see scenery where an outsider sees a moat. (extends ADR-0020, C-0003)
+- **The level shore.** Between the outer lands and the ground of the torch rooms there is no wall and no cliff: the coast is level, and
+  anyone could walk across it. Nobody does. Docents see nothing odd in that; an outsider sees a border kept by custom alone. (extends I-0025, C-0003)
+- **On the shelf.** The encampments stand on the broad, shallow shelf, among those who almost stayed, not in the deep. (extends I-0025)
 - **Seen from the first flight.** Lights, roofs and smoke are there before the player has reason to ask. The Concierge does not mention them unless
   asked; CCTV zooms in. (extends VISION, clues in plain sight; C-0001, C-0002)
 - **Home for all.** Torch-room docents have family there and come back to it off duty, which keeps "no other separation" true: the
@@ -57,10 +58,12 @@ supply residents, once simpler versions for distance exist. (Claude, 2026-12-24)
 
 ## Open questions
 
-Q16 to Q18 in [LORE.md](../LORE.md#to-discuss).
+Q16 to Q18, Q21 and Q22 in [LORE.md](../LORE.md#to-discuss).
 
 - Which areas, and how many encampments? One for each world, near its destinations?
 
 ## History
 
 - 2026-12-24: captured.
+- 2026-12-24 (corrected): the chasm between homes and torch rooms is withdrawn. It came from ADR-0020, which describes the relief before the
+  escape regions were inverted (user).
