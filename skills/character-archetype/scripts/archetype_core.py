@@ -3,12 +3,15 @@
 Pure Python (no Blender, no numpy) so it can be tested anywhere.
 
 A gene is one of
-  {"base": x, "world": a, "individual": b, "min": lo, "max": hi}   a number
+  {"base": x, "world": a, "even": c, "individual": b, "min": lo, "max": hi}   a number
   {"choices": [...], "weights": [...], "per": "world"|"individual"} a pick
   {"deal": "inventory"}                                             a pick no one else in the family has
+  {"deal": "placements", "weighted": true}                          a pick from an inventory, by its items' "often"
   a plain value                                                      a constant
 
-value = base + world * u(world) + individual * t(world, individual), clamped.
+value = base + world * u(world) + even * u(world, individual) + individual * t(world, individual), clamped.
+`world` is what a family has in common (a docent's clothes); `even` gives every individual the whole
+range of the species, whatever its family; `individual` keeps most near the middle.
 u (even) and t (peaked at 0) are random numbers in -1..1, seeded by names, so an individual is
 reproducible from (archetype, world, individual) alone and adding a gene never
 changes the values of the existing ones.
@@ -25,6 +28,10 @@ def load_archetype(path):
     if "hairstyles" in arch:
         with open(os.path.join(os.path.dirname(os.path.abspath(path)), arch["hairstyles"]), encoding="utf-8") as f:
             arch["inventory"] = json.load(f)["styles"]
+    if "swatches" in arch:
+        with open(os.path.join(os.path.dirname(os.path.abspath(path)), arch["swatches"]), encoding="utf-8") as f:
+            arch["swatches"] = json.load(f)
+        arch["placements"] = arch["swatches"]["placements"]
     if "gestures" in arch:
         with open(os.path.join(os.path.dirname(os.path.abspath(path)), arch["gestures"]), encoding="utf-8") as f:
             arch["gestures"] = json.load(f)["gestures"]
@@ -32,12 +39,12 @@ def load_archetype(path):
 
 
 def _t(*parts):
-    """Individuals cluster round their family."""
+    """Most individuals are near the middle."""
     return random.Random("|".join(map(str, parts))).triangular(-1.0, 1.0, 0.0)
 
 
 def _u(*parts):
-    """Families spread evenly over the range of the species."""
+    """Spread evenly over the range."""
     return random.Random("|".join(map(str, parts))).uniform(-1.0, 1.0)
 
 
@@ -57,6 +64,9 @@ def resolve(arch, world, individual, overrides=None):
         spec_family = family.get(name)
         if not isinstance(spec, dict):
             value = spec if spec_family is None else spec_family
+        elif "deal" in spec and spec.get("weighted"):
+            names = sorted(arch[spec["deal"]])
+            value = random.Random(f"{seed}|{name}|{world}|{individual}").choices(names, weights=[arch[spec["deal"]][n]["often"] for n in names])[0]
         elif "deal" in spec:
             # dealt like cards: within a world nobody shares until all are used
             names = sorted(arch[spec["deal"]])
@@ -73,6 +83,8 @@ def resolve(arch, world, individual, overrides=None):
                 value = spec_family
             else:
                 value = spec["base"] + spec.get("world", 0) * _u(seed, name, world)
+            if spec.get("even"):
+                value += spec["even"] * _u(seed, name, world, individual, "even")
             value += spec.get("individual", 0) * _t(seed, name, world, individual)
             value = max(spec.get("min", value), value)
             value = min(spec.get("max", value), value)

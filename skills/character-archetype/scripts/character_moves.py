@@ -22,6 +22,7 @@ import character_kit as ck
 import controls
 import export_character as ex
 import session
+import swatch
 
 FOLLOW = {"rule": "hands_follow_arms"}
 # frames counted from 0: hands begin to join, are joined, still joined, apart
@@ -91,6 +92,8 @@ def write_all(archetype, out, textures, only=None):
         if only and name not in only:
             continue
         doc = movement(rig, ctl, action, face, name, frames, arch["gestures"])
+        if "swatches" in arch:
+            swatch.into_movement(doc, arch["swatches"])
         with open(os.path.join(out, name + ".json"), "w", encoding="utf-8", newline="\n") as f:
             json.dump(doc, f, separators=(",", ":"))
     with open(os.path.join(out, "index.json"), "w", encoding="utf-8", newline="\n") as f:

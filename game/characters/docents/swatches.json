@@ -1,0 +1,32 @@
+{
+  "schema": "fracto-swatches/1",
+  "character": "C-0003",
+  "notes": "The swatch: a lock of vibrant colour, the colour of the docent's torch, that says which torch rooms they serve. It is an element of its own and can sit anywhere on any docent, in any hairstyle; it is always as long as the rest of the hair, and moves far more freely. Read by the game only (KitSwatch.js), not by the Blender builder.",
+  "colour": { "s": 0.9, "v": 0.82 },
+  "placements": {
+    "forelock": { "about": "In the middle over the forehead.", "turn": 0, "rise": 36, "long": 0.42, "wide": 0.2, "often": 5 },
+    "left brow": { "about": "Over the left eye.", "turn": 30, "rise": 36, "long": 0.4, "wide": 0.2, "often": 5 },
+    "right brow": { "about": "Over the right eye.", "turn": -30, "rise": 36, "long": 0.4, "wide": 0.2, "often": 5 },
+    "left temple": { "about": "Before the left ear.", "turn": 62, "rise": 28, "long": 0.38, "wide": 0.22, "often": 2 },
+    "right temple": { "about": "Before the right ear.", "turn": -62, "rise": 28, "long": 0.38, "wide": 0.22, "often": 2 },
+    "ridge": { "about": "A narrow stripe from the forehead to the crown.", "turn": 0, "rise": 58, "long": 0.75, "wide": 0.13, "often": 2 },
+    "crown": { "about": "On top of the head.", "turn": 0, "rise": 85, "long": 0.34, "wide": 0.3, "often": 1 },
+    "nape": { "about": "Low at the back; seen when the docent turns.", "turn": 180, "rise": 5, "long": 0.36, "wide": 0.3, "often": 1 }
+  },
+  "channels": {
+    "swatchAhead, swatchLeft, swatchRight, swatchUp, swatchBack, swatchDown": "0 to 1, seen from the docent: together they make the direction the swatch points in",
+    "swatchWipe": "0 to 1 is the whole gesture: over to the brow, across it, and a flick away. Both ends are rest",
+    "swatchGlow": "0 to 1, light from within",
+    "swatchSparkle": "0 to 1, small lights that come and go along the hair"
+  },
+  "movements": {
+    "hop": { "swatchUp": [[4, 0], [14, 0.55], [30, 0]], "swatchSparkle": [[8, 0], [16, 0.7], [36, 0]] },
+    "startle": { "swatchUp": [[1, 0], [6, 1], [18, 0.8], [40, 0]], "swatchGlow": [[2, 0], [7, 0.8], [36, 0]] },
+    "attend": { "swatchGlow": [[2, 0], [20, 0.45], [58, 0.45], [78, 0]] },
+    "flirt": { "swatchLeft": [[14, 0], [34, 0.5], [64, 0.5], [86, 0]], "swatchAhead": [[14, 0], [34, 0.45], [64, 0.45], [86, 0]], "swatchSparkle": [[14, 0], [34, 1], [64, 1], [88, 0]], "swatchGlow": [[14, 0], [34, 0.35], [64, 0.35], [88, 0]] },
+    "confront": { "swatchAhead": [[2, 0], [13, 1], [62, 1], [90, 0]], "swatchUp": [[2, 0], [13, 0.35], [62, 0.35], [90, 0]], "swatchGlow": [[2, 0], [14, 0.8], [62, 0.8], [94, 0]] },
+    "delight": { "swatchSparkle": [[4, 0], [18, 1], [88, 1], [110, 0]], "swatchGlow": [[4, 0], [18, 0.4], [88, 0.4], [110, 0]] },
+    "point": { "swatchRight": [[2, 0], [15, 0.85], [56, 0.85], [76, 0]], "swatchAhead": [[2, 0], [15, 0.45], [56, 0.45], [76, 0]], "swatchUp": [[2, 0], [15, 0.2], [56, 0.2], [76, 0]], "swatchGlow": [[4, 0], [18, 0.6], [56, 0.6], [78, 0]] },
+    "tense": { "swatchWipe": [[12, 0], [68, 1, "even"]], "swatchGlow": [[60, 0], [70, 0.4], [90, 0]], "swatchSparkle": [[62, 0], [72, 0.8], [94, 0]] }
+  }
+}

@@ -62,7 +62,7 @@ MATERIALS = {
     "strands": {"roughness": 0.62, "double": True},
 }
 WEARS = {"body": "skin", "bodice": "cloth", "skirt": "cloth", "capri": "cloth", "sash": "cloth", "eyes": "eyes", "teeth": "teeth", "tongue": "tongue"}
-GROUPS = [["age and build", ["stature", "masc", "fem", "age", "muscle", "weight", "proportions", "t:torso", "t:stomach", "t:measure", "t:upper", "t:lower", "t:neck"]],
+GROUPS = [["age and build", ["stature", "masc", "fem", "age", "muscle", "weight", "proportions", "t:torso", "t:stomach", "t:measure", "t:upper", "t:lower", "t:neck", "t:hip", "t:butt"]],
           ["head", ["head.", "skull.", "t:head", "t:forehead", "t:cheek", "cheek.", "t:chin"]], ["eyes", ["eye.", "iris.", "t:eye"]],
           ["brows", ["brow.", "t:eyebrows"]], ["nose and mouth", ["t:nose", "t:mouth", "lip."]], ["ears", ["ear.", "t:ear"]],
           ["hands and feet", ["hand.", "foot.", "t:hand"]], ["hair", ["hair.", "bodyhair"]], ["skin", ["skin.", "blush"]],
@@ -92,7 +92,7 @@ def reference(arch):
 
 def reach(spec):
     """The lowest and highest value a number gene can take."""
-    d = spec.get("world", 0) + spec.get("individual", 0)
+    d = spec.get("world", 0) + spec.get("even", 0) + spec.get("individual", 0)
     return max(spec.get("min", -1e9), spec["base"] - d), min(spec.get("max", 1e9), spec["base"] + d)
 
 

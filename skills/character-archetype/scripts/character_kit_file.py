@@ -12,6 +12,7 @@ import numpy as np
 
 import archetype_core as core
 import hairdo as hd
+import swatch
 from export_character import PARTS
 
 TYPES = {"f32": np.float32, "i16": np.int16, "u16": np.uint16, "u8": np.uint8, "u32": np.uint32}
@@ -151,7 +152,8 @@ def write(kit):
         "skeleton": [{"name": j, "parent": index.get(ref["parents"][j], -1), "head": [round(float(x), 6) for x in J[j][:3, 3]],
                       "rest": quaternion(J[j]), "tail": [round(float(x), 6) for x in ref["tails"][j]]} for j in joints],
         "changes": changes, "strands": {"brows": {"count": "brow.count", "all": kit.g0["brow.count"]}, "bodyhair": {"count": "bodyhair", "all": 1.0}},
-        "hair": {"styles": arch["inventory"], "states": hd.STATES, "defaults": hd.DEFAULT},
+        "hair": {"styles": arch["inventory"], "states": hd.STATES, "defaults": hd.DEFAULT,
+                 **({"swatches": swatch.for_kit(arch["swatches"])} if "swatches" in arch else {})},
     }
     raw = gzip.compress(b"".join(B.data), 9, mtime=0)
     with open(os.path.join(kit.out, "kit.bin"), "wb") as f:

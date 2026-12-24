@@ -40,11 +40,12 @@ call times out here but goes on in Blender, so check the scene before repeating 
 1. **Words to genes.** Turn each stated trait into a gene or a constant. Record the user's words in
    the character file and what you made up under Suggestions.
 2. **Copy the nearest archetype** and edit it. Set `base` first with all ranges at 0, until the
-   average individual is right. Then open `world` (family) and `individual` ranges.
+   average individual is right. Then open the ranges: `world` (what a family shares), `even` (anyone,
+   the whole range) and `individual` (mostly near the middle).
 3. **Check without Blender:** `python scripts/verify_archetype.py <archetype.json>`.
 4. **Build one, look at it** (`session.sheet`: front, three-quarter, face). Fix the largest fault, repeat.
-5. **Build a row across families and a row inside one family.** If families look alike, widen
-   `world`; if siblings look unrelated, narrow `individual`.
+5. **Build a row across families and a row inside one family.** Decide first what a family should share. If
+   families look alike, widen `world`; if members look too alike, move `world` into `even`. Docents share only their clothes (ADR-0029).
 6. **Test it moving**, not only at rest: crouch, reach, blink, jaw, smile. Rest poses hide rig faults.
 7. **Export and read the file back** (`check["ok"]`, then import the GLB and look at it).
 8. **Import what is accepted** into the asset library with `scripts/import_characters.js` (asset server) and the
@@ -57,8 +58,8 @@ call times out here but goes on in Blender, so check the scene before repeating 
 
 - Reference characters set proportions and mood only. Build an original: do not reproduce the
   features that make a film character recognisable.
-- A family needs a sign of identity besides colour (I-0007). The docents have none at present: their
-  clasp was withdrawn because the species wears no jewellery.
+- A family needs a sign of identity besides colour (I-0007). The docents have the torch-coloured hair
+  swatch and the tunic, both told by colour; their clasp was withdrawn because the species wears no jewellery.
 - Hair, ears and dress carry lore. Check the character file before adding anything decorative.
 - Gender is two genes, `masc` and `fem`, each 0 to 1 and independent, so a character can have the
   qualities of both, either or neither.

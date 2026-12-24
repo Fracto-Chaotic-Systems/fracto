@@ -102,6 +102,7 @@ Rigify's 1,000-bone control rig drives it. Each game bone copies a `GAME-` helpe
   add ease along normals, `relax`, `clear`, `add`. Add what it hides to `hidden`.
 - **Hairstyle:** an entry in the archetype's hairstyle inventory; no code. See the inventory's README.
 - **Shared gesture:** an entry in the archetype's `gestures.json`; `controls.gesture` plays it for anyone and it becomes a clip.
+- **Swatch:** placements and movements are data (`swatches.json`, applied by `swatch.py` without Blender); the game grows and moves it.
 - **Hair movement:** an entry in `hairdo.STATES` (`set` replaces the style's weights, for the same act in every style) (changes to the flow). It becomes a slider and a morph.
 - **Fixed look for one family:** `"worlds": {"14": {"hair.v": 0.9, "skin.h": 40}}`.
 - **One special individual:** pass `overrides={...}` to `build`.

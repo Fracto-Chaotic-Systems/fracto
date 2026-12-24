@@ -3,6 +3,7 @@
   "character": "C-0003",
   "notes": "How docents show a state of mind with hair and ears together. One definition for the whole species: the same channels, amounts and timing for every docent, whatever the hairstyle, length or age. Hair length only changes how large the movement looks. Frames at 30 per second: `in` leads to the hold, `hold` can be repeated for as long as the feeling lasts (its first and last frames match), `out` lets go.",
   "channels": {
+    "swatch.*": "how the coloured swatch moves and shines is kept in swatches.json, per movement",
     "hair.*": "0 to 1, a hair movement built into every docent (hairdo.STATES). `hairRoll` is a wave that travels through the hair; it needs `rolls`, the number of waves in one hold.",
     "ears.flat": "0 to 1, ears laid back against the head",
     "ears.flare": "0 to 1, ears and lobes spread outward",
@@ -64,6 +65,39 @@
         "jawOpen": 0.18,
         "browOuterUpLeft": 0.25,
         "browOuterUpRight": 0.25
+      }
+    },
+    "point": {
+      "meaning": "Showing the way: the swatch points, the eyes and head go with it, the hands stay still.",
+      "frames": {"in": 16, "hold": 40, "out": 24},
+      "hair": {"hairClear": 0.3},
+      "ears": {"flare": 0.35},
+      "body": {"head": [-2, 0, -15], "chest": [-1, 0, -5], "hands": [0.0, 0.0, 0.0]},
+      "face": {
+        "eyeLookOutRight": 0.4,
+        "eyeLookInLeft": 0.4,
+        "browOuterUpLeft": 0.35,
+        "browOuterUpRight": 0.35,
+        "mouthSmileLeft": 0.2,
+        "mouthSmileRight": 0.2
+      }
+    },
+    "tense": {
+      "meaning": "A tense moment: the hair holds its breath and the swatch wipes the brow.",
+      "frames": {"in": 14, "hold": 56, "out": 26},
+      "hair": {"hairClear": 0.6},
+      "ears": {"flat": 0.55},
+      "body": {"head": [-6, 0, 0], "chest": [-3, 0, 0], "hands": [0.0, 0.02, 0.03]},
+      "face": {
+        "browInnerUp": 0.75,
+        "eyeSquintLeft": 0.2,
+        "eyeSquintRight": 0.2,
+        "eyeLookUpLeft": 0.25,
+        "eyeLookUpRight": 0.25,
+        "mouthPressLeft": 0.3,
+        "mouthPressRight": 0.3,
+        "mouthStretchLeft": 0.25,
+        "mouthStretchRight": 0.25
       }
     }
   }
