@@ -9,7 +9,7 @@ their motion to what the bone inherits from its parent, moving everything twice.
 import math
 
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Quaternion, Vector
 
 from bl_ext.blender_org.mpfb.services.humanservice import HumanService
 from bl_ext.blender_org.mpfb.services.rigservice import RigService
@@ -216,6 +216,91 @@ def stand(ctl, k=1.0):
         h.rotation_mode = "QUATERNION"
         h.rotation_quaternion = (m.inverted() @ r @ m).to_quaternion()
         move(ctl, f"foot_ik.{S}", (-0.045 * x * k, 0, 0))
+
+
+DIGITS = {"thumb": "thumb.01", "index": "f_index.01", "middle": "f_middle.01", "ring": "f_ring.01", "pinky": "f_pinky.01"}
+
+
+def _swing(b, q):
+    """Turn a control by a character-space rotation about its own root, where it stands."""
+    place, m = b.location.copy(), b.matrix.copy()
+    head = m.translation.copy()
+    new = q.to_matrix() @ m.to_3x3()
+    b.rotation_mode = "QUATERNION"
+    b.matrix = Matrix.Translation(head) @ new.to_4x4()
+    b.location = place
+
+
+def straighten(ctl, sides="LR"):
+    """Carry the line of each forearm on through its hand. The hand controls keep
+    their own direction in space, so without this a raised arm leaves its hand
+    hanging. The hand's roll about that line is left as it is."""
+    bpy.context.view_layer.update()
+    P = ctl.pose.bones
+    for S in sides:
+        s = S.lower()
+        wrist = P[f"GAME-hand_{s}"].head
+        q = (P[f"GAME-middle_01_{s}"].head - wrist).rotation_difference(wrist - P[f"GAME-lowerarm_{s}"].head)
+        _swing(P[f"hand_ik.{S}"], q)
+    bpy.context.view_layer.update()
+
+
+def follow_arms(ctl, last):
+    """Straighten the hands on every frame of the current clip (a key left
+    between corrected frames would let the hand drop there)."""
+    sc = bpy.context.scene
+    names = [f"hand_ik.{S}" for S in "LR"]
+    found = []
+    for f in range(1, last + 1):
+        sc.frame_set(f)
+        straighten(ctl)
+        found.append((f, [ctl.pose.bones[n].rotation_quaternion.copy() for n in names]))
+    before = [q for q in found[0][1]]
+    for f, turns in found:
+        for i, (n, q) in enumerate(zip(names, turns)):
+            if q.dot(before[i]) < 0:
+                q.negate()
+            before[i] = q
+            b = ctl.pose.bones[n]
+            b.rotation_quaternion = q
+            b.keyframe_insert("rotation_quaternion", frame=f)
+
+
+def join_hands(ctl, at, elbows=8, gap=0.0014):
+    """Hands straight out from the arms, meeting at a point before the body: thumb to
+    thumb and each fingertip to its fellow. Solved on this individual's own bones.
+    elbows: degrees they are raised outward, so that the forearms can meet."""
+    P = ctl.pose.bones
+    at = Vector(at)
+    tips = {}
+    for S, x in (("L", 1), ("R", -1)):
+        s, h = S.lower(), P[f"hand_ik.{S}"]
+        P[f"upper_arm_ik.{S}"].rotation_mode = "QUATERNION"
+        P[f"upper_arm_ik.{S}"].rotation_quaternion = Quaternion((0, 1, 0), math.radians(elbows * x))
+        for _ in range(30):  # the elbow moves with the wrist, so close in on it
+            bpy.context.view_layer.update()
+            wrist, elbow = P[f"GAME-hand_{s}"].head.copy(), P[f"GAME-lowerarm_{s}"].head.copy()
+            along = (wrist - elbow).normalized()
+            # thumbs uppermost, palms toward each other
+            now = _frame(P[f"GAME-middle_01_{s}"].head - wrist, P[f"GAME-pinky_01_{s}"].head - P[f"GAME-index_01_{s}"].head)
+            _swing(h, (_frame(along, Vector((0, 0, -1))) @ now.inverted()).to_quaternion())
+            bpy.context.view_layer.update()
+            tip = (P[f"GAME-middle_03_{s}"].tail + P[f"GAME-ring_03_{s}"].tail) / 2
+            go = at - tip
+            # near enough for the long fingers, and for the little one to reach as well
+            root, end = P[f"GAME-pinky_01_{s}"].head, P[f"GAME-pinky_03_{s}"].tail
+            go.x = -x * max(tip.x * x - gap, root.x * x - gap - 0.985 * (end - root).length)
+            h.location += offset(h, go) * 0.4
+        bpy.context.view_layer.update()
+        for digit, name in DIGITS.items():
+            root, tip = P[f"GAME-{digit}_01_{s}"].head.copy(), P[f"GAME-{digit}_03_{s}"].tail.copy()
+            reach = tip - root
+            across = (gap * {"thumb": 3, "index": 2}.get(digit, 1)) * x - root.x
+            flat = Vector((0, reach.y, reach.z)).normalized() * math.sqrt(max(0, reach.length_squared - across**2))
+            _swing(P[f"{name}.{S}"], reach.rotation_difference(flat + Vector((across, 0, 0))))
+        bpy.context.view_layer.update()
+        tips[S] = {d: P[f"GAME-{d}_03_{s}"].tail.copy() for d in DIGITS}
+    return tips
 
 
 def face(rig, frame, **values):
@@ -449,18 +534,20 @@ def startle(ctl, rig):
     return act
 
 
-def attend(ctl, rig):
-    """Bending to work: the hair begins to swing in, then withdraws on its own."""
-    act = _begin(ctl, rig, "attend", ["torso", "chest", "head"])
-    for f, lean, hands in ((1, 0, 0), (18, 17, 1), (60, 18, 1), (80, 0, 0)):
+def attend(ctl, rig, ahead=0.95, below=0.2, elbows=8):
+    """Bending to work, fingertips joined: the hair begins to swing in, then withdraws on its own."""
+    act = _begin(ctl, rig, "attend", ["torso", "chest", "head"] + [f"{n}.{S}" for n in (*DIGITS.values(), "upper_arm_ik") for S in "LR"])
+    for f, lean, hands in ((1, 0, 0), (18, 17, 1), (28, 17.7, 1), (39, 18, 1), (50, 17.7, 1), (60, 17, 1), (80, 0, 0)):
         rest(ctl)
         stand(ctl)
         move(ctl, "torso", (0, 0.0012 * lean, -0.0007 * lean))
         turn(ctl, "chest", ("X", lean))
         turn(ctl, "head", ("X", lean * 0.9), ("Z", 5 * hands))
-        for S, x in (("L", 1), ("R", -1)):
-            h = ctl.pose.bones[f"hand_ik.{S}"]
-            h.location += offset(h, (-0.07 * x * hands, -0.2 * hands, 0.2 * hands))
+        if hands:
+            bpy.context.view_layer.update()
+            heart = ctl.pose.bones["GAME-spine_03"].head
+            arm = sum(ctl.data.bones[f"GAME-{n}_l"].length for n in ("upperarm", "lowerarm"))
+            join_hands(ctl, (0, heart.y - ahead * arm, heart.z - below * arm), elbows)
         key(ctl, f)
     for f, swing, clear, look in ((1, 0, 0, 0), (16, 0.45, 0, 0.5), (24, 0.35, 0.35, 0.5), (32, 0, 1, 0.5), (60, 0, 0.9, 0.5), (80, 0, 0, 0)):
         face(rig, f, hairLeanLeft=swing, hairClear=clear, eyeLookDownLeft=look, eyeLookDownRight=look, browDownLeft=look * 0.4, browDownRight=look * 0.4)

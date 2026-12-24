@@ -91,7 +91,9 @@ def clips(ctl, rig):
                              *((n, lambda c, r, n=n: controls.gesture(c, r, n), controls.length(rig, n)) for n in json.loads(rig["gestures"]))):
         if rig.animation_data:
             rig.animation_data.action = None
+        controls.rest(ctl)
         action = make(ctl, rig)
+        controls.follow_arms(ctl, last)
         out.append((action, rig.animation_data.action, name, (1, last)))
     return out
 
@@ -171,13 +173,23 @@ def reexport(rig, folder):
     import controls
     import export_character
     ctl = bpy.data.objects[rig.name + "_controls"]
-    with contextlib.redirect_stdout(io.StringIO()):
-        file, check = export_character.export(rig, folder, clips(ctl, rig))
+    # every frame would otherwise work out all the other characters as well
+    own = {c.name for c in rig.users_collection}
+    others = [c for c in bpy.data.collections if c.name.startswith("docent_w") and c.name not in own and not c.hide_viewport]
+    for c in others:
+        c.hide_viewport = True
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            file, check = export_character.export(rig, folder, clips(ctl, rig))
+    finally:
+        for c in others:
+            c.hide_viewport = False
     ctl.animation_data_clear()
     rig.animation_data.action = None
     controls.zero(rig)
     controls.rest(ctl)
     controls.stand(ctl)
+    controls.straighten(ctl)
     return check
 
 
@@ -200,6 +212,7 @@ def settle_in_scene(bc, archetype, world, individual, location, folder, **kw):
             bpy.data.actions.remove(a)
     controls.rest(ctl)
     controls.stand(ctl)
+    controls.straighten(ctl)
     return rig, check
 
 

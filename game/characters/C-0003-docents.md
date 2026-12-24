@@ -116,6 +116,11 @@ of their own."
 - **Never random.** Hair can "wave in various directions like grass in the wind, but never randomly, always connected
   to their mental or emotional state".
 
+### How the hands are held (user, 2026-12-24)
+
+- **Hands continue the line of the arms**, in every movement. They never hang from a raised arm.
+- **Attending:** the hands go straight out from the arms and meet before the body, "thumb-to-thumb, tip-to-tip".
+
 ### Disability and care (user, 2026-12-24)
 
 - Because hair is part of how a docent speaks and serves, baldness is "a form of disability, to the extent that one is
@@ -206,7 +211,7 @@ From building the species (docent-characters, 2026-12-23), none decided:
 - Rank could show in dress: a longer tunic or wider trim for presiding docents.
 - Earlobes can lengthen to about two and a half times their rest while they gesture (a choice made in building, not the user's).
 - Clips `shy` (lobes round the neck, head down) and `flirt` (one lobe reaches out and beckons) show the lobes.
-- First clips: idle, the hop to the carpet, startle, and attend (bending to work while the hair clears itself).
+- First clips: idle, the hop to the carpet, startle, and attend (bending to work, fingertips joined, while the hair clears itself).
 
 ## Open questions
 
@@ -249,3 +254,4 @@ From building the species (docent-characters, 2026-12-23), none decided:
 - 2026-12-24: faces rounded, ears smaller, skin tone evened, earlobes rigged, neck and brow hair slicked, room above the mouth (user
   notes). All eight and the twelve hairstyles replaced in the asset library.
 - 2026-12-24 (later): hair and ears as one language (withdraw, confront, delight); baldness as a disability; care among docents (user).
+- 2026-12-24 (later still): hands follow the arms in every clip; joined fingertips when attending (user).

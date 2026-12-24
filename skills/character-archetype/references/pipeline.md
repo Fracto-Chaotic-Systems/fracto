@@ -80,6 +80,11 @@ Rigify's 1,000-bone control rig drives it. Each game bone copies a `GAME-` helpe
 - **Lying hair sinks near its roots**: a straight segment cuts through a round head, and tight hair shows a bald patch.
   Lying strands are therefore lifted a few millimetres from the root on.
 - **Check sight lines in every movement**, not only at rest: put a shape key's positions into the mesh, call `clear_view`.
+- **IK hands keep their own direction**, so a raised arm leaves its hand hanging. `controls.follow_arms` corrects every frame of
+  each clip (every one: an old key left between corrected frames brings the droop back). `session.clips` does this for all.
+- **Hands that touch are solved per individual** (`controls.join_hands`): close in on the wrist with damping, since the elbow moves
+  with it, then swing each digit to the middle plane. Bring the hands in until the little finger reaches.
+- **After editing `session.py`, reload it by hand**: `reload_all` does not reload the module it is in.
 - **Lying hair needs its own rules** (`sleek` in a flow): little lift, no strays, roots that taper and fade into skin.
   The alert state takes `sleek` away again, which is what makes it scatter.
 - **Work in a fresh Blender session for a full rebuild.** In a session that already held several scenes each docent
