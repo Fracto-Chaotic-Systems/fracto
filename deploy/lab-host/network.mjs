@@ -9,10 +9,12 @@ import {
   maintenanceOpen,
 } from "./listener.mjs";
 import { ListenerFleet } from "./listener-fleet.mjs";
+import { spawnSync } from "node:child_process";
 import { Reboots, signPermit, verifyReboot } from "./reboot.mjs";
 import { createInterface } from "node:readline/promises";
 import {
   ReleaseJournal,
+  uiAsset, uiOperations, uiLimit, uiTicket,
   eventFor,
   isNodePhase,
   activeApplication,
@@ -70,13 +72,14 @@ export function principal(registry, endpoint, ip, cert) {
 // One short line per listener exchange. Never print raw paths, request
 // bodies, ticket contents, credentials, worker output or error messages.
 const routes = new Set([
+  "uistart", "uistatus", "uiresult",
   "hosts", "status", "events", "results", "probe", "poll", "finish", "run",
   "plan", "cancel", "listenerplan", "listenerstart", "listenerfailure",
   "record", "workflow", "submit", "runtime", "runtimeplan", "runtimestart",
   "releaseplan", "releasestart", "deploymentresult", "rebootplan",
   "rebootstart", "rebootresult", "reconcile",
 ]);
-const names = new Set([automatic,candidate, ...operations, ...workflows, "listener.update",
+const names = new Set([automatic,candidate, ...operations, ...workflows, ...uiOperations, "listener.update",
   "release.prepare", "release.update", "runtime.update", "host.reboot"]);
 const phases = new Set(["preflight","stage","switch","verify","ack","prepare",
   "commit","rollback","restart","reboot","confirm","apply","check"]);
@@ -196,6 +199,7 @@ export function coordinator(home, log) {
     fs.existsSync(path.join(home, "listener-keys.json")) &&
     listenerOnly(home, catalog.release);
   if (scoped) {
+    journal.uiKey = pinsAt(home).approver;
     journal.work.clean = () => cleanGate(home).clean;
     journal.work.gate = () => cleanGate(home);
   }
@@ -279,6 +283,7 @@ export function coordinator(home, log) {
               "listenerplan",
               "listenerstart",
               "listenerfailure",
+              "uistart", "uistatus", "uiresult",
               "record",
               "workflow",
               "submit",
@@ -759,12 +764,79 @@ export function automaticCeiling(flags) {
   return Number(flags[0]);
 }
 
+export async function uiCommand(home, send, operation, host, flags) {
+  const [file, expected = null, input] = flags;
+  check(
+    uiOperations.includes(operation) &&
+      (operation === "ui.apply"
+        ? flags.length === 3
+        : operation === "ui.undo"
+          ? flags.length === 2
+          : [1, 2].includes(flags.length)),
+    "expected-host-asset-hash-and-optional-file",
+  );
+  uiAsset(file);
+  const { catalog } = policy(home);
+  check(
+    listenerOnly(home, catalog.release) &&
+      !fs.existsSync(path.join(home, "LISTENER-HOLD")),
+    "managed-listener-required",
+  );
+  const peer = (await send("hosts")).hosts.find((h) => h.id === host);
+  check(peer?.online && !peer.busy && uuid(peer.session), "ui-unavailable");
+  let bytes;
+  if (input) {
+    check(
+      path.extname(input) === path.extname(file) &&
+        fs.lstatSync(input).isFile() &&
+        fs.statSync(input).size <= uiLimit,
+      "ui-invalid-asset",
+    );
+    bytes = fs.readFileSync(input);
+    if (file.endsWith(".js")) {
+      const syntax = spawnSync(process.execPath, ["--input-type=module", "--check"], {
+        input: bytes,
+        timeout: 5000,
+        windowsHide: true,
+      });
+      check(syntax.status === 0, "ui-invalid-asset");
+    }
+  }
+  const plan = {
+    kind: "fracto.ui.v1",
+    id: randomUUID(),
+    operation,
+    host,
+    file,
+    expected,
+    target: bytes ? hash(bytes) : null,
+    session: peer.session,
+    release: catalog.release,
+    issued: Date.now(),
+  };
+  const message = {
+    ticket: seal(plan, fs.readFileSync(localPath(home, "listener-operator.key"))),
+    content: bytes?.toString("base64") ?? null,
+  };
+  uiTicket(message, pinsAt(home).approver, catalog.release);
+  await send("uistart", message);
+  for (;;) {
+    const result = await send("uistatus", { id: plan.id });
+    if (result.state !== "queued")
+      return { ...result, ok: result.state === "succeeded" };
+    await wait(1000);
+  }
+}
 export async function cli(home, args) {
   const observer = args.includes("--observer");
   const [action, value, ...flags] = args.filter(
     (a) => !["--observer", "--json"].includes(a),
   );
   const send = client(home, observer ? "observer" : "operator");
+  if (uiOperations.includes(action)) {
+    check(!observer);
+    return uiCommand(home, send, action, value, flags);
+  }
   if (action === "v3") {
     check(!observer || value === "status");
     check(

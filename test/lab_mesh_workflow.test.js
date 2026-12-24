@@ -19,6 +19,7 @@ import {
 } from "../deploy/lab-host/common.mjs";
 import {
   bundleVersion,
+  predecessors,
   contract,
   meshAuthority,
 } from "../deploy/lab-host/listener.mjs";
@@ -502,7 +503,7 @@ test("mesh-only recovery binds the signed 1.10.0 start and can only verify both 
     () => f.setBundle(old.tools.bundle, "1.10.0"),
     /invalid-request/,
   );
-  f.setBundle(hash("prior"), "1.17.0");
+  f.setBundle(hash("prior"), predecessors[0]);
   const head = { plan: original, state: "uncertain" };
   const probe = (patch = {}) =>
     pausedStartup(head, async (url) => {

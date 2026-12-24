@@ -1002,3 +1002,68 @@ if (import.meta.filename === process.argv[1]) {
     });
   }
 }
+
+// Single-asset overlays use the existing enrolled operator and transport.
+// The signed digest covers the payload without expanding it twice on the wire.
+export const uiOperations = ["ui.verify", "ui.apply", "ui.undo"];
+export const uiLimit = 44 * 1024;
+export const uiFailures = [
+  "ui-unavailable",
+  "ui-base-mismatch",
+  "ui-no-backup",
+  "ui-invalid-asset",
+  "ui-verification-failed",
+  "ui-stale-request",
+];
+export function uiAsset(name) {
+  check(
+    typeof name === "string" &&
+      /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,119}-[A-Za-z0-9_-]{8}\.(js|css)$/.test(name),
+    "ui-invalid-asset",
+  );
+}
+export function uiTicket(message, key, release, now = Date.now()) {
+  exact(message, ["ticket", "content"]);
+  const p = unseal(message.ticket, key);
+  exact(p, [
+    "kind",
+    "id",
+    "operation",
+    "host",
+    "session",
+    "release",
+    "file",
+    "expected",
+    "target",
+    "issued",
+  ]);
+  check(
+    p.kind === "fracto.ui.v1" &&
+      uiOperations.includes(p.operation) &&
+      uuid(p.id) &&
+      uuid(p.session) &&
+      p.release === release &&
+      digest(release) &&
+      typeof p.host === "string" &&
+      /^[a-z][a-z0-9-]{0,31}$/.test(p.host) &&
+      Number.isSafeInteger(p.issued) &&
+      p.issued <= now + 15000 &&
+      now < p.issued + 90000,
+    "ui-stale-request",
+  );
+  uiAsset(p.file);
+  check(digest(p.expected) || (p.operation === "ui.verify" && p.expected === null));
+  if (p.operation === "ui.apply") {
+    check(typeof message.content === "string" && message.content.length < 61000);
+    const bytes = Buffer.from(message.content, "base64");
+    check(
+      bytes.length > 0 &&
+        bytes.length <= uiLimit &&
+        bytes.toString("base64") === message.content &&
+        hash(bytes) === p.target &&
+        p.target !== p.expected,
+      "ui-invalid-asset",
+    );
+  } else check(message.content === null && p.target === null);
+  return p;
+}
