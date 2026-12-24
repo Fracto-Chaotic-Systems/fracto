@@ -63,6 +63,18 @@ The user, 2026-12-21:
 - **More expressive than the rest of the hair:** it "could move to point in some direction, or wipe the brow dramatically in a tense situation, and
   sometimes it should glow a bit and sparkle".
 - Swatches are "separate elements that can be applied to any docent": [docents/swatches.json](docents/swatches.json) (ADR-0029).
+- **A ribbon, not a block:** "a very thin row of hair, the row aimed from front to back and about 1.0 to 1.5 cm in the length of the row. It should appear like
+  **a magic ribbon of hair, often moving in its own way, as if more aware of the surroundings** than the other, more ordinary hair around it".
+- **The hair that is won.** "Swatches should be **earned as a signifier of torch room service**." It is more expressive "because it is '**the hair that is
+  won**' and not just the '**hair that was given**' (at birth)".
+- **It leads.** It "will often lead the rest of the hair in expressive ways, like when standing ground in a confrontation, or draping over one of the ears in
+  shyness".
+- **A microcosm.** "The swatch therefore is a microcosm of docent society, in that the swatch is more prominent and more privileged due to the merit earned in
+  achieving it."
+
+### Names (user, 2026-12-24)
+
+A docent is called by the code of the torch room: `W5-N2b` is the docent of World 5's second node, below the axis (ADR-0030).
 
 
 ### The species (user, 2026-12-23)
@@ -227,9 +239,9 @@ From building the species (docent-characters, 2026-12-23), none decided:
   world's number is withdrawn (no jewellery), so **a world is told by colour alone again** (I-0007).
   A woven mark in the sash or hem could carry the number instead.
 - **What a world shares:** colour and cut of the clothes, and the swatch's colour. Everything else is the docent's own. (since 2026-12-24)
-- **What the swatch does in each clip** (made in building, 2026-12-24): stands and flashes in `startle`; points forward and glows in `confront`; sparkles in `delight`
-  and `flirt`; glows quietly in `attend`; two new clips, `point` (shows the way, with eyes and head) and `tense` (wipes the brow). Short hair reaches only part
-  of the way over the brow, so the young say less here too.
+- **What the swatch does in each clip** (made in building, 2026-12-24): always sways a little, and looks about in `idle`; up before anything else in `startle`
+  and `confront`, where it then leans at the opponent; over the ear in `shy`; forward with the hands in `attend`; shows the way in `point`; wipes the brow in
+  `tense`; sparkles in `delight`, `flirt` and `hop`. Short hair reaches only part of the way, so the young say less here too.
 - **Twelve hairstyles** named for what they move like: heron, breaker, cascade, willow, windward, wings,
   plumage, flame, nautilus, fern, corona, eddy. Within a world they are dealt out, so no two of its first
   twelve docents share one; parting, lean, wave, curl, length and volume then vary by docent. The
@@ -254,7 +266,7 @@ From building the species (docent-characters, 2026-12-23), none decided:
 - How do presiding docents differ in appearance?
 - Does age, seen in the mane, carry rank in the merit-based hierarchy?
 - How should a world be told without colour (I-0007)? Swatch and tunic both say it by colour only. The way a swatch sparkles or moves could carry the number.
-- What do the shunned wear in their hair: does a docent who serves no torch room have a swatch, and is it gained or lost with the calling? (Q38, LORE)
+- A docent who served and no longer does: does the swatch stay (Q39, LORE)?
 
 - Are docents among the advisors who may be misinformed or riddling (I-0002)?
 - How a docent's form relates to its world's symbols (I-0003).
@@ -293,3 +305,4 @@ From building the species (docent-characters, 2026-12-23), none decided:
 - 2026-12-24 (third round): the outer lands; an ordinary docent needed in a torch room (user, I-0023, I-0024).
 - 2026-12-24 (fourth round): slopes, the way in from the summit, the clans and their life (user, I-0023, I-0025, I-0026).
 - 2026-12-24 (evening): no family likeness; the torch-coloured swatch; clips `point` and `tense` (user, ADR-0029).
+- 2026-12-24 (night): the swatch is a thin ribbon, and is won; docents named by room code (user, ADR-0030).

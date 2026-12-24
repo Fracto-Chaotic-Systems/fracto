@@ -5,7 +5,7 @@ type: manifest
 state: proposed
 experiences: [main-arc, torch-room]
 links: [I-0012, I-0013, X-0002, X-0003]
-updated: 2026-12-22
+updated: 2026-12-24
 ---
 
 # Destination manifest

@@ -9,7 +9,7 @@
   "swatches": "swatches.json",
   "gestures": "gestures.json",
   "macro": { "race": { "asian": 0.33, "caucasian": 0.33, "african": 0.34 }, "cupsize": 0.1, "firmness": 0.8, "height": 0.45 },
-  "labels": { "t:eye-scale": "eyelid opening", "eye.scale": "eye size" },
+  "labels": { "hair.swatch_row": "hair swatch row, cm", "t:eye-scale": "eyelid opening", "eye.scale": "eye size" },
   "genes": {
     "stature": { "base": 1.295, "even": 0.05, "individual": 0.045, "min": 1.22, "max": 1.37 },
     "masc": { "base": 0.45, "even": 0.15, "individual": 0.5, "min": 0, "max": 1 },
@@ -132,7 +132,7 @@
     "hair.v": { "base": 0.5, "even": 0.42, "individual": 0.08, "min": 0.1, "max": 0.92 },
     "hair.swatch": { "deal": "placements", "weighted": true },
     "hair.swatch_turn": { "base": 0, "even": 12, "individual": 0 },
-    "hair.swatch_width": { "base": 1, "even": 0.2, "individual": 0.1 },
+    "hair.swatch_row": { "base": 1.25, "even": 0.25, "individual": 0, "min": 1.0, "max": 1.5 },
 
     "skin.h": { "base": 26, "even": 9, "individual": 3 },
     "skin.s": { "base": 0.14, "even": 0.15, "individual": 0.04, "min": 0.0, "max": 0.35 },

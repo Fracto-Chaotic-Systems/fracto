@@ -12,6 +12,8 @@ passed in, so play can be replayed exactly.
 | `BoxingDayRules.js` | Boxing Day chess rules (`game/specs/S-0001-boxing-day-chess.md`): start position for either first player, legal moves, applying a move, pass, end of play and result, text helpers for positions and moves. States are frozen; `apply_boxing_day_move` returns a new state. |
 | `BoxingDayEngine.js` | Computer opponent for Boxing Day chess: depth-limited search over the rules module with levels 1 to 5 plus a level 0 that gives the game away (`BOXING_DAY_LEVELS`), `choose_boxing_day_move`, a seedable random generator and `play_boxing_day_game` for self-play. |
 
+`RoomCodes.js` makes and reads the names of torch rooms, `W5-N2b` (root ADR-0030): world, kind and count, above or below the axis.
+
 Notes for maintainers:
 
 - A board is an array of 64 entries, index 0 = a1 and 63 = h8, holding a piece letter
@@ -37,7 +39,7 @@ Notes for maintainers:
 `WorldLayouts.js` is generated: `WORLD_LAYOUTS` holds the proposed torch-room layout of each
 torch world (1, 3 … 15) as data. `plan` is the room: centre floor, wall, aisle, doorway and
 the arc of torches. Each ring (the base number, then its octaves) has its tier, radius, riser
-and walking path, and each emblem its order of play, label, kind, angle (0 = the door at the
+and walking path, and each emblem its order of play, code, label, kind, angle (0 = the door at the
 east, positive = the positive-i side), stack position on the axis, name, magnitude, mirror, core point and display window on the map.
 Lengths are plan units; `plan.metres_per_unit` is the working human scale (13.5 mm per unit,
 Torch 15 room about 6.5 m across; not yet confirmed). The sizes are worked out per world from what its emblems need (`room_plan` in the script). Do not edit it by hand. Change

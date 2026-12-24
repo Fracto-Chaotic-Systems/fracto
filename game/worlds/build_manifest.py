@@ -133,8 +133,8 @@ def wall_slots(chosen):
     order = 0
     for i, r in enumerate(pairs, 1):
         tag = label(r)
-        slots.append({"label": tag, "angle": step * i, "side": "positive-i", "row": r, "mirror": tag + "'", "order": order + 1})
-        slots.append({"label": tag + "'", "angle": -step * i, "side": "negative-i (reflection)", "row": r, "mirror": tag, "order": order + 2})
+        slots.append({"label": tag + "a", "angle": step * i, "side": "positive-i", "row": r, "mirror": tag + "b", "order": order + 1})
+        slots.append({"label": tag + "b", "angle": -step * i, "side": "negative-i (reflection)", "row": r, "mirror": tag + "a", "order": order + 2})
         order += 2
     for r in singles:
         order += 1
@@ -252,7 +252,7 @@ def emblem_views(slot):
     or a window round the core point when none is stored. A reflection has both mirrored
     in the real axis.
     """
-    row, sign = slot["row"], -1 if slot["label"].endswith("'") else 1
+    row, sign = slot["row"], -1 if slot["label"].endswith("b") else 1
     core = {"x": row["core"]["x"], "y": sign * abs(row["core"]["y"])}
     if slot["side"] == "axis":
         core["y"] = 0.0
@@ -341,7 +341,7 @@ def plan_svg(base, plan):
                 (sx, sy), (tx, ty) = pt(r - 13 * k, slot["angle"]), pt(target, slot["angle"])
                 svg.append(f'<line x1="{sx:.1f}" y1="{sy:.1f}" x2="{tx:.1f}" y2="{ty:.1f}" stroke="{carpet_edge}" stroke-dasharray="2 3"/>')
             shape = SHAPES[slot["row"]["kind"]]
-            fill = "#ffffff" if slot["label"].endswith("'") else "#dddddd"
+            fill = "#ffffff" if slot["label"].endswith("b") else "#dddddd"
             if shape == "circle":
                 svg.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{11 * k:.1f}" fill="{fill}" stroke="#222222"/>')
             elif shape == "square":
@@ -349,7 +349,7 @@ def plan_svg(base, plan):
             else:
                 d = 13 * k
                 svg.append(f'<polygon points="{x:.1f},{y - d:.1f} {x + d:.1f},{y:.1f} {x:.1f},{y + d:.1f} {x - d:.1f},{y:.1f}" fill="{fill}" stroke="#222222"/>')
-            svg.append(f'<text x="{x:.1f}" y="{y + 3.5 * k:.1f}" text-anchor="middle" font-size="{9 * k:.1f}" fill="#111111">{slot["label"].replace(chr(39), "′")}</text>')
+            svg.append(f'<text x="{x:.1f}" y="{y + 3.5 * k:.1f}" text-anchor="middle" font-size="{9 * k:.1f}" fill="#111111">{slot["label"]}</text>')
     ly = top + 2 * e + 24
     svg += [f'<circle cx="{cx}" cy="{cy}" r="{plan["disk"]}" fill="#ffffff" stroke="#666666"/>',
             f'<text x="{cx}" y="{cy + plan["disk"] + 14 * k:.0f}" text-anchor="middle" fill="#555555" font-size="{10 * k:.0f}">transport disk</text>',
@@ -403,7 +403,9 @@ def world_files(base, tiers, today, key):
           "- **Drawing key:** dashed line = the axis; unbroken circle = the edge of a tier, one step up (the carpet rises with it); the world's colour = carpet (basin, aisles and walking paths), with the docents' line dashed; "
           "dotted spoke = a docent's hop from the pedestal to the nearest carpet; thick line = the wall; dashed chord = the lintel; "
           "coloured dots = the torches (1 at the positive-i end of the arc, 15 at the other).",
-          "- Labels: N node, F freeform, I inline minibrot, D derived inline node; a prime (′) marks a reflection. "
+          "- **Codes** (ADR-0030): W world (the ring's own number), then N node, F freeform, I inline minibrot or D derived "
+          "inline node with its count, then a above or b below the axis. `W5-N2b` is the second node of World 5, below the "
+          "axis. What stands on the axis has no last letter. The plan leaves out the world, which is written on the ring. "
           "Shapes repeat the kind: circle, diamond, square.",
           "- Side rooms will be downward staircases between emblems; they are not placed yet.",
           "- In any one torch room, that room's own pedestal is empty (its docent waits there) and its emblem "
@@ -443,7 +445,7 @@ def world_files(base, tiers, today, key):
         total_designs += len(chosen)
         md.append(f"| {name} | {n} | {ring['tier']} | {ring['elevation_m']:.2f} m | {2 * ring['radius'] * METRES_PER_UNIT:.1f} m | {len(slots)} | {len(chosen)} | {ring['pairs']} | {ring['inline']} | {step:.1f}° |")
         detail += [f"## {n}\n",
-                   "| Order | Label | Angle | Side | Name | Kind | Magnitude | Core point (x, y) | Mirror | Thumbnail |",
+                   "| Order | Code | Angle | Side | Name | Kind | Magnitude | Core point (x, y) | Mirror | Thumbnail |",
                    "| ---: | --- | ---: | --- | --- | --- | ---: | --- | --- | --- |"]
         for slot in sorted(slots, key=lambda s_: s_["order"]):
             r = slot["row"]
@@ -453,8 +455,8 @@ def world_files(base, tiers, today, key):
             thumb = r.get("thumbnail_name") or ""
             thumb = "—" if thumb in ("", "NULL", "undefined") else f"`{thumb}`"
             where = f"{slot['angle']:+.1f}°"
-            detail.append(f"| {slot['order']} | {slot['label']} | {where} | {slot['side']} | `{r['name']}` | {r['kind']} | "
-                          f"{r['magnitude']:.3g} | {r['core']['x']:.5f}, {y:.5f} | {slot['mirror']} | {thumb} |")
+            detail.append(f"| {slot['order']} | W{n}-{slot['label']} | {where} | {slot['side']} | `{r['name']}` | {r['kind']} | "
+                          f"{r['magnitude']:.3g} | {r['core']['x']:.5f}, {y:.5f} | {slot['mirror'] if slot['mirror'] == '—' else 'W%d-%s' % (n, slot['mirror'])} | {thumb} |")
         detail.append("")
     md.append(f"\nWorld total: **{total_rooms}** torch rooms from **{total_designs}** designs.\n")
     return md + detail, svg, total_rooms, total_designs, plan
@@ -565,7 +567,7 @@ def main():
                         "number": ring["number"], "tier": ring["tier"], "elevation_m": ring["elevation_m"], "radius": ring["radius"],
                         "riser": ring["riser"], "walkway": ring["walkway"],
                         "emblems": [{
-                            "order": slot["order"], "label": slot["label"], "kind": slot["row"]["kind"],
+                            "order": slot["order"], "code": f"W{ring['number']}-{slot['label']}", "label": slot["label"], "kind": slot["row"]["kind"],
                             "angle": round(slot["angle"], 3), "side": slot["side"],
                             "name": slot["row"]["name"], "magnitude": slot["row"]["magnitude"],
                             **emblem_views(slot),

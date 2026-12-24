@@ -1,8 +1,8 @@
 """The swatch of a docent's hair, as far as it needs no Blender.
 
-    python swatch.py <swatches.json> <populations/docent>
+    python swatch.py <archetype.json> <populations/docent>
 
-Writes what the inventory says into the kit (placements, colour) and into the
+Writes what the inventory says into the kit (placements, colour, its genes) and into the
 shared movements (how the swatch moves and shines). Everything else in those files
 stays as it is, so this can be run again after any change to the inventory. Building
 the kit or the movements anew does the same by itself.
@@ -57,13 +57,35 @@ def rewrite(path, change):
         json.dump(doc, f, separators=(",", ":"))
 
 
+def into_kit(doc, arch):
+    """The placements, the colour, and the genes named hair.swatch..."""
+    doc["hair"]["swatches"] = for_kit(arch["swatches"])
+    genes = [g for g in doc["genes"] if not g["name"].startswith("hair.swatch")]
+    last = max(i for i, g in enumerate(genes) if g["name"].startswith("hair."))
+    new = []
+    for name, spec in arch["genes"].items():
+        if not name.startswith("hair.swatch"):
+            continue
+        g = {"name": name, "label": arch.get("labels", {}).get(name) or name.replace(".", " ").replace("_", " "), "group": "hair"}
+        if "deal" in spec:
+            g["choices"] = sorted(arch[spec["deal"]])
+            g["value"] = g["choices"][0]
+        else:
+            d = spec.get("world", 0) + spec.get("even", 0) + spec.get("individual", 0)
+            g["value"] = spec["base"]
+            g["range"] = [round(max(spec.get("min", -1e9), spec["base"] - d), 5), round(min(spec.get("max", 1e9), spec["base"] + d), 5)]
+        new.append(g)
+    doc["genes"] = genes[: last + 1] + new + genes[last + 1:]
+
+
 if __name__ == "__main__":
-    with open(sys.argv[1], encoding="utf-8") as f:
-        inventory = json.load(f)
-    rewrite(os.path.join(sys.argv[2], "kit", "kit.json"), lambda doc: doc["hair"].update(swatches=for_kit(inventory)))
+    import archetype_core as core
+
+    arch = core.load_archetype(sys.argv[1])
+    rewrite(os.path.join(sys.argv[2], "kit", "kit.json"), lambda doc: into_kit(doc, arch))
     folder = os.path.join(sys.argv[2], "movements")
     with open(os.path.join(folder, "index.json"), encoding="utf-8") as f:
         listed = json.load(f)["movements"]
     for name in listed:
-        rewrite(os.path.join(folder, name + ".json"), lambda doc: into_movement(doc, inventory))
+        rewrite(os.path.join(folder, name + ".json"), lambda doc: into_movement(doc, arch["swatches"]))
     print("swatch written into the kit and", len(listed), "movements")

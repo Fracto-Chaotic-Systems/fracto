@@ -21,40 +21,40 @@
 <text x="484.2" y="286.3" text-anchor="middle" font-weight="bold" font-size="13" fill="#222222" stroke="#ffffff" stroke-width="3" paint-order="stroke">15</text>
 <line x1="457.3" y1="244.6" x2="428.9" y2="258.2" stroke="#a63073" stroke-dasharray="2 3"/>
 <circle cx="469.0" cy="238.9" r="11.0" fill="#dddddd" stroke="#222222"/>
-<text x="469.0" y="242.4" text-anchor="middle" font-size="9.0" fill="#111111">N1</text>
+<text x="469.0" y="242.4" text-anchor="middle" font-size="9.0" fill="#111111">N1a</text>
 <line x1="457.3" y1="411.4" x2="428.9" y2="397.8" stroke="#a63073" stroke-dasharray="2 3"/>
 <circle cx="469.0" cy="417.1" r="11.0" fill="#ffffff" stroke="#222222"/>
-<text x="469.0" y="420.6" text-anchor="middle" font-size="9.0" fill="#111111">N1′</text>
+<text x="469.0" y="420.6" text-anchor="middle" font-size="9.0" fill="#111111">N1b</text>
 <line x1="403.9" y1="177.7" x2="384.3" y2="202.3" stroke="#a63073" stroke-dasharray="2 3"/>
 <circle cx="412.0" cy="167.5" r="11.0" fill="#dddddd" stroke="#222222"/>
-<text x="412.0" y="171.0" text-anchor="middle" font-size="9.0" fill="#111111">N2</text>
+<text x="412.0" y="171.0" text-anchor="middle" font-size="9.0" fill="#111111">N2a</text>
 <line x1="403.9" y1="478.3" x2="384.3" y2="453.7" stroke="#a63073" stroke-dasharray="2 3"/>
 <circle cx="412.0" cy="488.5" r="11.0" fill="#ffffff" stroke="#222222"/>
-<text x="412.0" y="492.0" text-anchor="middle" font-size="9.0" fill="#111111">N2′</text>
+<text x="412.0" y="492.0" text-anchor="middle" font-size="9.0" fill="#111111">N2b</text>
 <line x1="326.8" y1="140.5" x2="319.8" y2="171.2" stroke="#a63073" stroke-dasharray="2 3"/>
 <circle cx="329.7" cy="127.8" r="11.0" fill="#dddddd" stroke="#222222"/>
-<text x="329.7" y="131.3" text-anchor="middle" font-size="9.0" fill="#111111">N3</text>
+<text x="329.7" y="131.3" text-anchor="middle" font-size="9.0" fill="#111111">N3a</text>
 <line x1="326.8" y1="515.5" x2="319.8" y2="484.8" stroke="#a63073" stroke-dasharray="2 3"/>
 <circle cx="329.7" cy="528.2" r="11.0" fill="#ffffff" stroke="#222222"/>
-<text x="329.7" y="531.7" text-anchor="middle" font-size="9.0" fill="#111111">N3′</text>
+<text x="329.7" y="531.7" text-anchor="middle" font-size="9.0" fill="#111111">N3b</text>
 <line x1="241.2" y1="140.5" x2="248.2" y2="171.2" stroke="#a63073" stroke-dasharray="2 3"/>
 <polygon points="238.3,114.8 251.3,127.8 238.3,140.8 225.3,127.8" fill="#dddddd" stroke="#222222"/>
-<text x="238.3" y="131.3" text-anchor="middle" font-size="9.0" fill="#111111">F1</text>
+<text x="238.3" y="131.3" text-anchor="middle" font-size="9.0" fill="#111111">F1a</text>
 <line x1="241.2" y1="515.5" x2="248.2" y2="484.8" stroke="#a63073" stroke-dasharray="2 3"/>
 <polygon points="238.3,515.2 251.3,528.2 238.3,541.2 225.3,528.2" fill="#ffffff" stroke="#222222"/>
-<text x="238.3" y="531.7" text-anchor="middle" font-size="9.0" fill="#111111">F1′</text>
+<text x="238.3" y="531.7" text-anchor="middle" font-size="9.0" fill="#111111">F1b</text>
 <line x1="164.1" y1="177.7" x2="183.7" y2="202.3" stroke="#a63073" stroke-dasharray="2 3"/>
 <circle cx="156.0" cy="167.5" r="11.0" fill="#dddddd" stroke="#222222"/>
-<text x="156.0" y="171.0" text-anchor="middle" font-size="9.0" fill="#111111">N4</text>
+<text x="156.0" y="171.0" text-anchor="middle" font-size="9.0" fill="#111111">N4a</text>
 <line x1="164.1" y1="478.3" x2="183.7" y2="453.7" stroke="#a63073" stroke-dasharray="2 3"/>
 <circle cx="156.0" cy="488.5" r="11.0" fill="#ffffff" stroke="#222222"/>
-<text x="156.0" y="492.0" text-anchor="middle" font-size="9.0" fill="#111111">N4′</text>
+<text x="156.0" y="492.0" text-anchor="middle" font-size="9.0" fill="#111111">N4b</text>
 <line x1="110.7" y1="244.6" x2="139.1" y2="258.2" stroke="#a63073" stroke-dasharray="2 3"/>
 <polygon points="99.0,225.9 112.0,238.9 99.0,251.9 86.0,238.9" fill="#dddddd" stroke="#222222"/>
-<text x="99.0" y="242.4" text-anchor="middle" font-size="9.0" fill="#111111">F2</text>
+<text x="99.0" y="242.4" text-anchor="middle" font-size="9.0" fill="#111111">F2a</text>
 <line x1="110.7" y1="411.4" x2="139.1" y2="397.8" stroke="#a63073" stroke-dasharray="2 3"/>
 <polygon points="99.0,404.1 112.0,417.1 99.0,430.1 86.0,417.1" fill="#ffffff" stroke="#222222"/>
-<text x="99.0" y="420.6" text-anchor="middle" font-size="9.0" fill="#111111">F2′</text>
+<text x="99.0" y="420.6" text-anchor="middle" font-size="9.0" fill="#111111">F2b</text>
 <circle cx="284" cy="328" r="44.4" fill="#ffffff" stroke="#666666"/>
 <text x="284" y="386" text-anchor="middle" fill="#555555" font-size="10">transport disk</text>
 <circle cx="30" cy="636" r="9" fill="#dddddd" stroke="#222222"/><text x="46" y="640">node</text>

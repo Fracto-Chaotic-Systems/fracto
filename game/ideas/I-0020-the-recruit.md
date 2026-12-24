@@ -57,6 +57,8 @@ None.
 
 - Shunning is from the torch rooms only. In every other way docents live together. (user)
 - Docents, shunned or not, find this normal; outsiders see a class system. (user)
+- **The final prize includes a swatch.** "The swatch should be part of the final prize awarded to the player after enduring all the challenges, as **a personal
+  medal of honor as well as a permanent part of their anatomy**." (user, 2026-12-24; C-0003)
 
 ## What this touches
 
@@ -78,6 +80,8 @@ None.
 - **Small slips:** a docent says "we" too early; the carpet rule is explained as if it will be needed. (extends C-0003)
 - **Meeting the shunned.** Not in the torch rooms, nor in the side rooms below them, but in the outer lands (I-0023). They are
   content, speak of the torch rooms with pride, and see nothing to complain of, which is what may trouble the player. (extends C-0003)
+- **The swatch the player does not have.** Every docent in a torch room wears one and the player's reflection shows only ordinary hair. An attentive player
+  can work out what it means before anyone says so. (Claude, 2026-12-24; extends "the player's own hair and ears")
 - **Refusing the post is as honourable an ending as accepting it.** (extends VISION, "refusing to win is never punished")
 
 Withdrawn: the shunned waiting in the side rooms with a grievance and a reason to colour the truth. The user's second round rules it out.
@@ -90,3 +94,4 @@ Q2 to Q7 in [LORE.md](../LORE.md#to-discuss).
 
 - 2026-12-24: captured.
 - 2026-12-24 (second round): no separation but the torch rooms; accepted as normal by all docents; suggestions adopted as extensions.
+- 2026-12-24 (evening): the swatch as part of the final prize (user).

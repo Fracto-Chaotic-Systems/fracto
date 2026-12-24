@@ -6,7 +6,7 @@ Working design data for [C-0003](../C-0003-docents.md).
 | --- | --- |
 | `archetype.json` | The docent species as numbers: 139 genes with their base value and their spread: `even` (any docent, the whole range), `individual` (mostly near the middle), `world` (shared by a world: only the clothes); which traits are linked; the worlds' hues. |
 | `hairstyles.json` | The hairstyle inventory: twelve ways docent hair grows, each a few flow weights with a one-line description. Independent of the archetype, which only deals them out. |
-| `swatches.json` | The coloured swatch: where on the skull it can sit, how large, how strong its colour, and what it does in each movement. |
+| `swatches.json` | The swatch, a thin ribbon of torch-coloured hair: where on the skull it can sit, how strong its colour, and what it does in each movement. |
 | `gestures.json` | What hair and ears do together in each state of mind: one definition for every docent, with timing. `hold` repeats for as long as the feeling lasts. |
 | `music/` | The clans' harmonic speech: numbers and sound (I-0027). |
 | `library.json` | What is in the app's asset library: name, folder, description and tags of the eight docents and twelve hairstyles, and where their built files come from. |
@@ -32,12 +32,14 @@ servers/fracto-asset-server/populations/docent/population.json` (from the root) 
 change, no one moves to another emblem, and reviews stay. The slider appears by itself.
 
 **To change the swatch** (a placement, the colour's strength, what it does in a movement): edit `swatches.json`, then, without Blender,
-`python skills/character-archetype/scripts/swatch.py game/characters/docents/swatches.json servers/fracto-asset-server/populations/docent`, and
+`python skills/character-archetype/scripts/swatch.py game/characters/docents/archetype.json servers/fracto-asset-server/populations/docent`, and
 `population.py` as above if a placement or its `often` changed.
 
 **To add a movement:** see `character_moves.py`. **To add a hairstyle:** see below, then rebuild the kit.
 
 Made in building, for the user to confirm: docents who preside (inline emblems) are at least 0.86 of the way through life.
+
+Docents are called by room code, `W5-N2b` (ADR-0030); `world` in `population.json` is the torch whose room they are in.
 
 ## The archetype
 

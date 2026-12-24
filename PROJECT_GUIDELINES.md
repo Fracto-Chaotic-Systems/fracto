@@ -169,6 +169,9 @@ in the README for that feature or service.
   command instead of claiming it was run.
 - Follow established component and styling patterns unless there is a clear
   reason to introduce a new one.
+- Call a torch room, its emblem, docent, transport destination and assets by its room code, `W5-N2b`
+  (ADR-0030). Make and read codes with `@fracto/sdk/game/RoomCodes.js`; file and asset names begin
+  with the code in lower case, `w5-n2b-`.
 - Register every user-visible string in the appropriate AppText catalog;
   internal codes and implementation details do not need registration.
 - Keep styling centralized and theme-ready. Prefer shared semantic styles over

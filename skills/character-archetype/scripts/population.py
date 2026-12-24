@@ -2,7 +2,8 @@
 
     python population.py <archetype.json> <folder with WORLD-NN.md> <population.json>
 
-Plain Python, no Blender. The places are the torch rooms of the world layouts. A
+Plain Python, no Blender. The places are the torch rooms of the world layouts. An individual is called
+by the code of its room, "W5-N2b" (ADR-0030); `world` is the torch whose room it is in. A
 place keeps the individual it was given when the file is written again, so a changed
 layout or archetype never reshuffles who stands where; new places get the next
 number in their world. Changes made in the app are kept elsewhere (edits.json) and
@@ -31,7 +32,7 @@ def places(folder):
                     number = int(h.group(1))
                 cells = [c.strip() for c in line.strip().strip("|").split("|")]
                 if number and len(cells) == 10 and cells[0].isdigit():
-                    out.append(dict(world=world, number=number, order=int(cells[0]), label=cells[1], angle=float(cells[2].strip("°").replace("−", "-")),
+                    out.append(dict(world=world, number=number, order=int(cells[0]), code=cells[1], angle=float(cells[2].strip("°").replace("−", "-")),
                                     side=cells[3], bailiwick=cells[4].strip("`"), kind=cells[5]))
     return out
 
@@ -60,8 +61,8 @@ def assemble(arch, where, before=None):
         if presides:
             g["age"] = max(g["age"], ELDER)
         genes = {n: round(v, 4) if isinstance(v, float) else v for n, v in g.items() if n not in fixed and n not in ("world", "individual")}
-        out.append(dict(id=f"{arch['name']}-w{w:02d}-{i:02d}", world=w, individual=i, presides=presides,
-                        place={k: v for k, v in p.items() if k != "world"}, genes=genes))
+        out.append(dict(id=p["code"], world=w, individual=i, presides=presides,
+                        place={k: v for k, v in p.items() if k not in ("world", "code")}, genes=genes))
     return dict(schema="fracto-population/1", species=arch["name"], character=arch.get("character"), individuals=out)
 
 

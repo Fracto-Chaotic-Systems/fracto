@@ -25,6 +25,14 @@ The archetype gave each world its own nose, chin, skin, eyes and hair colour. In
 - **Its own movements are worked out in the game, live** (`KitSwatch.js`): point in any direction, wipe the brow, glow, sparkle. It also answers the shared
   hair gestures more strongly than the rest of the hair.
 
+**Amended the same day (user):** the swatch is not a block of hair but "a very thin row of hair, the row aimed from front to back and about 1.0 to 1.5 cm in the
+length of the row. It should appear like a magic ribbon of hair, often moving in its own way, as if more aware of the surroundings". It is earned (C-0003), and
+often leads the rest of the hair.
+
+- It grows from one row of 64 hairs (gene `hair.swatch_row`, in centimetres) and is posed every frame as a ribbon, also between movements.
+- "Leads" is timing: in each movement its keys come before those of the hair. Channel `swatchDrape` lays it over an ear.
+- A swatch on an ear is the one exception to "ears are never covered".
+
 ## Options considered
 
 - **A swatch in every hairstyle's definition:** twelve styles times every placement, and none reusable.

@@ -54,6 +54,8 @@ until the story reveals it.
 | Every clan has its musical note, the harmonic of its number; the eight torches form a scale that resolves at 16. | Claude, 2026-12-24 | all docents, by ear | I-0026 |
 | Clans speak to each other in music, building a tonal framework out of both harmonic systems; 3 and 5 agree easily, 11 and 13 hardly. | user, 2026-12-24 | all docents | I-0027 |
 | Every world has the same musical structure and calls its own tone the tonic. | user, 2026-12-24 | all docents | I-0027 |
+| A swatch is earned by torch room service: "the hair that is won", not "the hair that was given" at birth. Docents who do not serve have none. | user, 2026-12-24 | all docents | C-0003 |
+| **Hidden:** the player's final prize, after all the challenges, includes a swatch of their own: a medal of honour and a permanent part of their anatomy. | user, 2026-12-24 | not the player | I-0020 |
 | Docents of one torch room are not alike. A swatch of hair in the torch's colour, and the tunic, say whom they serve. | user, 2026-12-24 | all | C-0003 |
 | Docents speak in words inflected by their own music. The less two speakers' music agrees, the less coherent the words: some phrases, or all, are heard in another language. | user, 2026-12-24 | all docents | I-0027, I-0006 |
 | Docents have the rational numbers in their very existence; it is why the game is called Fracto. Notes are fractions, and close ones are not the same. | user, 2026-12-24 | all docents | I-0027, VISION |
@@ -127,7 +129,10 @@ Unanswered questions about the background, kept for future sessions. Move an ans
 | Q35 | Which music besides the docents' should be in pure tones: none, the torch rooms, or more? | I-0027, ADR-0028 |
 | Q36 | Which languages stand for the other clans, how many, and are they fixed or assigned around the player's own? | I-0006 |
 | Q37 | A player may know the other language. Is that a welcome advantage, or must something still be missing? | I-0006 |
-| Q38 | Does a docent who serves no torch room have a swatch of colour? Is it born, earned, or lost when one is shunned? And the player, a recruit? | C-0003, I-0020, I-0023 |
+| ~~Q38~~ | ~~Does a docent who serves no torch room have a swatch? Born, earned or lost?~~ Answered 2026-12-24: earned by service, and the player's final prize. | C-0003, I-0020 |
+| Q39 | Does one who once served, and is shunned or steps back, keep the swatch? (It is "permanent" for the player.) If so, some in the outer lands wear one. | C-0003, I-0023 |
+| Q40 | What colour is the player's swatch: the torch of the post they take, all eight, or a colour no one has seen? | I-0020, I-0009 |
+| Q41 | How does a swatch come to be: does it grow in at the moment of acceptance, or does ordinary hair change? Who is present? | C-0003, I-0020 |
 
 ## History
 
@@ -137,3 +142,4 @@ Unanswered questions about the background, kept for future sessions. Move an ans
 - 2026-12-24 (fifth round): the slopes, the way in, the clans and their life.
 - 2026-12-24 (sixth round): harmonic speech.
 - 2026-12-24 (seventh round): every world its own tonic; fractions; why "Fracto". Q24 reopened.
+- 2026-12-24 (eighth round): docents known by swatch and tunic; the swatch is won; the player's final prize.
