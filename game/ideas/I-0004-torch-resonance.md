@@ -98,6 +98,7 @@ All from the user, 2026-12-20.
   - Doubling does not change the hue at all: 3, 6, 12 and 24 are all 210°. The octave is
     exactly the part of the number the hue ignores, so luminance (or another quality) is
     free to show it. 3 is octave 1 of its hue; 24 is octave 4.
+- **These hues are also musical notes:** pitch within an octave is the same function (I-0027). (Claude, 2026-12-24)
 - Hues of the eight torches by this function: 1 → 0° red, 3 → 210°, 5 → 115° green,
   7 → 290° purple, 9 → 61°, 11 → 165°, 13 → 252°, 15 → 326°.
 - A specification should wait for the octave decision.

@@ -52,6 +52,8 @@ until the story reveals it.
 | Worker docents are the mechanics of the player's craft. | user, 2026-12-24 | all; the player: open (Q25) | I-0026 |
 | Outside docents belong to the World of their torch number (a clan) and seldom visit another. Clans understand each other as torches resonate. | user, 2026-12-24 | all | I-0026, I-0006 |
 | Every clan has its musical note, the harmonic of its number; the eight torches form a scale that resolves at 16. | Claude, 2026-12-24 | all docents, by ear | I-0026 |
+| Clans speak to each other in music, building a tonal framework out of both harmonic systems; 3 and 5 agree easily, 11 and 13 hardly. | user, 2026-12-24 | all docents | I-0027 |
+| A clan's note and its colour are one and the same. Two clans agree when they sing the product of their numbers, a note neither has alone. | Claude, 2026-12-24 | all docents | I-0027 |
 | Serving docents have family in the outer lands and return there off duty. | Claude, 2026-12-24 | all | I-0023 |
 | At times a torch room needs the help of an ordinary docent, and the rule must bend or break. | user, 2026-12-24 | nobody, until it happens | I-0024 |
 | Outsiders, such as CCTV and The Concierge, see the class system for what it is. | user, 2026-12-24 | outsiders | C-0001, C-0002 |
@@ -108,9 +110,12 @@ Unanswered questions about the background, kept for future sessions. Move an ans
 | ~~Q21~~ | ~~Is there water in the sea?~~ Answered 2026-12-24: it is fished and farmed; the homes are on the slopes above it. | I-0025, I-0023 |
 | Q22 | How do docents travel from island to island, when they do: by boat, by the threads, in the craft? | I-0025, I-0024 |
 | Q23 | Hyper-transit is "costly" (I-0011). In what, among a people without money? The same for life energy (I-0002). | I-0011, I-0026 |
-| Q24 | Does the clan of World 1, whose number divides all others, understand everyone a little, or no one well? | I-0026, I-0006 |
+| ~~Q24~~ | ~~Does the clan of World 1 understand everyone a little, or no one well?~~ Adopted 2026-12-24 (Claude): understood by all, says the least. | I-0027 |
 | Q25 | Does the player meet the mechanics of the craft, and do they know who the player is? | I-0026, I-0020 |
 | Q26 | How does the player enter: also by falling through? What happens to one who climbs without a designated pedestal? | I-0025, I-0024 |
+| Q27 | Within one clan, do docents speak in words, in music, or both? | I-0027, I-0006 |
+| Q28 | Does the player get a voice of their own that grows by a note with each torch? | I-0027 |
+| Q29 | Are there two clans that have never managed to sing "ours"? What happened between them? | I-0027 |
 
 ## History
 
@@ -118,3 +123,4 @@ Unanswered questions about the background, kept for future sessions. Move an ans
 - 2026-12-24 (third round): the outer lands; the rule that must bend.
 - 2026-12-24 (fourth round): the sea; the chasm withdrawn.
 - 2026-12-24 (fifth round): the slopes, the way in, the clans and their life.
+- 2026-12-24 (sixth round): harmonic speech.

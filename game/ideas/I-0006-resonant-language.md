@@ -48,7 +48,7 @@ Same relations as resonance (I-0004): same number or octave, other harmonic, unr
 
 ## Open questions
 
-- How partial understanding is shown (garbled words, missing words, another form).
+- How partial understanding is shown (garbled words, missing words, another form). A musical answer is proposed in I-0027.
 - Whether the concierge and the TV set are subject to it.
 
 ## History

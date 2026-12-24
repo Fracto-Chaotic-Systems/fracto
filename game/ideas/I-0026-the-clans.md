@@ -45,7 +45,7 @@ placeholder: meets the mechanics of the craft; hears and sees the life of a clan
 | 15 | 3, 5, 9 | 7, 11, 13 |
 | 7, 11, 13 | none | all the others |
 
-World 1 divides every number; what that means for its clan is open (Q24).
+World 1 divides every number: its clan is understood by all and says the least (I-0027).
 
 **The eight torches are a musical scale.** Sounding harmonics 8 to 15 of one low note give eight different notes within one octave. Lower each
 by whole octaves (halve while even) and their numbers are 1, 9, 5, 11, 3, 13, 7, 15: exactly the eight torch numbers, once each. The
@@ -58,7 +58,7 @@ sixteenth harmonic is the first note again, an octave higher. An octave in music
 ## Extensions (Claude, 2026-12-24; they stand unless the user objects)
 
 - **Every clan has its note**, the harmonic of its number. Its songs, bells and work calls are tuned to it. Clans that share a factor sound well together,
-  and strangers grate until the ear learns: language harmony that can be heard. (extends I-0004, I-0006)
+  and strangers grate until the ear learns: language harmony that can be heard. Explored in [I-0027](I-0027-harmonic-speech.md). (extends I-0004, I-0006)
 - **The game's order is a scale resolving.** Each torch adds a note. All eight together leave the ear waiting, and the sixteen challenges bring back
   the first note, an octave higher, at the home base. (extends I-0009)
 - **Music crosses where words do not.** Clans that cannot speak to each other can still play together. (extends I-0006)
@@ -69,7 +69,7 @@ sixteenth harmonic is the first note again, an octave higher. An octave in music
 
 ## Open questions
 
-Q23 to Q26 in [LORE.md](../LORE.md#to-discuss).
+Q23, Q25 and Q26 in [LORE.md](../LORE.md#to-discuss).
 
 ## History
 
