@@ -23,6 +23,7 @@ sense `provisional` here until a distinct name is chosen, and say which sense is
 | arc of light | Appears between the candles of a reflected pair once both challenges are won, in the colour of its identity; for an inline room it curves back on itself as a halo. | user, 2026-12-21; X-0003 |
 | avatar | The being the player becomes on passing through a challenge door, for that challenge only. Not used for characters or opponents. | user, 2026-12-24; I-0021 |
 | base cardinality | The number an octave belongs to: the cardinality with its factors of 2 removed (6 → 3; 2, 4, 8 → 1). | user, 2026-12-20 |
+| clan | The docents of one World, by torch number, inside and outside the torch rooms. | user, 2026-12-24; I-0026 |
 | Concierge, The | Character: a human figure in the lower right corner when present, there for almost all play. | user, 2026-12-21; C-0002 |
 | coat of arms | Each world's emblem, incorporating its number (for example five books for world 5). | user, 2026-12-20; I-0003 |
 | candle | One per emblem; lit when that torch room's challenge has been won. All the candles together make the world's torch flame. | user, 2026-12-21; X-0003 |
@@ -65,4 +66,5 @@ sense `provisional` here until a distinct name is chosen, and say which sense is
 | sacred arts | The duties of those who serve the torch rooms. | user, 2026-12-24; C-0003 |
 | shunned, the | Docents kept from the torch rooms because they cannot or will not perform the duties. From the torch rooms only: in all else they live among the others, and they find it normal. | user, 2026-12-24; I-0020 |
 | transport disk | The disk in the middle of a torch room that carries the player by hyper-transit. | user, 2026-12-21; I-0011 |
+| worker docent | An ordinary docent who keeps the player's craft in repair. | user, 2026-12-24; I-0026 |
 | world | A themed part of the game, numbered by cardinality, with a distinct character reflecting its theme; a collection of realms. Eight worlds have their own torch (1, 3, 5, 7, 9, 11, 13, 15). World 2 is met as a world but shares torch 1. A world encompasses every harmonic of its base. Worlds are attempted in numeric order. Themes come from the Wordnet associations table (All Worlds page). | user, 2026-12-20; ui `GamesWorlds.jsx`, `useWorldsData.js` |

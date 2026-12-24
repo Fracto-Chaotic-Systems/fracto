@@ -58,6 +58,8 @@ realm, torch room and challenge are to follow.
 - **Technical assistant, never the authority.** Whenever some technical function is
   involved, The Concierge is usually the one assisting, "but never granting privileges or
   being able to affect any of the action of play, unless requested". (user, 2026-12-21)
+- **"Watch your step while departing the craft"** is meant literally: one enters a torch room by falling through the summit (I-0025). (Claude,
+  2026-12-24; extends the user's line)
 - **Hyper-transit:** opens the channel to the remote docent and, once passage is granted,
   tells the player to step onto the transport disk. See [I-0011](../ideas/I-0011-emblem-transit.md). (user, 2026-12-21)
 - **Passage is not guaranteed.** If the player attempts to enter a room that is forbidden

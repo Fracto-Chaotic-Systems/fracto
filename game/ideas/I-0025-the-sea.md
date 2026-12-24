@@ -41,17 +41,21 @@ As mesh flight draws it since 2026-12-22 (ui `612d4df`, `src/pages/games/meshfli
 
 - The two reliefs have their own sliders, so "high enough" is a setting. The view "topside" turns everything over.
 - **Depth is a count.** Each contour of the seabed joins points that held on for the same number of steps.
+- **Why one falls through at the top.** The tip is the centre of the node or minibrot, where the cycle is at its most exact: a point started there returns to
+  itself without the smallest error. Everywhere else on the land it only draws nearer. One place alone leads directly to the mark.
 - **The set is connected** (proved by Douady and Hubbard): every minibrot is joined to the main cardioid by filaments too fine for any tile to show. Seen
   from the craft the islands stand apart; they do not.
 
 ## Decided
 
 - The sea, the shelf and the islands, as quoted: a direction for the geography. Not yet asked for as a change to the renderer. (user)
+- The sea is fished and farmed, so there is water in it. (user, I-0026)
+- **The way in.** "To access the torch rooms, a docent must **climb to the top, then falls through to land directly on the designated pedestal**." (user)
 
 ## Extensions (Claude, 2026-12-24; they stand unless the user objects)
 
 - **Mainland and islands.** The main cardioid is the mainland and home base. The circular nodes, attached to it, are its headlands; the
-  freeform and inline minibrots are islands, and the inline ones lie in a chain along the axis. A torch room is on the summit. (extends I-0012, VISION)
+  freeform and inline minibrots are islands, and the inline ones lie in a chain along the axis. A torch room lies inside, under the summit. (extends I-0012, VISION)
 - **No island is alone.** The hidden filaments are known to docents as the threads. That all places are of one piece is their deepest belief, and
   the map proves it. (extends C-0003)
 - **Water needs no colour to be read:** level, movement and reflection tell sea from land. (extends I-0007)
@@ -67,3 +71,4 @@ Q21 and Q22 in [LORE.md](../LORE.md#to-discuss).
 ## History
 
 - 2026-12-24: captured; the terrain checked in the code.
+- 2026-12-24 (second round): water; the way in from the summit (user).

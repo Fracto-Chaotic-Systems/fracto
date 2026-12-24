@@ -5,7 +5,7 @@ type: idea
 state: concept
 experiences: [main-arc]
 layers: [design, content, presentation]
-links: [LORE, I-0025, C-0003, I-0020, I-0022, I-0024, ADR-0020]
+links: [LORE, I-0025, I-0026, C-0003, I-0020, I-0022, I-0024, ADR-0020]
 updated: 2026-12-24
 ---
 
@@ -33,19 +33,22 @@ Flies over them on every journey, at first without knowing whose homes they are.
   "continuous cyclical patterns" (C-0003): those who serve hold to a cycle, and the outer lands are the ground of what leaves it.
 - **How long each point stayed.** Every exterior point has a count of steps before it escapes. Neighbouring bands of ground are those that
   held on for one step more or one less.
-- **The lie of the land** is the sea and its shelf: see [I-0025](I-0025-the-sea.md). The outer lands are below the coastline; the torch rooms are on the
-  summits above it.
+- **The lie of the land** is the sea and its shelf: see [I-0025](I-0025-the-sea.md). The homes cling to the slopes near the shore; the torch
+  rooms are entered from the summits above them.
 
 ## Decided
 
 - Ordinary docents live in the outer lands, the exterior of the set. (user)
 - Certain areas are to be covered with tenement-style encampments, eventually. (user)
+- **On the slopes** (user, second round): "The buildings can be **attached to the sides of bulbous shapes, closer to the shore**." So the homes are on
+  the lower flanks of the land, and the sea before them is worked by their people (I-0026).
 
 ## Extensions (Claude, 2026-12-24; they stand unless the user objects)
 
-- **The level shore.** Between the outer lands and the ground of the torch rooms there is no wall and no cliff: the coast is level, and
-  anyone could walk across it. Nobody does. Docents see nothing odd in that; an outsider sees a border kept by custom alone. (extends I-0025, C-0003)
-- **On the shelf.** The encampments stand on the broad, shallow shelf, among those who almost stayed, not in the deep. (extends I-0025)
+- **The open climb.** Nothing bars the way from an encampment to the summit above it: no wall, no guard. Ordinary docents live in sight of it and do
+  not climb. They see nothing odd in that; an outsider sees a border kept by custom alone. (extends "must climb to the top", user)
+- **A community at the foot of every torch room.** Each bulb with a room on the map has its own encampment, of the clan of its torch number.
+  (extends I-0026, I-0012)
 - **Seen from the first flight.** Lights, roofs and smoke are there before the player has reason to ask. The Concierge does not mention them unless
   asked; CCTV zooms in. (extends VISION, clues in plain sight; C-0001, C-0002)
 - **Home for all.** Torch-room docents have family there and come back to it off duty, which keeps "no other separation" true: the
@@ -60,10 +63,10 @@ supply residents, once simpler versions for distance exist. (Claude, 2026-12-24)
 
 Q16 to Q18, Q21 and Q22 in [LORE.md](../LORE.md#to-discuss).
 
-- Which areas, and how many encampments? One for each world, near its destinations?
 
 ## History
 
 - 2026-12-24: captured.
 - 2026-12-24 (corrected): the chasm between homes and torch rooms is withdrawn. It came from ADR-0020, which describes the relief before the
   escape regions were inverted (user).
+- 2026-12-24 (second round): buildings on the slopes near the shore, not out on the shelf (user).

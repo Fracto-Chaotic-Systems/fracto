@@ -50,6 +50,7 @@ edit as the item. Sorted by id within each table.
 | [I-0023](ideas/I-0023-the-outer-lands.md) | The outer lands: ordinary docents live in encampments on the terrain outside the set | concept | main-arc | 2026-12-24 |
 | [I-0024](ideas/I-0024-when-the-rule-must-bend.md) | When the rule must bend: a torch room needs help from an ordinary docent (reason TBD) | concept | torch-room, main-arc | 2026-12-24 |
 | [I-0025](ideas/I-0025-the-sea.md) | The sea: a shelf and seabed round the main cardioid, minibrots as islands | concept | main-arc | 2026-12-24 |
+| [I-0026](ideas/I-0026-the-clans.md) | The clans: life outside the torch rooms; no money, art and music, mechanics of the craft; the torches as a scale | concept | main-arc | 2026-12-24 |
 
 ## Working documents
 

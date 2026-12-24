@@ -52,7 +52,8 @@ None stated.
 ## Suggestions for the reason (Claude, 2026-12-24; not adopted, the user left it open)
 
 1. **The bare stone.** Docents are bound by honour never to leave the carpet. Something falls, or someone lies hurt, on the bare floor, and no
-   one in the room may step there. An ordinary docent took no such oath.
+   one in the room may step there. An ordinary docent took no such oath. And one who climbs without a designated pedestal has nowhere to land but
+   the bare stone.
 2. **The missing entry.** The catalog of all expressions of reality has none for the life of those shut out of it. Only one of them can
    supply it, from the inside.
 3. **The false entry.** Everyone trained learned the same mistake, so no trained docent can see it.

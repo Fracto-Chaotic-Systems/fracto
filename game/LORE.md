@@ -33,7 +33,8 @@ until the story reveals it.
 | Fact | Whose idea | Who knows | Detail |
 | --- | --- | --- | --- |
 | **A sea surrounds the main cardioid**, and the minibrots are islands rising from the seabed. The escape regions are a shelf that falls away to the deep. | user, 2026-12-24 | all | I-0025 |
-| The main cardioid is the mainland, its nodes are headlands, and each torch room stands on a summit. | Claude, 2026-12-24 | all | I-0025 |
+| A torch room is entered from the summit of its bulb: a docent climbs up and falls through onto the designated pedestal. | user, 2026-12-24 | docents | I-0025 |
+| The main cardioid is the mainland, its nodes are headlands, and each torch room lies under a summit. | Claude, 2026-12-24 | all | I-0025 |
 | No island is alone: threads too fine to see join every one to the mainland. | Claude, 2026-12-24 (a proven property of the set) | docents | I-0025 |
 
 ## The docents
@@ -44,8 +45,13 @@ until the story reveals it.
 | Whoever serves must endure rigorous training and tests; the torch rooms are only for serious practitioners of the "sacred arts" and those in training. | user, 2026-12-24 | all | C-0003 |
 | Outside the torch rooms there is **no other separation**: achievers and non-achievers live together, with grace and mutual protection. | user, 2026-12-24 | all | C-0003 |
 | All docents accept this as perfectly normal, **the shunned included**. | user, 2026-12-24 | — | C-0003 |
-| Ordinary docents, those shunned from the torch rooms, live out their lives in tenement-style encampments in the **outer lands**, the exterior of the set that the craft flies over. | user, 2026-12-24 | all; the player sees it before understanding it | I-0023 |
-| Between their homes and the ground of the torch rooms there is only a level shore. No wall stops anyone; custom does. | Claude, 2026-12-24 | all, unremarked | I-0023 |
+| Ordinary docents, those shunned from the torch rooms, live out their lives in tenement-style encampments in the **outer lands**, attached to the slopes of the bulbs near the shore. | user, 2026-12-24 | all; the player sees it before understanding it | I-0023 |
+| Nothing bars the climb from their homes to the summit. No wall stops anyone; custom does. | Claude, 2026-12-24 | all, unremarked | I-0023 |
+| Docents farm land and sea, fish, craft, and live with much art and music. | user, 2026-12-24 | all | I-0026 |
+| There is no money. Resources and abilities are shared with all, of every world. | user, 2026-12-24 | all | I-0026 |
+| Worker docents are the mechanics of the player's craft. | user, 2026-12-24 | all; the player: open (Q25) | I-0026 |
+| Outside docents belong to the World of their torch number (a clan) and seldom visit another. Clans understand each other as torches resonate. | user, 2026-12-24 | all | I-0026, I-0006 |
+| Every clan has its musical note, the harmonic of its number; the eight torches form a scale that resolves at 16. | Claude, 2026-12-24 | all docents, by ear | I-0026 |
 | Serving docents have family in the outer lands and return there off duty. | Claude, 2026-12-24 | all | I-0023 |
 | At times a torch room needs the help of an ordinary docent, and the rule must bend or break. | user, 2026-12-24 | nobody, until it happens | I-0024 |
 | Outsiders, such as CCTV and The Concierge, see the class system for what it is. | user, 2026-12-24 | outsiders | C-0001, C-0002 |
@@ -96,14 +102,19 @@ Unanswered questions about the background, kept for future sessions. Move an ans
 | Q15 | Is it right that presiding docents are elders? (They are built at least 0.86 of the way through life.) | C-0003 |
 | Q16 | Do serving docents live in the outer lands too, or elsewhere? (Adopted for now: they return there off duty.) | I-0023 |
 | Q17 | Can the player land and walk there, or only fly over? | I-0023 |
-| Q18 | Why tenements: crowding, poverty, or a docent's idea of comfort? | I-0023 |
+| Q18 | Why tenements, among a people without money: crowding on the slopes, or a liking for closeness? | I-0023 |
 | Q19 | For what reason is an ordinary docent needed in a torch room? Once in the game, or once per world? | I-0024 |
 | Q20 | What changes afterwards: for the one who helped, the keeper, and the order? | I-0024 |
-| Q21 | Is there water in the sea? If so, do the encampments stand on stilts, float, or fill dry ground on the shelf? | I-0025, I-0023 |
-| Q22 | How do ordinary docents cross to an island: by boat, by the threads, or not at all? | I-0025, I-0024 |
+| ~~Q21~~ | ~~Is there water in the sea?~~ Answered 2026-12-24: it is fished and farmed; the homes are on the slopes above it. | I-0025, I-0023 |
+| Q22 | How do docents travel from island to island, when they do: by boat, by the threads, in the craft? | I-0025, I-0024 |
+| Q23 | Hyper-transit is "costly" (I-0011). In what, among a people without money? The same for life energy (I-0002). | I-0011, I-0026 |
+| Q24 | Does the clan of World 1, whose number divides all others, understand everyone a little, or no one well? | I-0026, I-0006 |
+| Q25 | Does the player meet the mechanics of the craft, and do they know who the player is? | I-0026, I-0020 |
+| Q26 | How does the player enter: also by falling through? What happens to one who climbs without a designated pedestal? | I-0025, I-0024 |
 
 ## History
 
 - 2026-12-24: created, when the purpose of the torch rooms was revealed (user).
 - 2026-12-24 (third round): the outer lands; the rule that must bend.
 - 2026-12-24 (fourth round): the sea; the chasm withdrawn.
+- 2026-12-24 (fifth round): the slopes, the way in, the clans and their life.

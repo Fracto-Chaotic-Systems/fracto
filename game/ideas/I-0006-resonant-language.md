@@ -39,6 +39,8 @@ Same relations as resonance (I-0004): same number or octave, other harmonic, unr
 - Docents follow it: clear communication only where the room's number shares factors with
   the torches held, or where the player is eligible for that world's torch. (user, 2026-12-21)
 
+- It applies outside the torch rooms too: the clans of docents show the same language harmony among themselves (I-0026). (user, 2026-12-24)
+
 ## Suggestions
 
 - Partly understood speech is a natural carrier for honest misunderstanding, one of the
@@ -52,3 +54,4 @@ Same relations as resonance (I-0004): same number or octave, other harmonic, unr
 ## History
 
 - 2026-12-20: captured.
+- 2026-12-24: extended to the clans.
