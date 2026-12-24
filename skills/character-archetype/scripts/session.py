@@ -200,6 +200,10 @@ def settle_in_scene(bc, archetype, world, individual, location, folder, **kw):
     return rig, check
 
 
+# joints whose hair is not part of a hairstyle bust; fingers and toes have names of their own
+LIMBS = ("arm", "hand", "thigh", "calf", "foot", "ball", "toe", "index", "middle", "ring", "pinky", "thumb")
+
+
 def hair_bust(bc, archetype, style, folder, world=9, individual=1, age=0.88, **kw):
     """One inventory hairstyle as an asset of its own: head, shoulders and hair with
     its movements, no body or facial shapes. Writes GLB, recipe and provenance."""
@@ -240,9 +244,9 @@ def hair_bust(bc, archetype, style, folder, world=9, individual=1, age=0.88, **k
                 if part in ("body", "bodice") and (c.z < floor or part == "body" and abs(c.x) > 0.17):
                     gone.append(f)
             if part == "hair":  # arm and leg hair goes with the arms and legs
-                limb = {g.index for g in o.vertex_groups if any(w in g.name for w in ("arm", "hand", "thigh", "calf", "foot"))}
+                limb = {g.index for g in o.vertex_groups if any(w in g.name for w in LIMBS)}
                 lay = bm.verts.layers.deform.active
-                gone += [f for f in bm.faces if sum(x for g, x in f.verts[0][lay].items() if g in limb) > 0.6]
+                gone += [f for f in bm.faces if sum(x for g, x in f.verts[0][lay].items() if g in limb) > 0.4]
             bmesh.ops.delete(bm, geom=gone, context="FACES")
             bm.to_mesh(o.data)
             bm.free()
