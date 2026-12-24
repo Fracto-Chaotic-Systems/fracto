@@ -930,7 +930,8 @@ export async function cli(home, args) {
       ...(populated ? { populated: {
         replica: hosts.find(h => h.id === "lab182").meshTrust?.application,
         proof: baseline.fresh.proof,
-        files: await populatedFiles(flight.lab98, baseline.fresh),
+        ...(baseline.v3_operator === true && {operatorPaused: baseline.queue.paused}),
+        files: await populatedFiles(flight.lab98, baseline.fresh, fetch, baseline.v3_operator === true),
       }} : {}),
       namespace: baseline.fresh.namespace,
       owner: "lab98",

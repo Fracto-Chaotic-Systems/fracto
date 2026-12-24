@@ -1899,15 +1899,19 @@ export async function v3Step({
 }
 // The signed listener manifest fixes the release and the root commit. No
 // caller-supplied command, path, repository, image or launch setting is used.
-export function v3DeployIdle(p, namespace, updated, scope) {
+export function v3DeployIdle(p, namespace, updated, scope, host) {
   const q = p?.queue;
+  const completed = typeof scope?.populated?.operatorPaused === "boolean";
+  const operator = completed && host === "lab98";
+  if (completed) check((operator || host === "lab182") &&
+    (p?.v3_operator === true) === operator && !q?.waiting, "unexpected-operator-mode");
   const level=scope?.populated?p?.fresh?.last:5;
   check(Number.isInteger(level)&&level>=3&&level<=34,"wrong-running-v3-store");
   check(
     p?.enabled === true &&
       p.fresh?.namespace === namespace &&
       p.fresh.last === level &&
-      q?.paused === true &&
+      q?.paused === (operator ? scope.populated.operatorPaused : true) &&
       !q.run &&
       !q.scanning &&
       !q.counting &&
@@ -1923,8 +1927,9 @@ export function v3DeployIdle(p, namespace, updated, scope) {
   );
   if (scope?.populated) {
     check(p.fresh.schema === 3 && p.fresh.proof === scope.populated.proof &&
-      p.fresh.run === scope.run && p.ready === (level===3?20:Array.from({length:level-3},(_,i)=>p.fresh.counts[i+3]).reduce((a,b)=>a+b,0)) && !p.invalid && !p.stale &&
-      same(q.targets, [{id: "flight", first: level, last: level, region: null}]),
+      p.fresh.run === scope.run && p.ready === (level===3?20:Array.from({length:level-3+Number(completed)},(_,i)=>p.fresh.counts[i+3]).reduce((a,b)=>a+b,0)) && !p.invalid && !p.stale &&
+      same(q.targets, operator ? [{id:"default",first:3,last:34,region:null}] :
+        [{id: "flight", first: level, last: level, region: null}]),
       "wrong-running-v3-store");
   } else if (updated) check(p.v3_preparation === 1, "missing-readiness-support");
 }
@@ -1989,14 +1994,15 @@ async function deployV3(home, ticket, step, root, docker) {
       "unexpected-running-release",
     );
     const p = await get("tiles/mesh-production");
-    v3DeployIdle(p, scope.namespace, updated, scope);
+    const operatorMode = typeof scope.populated?.operatorPaused === "boolean";
+    v3DeployIdle(p, scope.namespace, updated, scope, addr === flight.lab98 ? "lab98" : "lab182");
     if (scope.populated) {
-      check(p.replication.settings.direction === (addr === flight.lab98 ? "send" : "receive") &&
+      check(p.replication.settings.direction === (addr === flight.lab98 ? (operatorMode ? "both" : "send") : "receive") &&
         same(p.assigned_levels, addr === flight.lab98 ? Object.keys(p.fresh.counts).map(Number) : []), "unexpected-level-grant");
       // Hash the local store once during preflight and once after restart.
       // Peer checks during the handoff only need current readiness and grants.
       if (verifyFiles)
-        check(await populatedFiles(addr, p.fresh) === scope.populated.files, "changed-mesh-inventory");
+        check(await populatedFiles(addr, p.fresh, fetch, operatorMode) === scope.populated.files, "changed-mesh-inventory");
     }
     return release;
   };
@@ -2055,7 +2061,7 @@ async function deployV3(home, ticket, step, root, docker) {
     application,
     image,
     namespace: scope.namespace,
-    paused: true,
+    paused: host === "lab98" ? scope.populated?.operatorPaused ?? true : true,
   });
   const prior = images[host];
   const verifyOld = async (verifyFiles = false) => {
@@ -2132,7 +2138,7 @@ async function deployV3(home, ticket, step, root, docker) {
         break;
       } catch (error) {
         if (!scope.populated || attempt >= 29 ||
-          !["mesh-not-quiescent", "unexpected-level-grant", "wrong-running-v3-store",
+          !["mesh-not-quiescent", "unexpected-level-grant", "wrong-running-v3-store","unexpected-operator-mode",
             "service-not-ready", "fetch failed"].includes(error.message)) throw error;
         guard();
         await wait(2000);
@@ -2221,7 +2227,7 @@ async function deployV3(home, ticket, step, root, docker) {
     node("managed_production", ["upgrade"], "managed-upgrade-failed");
   else {
     guard();
-    compose("up", "-d", "--no-build", "fracto");
+    compose("up", "-d", "--no-deps", "--no-build", "--pull", "never", "fracto");
   }
   command(
     path.join(

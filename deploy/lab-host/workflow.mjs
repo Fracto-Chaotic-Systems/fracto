@@ -116,7 +116,7 @@ export function preparationOrigin(clean) {
   };
 }
 function preparationRecovery(p, clean) {
-  return bundleVersion === "1.18.0" && p.operation === candidate &&
+  return bundleVersion === "1.18.1" && p.operation === candidate &&
     p.context.scope.action === "prepare" &&
     p.release === preparedApplication &&
     p.context.authority === fingerprint(preparationOrigin(clean));
@@ -125,7 +125,7 @@ function preparationRecovery(p, clean) {
 export const preparedApplication = "2d65b997e5ec3b32ddba01821e45f4eee051512ff23689091ce4a8131edb9236";
 function candidateApplication(scope, clean) {
   return scope.application === clean.tools.tools ||
-    (bundleVersion === "1.18.0" && scope.action !== "deploy" &&
+    (bundleVersion === "1.18.1" && scope.action !== "deploy" &&
       scope.application === preparedApplication);
 }
 function recoverActivation(prev, id, registryMembers, clean, key) {
@@ -565,7 +565,7 @@ export function validateStep(plan, { host, name, level: stepLevel }, x) {
   ) {
     exact(x, ["application", "image", "namespace", "paused"]);
     check(
-      x.paused === true &&
+      x.paused === (host === owner ? plan.context.scope.populated?.operatorPaused ?? true : true) &&
         x.namespace === plan.context.scope.namespace &&
         /^sha256:[a-f0-9]{64}$/.test(x.image) &&
         (name === "v3-preflight"
@@ -1007,7 +1007,11 @@ export class Workflows {
         }
       } else if (scope.populated) {
         const handoff=prev?.plan.operation===automatic && prev.context.outcome==="operator-handoff" && prev.plan.context.scope;
-        check(handoff ? handoff.v3.run===scope.run && handoff.namespace===scope.namespace && handoff.v3.proof===scope.populated.proof && handoff.application===scope.previous && scope.previous===scope.populated.replica : prior && ["activate", "deploy"].includes(prior.action) &&
+        // After UI handoff each host may have been updated separately.
+        // The live image and release of each are pinned in automaticPlan.
+        check(handoff ? handoff.v3.run===scope.run && handoff.namespace===scope.namespace && handoff.v3.proof===scope.populated.proof &&
+          (typeof scope.populated.operatorPaused === "boolean" ||
+           (handoff.application===scope.previous && scope.previous===scope.populated.replica)) : prior && ["activate", "deploy"].includes(prior.action) &&
           prior.run === scope.run &&
           (prior.action === "activate"
             ? prev.context.prepared?.namespace === scope.namespace &&
@@ -1581,7 +1585,7 @@ export function priorRelease(scope, id) {
 
 // Level 3 has only twenty files. Bind the signed plan to the owner's
 // bytes and repeat the comparison before handing over to the next host.
-export async function populatedFiles(ip, stamp, request = fetch) {
+export async function populatedFiles(ip, stamp, request = fetch, completed = false) {
   const origin = "http://" + ip + ":3000";
   async function read(route) {
     const r = await request(origin + "/api/tiles/" + route, {
@@ -1593,10 +1597,10 @@ export async function populatedFiles(ip, stamp, request = fetch) {
   }
   const inventory = async () => (await read("mesh_inventory")).json();
   const i = await inventory();
-  // On handoff compare the complete lower levels and the empty next
-  // level against the paired admissions. No per-file downloads.
+  // At handoff the final level is empty. Under UI control require it
+  // to be complete on both hosts before an idle restart.
   if(stamp.schema===3 && stamp.last>3){
-   const levels=Array.from({length:stamp.last-3},(_,i)=>i+3);
+   const levels=Array.from({length:stamp.last-3+Number(completed)},(_,i)=>i+3);
    const counts=levels.map(n=>stamp.counts[n]);
    check(i.namespace===stamp.namespace&&i.profile?.version===3&&
      Number.isInteger(stamp.last)&&stamp.last<=34&&stamp.counts[stamp.last]>0&&
@@ -1663,7 +1667,8 @@ export function candidateSteps(action) {
 function candidateScope(s) {
   const deploy = s.action === "deploy";
   if (s.populated) {
-    exact(s.populated, ["replica", "proof", "files"]);
+    exact(s.populated, ["replica", "proof", "files",
+      ...(typeof s.populated.operatorPaused === "boolean" ? ["operatorPaused"] : [])]);
     check(deploy && digest(s.populated.replica) && digest(s.populated.proof) &&
       digest(s.populated.files), "invalid-populated-deployment");
   }
@@ -1718,7 +1723,7 @@ function candidatePlan(p, g) {
       candidateApplication(c.scope, g) &&
       same(g.policy, meshAuthority) &&
       (c.authority === fingerprint(g) || preparationRecovery(p, g) ||
-        (activation && bundleVersion === "1.18.0" && p.release === preparedApplication &&
+        (activation && bundleVersion === "1.18.1" && p.release === preparedApplication &&
           c.authority === fingerprint(preparationOrigin(g)))) &&
       both.every((h) => /^sha256:[a-f0-9]{64}$/.test(c.images[h])),
     "invalid-v3-authority",
@@ -1779,7 +1784,8 @@ function advanceCandidate(r, stage, a, b) {
     delete r.issue;
     if (r.stage === r.steps.length) {
       r.state = "succeeded";
-      r.context.outcome = "deployed-paused";
+      r.context.outcome = typeof r.context.scope.populated?.operatorPaused === "boolean"
+        ? "deployed-operator" : "deployed-paused";
     }
     return;
   }
