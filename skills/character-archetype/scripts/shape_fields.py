@@ -116,6 +116,36 @@ def feet(P, D, groups, k, width):
     return out
 
 
+def soften(P, T, edges, amount, times=14):
+    """Round off the cheeks: the surface between eye, nose, mouth and jaw relaxes
+    toward its own average, so no ridge or hollow is left to hold a hard shadow."""
+    w = np.zeros(len(T))
+    for x in (0.052, -0.052):
+        d = (T - np.array([x, -0.1, 1.508])) / np.array([0.034, 0.05, 0.036])
+        w = np.maximum(w, smooth(1.0, 0.45, np.linalg.norm(d, axis=1)))
+    w *= smooth(0.024, 0.036, np.abs(T[:, 0]))
+    n = edges.max() + 1
+    deg = np.bincount(edges.reshape(-1), minlength=n)[:, None]
+    start, Q = P[:n].copy(), P[:n].copy()
+    for _ in range(times):
+        a = np.zeros_like(Q)
+        np.add.at(a, edges[:, 0], Q[edges[:, 1]])
+        np.add.at(a, edges[:, 1], Q[edges[:, 0]])
+        Q += 0.6 * w[:n, None] * (a / np.maximum(deg, 1) - Q)
+    P[:n] = start + amount * (Q - start)
+
+
+def lip_gap(P, T, share):
+    """Keep room between nose and mouth: when it is under `share` of the face
+    (bridge to chin), the mouth and chin move down together by what is missing."""
+    under_nose, lip, bridge, chin = 317, 455, 227, 733
+    gap, face = P[under_nose, 2] - P[lip, 2], P[bridge, 2] - P[chin, 2]
+    need = max(0.0, (share * face - gap) / (1 - share))
+    w = smooth(1.507, 1.4965, T[:, 2]) * smooth(1.40, 1.445, T[:, 2]) * smooth(-0.02, -0.085, T[:, 1])
+    P[:, 2] -= need * w
+    return gap / face
+
+
 def forehead(P, T, forward, height, breadth):
     """An upright, broad, high forehead: the front of the skull comes forward
     over the brows, the crown rises, and the upper head widens. T is the

@@ -85,7 +85,8 @@ def clips(ctl, rig):
     """Every clip a docent has so far, ready for export."""
     import controls
     out = []
-    for name, make, last in (("idle", controls.idle, 90), ("hop", controls.hop, 40), ("startle", controls.startle, 45), ("attend", controls.attend, 80)):
+    for name, make, last in (("idle", controls.idle, 90), ("hop", controls.hop, 40), ("startle", controls.startle, 45), ("attend", controls.attend, 80),
+                             ("shy", controls.shy, 90), ("flirt", controls.flirt, 96)):
         if rig.animation_data:
             rig.animation_data.action = None
         action = make(ctl, rig)
@@ -139,7 +140,7 @@ def clear_view(rig):
     for v in body.vertices:
         w = {names[g.group]: g.weight for g in v.groups}
         for s in "lr":
-            if w.get("ear_02_" + s, 0) > 0.5:
+            if sum(x for n, x in w.items() if n.startswith("ear_lobe") and n.endswith(s)) > 0.5:
                 groups["lobe"].append(v)
             elif w.get("ear_01_" + s, 0) > 0.5:
                 groups["ear"].append(v)

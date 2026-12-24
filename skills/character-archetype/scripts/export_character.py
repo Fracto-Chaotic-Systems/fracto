@@ -5,6 +5,7 @@ the 52 ARKit morphs and the clips, writes the provenance declaration (ADR-0012)
 and the genome beside the file, then reads the file back as a test.
 """
 import array
+import contextlib
 import json
 import os
 import shutil
@@ -51,7 +52,7 @@ def bake(rig, ctl, action, face, name, frames, always=()):
             last[n] = q
             b.location, b.rotation_quaternion = loc, q
             b.keyframe_insert("rotation_quaternion", frame=f)
-            if n in ("Root", "pelvis") or n.startswith("tunic_"):
+            if n in ("Root", "pelvis") or n.startswith(("tunic_", "ear_lobe_")):
                 b.keyframe_insert("location", frame=f)
         for n in moving:
             rig[n] = float(vals[n])
@@ -115,9 +116,12 @@ def export(rig, folder, clips=(), tail=""):
             if o == rig or (o.type == "MESH" and o.parent == rig):
                 o.select_set(True)
         bpy.context.view_layer.objects.active = rig
-        win = bpy.context.window_manager.windows[0]
-        area = next(a for a in win.screen.areas if a.type == "VIEW_3D")
-        with bpy.context.temp_override(window=win, area=area, region=next(r for r in area.regions if r.type == "WINDOW")):
+        where = contextlib.nullcontext()
+        if not bpy.app.background:  # called from a script with no window of its own
+            win = bpy.context.window_manager.windows[0]
+            area = next(a for a in win.screen.areas if a.type == "VIEW_3D")
+            where = bpy.context.temp_override(window=win, area=area, region=next(r for r in area.regions if r.type == "WINDOW"))
+        with where:
             bpy.ops.export_scene.gltf(
                 filepath=glb, export_format="GLB", use_selection=True, export_yup=True, export_apply=False,
                 export_skins=True, export_def_bones=False, export_morph=True, export_morph_normal=False,

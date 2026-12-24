@@ -58,6 +58,9 @@ def shape(arch, g):
     for name, w in core.target_weights(arch, g).items():
         mh.add_target(P, name, w)
     D = mh.arkit_deltas(ARKIT)
+    faces = np.array(base_faces(obj, 0, 13380))
+    sf.soften(P, T, np.unique(np.sort(np.concatenate([faces[:, [i, (i + 1) % 4]] for i in range(4)]), 1), axis=0), g["cheek.soft"])
+    sf.lip_gap(P, T, g["lip.gap"])
 
     sf.eyes(P, D, groups, g["eye.scale"], g["eye.apart"])
     ear, lobe = sf.ears(P, D, groups, g["ear.scale"], g["ear.lobe"] * (0.3 + 0.9 * core.grown(g)),
@@ -79,6 +82,7 @@ def shape(arch, g):
 
 # ---------------------------------------------------------------- skeleton
 
+LOBE = 4  # joints in each earlobe
 TOES = {"1": "toe_big", "2": "toe_index", "3": "toe_middle", "4": "toe_ring", "5": "toe_pinky"}
 
 
@@ -113,9 +117,19 @@ def skeleton(s, name):
         inner = P[v[np.argsort(P[v, 0] * sign)[:40]]].mean(0)
         mid = P[v].mean(0)
         bone("ear_01_" + side, Vector(inner), Vector(mid) + Vector((sign * 0.012, 0.012, 0)), "head")
-        bone("ear_02_" + side, Vector(mid) * 0.45 + Vector(lo) * 0.55, Vector(lo), "ear_01_" + side)
-        we, wl = s["ear"] * (P[:, 0] * sign > 0), sf.smooth(0.3, 0.85, s["lobe"])
-        W["ear_02_" + side], W["ear_01_" + side] = we * wl, we * (1 - wl)
+        # the lobe: a chain long and supple enough to curl, point and wrap
+        we = s["ear"] * (P[:, 0] * sign > 0)
+        v = v[s["lobe"][v] > 0.25]
+        top = P[v[s["lobe"][v] < 0.42], 2].mean()
+        t = np.clip((top - P[:, 2]) / (top - lo[2]), -1, 1)
+        at = [Vector(np.average(P[v], axis=0, weights=np.exp(-(((t[v] - x) / 0.09) ** 2)) + 1e-9)) for x in np.arange(LOBE) / LOBE] + [Vector(lo)]
+        for i in range(LOBE):
+            bone(f"ear_lobe_0{i + 1}_{side}", at[i], at[i + 1], f"ear_lobe_0{i}_{side}" if i else "ear_01_" + side)
+        x = np.where(we > 0, t * LOBE, -1)
+        for i in range(-1, LOBE):  # each joint blends into the next half way along
+            up = sf.smooth(i - 0.5, i + 0.5, x) if i >= 0 else 1
+            down = 1 - sf.smooth(i + 0.5, i + 1.5, x) if i < LOBE - 1 else 1
+            W[f"ear_lobe_0{i + 1}_{side}" if i >= 0 else "ear_01_" + side] = we * up * down
         # forearm twist: the wrist half of the forearm turns with the hand
         a, b = eb["lowerarm_" + side].head.copy(), eb["lowerarm_" + side].tail.copy()
         bone("lowerarm_twist_01_" + side, a.lerp(b, 0.5), b, "lowerarm_" + side, "lowerarm_" + side)
@@ -185,6 +199,77 @@ def make(name, V, F, rig, weights=None, uv=None, color=None, material=None, keys
     return o
 
 
+def subdivide(F, UV, pick, n):
+    """One round of subdivision for the faces `pick` accepts; the faces around them
+    gain a corner. New vertices are numbered from n. Returns faces, uvs and a
+    function that carries any per-vertex array to the new vertices."""
+    F = [list(f) for f in F]
+    on = [bool(pick(f)) for f in F]
+    edge, around, whole = {}, {}, {}
+    for i, f in enumerate(F):
+        for a in f:
+            whole[a] = whole.get(a, True) and on[i]
+        if on[i]:
+            for a, b in zip(f, f[1:] + f[:1]):
+                edge.setdefault((min(a, b), max(a, b)), []).append(i)
+                around.setdefault(a, []).append(i)
+    mix, spot = [], {}  # each new vertex as {old: weight}
+
+    def add(key, parts):
+        w = {}
+        for vs, x in parts:
+            for v in vs:
+                w[v] = w.get(v, 0) + x / len(vs)
+        spot[key] = n + len(mix)
+        mix.append(w)
+
+    for e, fs in edge.items():
+        add(e, [(e, 0.5)] + [(F[i], 0.25) for i in fs] if len(fs) == 2 else [(e, 1.0)])
+    for i, f in enumerate(F):
+        if on[i]:
+            add(("f", i), [(f, 1.0)])
+    moved = {}
+    for v, fs in around.items():
+        if whole[v]:  # Catmull-Clark for the inside; the border stays put
+            k = len(fs)
+            ends = [e for e in edge if v in e]
+            w = {v: (k - 3) / k}
+            for i in fs:
+                for u in F[i]:
+                    w[u] = w.get(u, 0) + 1 / (k * k * 4)
+            for e in ends:
+                for u in e:
+                    w[u] = w.get(u, 0) + 1 / (k * len(ends))
+            moved[v] = w
+    F2, UV2 = [], []
+    for i, (f, q) in enumerate(zip(F, UV)):
+        k = len(f)
+        key = [(min(f[j], f[(j + 1) % k]), max(f[j], f[(j + 1) % k])) for j in range(k)]
+        half = [((q[j][0] + q[(j + 1) % k][0]) / 2, (q[j][1] + q[(j + 1) % k][1]) / 2) for j in range(k)]
+        if on[i]:
+            mid = (sum(u[0] for u in q) / k, sum(u[1] for u in q) / k)
+            for j in range(k):
+                F2.append([f[j], spot[key[j]], spot[("f", i)], spot[key[j - 1]]])
+                UV2.append([q[j], half[j], mid, half[j - 1]])
+        else:
+            g, r = [], []
+            for j in range(k):
+                g.append(f[j]), r.append(q[j])
+                if key[j] in spot:
+                    g.append(spot[key[j]]), r.append(half[j])
+            F2.append(g), UV2.append(r)
+
+    def carry(X, axis=0):
+        X = np.moveaxis(np.asarray(X), axis, 0)
+        old = X.copy()
+        for v, w in moved.items():
+            old[v] = sum(X[u] * x for u, x in w.items())
+        new = [sum(X[u] * x for u, x in w.items()) for w in mix]
+        return np.moveaxis(np.concatenate([old, np.array(new, X.dtype)]), 0, axis)
+
+    return F2, UV2, carry
+
+
 def image(path, colorspace="sRGB"):
     for i in bpy.data.images:
         if i.filepath and os.path.normcase(bpy.path.abspath(i.filepath)) == os.path.normcase(path):
@@ -196,10 +281,13 @@ def image(path, colorspace="sRGB"):
 
 def material(name, texture=None, normal=None, rough=0.6, metal=0.0, alpha=False, sss=0.0, vcol=True, coat=0.0, strength=0.6):
     """Shared material: texture x vertex colour. A whole population reuses these."""
-    m = bpy.data.materials.get(name)
+    # known by its textures too: a name alone would bring back an outdated material
+    made_of = "|".join([name] + [os.path.basename(t) for t in (texture, normal) if t])
+    m = next((m for m in bpy.data.materials if m.get("made_of") == made_of), None)
     if m:
         return m
     m = bpy.data.materials.new(name)
+    m["made_of"] = made_of
     m.use_nodes = True
     nt = m.node_tree
     b = nt.nodes["Principled BSDF"]
@@ -703,51 +791,146 @@ def occlusion(tree, V, N, which, reach, rays=20):
     return out
 
 
-def even_scalp(s, V):
-    """Gain that removes the shaved-hair shadow of the skin photograph, so bare
-    crowns match the forehead (as a multiplier on the vertex colour)."""
-    im = image(s["skin"])
+def even_skin(s, path, folder):
+    """The skin photograph with its broad light and dark taken out: face, neck,
+    limbs, ears and shaved scalp all get the face's tone; pores, lines and the
+    colour of the lips stay. Made once per photograph."""
+    out = os.path.join(folder, os.path.basename(path).rsplit(".", 1)[0] + "_even.png")
+    if os.path.exists(out):
+        return out
+    im = image(path)
+    w, h = im.size
+    px = np.empty(w * h * 4, np.float32)
+    im.pixels.foreach_get(px)
+    lin = px.reshape(h, w, 4)[..., :3].astype(np.float64) ** 2.2
+    n = 1024
+    f = w // n
+    small = lin[:n * f, :n * f].reshape(n, f, n, f, 3).mean((1, 3))
+    me, T, G = s["obj"].data, s["T"], s["groups"]
+    uvl = me.uv_layers.active.data
+    skip = np.zeros(len(T), bool)  # not skin tone: lips, lids, nails, brows, inside the mouth
+    for g in ("lips", "fingernails", "toenails"):
+        skip[G[g]] = True
+    for side in "lr":
+        skip |= np.linalg.norm(T - sf.joint(T, G, side + "-eye"), axis=1) < 0.021
+    skip |= (np.abs(T[:, 0]) < 0.06) & (T[:, 1] < -0.09) & (T[:, 2] > 1.565) & (T[:, 2] < 1.582)
+    skip |= (np.abs(T[:, 0]) < 0.03) & (T[:, 1] > -0.142) & (T[:, 1] < -0.02) & (np.abs(T[:, 2] - 1.49) < 0.02)
+    face = (np.abs(T[:, 0]) < 0.05) & (T[:, 1] < -0.1) & (T[:, 2] > 1.50) & (T[:, 2] < 1.60)
+    # islands of the unwrapping, so that no neighbour's tone leaks across a gap
+    polys = [p for p in me.polygons if max(p.vertices) < 13380]
+    uvs = [np.array([uvl[l].uv[:] for l in p.loop_indices]) for p in polys]
+    parent = {}
+
+    def find(a):
+        while parent.setdefault(a, a) != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+
+    keys = [[(round(u[0], 5), round(u[1], 5)) for u in q] for q in uvs]
+    for k in keys:
+        for other in k[1:]:
+            parent[find(other)] = find(k[0])
+    island = np.full((n, n), -1)
+    use = np.zeros((n, n), bool)
+    isface = np.zeros((n, n), bool)
+    names = {}
+    for p, q, k in zip(polys, uvs, keys):
+        i = names.setdefault(find(k[0]), len(names))
+        x0, y0 = np.floor(q.min(0) * n - 0.5).astype(int)
+        x1, y1 = np.ceil(q.max(0) * n + 0.5).astype(int)
+        X, Y = np.meshgrid(np.arange(max(x0, 0), min(x1, n - 1) + 1), np.arange(max(y0, 0), min(y1, n - 1) + 1))
+        c = np.stack([(X + 0.5) / n, (Y + 0.5) / n], -1)
+        r = np.roll(q, -1, 0)
+        side = [(b[0] - a[0]) * (c[..., 1] - a[1]) - (b[1] - a[1]) * (c[..., 0] - a[0]) for a, b in zip(q, r)]
+        inside = np.all([z >= -1e-7 for z in side], 0) | np.all([z <= 1e-7 for z in side], 0)
+        v = list(p.vertices)
+        island[Y[inside], X[inside]] = i
+        use[Y[inside], X[inside]] = not skip[v].any()
+        isface[Y[inside], X[inside]] = face[v].all() and not skip[v].any()
+    want = np.median(small[isface], 0)
+    fy, fx = np.fft.fftfreq(n)[:, None], np.fft.rfftfreq(n)[None]
+
+    def blur(a, sigma):
+        return np.fft.irfft2(np.fft.rfft2(a) * np.exp(-2 * (np.pi * sigma) ** 2 * (fx**2 + fy**2)), s=(n, n))
+
+    gain = np.ones((n, n, 3))
+    for i in range(len(names)):
+        here = island == i
+        m = (here & use).astype(float)
+        if m.sum() < 30:
+            continue
+        near, far = blur(m, 11), blur(m, 60)
+        grown = blur(here.astype(float), 3) > 0.02  # a margin, for filtering at the seams
+        for ch in range(3):
+            a = blur(small[..., ch] * m, 11) / np.maximum(near, 1e-4)
+            b = blur(small[..., ch] * m, 60) / np.maximum(far, 1e-4)
+            t = np.clip(near / 0.12, 0, 1)
+            tone = a * t + np.where(far > 1e-3, b, small[..., ch][here & use].mean()) * (1 - t)
+            fill = grown & ((island == i) | (island < 0))
+            gain[..., ch][fill] = np.clip(want[ch] / np.maximum(tone, 0.01), 0.3, 4)[fill]
+    big = np.repeat(np.repeat(gain, f, 0), f, 1)
+    even = np.clip(lin[:n * f, :n * f] * big, 0, 1)
+    even[np.repeat(np.repeat(island < 0, f, 0), f, 1)] = want  # no pale line along the seams
+    even = even ** (1 / 2.2)
+    new = bpy.data.images.new("tmp", n * f, n * f)
+    new.pixels.foreach_set(np.dstack([even, np.ones(even.shape[:2])]).astype(np.float32).reshape(-1))
+    new.filepath_raw, new.file_format = out, "PNG"
+    new.save()
+    bpy.data.images.remove(new)
+    return out
+
+
+def match_ears(s, path):
+    """What is left to correct on the ears, where the photograph changes too
+    quickly for even_skin: a multiplier per body vertex toward the cheeks' tone."""
+    im = image(path)
     w, h = im.size
     px = np.empty(w * h * 4, np.float32)
     im.pixels.foreach_get(px)
     px = px.reshape(h, w, 4)[..., :3]
     me = s["obj"].data
-    uv = np.zeros((len(V), 2))
-    vi = np.empty(len(me.loops), int)
+    vi, uv = np.empty(len(me.loops), int), np.empty(len(me.loops) * 2)
     me.loops.foreach_get("vertex_index", vi)
-    co = np.empty(len(me.loops) * 2)
-    me.uv_layers.active.data.foreach_get("uv", co)
-    ok = vi < len(V)
-    uv[vi[ok]] = co.reshape(-1, 2)[ok]
-    r = 12
-    X, Y = np.clip((uv[:, 0] * w).astype(int), r, w - r - 1), np.clip((uv[:, 1] * h).astype(int), r, h - r - 1)
-    lin = np.mean([px[Y + a, X + b] for a in (-r, 0, r) for b in (-r, 0, r)], 0) ** 2.2
-    T = s["T"][mh.BODY]
-    brow = (np.abs(T[:, 0]) < 0.03) & (T[:, 1] < -0.12) & (T[:, 2] > 1.575) & (T[:, 2] < 1.6)
-    want = np.median(lin[brow], 0)
-    skull = sf.smooth(1.575, 1.6, T[:, 2] + 0.35 * np.clip(T[:, 1] + 0.12, 0, None))
-    return 1 + skull[:, None] * (np.clip(want / np.maximum(lin, 0.02), 0.7, 2.2) - 1)
+    me.uv_layers.active.data.foreach_get("uv", uv)
+    uv = uv.reshape(-1, 2)
+    at = np.zeros((13380, 2))
+    at[vi[vi < 13380]] = uv[vi < 13380]
+    T, ear = s["T"][mh.BODY], s["ear"][mh.BODY]
+    cheek = (np.abs(np.abs(T[:, 0]) - 0.05) < 0.012) & (T[:, 1] < -0.09) & (np.abs(T[:, 2] - 1.51) < 0.015)
+    r = 9
+    X, Y = np.clip((at[:, 0] * w).astype(int), r, w - r - 1), np.clip((at[:, 1] * h).astype(int), r, h - r - 1)
+    lin = np.mean([px[Y + a, X + b] for a in range(-r, r + 1, 3) for b in range(-r, r + 1, 3)], 0) ** 2.2
+    gain = np.clip(np.median(lin[cheek], 0) / np.maximum(lin, 0.02), 0.6, 1.25)
+    return 1 + np.clip(ear * 2, 0, 1)[:, None] * (gain - 1)
+
+
+def brow_distance(s, V):
+    """How far each body vertex is from the brows (a fitted MakeHuman brow strip)."""
+    brow = mh.Part("eyebrows", "eyebrow008").fit(s["P"])
+    kd = KDTree(len(brow))
+    for i, p in enumerate(brow):
+        kd.insert(p, i)
+    kd.balance()
+    return np.array([kd.find(Vector(p))[2] if t[2] > 1.53 and t[1] < -0.09 else 1 for p, t in zip(V, s["T"][mh.BODY])])
 
 
 def skin_colour(s, tree, V, N, hidden):
     g, T = s["g"], s["T"][mh.BODY]
-    tint = np.array(core.hsv(g["skin.h"], g["skin.s"], g["skin.v"]))
+    s["tint"] = tint = np.array(core.hsv(g["skin.h"], g["skin.s"], g["skin.v"]))
     c = np.repeat(tint[None], len(V), 0)
-    # warmer ears, nose, knuckles, knees, toes
-    warm = 0.8 * s["ear"][mh.BODY]
+    # one skin from head to toe; only the nose, the cheeks and faintly the ears are warmer
+    warm = 0.04 * s["ear"][mh.BODY]
     nose = np.array([0, -0.165, 1.52])
     warm = np.maximum(warm, np.exp(-((np.linalg.norm(T - nose, axis=1) / 0.022) ** 2)))
     for x in (0.045, -0.045):
         warm = np.maximum(warm, 0.7 * np.exp(-((np.linalg.norm(T - np.array([x, -0.13, 1.51]), axis=1) / 0.02) ** 2)))
-    for h in (s["hand"], s["foot"]):
-        warm = np.maximum(warm, 0.45 * h[mh.BODY])
     a = np.clip(warm * g["blush"], 0, 1)[:, None]
     c = c * (1 - a) + c * np.array([1.12, 0.66, 0.6]) * a
     nails = np.zeros(len(V), bool)
     for n in ("fingernails", "toenails"):
         nails[s["groups"][n]] = True
     c[nails] = c[nails] * 0.5 + np.array([0.5, 0.38, 0.3]) * 0.5 * g["skin.v"]
-    c *= even_scalp(s, V)
     if not g["hair.bald"]:  # the scalp under the hair is shaded with it
         cover = np.zeros(len(V))
         cover[s["groups"]["scalp"][s["groups"]["scalp"] < 13380]] = 1
@@ -760,9 +943,15 @@ def skin_colour(s, tree, V, N, hidden):
             cover = np.minimum(cover, a / np.maximum(deg, 1))
         root = np.array(core.hsv(g["hair.h"], g["hair.s"], g["hair.v"] * 0.45))
         c = c * (1 - 0.9 * cover[:, None]) + root * 0.9 * cover[:, None]
+    c *= match_ears(s, s["even"])
+    s["brow_distance"] = brow_distance(s, V)  # the skin under the brows takes their shade
+    under = 0.6 * sf.smooth(1.1, 0.35, s["brow_distance"] / (0.0065 * s["k"] * g["head.scale"])) * sf.smooth(0.009, 0.016, np.abs(T[:, 0]))
+    c = c * (1 - under[:, None]) + np.array(core.hsv(g["hair.h"], g["hair.s"], g["hair.v"] * 0.7)) * under[:, None]
     show = np.nonzero(~hidden)[0]
-    ao = occlusion(tree, V, N, show, 0.05 * s["k"] / 0.75)
-    c *= (0.22 + 0.78 * np.clip(ao / 0.85, 0, 1) ** 1.2)[:, None]
+    # only close creases are painted (nostrils, between fingers); wider shade is the light's work
+    ao = occlusion(tree, V, N, show, 0.016 * s["k"] / 0.75)
+    deep = 0.25 + 0.4 * s["ear"][mh.BODY]
+    c *= (deep + (1 - deep) * np.clip(ao / 0.8, 0, 1) ** 1.2)[:, None]
     return np.clip(c, 0, 1.0)
 
 
@@ -787,22 +976,33 @@ def hair(s, rig, W, V, N, F, hidden, cloth):
         shade = rng.uniform(*tone, len(pos))[root] * (0.62 + 0.5 * along)
         out.append((v, fc, near[root], colour[None] * shade[:, None]))
 
-    # brows: root on the skin under a fitted MakeHuman brow strip
-    brow = mh.Part("eyebrows", "eyebrow008").fit(P)
-    kd = KDTree(len(brow))
-    for i, p in enumerate(brow):
-        kd.insert(p, i)
-    kd.balance()
-    dist = np.array([kd.find(Vector(p))[2] if t[2] > 1.53 and t[1] < -0.09 else 1 for p, t in zip(V, T[mh.BODY])])
+    dist = s["brow_distance"]
     dens = np.clip(1 - dist[tri].mean(1) / (0.0065 * k * g["head.scale"]), 0, 1)
     dens *= sf.smooth(0.009, 0.016, np.abs(tc[:, 0]))  # two brows, not one
     pos, f, emit.bc = st.sample(rng, V, tri, dens, 2.6 * g["brow.count"])
     sx = np.sign(pos[:, 0])
     x0, x1 = np.abs(pos[:, 0]).min(), np.abs(pos[:, 0]).max()
     q = (np.abs(pos[:, 0]) - x0) / (x1 - x0)
-    dirs = np.stack([sx * (0.25 + 1.0 * q), np.full(len(q), -0.1), 1.05 - 1.25 * q], 1) + rng.normal(0, 0.22, (len(q), 3))
-    emit(pos, f, dirs, g["brow.length"] * (0.7 + 0.6 * core.grown(g)) * rng.uniform(0.6, 1.15, len(q)) * (0.8 + 0.3 * q), 0.0021, 4,
-         lift=np.clip(g["brow.lift"] + rng.normal(0, 0.08, len(q)), 0.05, 0.9), droop=0.35, curl=0.3)
+    dirs = np.stack([sx * (0.7 + 0.6 * q), np.full(len(q), -0.1), 0.42 - 0.75 * q], 1)
+    stray, high = rng.normal(0, 1, (len(q), 3)), rng.normal(0, 1, len(q))
+    long = g["brow.length"] * (0.7 + 0.6 * core.grown(g)) * rng.uniform(0.6, 1.15, len(q)) * (0.8 + 0.3 * q)
+    # slicked along the brow at rest; the same strands stand and scatter in alarm
+    seed = rng.bit_generator.state
+    emit(pos, f, dirs + 0.3 * stray, long, 0.0019, 4, lift=np.clip(0.5 + 0.12 * high, 0.05, 0.9), droop=0.1, curl=0.6)
+    wild = out.pop()[0]
+    rng.bit_generator.state = seed
+    emit(pos, f, dirs + 0.07 * stray, long, 0.0019, 4, lift=np.clip(g["brow.lift"] + 0.03 * high, 0.03, 0.9), droop=0.2, curl=0.06)
+    flat = out[-1][0]
+    skin = BVHTree.FromPolygons([Vector(p) for p in V], [tuple(int(i) for i in f) for f in F])
+    for i in range(len(flat)):  # lying strands rest on the brow, never in it
+        if i % 9 < 2:
+            continue  # the root pair stays planted
+        p = Vector(flat[i])
+        hit, n, _, _ = skin.find_nearest(p)
+        gap = (p - hit).dot(n)
+        if gap < 0.0010:
+            flat[i] += np.array(n) * (0.0010 - gap + 0.0016 * (i // 9 % 5) / 4)
+    wild = wild - flat
 
     # lashes: along the outer lid edge, from the lash helper strips
     for side, sign in (("l", 1), ("r", -1)):
@@ -835,8 +1035,10 @@ def hair(s, rig, W, V, N, F, hidden, cloth):
         pos, f, emit.bc = st.sample(rng, V, tri, zone, 3400 * amount)
         t = T[mh.BODY][tri[f]].mean(1)
         down = np.array([0, 0, -1.0]) + np.stack([np.sign(t[:, 0]) * 0.45, np.full(len(t), 0.1), np.zeros(len(t))], 1)
-        emit(pos, f, down + rng.normal(0, 0.25, (len(f), 3)), 0.02 * rng.uniform(0.6, 1.2, len(f)) * (0.7 + 0.5 * amount), 0.0011, 2,
-             lift=0.22, droop=0.2, curl=0.4)
+        fur = colour * 0.6 + s["tint"] * 0.4  # fine hair lets the skin through
+        emit(pos, f, down + rng.normal(0, 0.25, (len(f), 3)), 0.02 * rng.uniform(0.6, 1.2, len(f)) * (0.7 + 0.5 * amount), 0.0009, 2,
+             lift=0.16, droop=0.2, curl=0.3)
+        out[-1] = out[-1][:3] + (out[-1][3] / colour * fur,)
 
     # every entry so far belongs wholly to its root and is lit by the skin there
     out = [(v, fc, r, c, N[r], np.zeros(len(v))) for v, fc, r, c in out]
@@ -869,9 +1071,11 @@ def hair(s, rig, W, V, N, F, hidden, cloth):
     move = s["D"][:, r] * np.where(end > 0, 0, 1)[None, :, None]
     m = material("character_hair", rough=0.62)
     o = make(rig.name + ".hair", v, fs, rig, skin, color=np.clip(c, 0, 1), material=m, keys=move)
-    for n, d in states.items():
+    for n, d in (states or {"hairAlert": 0}).items():
         full = v.copy()
         full[fixed:] += d
+        if n == "hairAlert":
+            full[:len(wild)] += wild  # the brows come first in the mesh
         o.shape_key_add(name=n, from_mix=False).data.foreach_set("co", full.astype(np.float32).reshape(-1))
         o.data.shape_keys.key_blocks[n].value = 0
     # light the strands like the surface they grow from, so they read as soft
@@ -940,23 +1144,23 @@ def hairstyle(s, V, N, F, tri, tc, cov, cloth, rng, colour):
     # -- down the neck to the shoulders: a mane that comes with years
     reach = np.clip(old * 1.25 * g["hair.neck"], 0, 1.3)
     if reach > 0.25:
-        zone = (np.abs(tc[:, 0]) < 0.10) * hd.smooth(-0.06, -0.02, tc[:, 1]) * (tc[:, 2] > 1.36) * hd.smooth(1.51, 1.48, tc[:, 2]) * ~cov
+        zone = (np.abs(tc[:, 0]) < 0.10) * hd.smooth(-0.045, 0.02, tc[:, 1]) * (tc[:, 2] > 1.36) * hd.smooth(1.51, 1.48, tc[:, 2]) * ~cov
         pos, nor, near, t = roots(zone, 560 * reach)
-        fall = dict(own, back=0.55, up=0, out=0.35, side=0.35, lean=own["lean"] * 0.4, swirl=0, gravity=0.8, curl=own["curl"] * 0.4)
+        fall = dict(own, back=0.35, up=-0.4, out=0, side=0.08, lean=0, swirl=0, gravity=0.9, curl=0, flick=0, wave=own["wave"] * 0.3, clump=0.88, sleek=1)
         ln = np.full(len(pos), (0.05 + 0.13 * reach) * size)
-        growths.append((hd.Growth(rng, body, pos, nor, near, ln, 26, 0.012 * size, 6, 0.3, 0.0076 * size), fall, 0.6))
+        growths.append((hd.Growth(rng, body, pos, nor, near, ln, 26, 0.012 * size, 6, 0.3, 0.006 * size, stem=0.12), fall, 0.6))
     # -- under the chin: the mane carried round beneath the jaw, never on the face
     chin = np.clip(old * 1.3 * g["hair.chin"], 0, 1.3)
     if chin > 0.2:
         under = N[tri].mean(1)[:, 2]
         zone = (np.abs(tc[:, 0]) < 0.075) * (tc[:, 2] > 1.385) * hd.smooth(1.462, 1.448, tc[:, 2]) * (tc[:, 1] < 0.0) * hd.smooth(-0.1, -0.4, under) * ~cov
-        zone = zone * hd.smooth(0.012, 0.042, np.abs(tc[:, 0]))
+        zone = zone * hd.smooth(0.030, 0.052, np.abs(tc[:, 0])) * hd.smooth(-0.075, -0.01, tc[:, 1])
         if zone.any():
-            pos, nor, near, t = roots(zone, 420 * chin)
-            fall = dict(own, back=0.95, up=-0.45, out=0.05, side=0.8, clump=0.5, flick=0.1, lean=own["lean"] * 0.3, swirl=0, gravity=0.9, curl=own["curl"] * 0.25, wings=0, crest=0)
+            pos, nor, near, t = roots(zone, 640 * chin)
+            fall = dict(own, back=1.5, up=-0.25, out=0, side=0.35, clump=0.85, flick=0, lean=0, swirl=0, gravity=0.55, curl=0, wave=own["wave"] * 0.3, wings=0, crest=0, sleek=1)
             ln = np.full(len(pos), (0.03 + 0.115 * chin) * size)
-            ln *= 0.22 + 0.98 * hd.smooth(0.012, 0.055, np.abs(t[:, 0]))  # short in the middle, long toward the lobes: a mane, not a beard
-            growths.append((hd.Growth(rng, body, pos, nor, near, ln, 36, 0.007 * size, 6, 0.1, 0.0062 * size, under_chin=True), fall, 0.5))
+            ln *= 0.22 + 0.98 * hd.smooth(0.028, 0.06, np.abs(t[:, 0]))  # short in the middle, long toward the lobes: a mane, not a beard
+            growths.append((hd.Growth(rng, body, pos, nor, near, ln, 44, 0.007 * size, 6, 0.1, 0.0042 * size, under_chin=True, stem=0.12), fall, 0.5))
 
     part = g["hair.part"] * 0.5
     out, states = [], {n: [] for n in hd.STATES}
@@ -969,6 +1173,9 @@ def hairstyle(s, V, N, F, tri, tc, cov, cloth, rng, colour):
         fc, root, along = gr.topology()
         tone = 0.92 + 0.13 * gr.lock_tone + 0.10 * gr.tone
         c = colour[None] * (tone[root] * (0.66 + 0.46 * along))[:, None]
+        if style.get("sleek"):  # no hard edge where the mane begins on bare skin
+            bare = (1 - hd.smooth(0.0, 0.65, along))[:, None]
+            c = c * (1 - bare) + s["tint"] * 0.7 * bare
         if g["hair.streak"] and w == 0:  # one lock grew in pale
             a = (gr.lock[root] == pale % len(gr.pick)) | (gr.lock[root] == (pale + 1) % len(gr.pick))
             c = np.where(a[:, None], c * 0.25 + np.array([0.6, 0.56, 0.5]) * 0.75 * tone[root][:, None], c)
@@ -1046,6 +1253,7 @@ def build(archetype, world, individual, location=(0, 0, 0), overrides=None, text
     g["skin.texture"] = years + "_caucasian_female"
     folder = os.path.join(mh.USER, "skins", g["skin.texture"])
     s["skin"] = tex = os.path.join(folder, next(f for f in os.listdir(folder) if f.endswith("diffuse.png")))
+    s["even"] = tex = even_skin(s, tex, TEXTURES)
     colour = skin_colour(s, tree, V, N, hidden)
 
     # visible skin only
@@ -1056,12 +1264,18 @@ def build(archetype, world, individual, location=(0, 0, 0), overrides=None, text
         f = tuple(p.vertices)
         if max(f) < 13380 and not all(hidden[i] for i in f):
             F2.append(f)
-            uv += [tuple(uvl[l].uv) for l in p.loop_indices]
+            uv.append([tuple(uvl[l].uv) for l in p.loop_indices])
+    lobe = s["lobe"][mh.BODY]  # the lobes stretch and curl, so they need more vertices
+    F2, uv, carry = subdivide(F2, uv, lambda f: min(lobe[i] for i in f) > 0.22, 13380)
+    uv = [u for q in uv for u in q]
+    V0, V, colour, D = V, carry(V), carry(colour), carry(s["D"][:, mh.BODY], 1)
+    Wb = {b: carry(w[mh.BODY]) for b, w in W.items()}
     used = np.array(sorted({i for f in F2 for i in f}))
-    remap = np.full(13380, -1)
+    remap = np.full(len(V), -1)
     remap[used] = np.arange(len(used))
-    skin = make(name + ".body", V[used], [[int(remap[i]) for i in f] for f in F2], rig, {b: w[used] for b, w in W.items()}, uv,
-                colour[used], material("character_skin_" + g["skin.texture"], tex, relief(tex, TEXTURES), rough=0.52, sss=0.12, strength=0.55), s["D"][:, used])
+    skin = make(name + ".body", V[used], [[int(remap[i]) for i in f] for f in F2], rig, {b: w[used] for b, w in Wb.items()}, uv,
+                colour[used], material("character_skin_" + g["skin.texture"], tex, relief(s["skin"], TEXTURES), rough=0.52, sss=0.12, strength=0.55), D[:, used])
+    V = V0
     objs = [skin] + pieces + face_parts(s, rig, W) + [hair(s, rig, W, V, N, F, hidden, pieces)]
     for o in objs:
         for c in list(o.users_collection):
@@ -1079,4 +1293,8 @@ def build(archetype, world, individual, location=(0, 0, 0), overrides=None, text
     rig.location = location
     rig["archetype"], rig["world"], rig["individual"] = arch["name"], world, individual
     rig["genome"] = __import__("json").dumps(g)
+    t = s["T"][mh.BODY]
+    ring = V[(np.abs(t[:, 0]) < 0.09) & (t[:, 2] > 1.43) & (t[:, 2] < 1.452) & (t[:, 1] > -0.085)]
+    lo, hi = ring.min(0), ring.max(0)
+    rig["neck_ring"] = [float((lo[1] + hi[1]) / 2), float((lo[2] + hi[2]) / 2), float(hi[0]), float((hi[1] - lo[1]) / 2)]
     return rig, objs

@@ -20,7 +20,7 @@ DEFAULT = dict(back=0.5, up=0.3, out=0.0, side=0.0, lean=0.0, swirl=0.0, gravity
                crest=0.0, wings=0.0, locks=50, clump=0.75, volume=1.0, length=1.0)
 # what the hair does by itself: changes to the flow, applied to the same strands
 STATES = {
-    "hairAlert": dict(up=0.5, out=0.4, gravity=-0.35, flick=0.55, stand=0.3, lift=0.4),
+    "hairAlert": dict(up=0.5, out=0.4, gravity=-0.35, flick=0.55, stand=0.3, lift=0.4, sleek=-1.6),
     "hairClear": dict(back=1.5, up=0.5, side=0.5, gravity=-0.1, clear=1.0),
     "hairLeanLeft": dict(push=1.1, gravity=-0.15),
     "hairLeanRight": dict(push=-1.1, gravity=-0.15),
@@ -30,6 +30,11 @@ STATES = {
 def smooth(a, b, x):
     t = np.clip((x - a) / (b - a), 0, 1)
     return t * t * (3 - 2 * t)
+
+
+def calm(style):
+    """0 for hair that goes its own way, 1 for hair that lies slicked down."""
+    return min(1.0, max(0.0, style.get("sleek", 0)))
 
 
 class Body:
@@ -91,7 +96,7 @@ def walk(style, body, aim, root, normal, length, layer, phase, turn, segs, lift,
     """Guide curves. Every random number comes in as an argument, so that a
     second walk in another state gives the same strands."""
     down = np.array([0, 0, -1.0])
-    lift = min(0.95, lift + style.get("lift", 0))
+    lift = min(0.95, lift * (1 - 0.6 * calm(style)) + style.get("lift", 0))
     g0 = max(0.0, style["gravity"])
     stand = style.get("stand", 0)
     d = unit(aim(root) * (1 - lift) + normal * lift)
@@ -124,8 +129,9 @@ class Growth:
     """One growth of hair (scalp, neck or under the chin), fixed in its random
     choices; `shape(style)` gives its strands in any state."""
 
-    def __init__(self, rng, body, root, normal, near, length, locks, layer, segs, lift, width, under_chin=False):
+    def __init__(self, rng, body, root, normal, near, length, locks, layer, segs, lift, width, under_chin=False, stem=0.55):
         n = len(root)
+        self.stem = stem  # width at the root, as a share of the full width
         self.body, self.root, self.normal, self.near = body, root, normal, near
         self.segs, self.lift, self.under = segs, lift, under_chin
         locks = max(3, min(locks, n))
@@ -152,10 +158,10 @@ class Growth:
         self.lock_tone = rng.uniform(-1, 1, m)[self.lock]
 
     def strands(self, style, part):
-        b = self.body
+        b, lie = self.body, calm(style)
         base = flow(style, b, part)
-        aim = lambda p: unit(base(p) + self.bias)
-        G, GN = walk(style, b, aim, self.root[self.pick], self.normal[self.pick], self.length, self.layer, self.phase,
+        aim = lambda p: unit(base(p) + self.bias * (1 - 0.85 * lie))
+        G, GN = walk(style, b, aim, self.root[self.pick], self.normal[self.pick], self.length, self.layer * (1 - 0.6 * lie), self.phase,
                      self.turn, self.segs, self.lift, self.under)
         k = self.lock
         t = np.linspace(0, 1, self.segs + 1)[None, :] * (1 - self.short[:, None])
@@ -169,7 +175,7 @@ class Growth:
         away = (self.root - self.root[self.pick][k])[:, None]
         gather = 1 - style["clump"] * smooth(0.05, 0.85, t)[..., None]
         belly = np.sin(np.pi * np.clip(t, 0, 1))[..., None]
-        P = P + away * gather + self.fan[:, None] * 0.0032 * belly + N * (self.high[:, None, None] * belly * 0.8)
+        P = P + away * gather + self.fan[:, None] * 0.0032 * belly * (1 - 0.8 * lie) + N * (self.high[:, None, None] * belly * 0.8 * (1 - 0.7 * lie))
         for s in range(1, self.segs + 1):
             P[:, s], _ = b.settle(P[:, s].copy(), np.full(len(P), 0.0012), self.under)
         for _ in range(3):  # no kinks: hair bends, it does not fold
@@ -185,7 +191,7 @@ class Growth:
         rings, nn = [], []
         for s in range(segs):
             u = s / segs
-            w = self.width[:, None] * 0.5 * (0.55 + 0.45 * smooth(0, 0.2, u)) * (1 - smooth(0.45, 1.05, u))
+            w = self.width[:, None] * 0.5 * (self.stem + (1 - self.stem) * smooth(0, 0.2 + 0.4 * (self.stem < 0.5), u)) * (1 - smooth(0.45, 1.05, u))
             rings += [P[:, s] - side[:, s] * w, P[:, s] + side[:, s] * w]
             nn += [N[:, s], N[:, s]]
         rings.append(P[:, segs])

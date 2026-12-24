@@ -15,7 +15,7 @@ Regions (where a sleeve ends, where hair grows) are chosen on an undeformed aver
 | --- | --- |
 | `archetype_core.py` | Genes, sampling, trait links. Pure Python. |
 | `mh_assets.py` | Base mesh, targets, skin weights, fitted parts (own `.mhclo` reader). |
-| `shape_fields.py` | Eyes, ears, head, hands, feet: smooth local scalings; the forehead. |
+| `shape_fields.py` | Eyes, ears, head, hands, feet: smooth local scalings; the forehead, soft cheeks and the room between nose and lip. |
 | `build_character.py` | Skeleton, garments, skin colour, hair, materials, assembly. |
 | `strands.py` | Short hair as tapered ribbons: brows, lashes, body hair. |
 | `hairdo.py` | Head hair: locks walked through a style's flow, collision, clear zones, movement states. |
@@ -25,8 +25,8 @@ Regions (where a sleeve ends, where hair grows) are chosen on an undeformed aver
 
 ## Skeleton
 
-97 bones: MPFB `game_engine` (the concierge's skeleton, ADR-0010, so body clips can be shared) plus
-eyes, two bones per ear, forearm twist, two bones per toe, and eight two-bone chains in the tunic.
+103 bones: MPFB `game_engine` (the concierge's skeleton, ADR-0010, so body clips can be shared) plus
+eyes, one bone per ear and four per earlobe, forearm twist, two bones per toe, and eight two-bone chains in the tunic.
 No jaw bone: the ARKit shapes move the jaw. Four influences per vertex reach the GLB.
 The tunic chains are baked into clips; in the game they may be driven as springs instead.
 
@@ -68,6 +68,17 @@ Rigify's 1,000-bone control rig drives it. Each game bone copies a `GAME-` helpe
 - **Male skin photographs carry a beard shadow**; this smooth-faced species uses the others.
 - **Measure before and after a change of proportion** (waist, chest, forehead angle), and build from
   the side as well as the front: the sloping forehead was invisible from the front.
+- **Skin photographs are lit unevenly.** Face, neck, limbs and scalp differ by up to half. `even_skin` divides out
+  the broad tone per island of the unwrapping and `match_ears` corrects the ears; `verify` by measuring texture
+  times vertex colour per body region, not by eye.
+- **Do not paint wide shade into vertex colour.** It doubled the light's own shading: dark necks, hollow cheeks.
+- **A material found by name alone may be an old one.** `material` compares its textures too.
+- **A chain that lengthens moves its joints apart**; the last joint has nothing after it, so the others make up
+  for it. Location keys must be exported for such bones (`export_character.bake`).
+- **Lying hair needs its own rules** (`sleek` in a flow): little lift, no strays, roots that taper and fade into skin.
+  The alert state takes `sleek` away again, which is what makes it scatter.
+- **Work in a fresh Blender session for a full rebuild.** In a session that already held several scenes each docent
+  took twice as long and Blender finally closed; a fresh one built all eight.
 - Clamp the lower limit before the upper one; a missing limit must not cancel the other.
 
 ## Extending
@@ -79,6 +90,7 @@ Rigify's 1,000-bone control rig drives it. Each game bone copies a `GAME-` helpe
 - **Hair movement:** an entry in `hairdo.STATES` (changes to the flow). It becomes a slider and a morph.
 - **Fixed look for one family:** `"worlds": {"14": {"hair.v": 0.9, "skin.h": 40}}`.
 - **One special individual:** pass `overrides={...}` to `build`.
+- **Earlobe gesture:** `controls.lobe(ctl, rig, side, "wrap" or "reach", amount, curl)`; a new way is a new path function.
 - **Clip:** key the controls (see `hop`), then list it in `session.deliver`.
 
 ## Sources and licences

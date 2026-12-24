@@ -142,6 +142,13 @@ Pride and dignity; the room is sacred to them.
 
 - All of the above. (user, 2026-12-21)
 
+- **Faces are kind, never mean** (user, 2026-12-23): rounded, not angular; no strong cheekbones or dark shadows on
+  the cheeks. Room between nose and mouth.
+- **Ears** keep their shape but are not large; they match the face in colour. One skin tone from head to toe.
+- **Earlobes are expressive** (user, 2026-12-23): they wrap behind the neck when shy and gesture toward a loved one
+  when flirting.
+- **Neck and eyebrow hair lies slicked back**; it looks scattered only when the docent is surprised or disturbed.
+
 ## Suggestions
 
 - The docent is the natural speaker of "You were not invited here" (torch-room step TR-0F).
@@ -166,6 +173,8 @@ From building the species (docent-characters, 2026-12-23), none decided:
   attentive player what a dignified docent would not say.
 - Two independent gender qualities (masculine 0 to 1, feminine 0 to 1) instead of one scale.
 - Rank could show in dress: a longer tunic or wider trim for presiding docents.
+- Earlobes can lengthen to about two and a half times their rest while they gesture (a choice made in building, not the user's).
+- Clips `shy` (lobes round the neck, head down) and `flirt` (one lobe reaches out and beckons) show the lobes.
 - First clips: idle, the hop to the carpet, startle, and attend (bending to work while the hair clears itself).
 
 ## Open questions
@@ -182,10 +191,10 @@ From building the species (docent-characters, 2026-12-23), none decided:
 
 ## Existing work
 
-- **The archetype:** [docents/archetype.json](docents/archetype.json) (105 genes), built by
+- **The archetype:** [docents/archetype.json](docents/archetype.json) (107 genes), built by
   `skills/character-archetype` (ADR-0026).
-- **First population (2026-12-23):** one docent for each of the eight torch worlds, rigged (97 bones,
-  52 ARKit expressions, Rigify controls) with idle, hop, startle and attend clips, in
+- **First population (2026-12-23):** one docent for each of the eight torch worlds, rigged (103 bones,
+  52 ARKit expressions, Rigify controls) with idle, hop, startle, attend, shy and flirt clips, in
   the asset library as `docent-world-01` to `docent-world-15` (folder `docents`). Not yet in the game.
 - **Hairstyle designs:** the twelve styles, each on the same elder's head and shoulders, in the asset library as
   `docent-hair-<style>` (folder `docents/hairstyles`). See [docents/README.md](docents/README.md) for making
@@ -202,3 +211,5 @@ From building the species (docent-characters, 2026-12-23), none decided:
 - 2026-12-23 (third pass): self-governed, moving hair that grows with age; lobes; no ties, no jewellery, no
   facial hair (user). Hairstyle inventory made; ties, braids and the clasp removed.
 - 2026-12-23 (fourth pass): the eight docents and twelve hairstyles imported into the asset library (user request).
+- 2026-12-24: faces rounded, ears smaller, skin tone evened, earlobes rigged, neck and brow hair slicked, room above the mouth (user
+  notes). All eight and the twelve hairstyles replaced in the asset library.

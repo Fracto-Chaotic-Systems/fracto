@@ -4,7 +4,7 @@ Working design data for [C-0003](../C-0003-docents.md).
 
 | File | Purpose |
 | --- | --- |
-| `archetype.json` | The docent species as numbers: 105 genes with their base value, how far a world's family may drift, and how far one docent may drift from its family; which traits are linked; the worlds' hues. |
+| `archetype.json` | The docent species as numbers: 107 genes with their base value, how far a world's family may drift, and how far one docent may drift from its family; which traits are linked; the worlds' hues. |
 | `hairstyles.json` | The hairstyle inventory: twelve ways docent hair grows, each a few flow weights with a one-line description. Independent of the archetype, which only deals them out. |
 | `library.json` | What is in the app's asset library: name, folder, description and tags of the eight docents and twelve hairstyles, and where their built files come from. |
 
@@ -20,9 +20,9 @@ The accepted models are version controlled in the asset server, `models/characte
 and `docent-hair-<style>/` (GLB, provenance, and the `genome.json` or `hairstyle.json` that rebuilds it).
 In the app they are under games, characters, in the folders `docents` and `docents/hairstyles`.
 
-To publish a rebuilt docent or hairstyle as a new version, from the asset server:
-`node scripts/replace_model_file.js docent-world-05 <new.glb> "what changed"`. That replaces the model only;
-if genes or weights changed, replace its recipe file too, or the two disagree.
+To publish rebuilt docents and hairstyles as new versions (model, recipe and provenance together), from the
+asset server: `node scripts/import_characters.js --update "what changed" ../../game/characters/docents/library.json
+"../../Claude outputs/characters/docents"`. Unchanged ones are left alone.
 To add new ones, export them, add entries to `library.json` and run
 `node scripts/import_characters.js ../../game/characters/docents/library.json "../../Claude outputs/characters/docents"`.
 Hairstyle busts are exported with `session.hair_bust(bc, A, "<style>", r"...\export_hair", textures=T)`.

@@ -29,11 +29,15 @@ def mapping():
         for f in ("thumb", "index", "middle", "ring", "pinky"):
             for n in "123":
                 out[f"{f}_0{n}_{s}"] = f"ORG-{'thumb' if f == 'thumb' else 'f_' + f}.0{n}.{S}"
+        for n in range(1, 5):
+            out[f"ear_lobe_0{n}_{s}"] = f"lobe_0{n}.{S}"
         for i, t in enumerate(("big", "index", "middle", "ring", "pinky"), 1):
             for n in "12":
                 out[f"toe_{t}_0{n}_{s}"] = f"ORG-toe{i}-{n}.{S}"
     return out
 
+
+LOBES = [f"lobe_0{n}.{S}" for S in "LR" for n in range(1, 5)]
 
 # The skirt chains share the thighs' motion, so knees do not cut the cloth.
 TUNIC = {"front": (0.1, 0.45, 0.45), "front_l": (0.08, 0.92, 0), "side_l": (0.25, 0.75, 0), "back_l": (0.45, 0.55, 0),
@@ -49,6 +53,16 @@ def bind(rig, ctl):
     ctl.select_set(True)
     bpy.ops.object.mode_set(mode="EDIT")
     eb = ctl.data.edit_bones
+    for s, S in (("l", "L"), ("r", "R")):  # Rigify has no earlobes: a plain chain of controls
+        for n in range(1, 5):
+            g = f"ear_lobe_0{n}_{s}"
+            if g in rest:
+                b = eb.new(f"lobe_0{n}.{S}")
+                b.head, b.tail = (0, 0, 0), (0, rest[g][1], 0)
+                b.matrix = rest[g][0]
+                b.length = rest[g][1]
+                b.use_deform = False
+                b.parent = eb[f"lobe_0{n - 1}.{S}" if n > 1 else f"ORG-ear.{S}"]
     missing = [(g, c) for g, c in pairs.items() if g in rest and c not in eb]
     for n, (m, length, _) in rest.items():
         b = eb.new("GAME-" + n)
@@ -120,9 +134,16 @@ def add(basemesh, rig, collection):
     # the face is animated with the sliders; keep only the eye and ear controls
     cols = ctl.data.collections
     keep = cols.new("Eyes and ears")
-    for n in ("eye_common", "eye.L", "eye.R", "eye_master.L", "eye_master.R", "ear.L", "ear.R"):
+    for n in ("eye_common", "eye.L", "eye.R", "eye_master.L", "eye_master.R", "ear.L", "ear.R", *LOBES):
         if n in have:
             keep.assign(have[n])
+    for n in LOBES:
+        if n in have:
+            b = ctl.pose.bones[n]
+            b.rotation_mode = "QUATERNION"
+            b.custom_shape = ctl.pose.bones["ear.L"].custom_shape
+            b.use_custom_shape_bone_size = False
+            b.custom_shape_scale_xyz = (0.02, 0.02, 0.02)
     for c in ctl.data.collections_all:
         if c.name.startswith("Face") or "Tweak" in c.name or "Detail" in c.name or c.name in ("DEF", "MCH", "ORG"):
             c.is_visible = False
@@ -205,6 +226,133 @@ def face(rig, frame, **values):
             rig.keyframe_insert(f'["{n}"]', frame=frame)
 
 
+def _frame(along, across):
+    along = along.normalized()
+    across = (across - along * across.dot(along)).normalized()
+    return Matrix((along, across, along.cross(across))).transposed()
+
+
+def _wrap(ctl, rig, S, x, root):
+    """The way a shy lobe goes: in under the skull, round the neck, to the nape."""
+    cy, cz, rx, ry = rig["neck_ring"]
+    gap = 0.011
+    d = Vector((root.x, root.y - cy))
+    r0, a0 = d.length, math.atan2(abs(d.x), -d.y)
+    ease = lambda t: (lambda q: q * q * (3 - 2 * q))(min(1, max(0, t)))
+    out = []
+    for i in range(61):
+        u = i / 60
+        a = a0 + (math.radians(186) - a0) * u**1.25
+        ring = 1 / math.sqrt((math.sin(a) / (rx + gap)) ** 2 + (math.cos(a) / (ry + gap)) ** 2)
+        r = ring + (r0 - ring) * (1 - ease(u / 0.6))
+        # one lobe comes to lie a little above the other
+        z = root.z + (cz + 0.008 * x - root.z) * ease(u / 0.75)
+        out.append((Vector((x * math.sin(a) * r, cy - math.cos(a) * r, z)), Vector((x * math.sin(a), -math.cos(a), 0))))
+    return out
+
+
+def _reach(ctl, rig, S, x, root, length, curl):
+    """The way a fond lobe goes: outward and forward, its tip turned up to beckon."""
+    out, p = [], root.copy()
+    for i in range(61):
+        u = i / 60
+        lift = -1.15 + 2.1 * min(1, u * 1.7) + curl * 2.4 * max(0, u - 0.4)
+        flat = Vector((0.85 * x, -0.75, 0)).normalized()
+        d = flat * math.cos(lift) + Vector((0, 0, math.sin(lift)))
+        n = Vector((0, 0, 1)) * math.cos(lift) - flat * math.sin(lift)
+        out.append((p.copy(), n))
+        p = p + d * length / 60
+    return out
+
+
+def lobe(ctl, rig, S, way, amount=1.0, curl=0.0):
+    """Pose one earlobe: way "wrap" (round the neck) or "reach" (toward someone).
+    The lobe lengthens as it goes, to at most three times its rest."""
+    x, s = (1, "l") if S == "L" else (-1, "r")
+    names = [f"lobe_0{n}.{S}" for n in range(1, 5)]
+    B = ctl.data.bones
+    rests = [B[n].matrix_local.copy() for n in names]
+    root = rests[0].translation
+    own = sum(B[n].length for n in names)
+    path = _wrap(ctl, rig, S, x, root) if way == "wrap" else _reach(ctl, rig, S, x, root, own * 2.1, curl)
+    far = [0.0]
+    for (a, _), (b, _) in zip(path, path[1:]):
+        far.append(far[-1] + (b - a).length)
+    total = min(far[-1], own * 3)
+
+    def at(d):
+        i = next((i for i, f in enumerate(far) if f >= d), len(far) - 1)
+        i = max(1, i)
+        t = (d - far[i - 1]) / max(1e-9, far[i] - far[i - 1])
+        return path[i - 1][0].lerp(path[i][0], min(1, t)), path[i - 1][1].lerp(path[i][1], min(1, t))
+
+    # the last joint cannot lengthen, so the others make up for it
+    tip = min(B[names[-1]].length, total / 4)
+    step = [(total - tip) * i / 3 for i in range(4)] + [total]
+    parent = B[names[0]].parent
+    above_rest, above = parent.matrix_local.copy(), parent.matrix_local.copy()
+    for i, n in enumerate(names):
+        p, face_out = at(step[i])
+        q, _ = at(step[i + 1])
+        old = rests[i].to_3x3()
+        turned = _frame(q - p, face_out) @ _frame(old.col[1], Vector((x, 0, 0))).inverted() @ old
+        want = turned.to_4x4()
+        want.translation = p
+        basis = (above @ above_rest.inverted() @ rests[i]).inverted() @ want
+        b = ctl.pose.bones[n]
+        b.rotation_mode = "QUATERNION"
+        turnq = basis.to_quaternion()
+        if turnq.w < 0:
+            turnq.negate()
+        b.location = basis.translation * amount
+        b.rotation_quaternion = Matrix.Identity(3).to_quaternion().slerp(turnq, amount)
+        above_rest, above = rests[i], want
+    return total / own
+
+
+def shy(ctl, rig):
+    """Shyness: the head goes down and the lobes slip round behind the neck."""
+    act = _begin(ctl, rig, "shy", ["torso", "chest", "head", "ear.L", "ear.R", *LOBES])
+    for f, a, w in ((1, 0, 0), (12, 0.35, 0.2), (28, 1, 1), (44, 0.94, 1), (58, 1, 0.97), (74, 0.3, 0.35), (90, 0, 0)):
+        rest(ctl)
+        stand(ctl)
+        move(ctl, "torso", (0.004 * a, 0.006 * a, -0.006 * a))
+        turn(ctl, "chest", ("X", 4 * a))
+        turn(ctl, "head", ("Y", 7 * a), ("X", 13 * a), ("Z", 14 * a))
+        for S, x in (("L", 1), ("R", -1)):
+            turn(ctl, f"ear.{S}", ("Y", 6 * x * a))
+            lobe(ctl, rig, S, "wrap", w)
+            h = ctl.pose.bones[f"hand_ik.{S}"]
+            h.location += offset(h, (-0.05 * x * a, -0.07 * a, 0.05 * a))
+        key(ctl, f)
+    for f, a, shut in ((1, 0, 0), (12, 0.4, 0), (28, 1, 0), (44, 1, 0), (47, 1, 0.9), (51, 1, 0), (62, 0.8, 0), (90, 0, 0)):
+        face(rig, f, eyeLookDownLeft=0.55 * a, eyeLookDownRight=0.55 * a, browInnerUp=0.55 * a, mouthSmileLeft=0.3 * a, mouthSmileRight=0.22 * a,
+             cheekSquintLeft=0.3 * a, cheekSquintRight=0.3 * a, eyeBlinkLeft=max(shut, 0.25 * a), eyeBlinkRight=max(shut, 0.25 * a))
+    rig.animation_data.action.name = rig.name + "_shy_face"
+    return act
+
+
+def flirt(ctl, rig):
+    """Fondness: one lobe reaches out toward someone and beckons with its tip."""
+    act = _begin(ctl, rig, "flirt", ["torso", "chest", "head", "ear.L", "ear.R", *LOBES])
+    for f, a, curl in ((1, 0, 0), (18, 1, 0), (30, 1, 1), (40, 1, 0.1), (50, 1, 1), (60, 1, 0.1), (72, 1, 0.6), (96, 0, 0)):
+        rest(ctl)
+        stand(ctl)
+        move(ctl, "torso", (0.012 * a, -0.004 * a, 0))
+        turn(ctl, "chest", ("Z", 5 * a))
+        turn(ctl, "head", ("Y", 9 * a), ("X", 3 * a), ("Z", 12 * a))
+        turn(ctl, "ear.L", ("Y", -8 * a))
+        lobe(ctl, rig, "L", "reach", a, curl)
+        for n, d in (("lobe_02.R", 8), ("lobe_03.R", 14), ("lobe_04.R", 20)):
+            turn(ctl, n, ("Y", d * a * (0.4 + 0.6 * curl)))
+        key(ctl, f)
+    for f, a, shut in ((1, 0, 0), (18, 1, 0), (42, 1, 0), (47, 1, 0.85), (54, 1, 0), (74, 0.9, 0), (96, 0, 0)):
+        face(rig, f, mouthSmileLeft=0.6 * a, mouthSmileRight=0.42 * a, cheekSquintLeft=0.4 * a, cheekSquintRight=0.3 * a, browOuterUpLeft=0.6 * a,
+             eyeSquintLeft=0.25 * a, eyeSquintRight=0.25 * a, eyeBlinkLeft=shut, eyeBlinkRight=shut, hairLeanRight=0.35 * a)
+    rig.animation_data.action.name = rig.name + "_flirt_face"
+    return act
+
+
 def _begin(ctl, rig, name, keyed):
     act = bpy.data.actions.new(f"{rig.name}_{name}")
     ctl.animation_data_create().action = act
@@ -216,7 +364,7 @@ def _begin(ctl, rig, name, keyed):
 
 def startle(ctl, rig):
     """Surprise: the hair is up before the face has caught on, and settles last."""
-    act = _begin(ctl, rig, "startle", ["torso", "chest", "head", "ear.L", "ear.R"])
+    act = _begin(ctl, rig, "startle", ["torso", "chest", "head", "ear.L", "ear.R", *LOBES])
     for f, up, lean, ears, hands in ((1, 0, 0, 0, 0), (4, -0.008, 2, 0, 0), (8, 0.02, -7, 14, 1), (16, 0.012, -5, 9, 0.7), (28, 0, -1, 2, 0.15), (45, 0, 0, 0, 0)):
         rest(ctl)
         stand(ctl)
@@ -225,6 +373,8 @@ def startle(ctl, rig):
         turn(ctl, "head", ("X", lean * 0.5))
         for S, x in (("L", 1), ("R", -1)):
             turn(ctl, f"ear.{S}", ("Y", -ears * x))
+            for n, d in ((1, 0.6), (2, 1.1), (3, 1.4), (4, 1.4)):  # the lobes fly out with it
+                turn(ctl, f"lobe_0{n}.{S}", ("Y", -ears * d * x))
             h = ctl.pose.bones[f"hand_ik.{S}"]
             h.location += offset(h, (0.05 * x * hands, -0.05 * hands, 0.09 * hands))
         key(ctl, f)
@@ -298,7 +448,7 @@ def idle(ctl, rig, k=1.0, frames=90):
     ctl.animation_data_create().action = act
     if rig.animation_data:
         rig.animation_data.action = None
-    ctl["keyed"] = ["torso", "chest", "head", "ear.L"] + [f"{b}.{S}" for S in "LR" for b in ("hand_ik", "foot_ik")]
+    ctl["keyed"] = ["torso", "chest", "head", "ear.L", *LOBES] + [f"{b}.{S}" for S in "LR" for b in ("hand_ik", "foot_ik")]
     for i in range(7):
         f = 1 + round(i * (frames - 1) / 6)
         a = 2 * math.pi * i / 6
@@ -308,6 +458,9 @@ def idle(ctl, rig, k=1.0, frames=90):
         turn(ctl, "chest", ("X", -1.3 * (1 - math.cos(a)) / 2))
         turn(ctl, "head", ("Z", 7 * math.sin(a)), ("X", 1.5 * math.sin(2 * a)))
         turn(ctl, "ear.L", ("Y", 9 if i == 4 else 0))
+        for S, late in (("L", 0.6), ("R", 1.4)):  # never quite still at the tips
+            for n, d in ((2, 2), (3, 5), (4, 8)):
+                turn(ctl, f"lobe_0{n}.{S}", ("X", d * (math.sin(a - late) + math.sin(late))))
         key(ctl, f)
     for f, v in ((1, 0), (50, 0), (53, 1), (57, 0), (frames, 0)):
         face(rig, f, eyeBlinkLeft=v, eyeBlinkRight=v)
