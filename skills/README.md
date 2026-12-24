@@ -19,3 +19,11 @@ node skills/mechanical-3d-modeling/scripts/verify-mechanics.mjs --project-root s
 The skill creator's `quick_validate.py` validates skill metadata and structure.
 It needs PyYAML in its Python environment; that validation dependency is not part
 of this repository or the installed modeling skill.
+
+`character-archetype/` builds populations of characters in Blender from an archetype
+file (first used for the docents, ADR-0026). Its `SKILL.md` is the workflow and
+`references/pipeline.md` the technical notes. Check an archetype without Blender:
+
+```text
+python skills/character-archetype/scripts/verify_archetype.py game/characters/docents/archetype.json
+```

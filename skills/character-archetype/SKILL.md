@@ -1,0 +1,66 @@
+---
+name: character-archetype
+description: "Design a character species or type as an archetype file and build any number of unique, rigged, dressed individuals from it in Blender (MPFB/MakeHuman base, Rigify controls, 52 ARKit expressions, GLB export). Use for new Fracto characters, for changing the docents, and for populations of similar but individual characters."
+---
+
+# Character archetypes and populations
+
+One **archetype file** holds the design numbers of a species. A **builder** turns
+(archetype, world, individual) into a finished character. Never sculpt an individual by hand:
+change a number or teach the builder something, then rebuild. Every individual is reproducible
+from its name alone.
+
+Worked example: the docents, `game/characters/docents/archetype.json`, character file
+`game/characters/C-0003-docents.md`.
+
+## Before starting
+
+- Read the character's file in `game/characters/`. Its "Decided" section outranks this skill.
+- Blender 5.3 must be running with the MCP add-on, MPFB 2 and Rigify on. MPFB needs the
+  MakeHuman system assets and the `faceunits01` pack (already installed on this computer).
+- The scripts are in `scripts/`. In Blender:
+
+```python
+import sys; sys.path.insert(0, r"D:\mediaplex\fracto\skills\character-archetype\scripts")
+import session; bc, studio = session.reload_all()
+A = r"D:\mediaplex\fracto\game\characters\docents\archetype.json"
+T = r"D:\mediaplex\fracto\Claude outputs\characters\docents\textures"
+rig, controls, meshes = session.fresh(bc, A, world=5, individual=1, textures=T)   # one, with controls
+rigs = session.lineup(bc, A, [(9, n) for n in range(1, 6)], textures=T)           # a family
+file, check = session.deliver(bc, A, 5, 1, r"...\export", textures=T)              # build, animate, export
+```
+
+`session.fresh` and `clear` remove only what this toolkit built. One build takes about 8 s, with
+controls and export about 18 s. With controls allow about 20 to 30 s.
+**Keep one call under about two minutes** (four builds); a longer
+call times out here but goes on in Blender, so check the scene before repeating it.
+
+## Workflow for a new character
+
+1. **Words to genes.** Turn each stated trait into a gene or a constant. Record the user's words in
+   the character file and what you made up under Suggestions.
+2. **Copy the nearest archetype** and edit it. Set `base` first with all ranges at 0, until the
+   average individual is right. Then open `world` (family) and `individual` ranges.
+3. **Check without Blender:** `python scripts/verify_archetype.py <archetype.json>`.
+4. **Build one, look at it** (`session.sheet`: front, three-quarter, face). Fix the largest fault, repeat.
+5. **Build a row across families and a row inside one family.** If families look alike, widen
+   `world`; if siblings look unrelated, narrow `individual`.
+6. **Test it moving**, not only at rest: crouch, reach, blink, jaw, smile. Rest poses hide rig faults.
+7. **Export and read the file back** (`check["ok"]`, then import the GLB and look at it).
+8. **Import what is accepted** into the asset library with `scripts/import_characters.js` (asset server) and the
+   archetype's `library.json`; new versions go through `replace_model_file.js`.
+9. Update the character file, its archetype README and the memory files.
+
+## Design rules
+
+- Reference characters set proportions and mood only. Build an original: do not reproduce the
+  features that make a film character recognisable.
+- A family needs a sign of identity besides colour (I-0007). The docents have none at present: their
+  clasp was withdrawn because the species wears no jewellery.
+- Hair, ears and dress carry lore. Check the character file before adding anything decorative.
+- Gender is two genes, `masc` and `fem`, each 0 to 1 and independent, so a character can have the
+  qualities of both, either or neither.
+- Keep `t:` weights near -1..1. Bigger changes of proportion belong in `shape_fields.py`.
+
+Read [references/pipeline.md](references/pipeline.md) before changing the builder: it says how each
+part works, what was tried and failed, and how to add garments, hair styles, bones and clips.

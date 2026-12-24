@@ -5,8 +5,8 @@ type: character
 state: concept
 experiences: [torch-room]
 layers: [design, content, presentation, rules]
-links: [X-0003, I-0002, I-0006, I-0004, C-0002]
-updated: 2026-12-22
+links: [X-0003, I-0002, I-0006, I-0004, I-0007, C-0002, ADR-0026]
+updated: 2026-12-23
 ---
 
 # Docents
@@ -20,10 +20,17 @@ The keeper of each torch room: gate-keeper, guide to its lore, and proud represe
 The user, 2026-12-21:
 
 - Each torch room has **one or more characters who are "docents"**.
-- A docent is **usually a singular individual or entity, but takes various unique forms:
-  sometimes humanoid, other times resembling animals or even abstract entities**. Details TBD.
+- ~~A docent takes various unique forms, sometimes humanoid, other times resembling animals or
+  abstract entities.~~ **Retracted by the user, 2026-12-23**: docents are one species (below).
 - **To the docents, their own torch room is a sacred place**, which represents the world
   it inhabits with pride and dignity.
+
+### A species with a calling (user, 2026-12-23)
+
+- "Docents are a species **who have chosen it upon themselves to administer the torch rooms**."
+- "**Over hundreds of generations** [they] have evolved to meet that special purpose **with such
+  expert care that no one would dare consider taking the responsibility from them**."
+- They are "a highly intelligent, frontal-lobe species".
 
 ## Organization and character (user, 2026-12-22)
 
@@ -47,9 +54,48 @@ The user, 2026-12-21:
 ## Appearance and place on screen
 
 - Similar across a world, with slight individual variations. (user, 2026-12-22)
-- Earlier (2026-12-21): "various unique forms, sometimes humanoid, other times in forms
-  resembling animals or even abstract entities". Read together: the form is the world's,
-  the variation is the individual's. (reading by game-design, to confirm)
+
+### The species (user, 2026-12-23)
+
+"Docents are humanoid in structure, but they have evolved into a distinctly specialized species
+of their own."
+
+- **Proportions** similar to those of "Dobby" in the Harry Potter films: head, hands and feet
+  larger than a human's.
+- **Height:** much shorter than modern humans, "averaging 4-4.5 feet" (1.22 to 1.37 m).
+- **Head:** large eyes, bushy eyebrows, **pointed earlobes with rounded tops of the ears**.
+- **Forehead:** upright, not sloped back.
+- **Body:** muscular but lean, with the upper body slightly broad and the waist narrow;
+  "sometimes lots of body hair".
+- **Hair:** full in volume and "**a distinctive aspect of their individuality**". See "Hair, lobes and age" below.
+- **Baldness** is "extremely uncommon", "almost unheard of in the species even at an elderly age".
+- **Dress:** tunic style with capri pants, **always barefoot**.
+- **Jewellery is never worn.** (2026-12-23)
+- **Gender ambiguous:** "some varieties of this character will have qualities of both or neither genders".
+- **A population:** many unique individuals are to be built as variations of one archetype.
+
+### Hair, lobes and age (user, 2026-12-23)
+
+"The appearance and lore of the species are intertwined."
+
+- **Self-governed length.** Docents evolved "the ability to **autonomically control the length of hair on
+  their heads and eyebrows**", as human arm and leg hair stops at a short length: "not as a conscious
+  effort, just a feature of the anatomy". It never needs to be cut.
+- **Age shows in the mane.** Over a lifetime the hair "slowly becomes longer and more uniquely
+  extravagant"; elders are known by "their extensive manes".
+- **Never tied or styled by hand.** No "tie backs" or other ways of controlling hair. It "**juts out in many
+  organic, but also stylistic ways, and never impedes the face**".
+- **It moves.** Docents "appear to have the ability to move their hair one way or another, either
+  consciously or when reacting in surprise". If hair begins to interfere with work or sight, it "**moves
+  away on its own accord**", without a push of the hand or a sway of the head.
+- **Elegance.** "Always based on an elegant aesthetic, never brutal or monster-like."
+- **Ears and lobes are never covered.** Hair flows round the lobes and under the chin, which is also
+  part of each docent's individuality.
+- **No facial hair** besides eyebrows and "mane continuations under the chin".
+- **Lobes** "are a point of attraction between docents, and at a young age the descending points are
+  less prominent".
+- **An inventory of hairstyles** is to be developed independently, for the technical complexity and for
+  creative control, "to assure that each member is unique". See [docents/hairstyles.json](docents/hairstyles.json).
 
 ## Role in play
 
@@ -101,7 +147,33 @@ Pride and dignity; the room is sacred to them.
 - The docent is the natural speaker of "You were not invited here" (torch-room step TR-0F).
   (game-design, 2026-12-21)
 
+From building the species (docent-characters, 2026-12-23), none decided:
+
+- The reference is for proportions only; the design is otherwise original (rounded ears, broad
+  nose, brows, homespun clothes), so nothing depends on the film character.
+- **World identity:** tunic, trim and sash take the world's hue. The clasp with one stud per unit of the
+  world's number is withdrawn (no jewellery), so **a world is told by colour alone again** (I-0007).
+  A woven mark in the sash or hem could carry the number instead.
+- **Family and individual:** face shape, hair colour, eye colour, skin tone and the cut of the clothes
+  belong to the world; how the hair is worn, stature, age, build, gender qualities and body hair are the docent's own.
+- **Twelve hairstyles** named for what they move like: heron, breaker, cascade, willow, windward, wings,
+  plumage, flame, nautilus, fern, corona, eddy. Within a world they are dealt out, so no two of its first
+  twelve docents share one; parting, lean, wave, curl, length and volume then vary by docent. Some
+  have one pale lock. Baldness is set at 1 in 500.
+- **Hair movements built in:** rising in surprise, withdrawing from the face, leaning left or right.
+  In the startle clip the hair rises before the face reacts and settles last.
+- Hair could be a second voice for the docents, as light is for the fireflies (C-0004): it tells the
+  attentive player what a dignified docent would not say.
+- Two independent gender qualities (masculine 0 to 1, feminine 0 to 1) instead of one scale.
+- Rank could show in dress: a longer tunic or wider trim for presiding docents.
+- First clips: idle, the hop to the carpet, startle, and attend (bending to work while the hair clears itself).
+
 ## Open questions
+
+- Do the octaves (6, 12 in world 3) dress as their base world does?
+- How do presiding docents differ in appearance?
+- Does age, seen in the mane, carry rank in the merit-based hierarchy?
+- How should a world be told without colour, now that there is no clasp (I-0007)?
 
 - Are docents among the advisors who may be misinformed or riddling (I-0002)?
 - How a docent's form relates to its world's symbols (I-0003).
@@ -110,10 +182,23 @@ Pride and dignity; the room is sacred to them.
 
 ## Existing work
 
-None.
+- **The archetype:** [docents/archetype.json](docents/archetype.json) (105 genes), built by
+  `skills/character-archetype` (ADR-0026).
+- **First population (2026-12-23):** one docent for each of the eight torch worlds, rigged (97 bones,
+  52 ARKit expressions, Rigify controls) with idle, hop, startle and attend clips, in
+  the asset library as `docent-world-01` to `docent-world-15` (folder `docents`). Not yet in the game.
+- **Hairstyle designs:** the twelve styles, each on the same elder's head and shoulders, in the asset library as
+  `docent-hair-<style>` (folder `docents/hairstyles`). See [docents/README.md](docents/README.md) for making
+  new versions.
 
 ## History
 
 - 2026-12-21: created from the design session.
 - 2026-12-22: the rule for crossing a torch room: carpet only, middle of the path, tight turns,
   never between the emblems (user); the hop from pedestal to carpet, the bare floor "as if it is lava".
+- 2026-12-23: the species described (user); archetype and first population built.
+- 2026-12-23 (later): animal and abstract forms retracted; the species' calling and evolution; hair, forehead
+  and upper body revised (user). All eight docents rebuilt.
+- 2026-12-23 (third pass): self-governed, moving hair that grows with age; lobes; no ties, no jewellery, no
+  facial hair (user). Hairstyle inventory made; ties, braids and the clasp removed.
+- 2026-12-23 (fourth pass): the eight docents and twelve hairstyles imported into the asset library (user request).

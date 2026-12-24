@@ -1,0 +1,129 @@
+"""Proportion fields: smooth local scalings that turn a human into a species.
+
+Each field scales a region about a joint with a soft edge. It changes positions
+P and, by the same linear factor, the expression deltas D, so blinks still
+close bigger eyes and jaws still open on bigger heads. Because joint markers,
+eye, teeth and clothing helpers are base-mesh vertices too, the skeleton and
+every fitted part follow without extra work.
+"""
+import numpy as np
+
+
+def smooth(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def scale(P, D, w, pivot, s):
+    k = 1 + w[:, None] * (np.broadcast_to(np.asarray(s, float), (3,)) - 1)
+    P[:] = pivot + (P - pivot) * k
+    D *= k[None].astype(np.float32)
+
+
+def joint(P, groups, name):
+    return P[groups["joint-" + name]].mean(0)
+
+
+def remap(d, a, b, k):
+    """Radius d -> new radius: k*d inside a, unchanged outside b, and a cubic
+    between that never decreases, so enlarging cannot fold the skin."""
+    t = np.clip((d - a) / (b - a), 0, 1)
+    h = b - a
+    mid = ((2 * t**3 - 3 * t**2 + 1) * k * a + (t**3 - 2 * t**2 + t) * h * k
+           + (3 * t**2 - 2 * t**3) * b + (t**3 - t**2) * h)
+    return np.where(d < a, k * d, np.where(d > b, d, mid))
+
+
+def eyes(P, D, groups, k, apart):
+    a0 = P.copy()
+    r = np.linalg.norm(P[groups["helper-l-eye"]] - joint(P, groups, "l-eye"), axis=1).max()
+    a, b = 1.2 * r, 4.2 * r
+    assert 3 * (b - k * a) / (b - a) > max(k, 1), "eye.scale too large for its falloff"
+    for side, sign in (("l", 1), ("r", -1)):
+        c = joint(a0, groups, side + "-eye")
+        d = np.linalg.norm(a0 - c, axis=1)
+        f = remap(d, a, b, k) / np.maximum(d, 1e-6)
+        P += (a0 - c) * (f - 1)[:, None]
+        D *= np.maximum(f, 1)[None, :, None].astype(np.float32)
+        # apart, and back into the skull by part of the added radius
+        w = 1 - smooth(a, b, d)
+        P += w[:, None] * np.array([sign * apart, 0.4 * r * (k - 1), 0.0])
+
+
+def ears(P, D, groups, k, lobe, taper):
+    """Bigger ears with rounded tops and lobes drawn down to a point.
+
+    Returns the ear weight and the lobe parameter (0 at mid ear, 1 at the tip)."""
+    mask, low = np.zeros(len(P)), np.zeros(len(P))
+    e = groups["ears"]
+    for sign in (1, -1):
+        v = e[P[e, 0] * sign > 0]
+        c = P[v].mean(0)
+        x = P[:, 0] * sign
+        root = np.percentile(x[v], 12)
+        w = np.zeros(len(P))
+        w[v] = smooth(root - 0.004, root + 0.007, x[v])
+        pivot = np.array([sign * root, P[v, 1].min() + 0.006, c[2]])
+        scale(P, D, w, pivot, [1 + (k - 1) * 0.8, k, k])
+        zmin, zmid = P[v, 2].min(), P[v, 2].mean()
+        q = np.clip((zmid - P[:, 2]) / (zmid - zmin), 0, 1) * (w > 0)
+        tip = v[np.argsort(P[v, 2])[:12]]
+        axis = P[tip].mean(0)
+        pull = w * q**2
+        for c_ in (0, 1):
+            P[:, c_] += (axis[c_] - P[:, c_]) * taper * pull * (0.35 if c_ == 0 else 1)
+        P[:, 2] -= lobe * w * q**2.2
+        mask += w
+        low += w * q
+    return np.clip(mask, 0, 1), low
+
+
+def head(P, D, groups, k, forward):
+    n = joint(P, groups, "neck")
+    s = (P[:, 2] - n[2]) - 0.35 * (P[:, 1] - n[1])
+    w = smooth(0.012, 0.085, s)
+    scale(P, D, w, n + np.array([0, -0.006, 0.045]), k)
+    P[:, 1] -= forward * w
+    return w
+
+
+def hands(P, D, groups, k):
+    out = np.zeros(len(P))
+    for side, sign in (("l", 1), ("r", -1)):
+        c, e = joint(P, groups, side + "-hand"), joint(P, groups, side + "-elbow")
+        a = (c - e) / np.linalg.norm(c - e)
+        t = (P - c) @ a
+        perp = np.linalg.norm(P - c - t[:, None] * a, axis=1)
+        w = smooth(-0.055, 0.015, t) * (perp < 0.17) * (P[:, 0] * sign > 0.2)
+        w[18002:18722] = 0
+        scale(P, D, w, c, k)
+        out += w
+    return out
+
+
+def feet(P, D, groups, k, width):
+    out = np.zeros(len(P))
+    for side, sign in (("l", 1), ("r", -1)):
+        c = joint(P, groups, side + "-ankle")
+        w = smooth(-0.055, 0.01, c[2] - P[:, 2]) * (P[:, 0] * sign > 0)
+        w[18002:18722] = 0
+        w[P[:, 1] < c[1] - 0.6] = 0
+        toes = smooth(0.02, 0.12, c[1] - P[:, 1])
+        kx = 1 + w * (k * (1 + (width - 1) * toes) - 1)
+        P[:, 0] = c[0] + (P[:, 0] - c[0]) * kx
+        scale(P, D, w, c, [1, k, k])
+        out += w
+    return out
+
+
+def forehead(P, T, forward, height, breadth):
+    """An upright, broad, high forehead: the front of the skull comes forward
+    over the brows, the crown rises, and the upper head widens. T is the
+    template, on which the brow ridge is at z 1.565 and the crown at 1.667."""
+    front = smooth(0.01, -0.07, T[:, 1])
+    z = T[:, 2]
+    head_only = T[:, 2] > 1.5
+    bump = smooth(1.565, 1.606, z) * (1 - 0.62 * smooth(1.628, 1.668, z)) * front * head_only
+    P[:, 1] -= forward * bump
+    P[:, 2] += height * smooth(1.565, 1.64, z) * head_only
+    P[:, 0] *= 1 + breadth * smooth(1.56, 1.612, z) * head_only

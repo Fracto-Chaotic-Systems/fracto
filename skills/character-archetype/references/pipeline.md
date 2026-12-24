@@ -1,0 +1,95 @@
+# How the builder works, and why
+
+## Order of work (this order is what makes it scale)
+
+1. Load the MakeHuman base mesh: 13,380 skin vertices plus helpers (joint markers, eye, teeth and
+   lash strips, a body-hugging "tights" shell, a skirt). All share one vertex numbering.
+2. Add body targets, then the proportion fields, then scale to stature.
+3. Only then fit the skeleton, eyes, teeth, garments and hair. Because joint markers and shells were
+   deformed with the skin, everything fits without adjustment, whatever the proportions.
+
+Regions (where a sleeve ends, where hair grows) are chosen on an undeformed average human, the
+**template**, so they stay put when proportions change.
+
+| File | Holds |
+| --- | --- |
+| `archetype_core.py` | Genes, sampling, trait links. Pure Python. |
+| `mh_assets.py` | Base mesh, targets, skin weights, fitted parts (own `.mhclo` reader). |
+| `shape_fields.py` | Eyes, ears, head, hands, feet: smooth local scalings; the forehead. |
+| `build_character.py` | Skeleton, garments, skin colour, hair, materials, assembly. |
+| `strands.py` | Short hair as tapered ribbons: brows, lashes, body hair. |
+| `hairdo.py` | Head hair: locks walked through a style's flow, collision, clear zones, movement states. |
+| `controls.py` | Rigify controls, expression sliders, stance, idle and hop clips. |
+| `export_character.py` | Baking, GLB, `compact` (byte weights, 16-bit colours, rounded offsets; core glTF only), provenance, read-back check. |
+| `studio.py`, `session.py` | Preview renders; interactive helpers, including `hair_bust` (one hairstyle as an asset). |
+
+## Skeleton
+
+97 bones: MPFB `game_engine` (the concierge's skeleton, ADR-0010, so body clips can be shared) plus
+eyes, two bones per ear, forearm twist, two bones per toe, and eight two-bone chains in the tunic.
+No jaw bone: the ARKit shapes move the jaw. Four influences per vertex reach the GLB.
+The tunic chains are baked into clips; in the game they may be driven as springs instead.
+
+Rigify's 1,000-bone control rig drives it. Each game bone copies a `GAME-` helper in the control rig.
+
+## Lessons (each of these went wrong first)
+
+- **Enlarging a region folds the skin** if scaling just fades out. The eyes need the monotonic
+  remap in `shape_fields.remap`; a plain falloff gave rings like spectacles. Make room first
+  (targets for eye spacing and head width), then scale.
+- **Scale the expression shapes with the region.** Fields return the same factor to the ARKit
+  deltas, so a 1.6× eye still closes.
+- **Armature constraints on parented bones double the motion** and look perfect at rest.
+- **Rigify IK controls ignore local axes** (`use_local_location` is off). Use `controls.offset`.
+- **Relax cloth only along its normals.** Ordinary smoothing slides vertices and makes hems wavy.
+- **Cut hems by a scalar field** (`Cloth.trim`), not by deleting faces, or the edge is jagged. Trim is
+  separate raised faces, so its colour edge is sharp without a texture.
+- **Skin photographs carry a shaved-hair shadow** on the scalp. `even_scalp` cancels it for bald heads.
+- **Hair needs its scalp's normals.** Lit by its own normals it glitters.
+- **Vertex colour, not new textures.** Skin, cloth and hair colours are vertex colours over shared
+  textures, so a crowd needs few materials.
+- **Zero every expression before export** (the concierge's first GLB had all 52 on).
+- **Long hair needs layers.** Each strand settles at its own height above skin and cloth; that is the
+  volume. Aim it down once past the back of the head, or swept hair floats as if in wind.
+- **Long hair is held by the head above the collar and by the torso below it**, or a turned head
+  drags it through the shoulders.
+- **Curl needs a fixed axis per lock.** Rolling toward the outward normal stops there and makes spikes.
+- **Hair moves by growing it again.** Every random choice is made once in `Growth`; walking the same locks
+  through a changed flow gives the same strands elsewhere, and the difference is a morph. Bending
+  the finished mesh would not keep it clear of face and shoulders.
+- **A slider must always be given a float.** `rig[name] = 0` turns the property into an integer; anything
+  that finds sliders by type then misses it. Use `controls.face` and `controls.zero`.
+- **One clip without slider movement flattens the sliders of every clip** in the glTF exporter. The bake
+  therefore keys every used slider in every clip, which also resets the face between clips.
+- **Start each bake from rest**, or controls a clip does not key keep the previous clip's pose.
+- **Counting channels proves nothing.** `check` reads the exported values; play one file back as well.
+- **Measure what hair hides** with `session.clear_view`; one style hid a tenth of a lobe unnoticed.
+- **Under the chin, leave the middle bare** and let hair come round from the sides, or it is a beard.
+- **Male skin photographs carry a beard shadow**; this smooth-faced species uses the others.
+- **Measure before and after a change of proportion** (waist, chest, forehead angle), and build from
+  the side as well as the front: the sloping forehead was invisible from the front.
+- Clamp the lower limit before the upper one; a missing limit must not cancel the other.
+
+## Extending
+
+- **Gene:** add it to the archetype; read `g["name"]` in the builder. Existing individuals do not change.
+- **Garment:** in `garments()`, take a `Cloth` from the tights or skirt shell, `cut`/`trim`, `arrays`,
+  add ease along normals, `relax`, `clear`, `add`. Add what it hides to `hidden`.
+- **Hairstyle:** an entry in the archetype's hairstyle inventory; no code. See the inventory's README.
+- **Hair movement:** an entry in `hairdo.STATES` (changes to the flow). It becomes a slider and a morph.
+- **Fixed look for one family:** `"worlds": {"14": {"hair.v": 0.9, "skin.h": 40}}`.
+- **One special individual:** pass `overrides={...}` to `build`.
+- **Clip:** key the controls (see `hop`), then list it in `session.deliver`.
+
+## Sources and licences
+
+MakeHuman base mesh, targets, skins, eyes, teeth and `faceunits01` are CC0
+(<https://static.makehumancommunity.org/assets/assetpacks.html>, checked 2026-12-23). More CC0 packs
+exist there (beards, ears, arms, animal shapes); download only with the user's agreement and record
+the author. Everything else is made by these scripts. `fracto-provenance.json` is written with each export.
+
+## Not done yet
+
+Lower-detail versions for crowds (about 94,000 to 116,000 triangles each now, a large share of it hair);
+hands that grip; cloth collision between tunic and legs beyond the shared thigh motion; a walk clip;
+hair that sways with movement (it has poses it can blend to, not physics).
