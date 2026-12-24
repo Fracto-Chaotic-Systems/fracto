@@ -30,7 +30,12 @@ length of the row. It should appear like a magic ribbon of hair, often moving in
 often leads the rest of the hair.
 
 - It grows from one row of 64 hairs (gene `hair.swatch_row`, in centimetres) and is posed every frame as a ribbon, also between movements.
-- "Leads" is timing: in each movement its keys come before those of the hair. Channel `swatchDrape` lays it over an ear.
+- "Leads" is timing: the swatch answers the hair's own gestures 0.14 s early. Channel `swatchDrape` lays it over an ear.
+- **The row begins at the hairline** and the ribbon takes its shape from the three nearest locks, in every state of the hair. It stands up alone "very rarely
+  ... unless for a specific reason" (user).
+- **Conversation drives it, in real time, like the face** (user). `KitSwatch.js` therefore offers a vocabulary of channels (directions, wipe, drape, ripple, glow,
+  sparkle), each 0 to 1, which `play` and `show` accept live through `extra` together with the face's. The tracks in `swatches.json` are only defaults for
+  the movements. What a conversation asks for, and when, is to be designed with the conversation itself.
 - A swatch on an ear is the one exception to "ears are never covered".
 
 ## Options considered

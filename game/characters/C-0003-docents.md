@@ -69,6 +69,10 @@ The user, 2026-12-21:
   won**' and not just the '**hair that was given**' (at birth)".
 - **It leads.** It "will often lead the rest of the hair in expressive ways, like when standing ground in a confrontation, or draping over one of the ears in
   shyness".
+- **It begins at the hairline,** "instead of mid-scalp", and "should **flow with the rest of the hair with an occasional extra undulating motion**. Very rarely
+  should it stick up independently, unless for a specific reason."
+- **Its behaviour belongs to the conversation.** It "will probably be more complicated than can be encoded in the model, it will **depend on the context of the
+  conversation in real time, like the facial expressions**".
 - **A microcosm.** "The swatch therefore is a microcosm of docent society, in that the swatch is more prominent and more privileged due to the merit earned in
   achieving it."
 
@@ -239,9 +243,9 @@ From building the species (docent-characters, 2026-12-23), none decided:
   world's number is withdrawn (no jewellery), so **a world is told by colour alone again** (I-0007).
   A woven mark in the sash or hem could carry the number instead.
 - **What a world shares:** colour and cut of the clothes, and the swatch's colour. Everything else is the docent's own. (since 2026-12-24)
-- **What the swatch does in each clip** (made in building, 2026-12-24): always sways a little, and looks about in `idle`; up before anything else in `startle`
-  and `confront`, where it then leans at the opponent; over the ear in `shy`; forward with the hands in `attend`; shows the way in `point`; wipes the brow in
-  `tense`; sparkles in `delight`, `flirt` and `hop`. Short hair reaches only part of the way, so the young say less here too.
+- **What the swatch does in each clip** (made in building, 2026-12-24): it lies along the locks beside it and does what they do, about a seventh of a second
+  sooner; every eleven seconds or so a wave runs along it. It acts alone only to show the way (`point`), wipe the brow (`tense`) or lie over the ear (`shy`). It
+  glows in `confront`, `startle` and `attend`; ripples and sparkles in `delight` and `flirt`. These are defaults until conversation sets them.
 - **Twelve hairstyles** named for what they move like: heron, breaker, cascade, willow, windward, wings,
   plumage, flame, nautilus, fern, corona, eddy. Within a world they are dealt out, so no two of its first
   twelve docents share one; parting, lean, wave, curl, length and volume then vary by docent. The
@@ -306,3 +310,4 @@ From building the species (docent-characters, 2026-12-23), none decided:
 - 2026-12-24 (fourth round): slopes, the way in from the summit, the clans and their life (user, I-0023, I-0025, I-0026).
 - 2026-12-24 (evening): no family likeness; the torch-coloured swatch; clips `point` and `tense` (user, ADR-0029).
 - 2026-12-24 (night): the swatch is a thin ribbon, and is won; docents named by room code (user, ADR-0030).
+- 2026-12-24 (night, later): the swatch begins at the hairline and flows with the hair; conversation is to drive it (user).
