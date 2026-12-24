@@ -1,5 +1,13 @@
 # Listener updates
 
+Listener 1.18.1 supports `v3 deploy` after an operator completes the last
+admitted level on .98. Keep the production tabs idle during cutover. The
+listener pins each running release separately and compares both inventories
+against the completed admissions. It builds while the old applications run,
+then restarts the paused receiver first. The owner retains its UI queue and
+pause setting. Active work, unsettled replication or a changed assignment
+stops the cutover before the affected application is stopped.
+
 ## Listener terminal
 
 The coordinator and each agent run directly in a visible, persistent

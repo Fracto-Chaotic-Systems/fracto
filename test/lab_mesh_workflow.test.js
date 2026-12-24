@@ -2805,3 +2805,37 @@ verify();
 p.ready++;
 assert.throws(verify);
 });
+
+test("operator deployment requires the entire admitted level and idle queues on both hosts", async () => {
+  const {populatedFiles, validateStep} = await import("../deploy/lab-host/workflow.mjs");
+  const fresh = {schema:3, namespace:"n", run:"r", proof:"p", last:4, counts:{3:20,4:64}};
+  const scope = {action:"deploy",namespace:"n",run:"r",populated:{operatorPaused:false,proof:"p"}};
+  const p = {enabled:true, fresh, ready:84, workers:{active:0,waiting:0},
+    queue:{paused:true,targets:[{id:"flight",first:4,last:4,region:null}]},
+    replication:{settings:{maxLevel:4},stats:{pending:0,active:0,retrying:0,conflicts:0}}};
+  v3DeployIdle(p,"n",false,scope,"lab182");
+  const verify = () => v3DeployIdle(p,"n",true,scope,"lab98");
+  assert.throws(verify);
+  p.v3_operator = true;
+  p.queue = {paused:false,targets:[{id:"default",first:3,last:34,region:null}]};
+  verify();
+  for (const [obj,key,value] of [[p,"ready",20],[p,"job",{}],[p,"assignment_pending",true],
+    [p.queue,"paused",true],[p.queue,"scanning",true],[p.workers,"active",1],
+    [p.workers,"waiting",1],[p.replication.stats,"retrying",1]]) {
+    const prior = obj[key];
+    obj[key] = value;
+    assert.throws(verify);
+    obj[key] = prior;
+  }
+  const plan = {operation:"mesh.v3",release:"release",context:{scope}};
+  const receipt = {application:"release",namespace:"n",image:"sha256:"+"a".repeat(64),paused:false};
+  validateStep(plan,{name:"v3-deploy",host:"lab98"},receipt);
+  assert.throws(() => validateStep(plan,{name:"v3-deploy",host:"lab182"},receipt));
+  const inventory = {namespace:"n",profile:{version:3},ready:84,total:84,compressed_bytes:2000,
+    levels:[{level:3,ready:20},{level:4,ready:64}]};
+  const read = async () => ({ok:true,json:async()=>inventory});
+  await populatedFiles("10.0.0.98",fresh,read,true);
+  await assert.rejects(populatedFiles("10.0.0.98",fresh,read));
+  inventory.levels[1].ready--;
+  await assert.rejects(populatedFiles("10.0.0.98",fresh,read,true));
+});
