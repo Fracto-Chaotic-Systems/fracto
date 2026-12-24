@@ -502,7 +502,7 @@ test("mesh-only recovery binds the signed 1.10.0 start and can only verify both 
     () => f.setBundle(old.tools.bundle, "1.10.0"),
     /invalid-request/,
   );
-  f.setBundle(hash("prior"), "1.15.0");
+  f.setBundle(hash("prior"), "1.16.0");
   const head = { plan: original, state: "uncertain" };
   const probe = (patch = {}) =>
     pausedStartup(head, async (url) => {
@@ -1341,6 +1341,41 @@ test("H2 owner recovery checks durable admission before repeating any effect and
   job.status = "failed";
   await assert.rejects(read());
 });
+test("v3 worker watchdog follows progress independently of the production authorization", async () => {
+  const { workerWatchdog } = await import("../deploy/lab-host/agent.mjs");
+  const { EventEmitter } = await import("node:events");
+  const child = new EventEmitter();
+  const plan = { operation: "mesh.auto", context: { scope: { v3: {} } }, expires: null };
+  let refreshes = 0;
+  const schedule = (_, ms) => ({ ms, refresh() { refreshes++; } });
+  const timer = workerWatchdog(child, plan, () => {}, schedule);
+  assert.equal(timer.ms, 86400000);
+  child.emit("message", "unrelated");
+  assert.equal(refreshes, 0);
+  child.emit("message", "progress");
+  assert.equal(refreshes, 1);
+  assert.equal(plan.expires, null);
+  const timed = new EventEmitter();
+  const expired = { ...plan, operation: "mesh.v3", expires: Date.now() - 1 };
+  assert.equal(workerWatchdog(timed, expired, () => {}, schedule).ms, 1);
+  assert.equal(timed.listenerCount("message"), 0);
+});
+
+test("continuous v3 tracking follows progress and detects a stalled batch without a run deadline", async () => {
+  let now = 0;
+  const job = { id: randomUUID(), namespace, level: 11, status: "running", processed: 0, total: 500 };
+  const follow = (advance, until = null) => track(
+    job.id, job.level, namespace, () => ({ job }), until,
+    async () => { now += 1800000; advance(); }, () => now,
+  );
+  await assert.rejects(follow(() => {}, 1), /job-timeout/);
+  await assert.rejects(follow(() => {}), /job-stalled/);
+  assert.deepEqual(await follow(() => {
+    if (++job.processed === job.total) job.status = "completed";
+  }), { job: job.id });
+  assert.ok(now > 7 * 86400000);
+});
+
 test("H2 disposable survey redacts paths and rejects changed live state", async (t) => {
   const dir = fixture(t),
     info = { host: flight.lab98, volumes: { private: "never-return" } },
@@ -1799,6 +1834,17 @@ function autoLab(t) {
     });
   return { ...f, draft, ctl, record, scope };
 }
+test("a v2 automatic plan still needs a finite deadline", (t) => {
+  const f = autoLab(t);
+  const plan = f.draft();
+  assert.ok(Number.isSafeInteger(plan.expires));
+  assert.throws(() => f.submit(f.ticket({ ...plan, expires: null })));
+  f.submit(f.ticket(plan));
+  f.advance(86400001);
+  assert.equal(f.details(plan.id).state, "uncertain");
+  assert.equal(f.details(plan.id).issue, "deadline");
+});
+
 test("automatic flight uses one signed run, survives a coordinator restart and rejects drift and over-limit work", (t) => {
   const f = autoLab(t);
   for (const patch of [
@@ -2157,25 +2203,25 @@ test("v3 deployment checks both checkouts and requires a confirmed replica befor
   record(a);
   assert.equal(f.poll(owner), undefined);
   record(f.poll(witness));
+  const building = hosts.map(h => f.poll(h));
+  assert.deepEqual(building.map(s => s.stage), [1, 1]);
+  const built = h => ({ application: scope.application, image: images("new-" + h) });
+  assert.throws(() => record(building[0]));
+  record(building[0], built(building[0].host));
+  assert.equal(f.poll(building[0].host), undefined);
+  record(building[1], built(building[1].host));
+  f.restart();
+  assert.equal(f.poll(witness), undefined);
+  f.useTrust(h => ({...trust(h), ...built(h)}));
+  // useTrust polls both hosts. Recover the replica dispatch lost on this poll.
+  f.advance(60001);
   assert.equal(f.poll(owner), undefined);
   const b = f.poll(witness);
-  assert.equal(b.stage, 1);
-  assert.throws(() => record(b));
-  record(b, { application: scope.application, image: images("updated") });
-  f.restart();
-  assert.equal(f.poll(owner), undefined);
-  f.useTrust((h) =>
-    h === owner
-      ? trust(h)
-      : {
-          ...trust(h),
-          application: scope.application,
-          image: images("updated"),
-        },
-  );
+  assert.equal(b.stage, 2);
+  record(b, built(witness));
   const c = f.poll(owner);
-  assert.equal(c.stage, 2);
-  record(c, { application: scope.application, image: images("owner-new") });
+  assert.equal(c.stage, 3);
+  record(c, built(owner));
   assert.equal(f.details(plan.id).context.outcome, "deployed-paused");
 });
 test("signed v3 deployment rejects a wrong tag, dirty checkout, active production or an old application after restart", () => {
@@ -2451,6 +2497,8 @@ for (const recover of [false, true])
       assert.throws(() => deploy({populated: {...populated, proof: hash("other")}}));
       assert.throws(() => deploy({namespace: scope.namespace}));
       const update = deploy();
+      assert.ok(Number.isSafeInteger(update.expires));
+      assert.throws(() => f.submit(f.ticket({...update, expires: null})));
       f.submit(f.ticket(update));
       const response = (h, updated) => ({
         application: updated ? target : trust(h).application,
@@ -2458,22 +2506,39 @@ for (const recover of [false, true])
         namespace: update.context.scope.namespace, paused: true,
       });
       for (const h of hosts) record(h, f.poll(h), response(h, false));
+      const builds = hosts.map(h => f.poll(h));
+      f.useTrust(h => ({...trust(h),application:target,image:response(h,true).image}));
+      for (const build of builds) record(build.host, build, response(build.host, true));
       assert.equal(f.poll(owner), undefined);
       record(witness, f.poll(witness), response(witness, true));
-      assert.equal(f.poll(owner), undefined);
-      f.useTrust(h => h === owner ? trust(h) : {...trust(h),
-        application: target, image: response(h, true).image});
       record(owner, f.poll(owner), response(owner, true));
       assert.equal(f.details(update.id).context.outcome, "deployed-paused");
       f.useTrust(h => ({...trust(h),application:target,image:response(h,true).image}));
       const automatic = patch => f.call("operator","workflow",{
         operation:"mesh.auto",scope:{namespace:update.context.scope.namespace, owner,
-          application:target, ceiling:10, v3:{run:scope.run,proof:populated.proof,release:application}, ...patch},
+          application:target, ceiling:34, v3:{run:scope.run,proof:populated.proof,release:application}, ...patch},
       }).plan;
-      for (const patch of [{ceiling:11},{ceiling:3},{namespace:scope.namespace},{v3:undefined}])
+      for (const patch of [{ceiling:35},{ceiling:3},{namespace:scope.namespace},{v3:undefined}])
         assert.throws(()=>automatic(patch));
       const auto = automatic();
+      assert.equal(auto.expires, null);
+      const control = control => f.call("operator", "workflow", {
+        operation: "mesh.auto", control,
+      });
+      assert.throws(() => f.submit(f.ticket({...auto, expires: Date.now() + 1000})));
       f.submit(f.ticket(auto));
+      // Let time pass during production and again during an operator pause.
+      f.advance(8 * 86400000);
+      f.restart();
+      assert.equal(control("status").state, "running");
+      assert.equal(control("status").expires, null);
+      control("pause");
+      f.advance(60 * 86400000);
+      f.restart();
+      f.reconnect();
+      assert.equal(control("status").context.paused, true);
+      assert.equal(f.poll(owner), undefined);
+      control("resume");
       let batches=0;
       for(const group of planSteps(auto)) {
         for (const s of group) {
@@ -2485,8 +2550,8 @@ for (const recover of [false, true])
           record(s.host, f.poll(s.host), {count:1, bytes:4, digest:hash("level"+s.level), revision:hash("rev"), job:null});
         }
       }
-      assert.equal(batches,7);
-      assert.equal(f.details(auto.id).context.replica.level,10);
+      assert.equal(batches,31);
+      assert.equal(f.details(auto.id).context.replica.level,34);
       assert.equal(f.details(auto.id).state,"succeeded");
     },
   );

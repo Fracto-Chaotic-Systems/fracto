@@ -39,6 +39,7 @@ import {
   priorRelease,
   populatedFiles,
   managedMesh,
+  persistentProduction,
   candidate,
   cleanRelease,
   checkCleanApplication,
@@ -143,8 +144,9 @@ export async function frozenSummary(dir, info, commits, tools, m3, live) {
     holds: 0,
   };
 }
-export async function track(job, level, namespace, get, until) {
-  while (Date.now() < until) {
+export async function track(job, level, namespace, get, until, sleep = wait, now = Date.now) {
+  let processed = -1, lastProgress = now();
+  while (until === null || now() < until) {
     const { job: j } = await get("terrain-cache/jobs/" + job);
     check(
       j.id === job &&
@@ -162,7 +164,16 @@ export async function track(job, level, namespace, get, until) {
       );
       return { job };
     }
-    await wait(3000);
+    if (until === null) {
+      if (j.processed > processed) {
+        processed = j.processed;
+        lastProgress = now();
+        process.send?.("progress");
+      } else if (now() - lastProgress >= 3600000) {
+        throw Error("job-stalled");
+      }
+    }
+    await sleep(3000);
   }
   throw Error("job-timeout");
 }
@@ -774,7 +785,7 @@ async function execute(home, ticket) {
       shell: false,
       stdio: ["ignore", "pipe", "ignore"],
       maxBuffer: 1024 * 1024,
-      timeout: Math.max(1, plan.expires - Date.now()),
+      timeout: persistentProduction(plan) ? 86400000 : Math.max(1, plan.expires - Date.now()),
     }).trim();
   const docker = (...args) => run("docker", args);
   if (managedMesh(plan.operation)) {
@@ -789,6 +800,8 @@ async function execute(home, ticket) {
         error.name === "TimeoutError" ||
         error.message === "fetch failed" ||
         ["peer-offline", "inventory-changed"].includes(error.message);
+      if (error.message === "job-stalled" && persistentProduction(plan))
+        return { issue: "job-stalled", retry: true };
       return {
         issue: transient
           ? "service-unavailable"
@@ -1293,7 +1306,7 @@ export async function flightSnapshot(
     for (const row of entries()) {
       count++;
       const code = row.code;
-      if (!/^[01][0-3]{2,9}$/.test(code) || code.length !== level)
+      if (!/^[01][0-3]{2,33}$/.test(code) || code.length !== level)
         throw Error("invalid-code");
       try {
         const response = await request(
@@ -1448,7 +1461,7 @@ export async function automaticStep({
           state.replication?.settings.maxLevel === state.fresh.last,
         "wrong-v3-flight",
       );
-    check(i.profile?.version === 3 && plan.level <= 10, "invalid-v3-flight");
+    check(i.profile?.version === 3 && plan.level <= 34, "invalid-v3-flight");
   } else check(s?.schema !== 3 && plan.level <= 5, "expected-v2-flight");
   const role = owner ? "send" : "receive";
   const settings = p.replication?.settings;
@@ -1612,10 +1625,12 @@ export async function automaticStep({
           coverage.proof.release === release &&
           coverage.proof.previous === s.coverage &&
           digest(coverage.proof.coverage) &&
-          typeof coverage.bitmap === "string" &&
+          (n > 10
+            ? typeof coverage.shortcodes === "string" && coverage.shortcodes.length === n * coverage.proof.count
+            : typeof coverage.bitmap === "string" &&
           coverage.bitmap.length <= 87384 &&
           Buffer.from(coverage.bitmap, "base64").length ===
-            (2 * 4 ** (n - 1)) / 8,
+            (2 * 4 ** (n - 1)) / 8),
         "invalid-owner-coverage",
       );
       guard();
@@ -1702,7 +1717,7 @@ export async function automaticStep({
       guard();
       const saved = await call("mesh-levels/save", {
         levels: assignedThrough(n),
-        request_id: plan.id.slice(0, -1) + n.toString(16),
+        request_id: plan.id.slice(0, -2) + n.toString(16).padStart(2, "0"),
         expected_revision: policy.local.revision,
         membership_revision: policy.local.membership_revision,
       });
@@ -1948,7 +1963,7 @@ async function deployV3(home, ticket, step, root, docker) {
         : launch.mode === "fresh-level-3" && launch.replicaMaxLevel === 5),
     "launch-drift",
   );
-  const live = async (addr, updated) => {
+  const live = async (addr, updated, verifyFiles = false) => {
     const origin = "http://" + addr + ":3000";
     async function get(route) {
       const r = await fetch(origin + "/api/" + route, {
@@ -1978,7 +1993,10 @@ async function deployV3(home, ticket, step, root, docker) {
     if (scope.populated) {
       check(p.replication.settings.direction === (addr === flight.lab98 ? "send" : "receive") &&
         same(p.assigned_levels, addr === flight.lab98 ? [3] : []), "unexpected-level-grant");
-      check(await populatedFiles(addr, p.fresh) === scope.populated.files, "changed-level-three-files");
+      // Hash the local store once during preflight and once after restart.
+      // Peer checks during the handoff only need current readiness and grants.
+      if (verifyFiles)
+        check(await populatedFiles(addr, p.fresh) === scope.populated.files, "changed-level-three-files");
     }
     return release;
   };
@@ -2040,19 +2058,19 @@ async function deployV3(home, ticket, step, root, docker) {
     paused: true,
   });
   const prior = images[host];
-  const verifyOld = async () => {
+  const verifyOld = async (verifyFiles = false) => {
     check(
       actual() === prior + " true" && same(before, config()),
       "production-drift",
     );
-    await live(ip, false);
+    await live(ip, false, verifyFiles);
   };
   const r = sources();
   const saved = fs.existsSync(file)
     ? bounded(localPath(home, path.basename(file)))
     : null;
   if (step.name === "v3-preflight") {
-    await verifyOld();
+    await verifyOld(true);
     check(
       marker(record().commits) === previous && record().image === prior,
       "previous-image-drift",
@@ -2061,16 +2079,20 @@ async function deployV3(home, ticket, step, root, docker) {
     return receipt(previous, prior);
   }
   check(
-    step.name === "v3-deploy" &&
+    ["v3-build", "v3-deploy"].includes(step.name) &&
       saved?.target === target &&
       saved.prior === prior &&
       same(saved.config, before) &&
       saved.managed === managed,
     "deployment-preflight-required",
   );
+  const building = step.name === "v3-build";
   const peer = () =>
     live(host === "lab98" ? flight.lab182 : flight.lab98, host === "lab98");
-  await peer();
+  if (!building) {
+    check(saved.built === record().image && marker(record().commits) === target,
+      "missing-prepared-image");
+  }
   function command(bin, args, issue, env = {}) {
     guard();
     try {
@@ -2106,7 +2128,7 @@ async function deployV3(home, ticket, step, root, docker) {
     // only the reads, never repeat a stop or a build for this startup lag.
     for (let attempt = 0; ; attempt++) {
       try {
-        await live(ip, true);
+        await live(ip, true, true);
         break;
       } catch (error) {
         if (!scope.populated || attempt >= 29 ||
@@ -2124,7 +2146,7 @@ async function deployV3(home, ticket, step, root, docker) {
   )
     return verifyNew();
   const stopped = saved.stopping === true && actual() === prior + " false";
-  if (!stopped) {
+  if (building) {
     await verifyOld();
     const paths = Object.keys(r.remote).sort(
       (a, b) => Number(a === "fracto") - Number(b === "fracto"),
@@ -2156,6 +2178,10 @@ async function deployV3(home, ticket, step, root, docker) {
     });
     node("production_release", ["build"], "application-build-failed");
     await verifyOld();
+    const built = record();
+    check(marker(built.commits) === target, "unchecked-build");
+    write(file, { ...saved, built: built.image });
+    return receipt(target, built.image);
   }
   check(
     same(sources().local, r.remote) && marker(record().commits) === target,
@@ -2626,6 +2652,7 @@ async function runAutomatic(home, ticket, step, root, docker) {
   const guard = () => {
     checkTicket(home, ticket);
     cleanScripts(root, plan.operation === candidate ? "v3" : true);
+    if (persistentProduction(plan)) process.send?.("progress");
   };
   guard();
   const config = localPath(root, "config", "mesh-m3");
@@ -2796,7 +2823,7 @@ async function runAutomatic(home, ticket, step, root, docker) {
       const name = "coverage-" + n + ".json";
       const file = path.join(approvals, name);
       if (fs.existsSync(file))
-        check(same(bounded(localPath(approvals,name), 100000), coverage), "changed-owner-coverage");
+        check(same(bounded(localPath(approvals,name), 100000 + (coverage.shortcodes?.length ?? 0)), coverage), "changed-owner-coverage");
       else exclusive(file, coverage);
     },
     compareIndex,

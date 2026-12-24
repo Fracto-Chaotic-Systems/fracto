@@ -596,13 +596,22 @@ test("workstation verification checks both served assets, namespace and queue wi
   await assert.rejects(verifyReplicas(request), /incomplete/);
 });
 
-for (const ceiling of [5, 10])
+test("automatic production continues beyond the level-10 milestone by default", async () => {
+  const { automaticCeiling } = await import("../deploy/lab-host/network.mjs");
+  assert.equal(automaticCeiling([]), 34);
+  for (const n of [4, 10, 11, 34])
+    assert.equal(automaticCeiling([String(n)]), n);
+  for (const args of [["3"], ["35"], ["11", "12"], ["1e1"]])
+    assert.throws(() => automaticCeiling(args));
+});
+
+for (const ceiling of [5, 34])
   test(
     "automatic paired production carries a paused level 3 through " +
       ceiling +
       " and reuses committed results",
     async () => {
-      const v3 = ceiling === 10;
+      const v3 = ceiling === 34;
       const runId = randomUUID();
       const { automaticStep, flightBudget } =
         await import("../deploy/lab-host/mesh-worker.mjs");
@@ -700,7 +709,7 @@ for (const ceiling of [5, 10])
         const a = env.find((o) => o.host === step.host),
           b = env.find((o) => o !== a),
           n = step.level;
-        const coverage = n.toString(16).repeat(64);
+        const coverage = n.toString(16).padStart(2, "0").repeat(32);
         const next = {
           namespace: seed.namespace,
           level: n,
@@ -720,9 +729,13 @@ for (const ceiling of [5, 10])
               ? {
                   run: runId,
                   proof: next,
-                  bitmap: Buffer.alloc((2 * 4 ** (n - 1)) / 8).toString(
-                    "base64",
-                  ),
+                  ...(n > 10
+                    ? { shortcodes: "0".repeat(n) + "1".repeat(n) }
+                    : {
+                        bitmap: Buffer.alloc((2 * 4 ** (n - 1)) / 8).toString(
+                          "base64",
+                        ),
+                      }),
                 }
               : b.status(),
           saveCoverage: (level) => assert.equal(level, n),
@@ -900,14 +913,12 @@ for (const ceiling of [5, 10])
     },
   );
 
-for (const version of [2, 3])
+for (const [version, level] of [[2, 4], [3, 10], [3, 34]])
   test(
-    "v" +
-      version +
+    "v" + version + " level " + level +
       " manifests check SQLite receipts, served gzip and exact admitted numerical windows",
     async (t) => {
-      const v3 = version === 3,
-        level = v3 ? 10 : 4;
+      const v3 = version === 3;
       const { flightSnapshot } =
         await import("../deploy/lab-host/mesh-worker.mjs");
       const base = fs.mkdtempSync(path.join(os.tmpdir(), "auto-snapshot-"));
@@ -918,7 +929,7 @@ for (const version of [2, 3])
         db.close();
         fs.rmSync(base, { recursive: true, force: true });
       });
-      const code = v3 ? "0300000000" : "0300";
+      const code = "03".padEnd(level, "0");
       const { create_window_reader_v3 } =
         await import("@fracto/sdk/terrain/Window.js");
       const { encode_window_mesh } =
@@ -976,6 +987,13 @@ for (const version of [2, 3])
         wrong = false;
       const request = async (url) => {
         if (url.includes("/admitted-coverage?")) {
+          if (level > 10)
+            return Response.json({
+              namespace: fresh.namespace,
+              level,
+              shortcodes:
+                wrong && url.startsWith(peer) ? "0".repeat(level) : code,
+            });
           const bits = Buffer.alloc(65536);
           const index = parseInt(code, 4);
           bits[index >> 3] |= 1 << (index & 7);
@@ -1033,7 +1051,7 @@ for (const version of [2, 3])
         /Index differs at 0300|Admitted coverage differs/,
       );
       wrong = false;
-      await assert.rejects(verifyReplicas(request, v3 ? 11 : 6));
+      await assert.rejects(verifyReplicas(request, v3 ? 35 : 6));
       file = Buffer.from("bad gzip");
       assert.equal((await snapshot()).issue, "invalid-mesh-" + code);
       file = data;

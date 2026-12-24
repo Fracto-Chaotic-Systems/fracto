@@ -9,8 +9,8 @@ import { ensure, labs, roots, web, digest } from "./mesh_m3_launch.js";
 // access on either server. Read each asset exactly as a simulator would.
 export async function verifyReplicas(request = fetch, level = 3) {
   ensure(
-    Number.isInteger(level) && level >= 3 && level <= 10,
-    "Expected level 3 through 10",
+    Number.isInteger(level) && level >= 3 && level <= 34,
+    "Expected level 3 through 34",
   );
   async function get(host, path) {
     const origin = web(host);
@@ -31,7 +31,7 @@ export async function verifyReplicas(request = fetch, level = 3) {
   ensure(
     s?.first === 3 &&
       s.last >= level &&
-      s.last <= (v3 ? 10 : 5) &&
+      s.last <= (v3 ? 34 : 5) &&
       digest(s.release) &&
       same(s, b.fresh) &&
       same(
@@ -56,14 +56,30 @@ export async function verifyReplicas(request = fetch, level = 3) {
         left.level === level,
       "Admitted coverage differs",
     );
-    const bits = Buffer.from(left.bitmap, "base64");
-    ensure(
-      bits.length === (2 * 4 ** (level - 1)) / 8,
-      "Unexpected admitted bitmap",
-    );
-    for (let i = 0; i < bits.length * 8; i++)
-      if (bits[i >> 3] & (1 << (i & 7)))
-        codes.push(i.toString(4).padStart(level, "0"));
+    if (level > 10) {
+      ensure(
+        typeof left.shortcodes === "string" &&
+          left.shortcodes.length === level * s.counts[level],
+        "Unexpected coverage length",
+      );
+      for (let i = 0; i < left.shortcodes.length; i += level) {
+        const code = left.shortcodes.slice(i, i + level);
+        ensure(
+          /^[01][0-3]+$/.test(code) && (!i || code > codes.at(-1)),
+          "Invalid admitted code",
+        );
+        codes.push(code);
+      }
+    } else {
+      const bits = Buffer.from(left.bitmap, "base64");
+      ensure(
+        bits.length === (2 * 4 ** (level - 1)) / 8,
+        "Unexpected admitted bitmap",
+      );
+      for (let i = 0; i < bits.length * 8; i++)
+        if (bits[i >> 3] & (1 << (i & 7)))
+          codes.push(i.toString(4).padStart(level, "0"));
+    }
   } else if (level > 3) {
     const all = Array.from({ length: 2 * 4 ** (level - 1) }, (_, n) =>
       n.toString(4).padStart(level, "0"),

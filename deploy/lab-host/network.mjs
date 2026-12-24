@@ -752,6 +752,13 @@ export function checkScopedSubmission(plan) {
   );
 }
 
+export function automaticCeiling(flags) {
+  if (!flags.length) return 34; // Full range supported by the current tile SDK.
+  check(flags.length === 1 && /^(?:[4-9]|[12][0-9]|3[0-4])$/.test(flags[0]),
+    "expected-optional-ceiling-4-to-34");
+  return Number(flags[0]);
+}
+
 export async function cli(home, args) {
   const observer = args.includes("--observer");
   const [action, value, ...flags] = args.filter(
@@ -887,13 +894,10 @@ export async function cli(home, args) {
       );
       return control(value);
     }
-    check(
-      flags.length === 1 && /^(?:[4-9]|10)$/.test(flags[0]),
-      "expected-ceiling-4-to-10",
-    );
+    const ceiling = automaticCeiling(flags);
     const active = await control("status");
     if (active.state === "running") {
-      check(active.level === Number(flags[0]), "different-ceiling-running");
+      check(active.level === ceiling, "different-ceiling-running");
       return active;
     }
     const { hosts } = await send("hosts", {});
@@ -915,7 +919,7 @@ export async function cli(home, args) {
       check(peer.ok, "replica-unavailable");
       const other = await peer.json();
       check(
-        v3_automatic === 10 && other.v3_automatic === 10,
+        v3_automatic >= ceiling && other.v3_automatic >= ceiling,
         "deploy-v3-automation-on-both-hosts",
       );
       check(
@@ -932,7 +936,7 @@ export async function cli(home, args) {
       }),
       application: hosts.find((h) => h.id === "lab98").meshTrust?.application,
       owner: "lab98",
-      ceiling: Number(flags[0]),
+      ceiling,
     };
     const { plan } = await send("workflow", { operation: automatic, scope });
     check(

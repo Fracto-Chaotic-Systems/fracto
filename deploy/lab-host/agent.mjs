@@ -35,6 +35,7 @@ import {
   meshHeartbeat,
   cleanOperations,
   managedMesh,
+  persistentProduction,
   validateStep,
   planSteps,
 } from "./workflow.mjs";
@@ -83,9 +84,21 @@ export function workerEnvironment(env = process.env) {
     NODE_NO_WARNINGS: "1",
   };
 }
+// A worker is disposable. Its watchdog never changes the signed run.
+export function workerWatchdog(child, plan, onTimeout, schedule = setTimeout) {
+  const continuous = plan && persistentProduction(plan);
+  const ms = !plan ? 150000 : continuous ? 86400000 : Math.max(1, plan.expires - Date.now());
+  const timer = schedule(onTimeout, ms);
+  if (continuous) child.on("message", (msg) => {
+    if (msg === "progress") timer.refresh();
+  });
+  return timer;
+}
+
 export function worker(home, op, ticket) {
   const step = ticket ? checkTicket(home, ticket) : null;
   check(step || operations.includes(op));
+  const continuous = step && persistentProduction(ticket.plan);
   return new Promise((resolve) => {
     const child = spawn(
       process.execPath,
@@ -97,7 +110,7 @@ export function worker(home, op, ticket) {
         shell: false,
         windowsHide: true,
         env: workerEnvironment(),
-        stdio: [step ? "pipe" : "ignore", "pipe", "ignore"],
+        stdio: [step ? "pipe" : "ignore", "pipe", "ignore", ...(continuous ? ["ipc"] : [])],
       },
     );
     let text = "",
@@ -120,10 +133,7 @@ export function worker(home, op, ticket) {
       child.stdin.on("error", () => kill("worker-failed"));
       child.stdin.end(JSON.stringify(ticket));
     }
-    const timer = setTimeout(
-      () => kill("timeout"),
-      step ? Math.max(1, ticket.plan.expires - Date.now()) : 150000,
-    );
+    const timer = workerWatchdog(child, ticket?.plan, () => kill("timeout"));
     child.stdout.on("data", (chunk) => {
       if (text.length + chunk.length > 32768) kill("invalid-result");
       else text += chunk;
@@ -136,7 +146,9 @@ export function worker(home, op, ticket) {
       try {
         if (step)
           return resolve(
-            failure || code !== 0
+            continuous && failure === "timeout"
+              ? { issue: "worker-timeout", retry: true }
+              : failure || code !== 0
               ? null
               : validateStep(ticket.plan, step, JSON.parse(text)),
           );

@@ -1,6 +1,6 @@
 # Mesh v3 plan — stored 5×5 blended gradients
 
-**G7 has reached level 3 on both lab servers.** Both v3 stores serve the same 20 meshes. See the [automatic production procedure](mesh-automatic-production.md) for the subsequent levels 4 through 10. The original rollout plan below documents the transition from v2. [ADR-0025](decisions/0025-blended-mesh-tones.md) records the color decision.
+**G7 has reached level 3 on both lab servers.** Both v3 stores serve the same 20 meshes. See the [automatic production procedure](mesh-automatic-production.md) for continuous generation from level 4 onward. Level 10 is the first milestone. The original rollout plan below documents the transition from v2. [ADR-0025](decisions/0025-blended-mesh-tones.md) records the color decision.
 
 ## Outcome and scope
 

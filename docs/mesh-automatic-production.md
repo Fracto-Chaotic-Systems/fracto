@@ -1,8 +1,14 @@
-# Automated v3 production through level 10
+# Continuous v3 mesh production
 
-The lab has matching populated v3 stores at level 3. Listener **1.16.0** and the matching tiles-server changes add the next seven levels. Installing or deploying them leaves production paused. Deploy the application to .182 first, then .98. Both applications must report v3_automatic = 10 with the same v3 run, namespace and proof. Keep the original activation manifest, launch settings, level-3 data and roster. The old ceiling of 5 describes the inputs checked at activation. The signed automatic run supplies the new production ceiling.
+**Level 10 is the first production milestone.** Continue past it automatically while the pair has usable numerical inputs and disk space. For early development, prioritize short iterations and actual flight results. Run focused tests while editing and the full gate once per coordinated release. Do not make additional telemetry, repeated rehearsals or manual level approvals prerequisites to production.
 
-### Operating the v3 pair
+## Release and deployment
+
+Listener 1.16.0 and its matching tiles-server release stop at 10. The 1.17.0 changes remove that stop. Publish related changes together with `npm run push:repos -- mesh-automatic-production`. A listener update alone cannot change the running tiles-server code. Keep the level-3 stores, activation manifest and roster. Both applications must support the requested range and agree on the v3 run, namespace and proof.
+
+Use one coordinated deployment from Fracto-4. Each server verifies the checked release and builds its local image in parallel while the existing application stays available. The coordinator waits for both image IDs, then restarts .182 and checks readiness before restarting .98. Each host checks its own mesh files before and after the change. Deployment does not run the full test suite again. Production stays paused until started.
+
+## Operating the v3 pair
 
 On Fracto-4, after deployment, inspect the baseline with these read-only commands.
 
@@ -12,10 +18,12 @@ $ctl = Join-Path $env:LOCALAPPDATA 'FractoLabH1\labctl.ps1'
 node scripts/verify_mesh_replicas.mjs 3
 ~~~
 
-**Only when authorized to advance**, use `& $ctl auto start 10` once. Any ceiling from 4 through 10 is valid. The v3 run has a seven-day authorization limit. Check progress with `& $ctl auto status`. Use `auto pause`, `auto resume` or `auto stop-after-level` with the same wrapper. A pause lets work already submitted finish. Production stops at the requested ceiling. No container restart is needed between levels.
+When ready to start, run `& $ctl auto start` once. It requests all levels supported by the tile SDK (currently 34). Use an optional number only for a deliberately shorter run. The enrolled pair keeps the signed v3 run until completion or an operator stop. Its status shows `expires: null`. Pauses, offline time and coordinator restarts do not require renewal. The agents still check the enrolled hosts, selected store, application revisions and production grant. Missing sources, insufficient disk space or conflicting replicas can pause progress earlier. Inspect progress with `& $ctl auto status`. Use `auto pause`, `auto resume` or `auto stop-after-level` with the same wrapper. In-flight batches can finish after a pause. Advancing levels requires no deployment or restart.
+
+Timeouts apply to individual operations. If a running batch reports no progress for an hour, the listener reports `job-stalled` and checks the live job before retrying. Repeated stalls can pause dispatch for investigation. A worker that stops reporting progress for 24 hours can be replaced, and individual Docker commands have a 24-hour limit. The production authorization remains valid. Deployment and other maintenance approvals retain their own deadlines.
 
 1. Fracto-4 compares level 3 and verifies the generation grant on .98. For levels 4 and 5 both servers must reproduce the original 5×5 window proofs.
-2. From level 6, .98 supplies a compact bitmap of its indexed codes. This handles the twelve level-6 index omissions on .182 without editing either numerical index. Both servers read and validate their own numerical inputs, in pages of up to 512 tiles. A missing input or differing window digest holds admission. Check the affected numerical source and retry. Never substitute zeros or omit an owner tile.
+2. From level 6, .98 supplies its indexed codes. Through 10 it uses a bitmap. Higher levels use sorted fixed-width shortcodes so storage scales with actual inputs and even the longest codes remain exact. This handles the twelve level-6 index omissions on .182 without editing either numerical index. Both servers read and validate their own numerical inputs, in pages of up to 512 tiles. A missing input or differing window digest holds admission. Check the affected numerical source and retry. Never substitute zeros or omit an owner tile.
 3. The replica admits each level first. Each server persists the source hashes, level proof and paused queue together. Replication follows the admitted level. Only .98 gets the production grant. It generates up to 4,096 missing meshes per batch while the replication queue transfers validated files to .182.
 4. Before advancing, wait for transfers to drain and compare the served files on both servers against coverage, validation receipts, window hashes and a shared file digest. Through level 5 the checks also decode the files. Higher levels reuse the recorded validations and hash the served bytes. For an independent full decode, run `node scripts/verify_mesh_replicas.mjs N` with an admitted level number. A missing or conflicting mesh holds advancement.
 

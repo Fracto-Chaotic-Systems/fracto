@@ -484,7 +484,7 @@ export async function api(port, route, ip, body, headers = {}, timeout = 5000) {
   });
   if (route === "mesh-work/probe" && response.status === 422) {
     const { error } = await response.json();
-    if (/^invalid-source-[01][0-3]{3,9}$/.test(error)) throw Error(error);
+    if (/^invalid-source-[01][0-3]{3,33}$/.test(error)) throw Error(error);
   }
   check(response.ok);
   return response.json();

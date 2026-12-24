@@ -116,7 +116,7 @@ export function preparationOrigin(clean) {
   };
 }
 function preparationRecovery(p, clean) {
-  return bundleVersion === "1.16.0" && p.operation === candidate &&
+  return bundleVersion === "1.17.0" && p.operation === candidate &&
     p.context.scope.action === "prepare" &&
     p.release === preparedApplication &&
     p.context.authority === fingerprint(preparationOrigin(clean));
@@ -125,7 +125,7 @@ function preparationRecovery(p, clean) {
 export const preparedApplication = "2d65b997e5ec3b32ddba01821e45f4eee051512ff23689091ce4a8131edb9236";
 function candidateApplication(scope, clean) {
   return scope.application === clean.tools.tools ||
-    (bundleVersion === "1.16.0" && scope.action !== "deploy" &&
+    (bundleVersion === "1.17.0" && scope.action !== "deploy" &&
       scope.application === preparedApplication);
 }
 function recoverActivation(prev, id, registryMembers, clean, key) {
@@ -432,11 +432,13 @@ export function maintenance(home, release, now) {
   check(key.asymmetricKeyType === "ed25519");
   return { key, until: gate.until };
 }
-// Long flights can span more than one day. Only the explicitly signed
-// v3 automatic run gets the extended deadline. Each batch is still bounded.
-function lifetime(operation, scope) {
-  return operation === automatic && scope?.v3 ? 7 * 86400000 : 86400000;
+// Only an enrolled, signed v3 production run can be open-ended. The
+// ordinary scope, application, image and membership checks still apply.
+export function persistentProduction(plan) {
+  return plan.operation === automatic && !!plan.context?.scope?.v3 &&
+    plan.expires === null;
 }
+
 export function authorize(plan, signature, gate, now) {
   exact(plan, [
     "id",
@@ -457,9 +459,8 @@ export function authorize(plan, signature, gate, now) {
       count(plan.level) &&
       plan.level >= 3 &&
       plan.level <= 34 &&
-      count(plan.expires) &&
-      plan.expires > now &&
-      plan.expires <= now + lifetime(plan.operation, plan.context?.scope),
+      (persistentProduction(plan) ||
+        (count(plan.expires) && plan.expires > now && plan.expires <= now + 86400000)),
   );
   exact(plan.members, both);
   check(Object.values(plan.members).every(digest));
@@ -498,7 +499,7 @@ export function authorize(plan, signature, gate, now) {
     );
   check(
     (clean
-      ? plan.expires <= now + (managedMesh(plan.operation) ? lifetime(plan.operation, plan.context.scope) : 3600000)
+      ? managedMesh(plan.operation) || plan.expires <= now + 3600000
       : plan.expires <= until) &&
       typeof signature === "string" &&
       (clean ? /^[A-Za-z0-9+/]{512}$/ : /^[A-Za-z0-9+/]{86}==$/).test(
@@ -570,7 +571,7 @@ export function validateStep(plan, { host, name, level: stepLevel }, x) {
         (name === "v3-preflight"
           ? x.application === priorRelease(plan.context.scope, host) &&
             x.image === plan.context.images[host]
-          : name === "v3-deploy" && x.application === plan.release),
+          : ["v3-build", "v3-deploy"].includes(name) && x.application === plan.release),
       "invalid-deployment-receipt",
     );
     return x;
@@ -822,7 +823,7 @@ export class Workflows {
       .get(id);
     if (!row) return;
     const r = JSON.parse(row.body);
-    if (r.state === "running" && this.clock() >= r.plan.expires) {
+    if (r.state === "running" && !persistentProduction(r.plan) && this.clock() >= r.plan.expires) {
       r.state = "uncertain";
       r.issue = "deadline";
       this.save(r);
@@ -934,7 +935,7 @@ export class Workflows {
           ? "approval-required"
           : "blocked",
         hosts,
-        level: application ? (this.head()?.plan.context.scope?.populated || this.head()?.plan.context.scope?.v3 ? 10 : 5) : 3,
+        level: application ? (this.head()?.plan.context.scope?.populated || this.head()?.plan.context.scope?.v3 ? 34 : 5) : 3,
         operations: application
           ? candidateApplication({ application, action: "check" }, clean)
             ? [automatic, candidate]
@@ -1027,7 +1028,9 @@ export class Workflows {
       members: this.members(registry),
       release: v3 ? scope.application : cleanRelease,
       previous: prev ? fingerprint(view(prev)) : null,
-      expires: this.clock() + (v3 ? 86340000 : lifetime(operation, scope)),
+      expires: operation === automatic && scope.v3
+        ? null
+        : this.clock() + (v3 ? 86340000 : 86400000),
     };
   }
   control(action, operation = automatic, run, observed) {
@@ -1444,7 +1447,7 @@ export class Workflows {
 export const automatic = "mesh.auto";
 export function automaticSteps(ceiling) {
   check(
-    Number.isInteger(ceiling) && ceiling >= 4 && ceiling <= 10,
+    Number.isInteger(ceiling) && ceiling >= 4 && ceiling <= 34,
     "invalid-ceiling",
   );
   const stages = [];
@@ -1487,7 +1490,7 @@ function checkScope(scope, level) {
   check(
     Number.isInteger(level) &&
       level >= 4 &&
-      level <= (scope.v3 ? 10 : 5) &&
+      level <= (scope.v3 ? 34 : 5) &&
       level === scope.ceiling &&
       scope.owner === owner &&
       /^[a-f0-9]{32}$/.test(scope.namespace) &&
@@ -1504,7 +1507,7 @@ function autoPlan(plan, clean) {
     plan.release === cleanRelease &&
       same(clean.policy, meshAuthority) &&
       clean.policy.automatic?.through === 5 &&
-      (!c.scope.v3 || clean.policy.automatic.v3Through === 10) &&
+      (!c.scope.v3 || (persistentProduction(plan) && clean.policy.automatic.v3Through === 34)) &&
       c.authority === fingerprint(clean) &&
       both.every((id) => /^sha256:[a-f0-9]{64}$/.test(c.images[id])),
     "invalid-flight-authority",
@@ -1616,9 +1619,11 @@ export function deploymentPeerMatches(r, step, id, live) {
     live.application === priorRelease(s, id);
   if (s.action !== "deploy" || step.name === "v3-preflight") return unchanged;
   const updated = live.application === s.application;
-  if (step.host === owner && id === witness)
-    return updated && live.image === r.context.deployed?.[id];
-  return unchanged || (id === step.host && updated);
+  // Agent heartbeats reflect the locally built image before it is running.
+  // Either build can finish first. Only the restart stage changes service.
+  if (step.name === "v3-build") return unchanged || updated;
+  return updated && live.image === r.context.built?.[id] &&
+    (step.host !== owner || r.context.deployed?.[witness] === r.context.built[witness]);
 }
 export function candidateSteps(action) {
   if (action === "activate")
@@ -1630,6 +1635,7 @@ export function candidateSteps(action) {
   if (action === "deploy")
     return [
       paired("v3-preflight"),
+      paired("v3-build"),
       one("v3-deploy", witness),
       one("v3-deploy", owner),
     ].map((group) => group.map((s) => ({ ...s, level: 3 })));
@@ -1700,7 +1706,7 @@ function candidatePlan(p, g) {
       candidateApplication(c.scope, g) &&
       same(g.policy, meshAuthority) &&
       (c.authority === fingerprint(g) || preparationRecovery(p, g) ||
-        (activation && bundleVersion === "1.16.0" && p.release === preparedApplication &&
+        (activation && bundleVersion === "1.17.0" && p.release === preparedApplication &&
           c.authority === fingerprint(preparationOrigin(g)))) &&
       both.every((h) => /^sha256:[a-f0-9]{64}$/.test(c.images[h])),
     "invalid-v3-authority",
@@ -1751,7 +1757,12 @@ function advanceCandidate(r, stage, a, b) {
   }
   if (r.context.scope.action === "deploy") {
     if (stage[0].name === "v3-preflight") r.context.deployed = {};
-    else r.context.deployed[stage[0].host] = a.image;
+    else if (stage[0].name === "v3-build")
+      r.context.built = Object.fromEntries(stage.map(s => [s.host, s.result.image]));
+    else {
+      check(r.context.built[stage[0].host] === a.image, "unexpected-running-image");
+      r.context.deployed[stage[0].host] = a.image;
+    }
     r.stage++;
     delete r.issue;
     if (r.stage === r.steps.length) {
