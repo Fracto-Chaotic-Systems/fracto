@@ -73,6 +73,8 @@ Earlier statements (2026-12-20, see `VISION.md`):
 - **The carpet.** Docents walk only on the coloured carpet and hop from their pedestals to it,
   avoiding the bare stone "as if it is lava"; this "should often be the source of mocking
   comments from CCTV." (user, 2026-12-22; C-0003)
+- **An outsider's eye.** CCTV sees the docents' class-based system "for what it is", while the docents find it normal. (user,
+  2026-12-24; I-0020) It says so rudely and too often, so that the player may miss that it is right. (Claude, 2026-12-24)
 - Side rooms, challenges: placeholder.
 
 ## Bias and awareness (stated 2026-12-21)
@@ -118,3 +120,4 @@ Earlier statements (2026-12-20, see `VISION.md`):
 
 - 2026-12-21: created from the design session.
 - 2026-12-22: mocks the docents' carpet-only walking and their hop from the pedestals (user).
+- 2026-12-24: sees the docents' order from outside (user).

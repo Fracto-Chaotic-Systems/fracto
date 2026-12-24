@@ -15,7 +15,9 @@ Executable rules go in `sdk/game/` and are tested from `test/game/` (`npm run te
 1. This file.
 2. [REGISTER.md](REGISTER.md) — the index of every item. Find things here, not by searching.
 3. [VISION.md](VISION.md) — premise and pillars (empty until the first design session).
-4. Only the items the request touches. For an experience, start with its `STATE.md`.
+4. [LORE.md](LORE.md) — the background story, what is hidden from the player, and the questions still to discuss. For any
+   story, character or challenge work.
+5. Only the items the request touches. For an experience, start with its `STATE.md`.
 
 ## Folders
 
@@ -30,6 +32,7 @@ Executable rules go in `sdk/game/` and are tested from `test/game/` (`npm run te
 | [briefs/](briefs/README.md) | Self-contained implementation prompts | one work package, `B-0001-slug.md` |
 | [playtests/](playtests/README.md) | What happened when something was played | one session, `P-YYYY-MM-DD-slug.md` |
 | [templates/](templates/README.md) | Starting files for all of the above | — |
+| [LORE.md](LORE.md) | The background story in one place: facts, whose idea each is, who knows it, open questions | (single file) |
 | [VISION.md](VISION.md), [GLOSSARY.md](GLOSSARY.md) | Premise; game terms and the mathematics behind them | — |
 
 ## What to do with a request
@@ -87,6 +90,11 @@ Experiences use `exploring`, `active`, `parked`, `shipped`. Flow steps use
 - **Nothing is deleted.** Park or retire it and say why. Rejected ideas stop being re-proposed that way.
 - **Record the user's words separately from suggestions.** In a card, "Decided" holds
   only what the user decided; an agent's proposals go under "Suggestions" until accepted.
+- **Lore suggestions are adopted unless the user objects** (user, 2026-12-24: "If I disagree with any of your suggestions, I'll point them out,
+  otherwise go ahead and incorporate them into the lore, with citations"). Put them under "Extensions", never under "Decided", cited as
+  `(Claude, <date>; extends <what>)`, and tell the user about each one, so that there is something to object to. This holds for
+  lore; rules of play, scope and code still need the user's decision. Suggestions made before that day stay suggestions.
+- **Unanswered lore questions go to "To discuss" in LORE.md** with a number, and come back in a later session.
 - **Mark placeholders.** Anything invented to fill a gap is labelled `placeholder`.
 - **Keep STATE.md current and short.** It is what lets a chat switch context quickly.
 - **Use precise terms.** Check `GLOSSARY.md` before using a term; avoid words that already

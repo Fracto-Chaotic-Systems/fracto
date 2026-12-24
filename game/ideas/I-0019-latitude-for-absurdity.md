@@ -81,6 +81,8 @@ All from the user, 2026-12-22.
   strangely but lawfully. (game-design)
 - Fair play still holds: absurd outcomes are the player's own doing, never a trap. (game-design)
 
+- Inside the story: every outcome is an expression of reality, so the docents must catalog the absurd ones too (I-0022). (Claude, 2026-12-24; stands unless the user objects)
+
 ## Open questions
 
 - The out-of-bounds example for each world other than 14.

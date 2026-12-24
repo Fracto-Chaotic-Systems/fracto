@@ -61,6 +61,11 @@ are the endurance tests a candidate must pass to be accepted into the docent ran
 [I-0020](ideas/I-0020-the-recruit.md). Behind each challenge door the player takes on **another identity**, a fantastic avatar, for that
 challenge only. See [I-0021](ideas/I-0021-avatars.md).
 
+**What the torch rooms are for (stated 2026-12-24):** "to **catalog and document all possible expressions of reality throughout eternity**". The
+Mandelbrot Set serves as the catalog system of this infinite library of experiences, like Dewey Decimal numbers, "because of its own infinitely
+complex definition". See [I-0022](ideas/I-0022-the-infinite-library.md). **All of the pillars still apply.** The background story as a whole,
+with its open questions, is in [LORE.md](LORE.md).
+
 ## Worlds, torches and numbers (stated 2026-12-20)
 
 - **Each torch is associated with the world of the same number.**

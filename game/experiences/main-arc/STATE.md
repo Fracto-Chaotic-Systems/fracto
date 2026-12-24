@@ -59,6 +59,7 @@ room, meet it in that place's realm, and over many challenges light all the torc
 - A world's torch is lit when every candle on its emblem wall is lit, that is when every one of its torch-room challenges is won; the docents then combine the candles into the flame. Octaves repeat the ceremony and strengthen the torch. (user, 2026-12-21, "I'm thinking")
 - The player is a docent recruit and the challenges are the tests for acceptance; not revealed at first (I-0020). (user, 2026-12-24)
 - The player takes on another identity within each challenge (I-0021). (user, 2026-12-24)
+- The torch rooms catalog all possible expressions of reality; the Mandelbrot Set is the catalog system (I-0022). (user, 2026-12-24)
 - **The user judged this an adequate outline of the game as a whole (2026-12-20).**
 - No cruel traps or set-ups for failure; surprises in good faith are allowed. (user)
 - Scope is the eight torches (worlds 1, 3, 5, 7, 9, 11, 13, 15); how each is acquired will emerge from development. (user)
@@ -99,7 +100,7 @@ room, meet it in that place's realm, and over many challenges light all the torc
 - What observable quality changes with each octave?
 - World 1's single challenge (to be described by the user).
 - The magnitude cutoff for each number, which sets how many challenges light its torch (I-0012).
-- When and how the player learns that they are a recruit (I-0020), and what the ending then offers.
+- The background story's open questions: [LORE.md](../../LORE.md#to-discuss).
 - What defines "arrival" at a destination during free flight?
 
 ## Linked items

@@ -46,11 +46,13 @@ edit as the item. Sorted by id within each table.
 | [I-0019](ideas/I-0019-latitude-for-absurdity.md) | Latitude for absurdity: boundary-testing players get increasingly absurd, logical outcomes | concept (direction) | world-14-justice, main-arc | 2026-12-22 |
 | [I-0020](ideas/I-0020-the-recruit.md) | The recruit: the player is a docent in training, the challenges are the tests, revealed later; the shunned | concept (direction) | main-arc, torch-room | 2026-12-24 |
 | [I-0021](ideas/I-0021-avatars.md) | Avatars: another identity behind every challenge door, for that challenge only | concept | torch-room, main-arc | 2026-12-24 |
+| [I-0022](ideas/I-0022-the-infinite-library.md) | The infinite library: the torch rooms catalog all expressions of reality; the Mandelbrot Set is the catalog system | concept (direction) | main-arc, torch-room | 2026-12-24 |
 
 ## Working documents
 
 | Id | Document | State | Updated |
 | --- | --- | --- | --- |
+| LORE | [LORE.md](LORE.md): the background story in one place, with who knows what and the questions to discuss | in-progress | 2026-12-24 |
 | WORLDS-MANIFEST | [worlds/MANIFEST.md](worlds/MANIFEST.md): three configurations compared (A odd torches 1-16: 53 rooms; B torches 1-8: 54; C hybrid, odd torches, every number 1-16 with about 12 rooms: 159 rooms from 88 designs); detail in `MANIFEST-A.md`, `-B.md`, `-C.md`; generated from `worlds/selection.json` | proposed | 2026-12-21 |
 | WORLD-01 … WORLD-15 | [worlds/WORLD-NN.md](worlds/WORLD-05.md) with `WORLD-NN.svg`: per torch world, its numbers (base and octaves), every emblem with a proposed wall position, and a plan drawing (generated, configuration C) | proposed | 2026-12-21 |
 

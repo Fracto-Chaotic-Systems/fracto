@@ -5,7 +5,7 @@ type: character
 state: concept
 experiences: [torch-room]
 layers: [design, content, presentation, rules]
-links: [X-0003, I-0002, I-0006, I-0004, I-0007, C-0002, ADR-0026, I-0020]
+links: [X-0003, I-0002, I-0006, I-0004, I-0007, C-0002, ADR-0026, I-0020, I-0022, LORE]
 updated: 2026-12-23
 ---
 
@@ -134,9 +134,13 @@ of their own."
 - "One of the more disturbing aspects of docent culture": all who serve the torch rooms "must endure a rigorous training
   and test regime".
 - Those "unable or unwilling to perform the duties which the species has self-selected to perform, are **shunned from
-  the torch rooms**". This is the basis of some conflict in the story line.
-- The player is one of the recruits, which is not revealed at first: [I-0020](../ideas/I-0020-the-recruit.md). It also holds the
-  open question of how shunning stands beside "grace and acceptance".
+  the torch rooms**", which are "only for serious practitioners and those being trained to perform the duties of the '**sacred arts**'".
+- **No other separation.** "The achievers and non-achievers should normally comingle." Grace, acceptance and protection hold for all.
+- **Perfectly normal to them.** Outsiders "see this class-based system for what it is, while the docents themselves, even those who are
+  shunned from torch rooms, all accept this reality of their culture".
+- What the duties are for: the torch rooms catalog all possible expressions of reality ([I-0022](../ideas/I-0022-the-infinite-library.md)).
+- A docent speaking of a shunned friend shows warmth and no embarrassment; hair and ears stay calm. (Claude, 2026-12-24; extends the gestures)
+- The player is one of the recruits, which is not revealed at first: [I-0020](../ideas/I-0020-the-recruit.md).
 
 ## Role in play
 
@@ -214,8 +218,8 @@ From building the species (docent-characters, 2026-12-23), none decided:
 - Hair and ears are the docents' second voice, as light is for the fireflies (C-0004): they may tell the attentive
   player what a dignified docent would not say. Reading them is observation, not knowledge (VISION), and could be
   learned from docent to docent, since the language is the same for all. Young, short-haired docents are harder to read.
-- A docent who can no longer serve would still speak with ears, brows and voice, and could be met in a side room,
-  among friends, as an elder, teacher or keeper of memory: never pitied, never a puzzle to solve.
+- A docent who cannot serve still speaks with ears, brows and voice, and is met among friends outside the torch rooms: never
+  pitied, never a puzzle to solve. (Claude, 2026-12-24, revised after the user's second round; stands unless the user objects)
 - Two independent gender qualities (masculine 0 to 1, feminine 0 to 1) instead of one scale.
 - Rank could show in dress: a longer tunic or wider trim for presiding docents.
 - Earlobes can lengthen to about two and a half times their rest while they gesture (a choice made in building, not the user's).
@@ -232,11 +236,7 @@ From building the species (docent-characters, 2026-12-23), none decided:
 - Are docents among the advisors who may be misinformed or riddling (I-0002)?
 - How a docent's form relates to its world's symbols (I-0003).
 - What the advantages are of a world with no presiding docent.
-- Can a docent hold back or feign these gestures, or do hair and ears always tell the truth? (It decides whether they
-  are clues the player may trust, I-0002.)
-- Should passivity and rejection look different? They share hair and ears now; face and body could part them.
-- What do the shunned do and where do they live, and does the player ever meet one (I-0020)?
-- What the merit in the hierarchy is based on (magnitude, kind, something earned).
+- Background questions are kept together in [LORE.md](../LORE.md#to-discuss) (Q5, Q7, Q12 to Q15).
 
 ## Existing work
 
@@ -266,3 +266,4 @@ From building the species (docent-characters, 2026-12-23), none decided:
 - 2026-12-24 (later still): hands follow the arms in every clip; joined fingertips when attending (user).
 - 2026-12-24 (population): 158 docents, one per emblem, assembled in the app from a shared kit for review (ADR-0027, user request).
 - 2026-12-24 (lore): the training and test regime; the shunned; the player as a recruit (user, I-0020).
+- 2026-12-24 (second round): no separation outside the torch rooms; accepted as normal; the purpose of the torch rooms (user, I-0022).

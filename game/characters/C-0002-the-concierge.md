@@ -72,6 +72,8 @@ realm, torch room and challenge are to follow.
 - Docents act from a personal ethic derived from deep within their character; **The
   Concierge operates entirely on the direction of others**. Both work best in
   hyper-controlled situations. See [C-0003](C-0003-docents.md).
+- **An outsider's eye.** The Concierge also sees the docents' class-based system "for what it is". (user, 2026-12-24; I-0020)
+  Courtesy forbids saying so: it shows in careful wording, such as whom a room is "currently able to receive". (Claude, 2026-12-24)
 
 ## Bias and awareness (stated 2026-12-21)
 
@@ -114,3 +116,4 @@ realm, torch room and challenge are to follow.
 ## History
 
 - 2026-12-21: created from the design session.
+- 2026-12-24: sees the docents' order from outside (user).

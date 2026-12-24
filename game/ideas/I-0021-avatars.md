@@ -5,7 +5,7 @@ type: idea
 state: concept
 experiences: [torch-room, main-arc]
 layers: [design, content, presentation, rules]
-links: [I-0020, C-0003, C-0004, I-0018, I-0012, X-0004]
+links: [LORE, I-0020, I-0022, C-0003, C-0004, I-0018, I-0012, X-0004]
 updated: 2026-12-24
 ---
 
@@ -39,17 +39,15 @@ Not stated.
 - Each challenge determines its own avatar. (user)
 - The identity lasts only within that challenge. (user)
 
-## Suggestions
+## Extensions (Claude, 2026-12-24; they stand unless the user objects)
 
-None decided. (docent-characters, 2026-12-24)
-
+- **To live as another being is how an experience is documented:** from the inside. (extends I-0022)
 - **What the avatar is, is a clue.** Wings, small size or many legs tell an observant player what the challenge will ask, which is
-  observation, not knowledge.
-- **"Accept the identity"** could be a visible moment: the docent at the door offers it, and the player may decline.
-- **It fits the test (I-0020):** each avatar would ask the recruit to understand a being unlike themself. That
-  sits uneasily beside a culture that shuns those who differ from what it needs.
-- **A mirrored pair** (I-0012) could give the opposing avatar: the butterfly in one room, what hunts it in the other.
-- One controllable base with exchangeable bodies would keep about 88 designs affordable.
+  observation, not knowledge. (extends VISION, pillar 1)
+- **The identity is offered and accepted.** The docent at the door offers it, and the player may decline. (extends "accept the identity", user)
+- **A mirrored pair gives the opposing avatar:** the butterfly in one room, what hunts it in the other. (extends I-0012)
+
+For building, not lore: one controllable base with exchangeable bodies would keep about 88 designs affordable. (Claude, 2026-12-24)
 
 ## Open questions
 
@@ -57,10 +55,10 @@ None decided. (docent-characters, 2026-12-24)
 - Do skills, torches and materials the player holds pass through the door with them?
 - Do CCTV and The Concierge comment on, or change with, the avatar?
 - Do side rooms ever change the player, or only the challenge door?
-- "Elect" a firefly ally: does the player choose among several, or do the fireflies choose? C-0004 has "capture" and
-  "grateful for a deed".
+- "Elect" a firefly ally: Q11 in [LORE.md](../LORE.md#to-discuss).
 - Which avatar plays world 14's duel at the board?
 
 ## History
 
 - 2026-12-24: captured.
+- 2026-12-24 (second round): suggestions adopted as extensions.
