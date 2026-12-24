@@ -116,7 +116,7 @@ export function preparationOrigin(clean) {
   };
 }
 function preparationRecovery(p, clean) {
-  return bundleVersion === "1.15.0" && p.operation === candidate &&
+  return bundleVersion === "1.16.0" && p.operation === candidate &&
     p.context.scope.action === "prepare" &&
     p.release === preparedApplication &&
     p.context.authority === fingerprint(preparationOrigin(clean));
@@ -125,7 +125,7 @@ function preparationRecovery(p, clean) {
 export const preparedApplication = "2d65b997e5ec3b32ddba01821e45f4eee051512ff23689091ce4a8131edb9236";
 function candidateApplication(scope, clean) {
   return scope.application === clean.tools.tools ||
-    (bundleVersion === "1.15.0" && scope.action !== "deploy" &&
+    (bundleVersion === "1.16.0" && scope.action !== "deploy" &&
       scope.application === preparedApplication);
 }
 function recoverActivation(prev, id, registryMembers, clean, key) {
@@ -432,6 +432,11 @@ export function maintenance(home, release, now) {
   check(key.asymmetricKeyType === "ed25519");
   return { key, until: gate.until };
 }
+// Long flights can span more than one day. Only the explicitly signed
+// v3 automatic run gets the extended deadline. Each batch is still bounded.
+function lifetime(operation, scope) {
+  return operation === automatic && scope?.v3 ? 7 * 86400000 : 86400000;
+}
 export function authorize(plan, signature, gate, now) {
   exact(plan, [
     "id",
@@ -454,7 +459,7 @@ export function authorize(plan, signature, gate, now) {
       plan.level <= 34 &&
       count(plan.expires) &&
       plan.expires > now &&
-      plan.expires <= now + 86400000,
+      plan.expires <= now + lifetime(plan.operation, plan.context?.scope),
   );
   exact(plan.members, both);
   check(Object.values(plan.members).every(digest));
@@ -493,7 +498,7 @@ export function authorize(plan, signature, gate, now) {
     );
   check(
     (clean
-      ? plan.expires <= now + (managedMesh(plan.operation) ? 86400000 : 3600000)
+      ? plan.expires <= now + (managedMesh(plan.operation) ? lifetime(plan.operation, plan.context.scope) : 3600000)
       : plan.expires <= until) &&
       typeof signature === "string" &&
       (clean ? /^[A-Za-z0-9+/]{512}$/ : /^[A-Za-z0-9+/]{86}==$/).test(
@@ -929,7 +934,7 @@ export class Workflows {
           ? "approval-required"
           : "blocked",
         hosts,
-        level: application ? 5 : 3,
+        level: application ? (this.head()?.plan.context.scope?.populated || this.head()?.plan.context.scope?.v3 ? 10 : 5) : 3,
         operations: application
           ? candidateApplication({ application, action: "check" }, clean)
             ? [automatic, candidate]
@@ -964,9 +969,18 @@ export class Workflows {
           prev.state === "succeeded") ||
         (prev.plan.operation === automatic &&
           (v3 ? prev.state === "succeeded" : prev.state !== "running")) ||
-        (v3 && prev.plan.operation === candidate && prev.state === "succeeded"),
+        ((v3 || scope.v3) && prev.plan.operation === candidate && prev.state === "succeeded"),
       "unresolved-operation",
     );
+    if (scope.v3) {
+      const prior = prev?.plan.context.scope;
+      check((prev?.plan.operation === candidate && prior.action === "deploy" &&
+          prior.run === scope.v3.run && prior.populated?.proof === scope.v3.proof &&
+          prior.namespace === scope.namespace && prior.application === scope.application) ||
+        (prev?.plan.operation === automatic && same(prior.v3, scope.v3) &&
+          prior.namespace === scope.namespace && prior.application === scope.application),
+        "wrong-v3-flight");
+    }
     let prepared;
     if (v3) {
       check(
@@ -1013,7 +1027,7 @@ export class Workflows {
       members: this.members(registry),
       release: v3 ? scope.application : cleanRelease,
       previous: prev ? fingerprint(view(prev)) : null,
-      expires: this.clock() + (v3 ? 86340000 : 86400000),
+      expires: this.clock() + (v3 ? 86340000 : lifetime(operation, scope)),
     };
   }
   control(action, operation = automatic, run, observed) {
@@ -1361,6 +1375,14 @@ export class Workflows {
       ) {
         rewindWarm(r);
       }
+      if (r.plan.operation === automatic && r.plan.context.scope.v3 &&
+          failure.retry && failure.issue === "batch-complete" && s.name === "produce") {
+        s.retries = 0;
+        delete r.issue;
+        delete r.next;
+        this.save(r);
+        return {accepted:true};
+      }
       r.context.paused =
         !!r.context.paused ||
         !failure.retry ||
@@ -1421,7 +1443,10 @@ export class Workflows {
 // identifies the stores. The application is the build actually serving them.
 export const automatic = "mesh.auto";
 export function automaticSteps(ceiling) {
-  check([4, 5].includes(ceiling), "invalid-ceiling");
+  check(
+    Number.isInteger(ceiling) && ceiling >= 4 && ceiling <= 10,
+    "invalid-ceiling",
+  );
   const stages = [];
   const add = (name, level, hosts = both) =>
     stages.push(hosts.map((host) => ({ name, level, host })));
@@ -1445,9 +1470,24 @@ export function automaticSteps(ceiling) {
   return stages;
 }
 function checkScope(scope, level) {
-  exact(scope, ["namespace", "application", "owner", "ceiling"]);
+  exact(scope, [
+    "namespace",
+    "application",
+    "owner",
+    "ceiling",
+    ...(scope.v3 ? ["v3"] : []),
+  ]);
+  if (scope.v3) {
+    exact(scope.v3, ["run", "proof", "release"]);
+    check(
+      uuid(scope.v3.run) && digest(scope.v3.proof) && digest(scope.v3.release),
+      "invalid-v3-flight",
+    );
+  }
   check(
-    [4, 5].includes(level) &&
+    Number.isInteger(level) &&
+      level >= 4 &&
+      level <= (scope.v3 ? 10 : 5) &&
       level === scope.ceiling &&
       scope.owner === owner &&
       /^[a-f0-9]{32}$/.test(scope.namespace) &&
@@ -1464,6 +1504,7 @@ function autoPlan(plan, clean) {
     plan.release === cleanRelease &&
       same(clean.policy, meshAuthority) &&
       clean.policy.automatic?.through === 5 &&
+      (!c.scope.v3 || clean.policy.automatic.v3Through === 10) &&
       c.authority === fingerprint(clean) &&
       both.every((id) => /^sha256:[a-f0-9]{64}$/.test(c.images[id])),
     "invalid-flight-authority",
@@ -1659,7 +1700,7 @@ function candidatePlan(p, g) {
       candidateApplication(c.scope, g) &&
       same(g.policy, meshAuthority) &&
       (c.authority === fingerprint(g) || preparationRecovery(p, g) ||
-        (activation && bundleVersion === "1.15.0" && p.release === preparedApplication &&
+        (activation && bundleVersion === "1.16.0" && p.release === preparedApplication &&
           c.authority === fingerprint(preparationOrigin(g)))) &&
       both.every((h) => /^sha256:[a-f0-9]{64}$/.test(c.images[h])),
     "invalid-v3-authority",

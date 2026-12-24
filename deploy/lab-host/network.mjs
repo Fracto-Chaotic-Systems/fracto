@@ -888,8 +888,8 @@ export async function cli(home, args) {
       return control(value);
     }
     check(
-      flags.length === 1 && ["4", "5"].includes(flags[0]),
-      "expected-ceiling-4-or-5",
+      flags.length === 1 && /^(?:[4-9]|10)$/.test(flags[0]),
+      "expected-ceiling-4-to-10",
     );
     const active = await control("status");
     if (active.state === "running") {
@@ -904,8 +904,32 @@ export async function cli(home, args) {
       redirect: "error",
     });
     check(res.ok, "owner-unavailable");
+    const { fresh, v3_automatic } = await res.json();
+    if (fresh.schema === 3) {
+      const replica = "http://" + flight.lab182 + ":3000";
+      const peer = await fetch(replica + "/api/tiles/mesh-production", {
+        headers: { Origin: replica },
+        signal: AbortSignal.timeout(10000),
+        redirect: "error",
+      });
+      check(peer.ok, "replica-unavailable");
+      const other = await peer.json();
+      check(
+        v3_automatic === 10 && other.v3_automatic === 10,
+        "deploy-v3-automation-on-both-hosts",
+      );
+      check(
+        ["schema", "run", "proof", "release", "namespace"].every(
+          (key) => other.fresh?.[key] === fresh[key],
+        ),
+        "different-v3-stores",
+      );
+    }
     const scope = {
-      namespace: (await res.json()).fresh.namespace,
+      namespace: fresh.namespace,
+      ...(fresh.schema === 3 && {
+        v3: { run: fresh.run, proof: fresh.proof, release: fresh.release },
+      }),
       application: hosts.find((h) => h.id === "lab98").meshTrust?.application,
       owner: "lab98",
       ceiling: Number(flags[0]),

@@ -1,8 +1,29 @@
-# Automatic v2 production from level 4
+# Automated v3 production through level 10
+
+The lab has matching populated v3 stores at level 3. Listener **1.16.0** and the matching tiles-server changes add the next seven levels. Installing or deploying them leaves production paused. Deploy the application to .182 first, then .98. Both applications must report v3_automatic = 10 with the same v3 run, namespace and proof. Keep the original activation manifest, launch settings, level-3 data and roster. The old ceiling of 5 describes the inputs checked at activation. The signed automatic run supplies the new production ceiling.
+
+### Operating the v3 pair
+
+On Fracto-4, after deployment, inspect the baseline with these read-only commands.
+
+~~~powershell
+$ctl = Join-Path $env:LOCALAPPDATA 'FractoLabH1\labctl.ps1'
+& $ctl auto status
+node scripts/verify_mesh_replicas.mjs 3
+~~~
+
+**Only when authorized to advance**, use `& $ctl auto start 10` once. Any ceiling from 4 through 10 is valid. The v3 run has a seven-day authorization limit. Check progress with `& $ctl auto status`. Use `auto pause`, `auto resume` or `auto stop-after-level` with the same wrapper. A pause lets work already submitted finish. Production stops at the requested ceiling. No container restart is needed between levels.
+
+1. Fracto-4 compares level 3 and verifies the generation grant on .98. For levels 4 and 5 both servers must reproduce the original 5×5 window proofs.
+2. From level 6, .98 supplies a compact bitmap of its indexed codes. This handles the twelve level-6 index omissions on .182 without editing either numerical index. Both servers read and validate their own numerical inputs, in pages of up to 512 tiles. A missing input or differing window digest holds admission. Check the affected numerical source and retry. Never substitute zeros or omit an owner tile.
+3. The replica admits each level first. Each server persists the source hashes, level proof and paused queue together. Replication follows the admitted level. Only .98 gets the production grant. It generates up to 4,096 missing meshes per batch while the replication queue transfers validated files to .182.
+4. Before advancing, wait for transfers to drain and compare the served files on both servers against coverage, validation receipts, window hashes and a shared file digest. Through level 5 the checks also decode the files. Higher levels reuse the recorded validations and hash the served bytes. For an independent full decode, run `node scripts/verify_mesh_replicas.mjs N` with an admitted level number. A missing or conflicting mesh holds advancement.
+
+## Historical v2 workflow
 
 Listener **1.11.0** implements A1 and A2 for the existing paired stores. Fracto-4 coordinates, .98 generates and .182 receives. Installing the listener leaves production at its current level. A3 adds a read-only flight renderer in the UI. A4 remains future work.
 
-The [v3 blended-gradient plan](mesh-v3-plan.md) describes a future profile transition through level 5. The commands below operate on v2 only.
+The original v2 rollout instructions below predate the [v3 transition](mesh-v3-plan.md).
 
 ## Operator controls on Fracto-4
 
@@ -87,7 +108,7 @@ The final paired passes ran on Fracto-4 in headless Chrome with the Intel Arc 14
 
 Both changed between levels 3/4 and 3/4/5 and sampled 0.390174 beneath and 0.328744 topside at (−0.65, 0). An earlier .182 run recorded a 116.7 ms frame, so keep tracking stalls. A separate check of the matching catalog decoded .98 files and compared all 257 heights and validity bits on each of 370 same-level shared edges. No mismatches were found. Tile-aligned colour changes remain visible. Adjacent texels of the same pattern sometimes carry different stored tones. Keep those observations separate from source integrity failures.
 
-The read-only level-6 index comparison found 602 codes on .98 and 590 on .182. Only .98 reported `103301`, `103303`, `121322`, `123100`, `123102`, `123120`, `123122`, `123300`, `123302`, `123303`, `123321` and `123323`. No code was unique to .182. Resolve the discrepancy before any later level-6 admission. No numerical inputs were modified.
+The read-only level-6 index comparison found 602 codes on .98 and 590 on .182. Only .98 reported `103301`, `103303`, `121322`, `123100`, `123102`, `123120`, `123122`, `123300`, `123302`, `123303`, `123321` and `123323`. No code was unique to .182. The v3 workflow above now handles differences in numerical index membership. No numerical inputs were modified.
 
 ## A4. Scale measured output
 

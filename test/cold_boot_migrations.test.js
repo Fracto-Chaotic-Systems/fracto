@@ -99,6 +99,7 @@ process.exit(stage === process.env.FRACTO_BOOT_FAIL ? 41 : 0);
     ["cold_boot_preflight", "preflight"],
     ["windows_host_startup", "observer"],
     ["managed_production", "managed"],
+    ["follow_production", "viewer"],
   ]) {
     fs.writeFileSync(
       path.join(scripts, name + ".js"),
@@ -281,3 +282,27 @@ test(
     );
   },
 );
+
+test("production viewer follows container replacement and restart until interrupted", async () => {
+  const { followProduction } = await import("../scripts/follow_production.js");
+  assert.equal(source.match(/goto production_logs/g).length, 2);
+  const control = new AbortController();
+  const a = "a".repeat(64), b = "b".repeat(64);
+  const app = (Id, StartedAt) => ({Id, State: {Running:true, StartedAt}});
+  const sequence = [app(a,"first"), null, Error("waiting"), app(b,"second"), app(b,"third")];
+  const seen = [];
+  await followProduction(control.signal, {
+    managed: true, sleep: async () => {}, log: () => {},
+    lookup(managed) {
+      assert.ok(managed);
+      const next = sequence.shift();
+      if (next instanceof Error) throw next;
+      return next;
+    },
+    async follow(id, since) {
+      seen.push([id,since]);
+      if (!sequence.length) control.abort();
+    },
+  });
+  assert.deepEqual(seen, [[a,"first"],[b,"second"],[b,"third"]]);
+});

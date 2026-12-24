@@ -1239,14 +1239,18 @@ export async function flightSnapshot(
   mode,
   base = "/var/lib/fracto/tiles",
   request = fetch,
+  version = 2,
 ) {
   const { DatabaseSync } = await import("node:sqlite");
   const { statfsSync } = await import("node:fs");
   const { createHash } = await import("node:crypto");
   const { gunzipSync } = await import("node:zlib");
-  const { decode_terrain_bytes_v2 } =
-    await import("@fracto/sdk/terrain/MeshV2.js");
-  const db = new DatabaseSync(base + "/meshes-v2/inventory.sqlite", {
+  const v3 = version === 3;
+  const decode = v3
+    ? (await import("@fracto/sdk/terrain/MeshV3.js")).decode_terrain_bytes_v3
+    : (await import("@fracto/sdk/terrain/MeshV2.js")).decode_terrain_bytes_v2;
+  const directory = base + (v3 ? "/meshes-v3" : "/meshes-v2");
+  const db = new DatabaseSync(directory + "/inventory.sqlite", {
     readOnly: true,
   });
   try {
@@ -1266,54 +1270,74 @@ export async function flightSnapshot(
       free: space.bavail * space.bsize,
     };
     if (mode !== "manifest" && mode !== "v3") return result;
-    const stamp = meta("fresh-v2"),
-      rows = db
-        .prepare(
-          `SELECT m.*,v.value FROM meshes m LEFT JOIN inventory_values v
-    ON v.collection='validations' AND v.key=m.code WHERE m.level=? ORDER BY m.code`,
-        )
-        .all(level);
+    const stamp = meta(v3 ? "fresh-v3" : "fresh-v2"),
+      page = db.prepare(
+        `SELECT m.*,v.value FROM meshes m LEFT JOIN inventory_values v
+    ON v.collection='validations' AND v.key=m.code WHERE m.level=? AND m.code>? ORDER BY m.code LIMIT 512`,
+      );
     const sources = createHash("sha256"),
       coverage = createHash("sha256"),
       windows = createHash("sha256"),
       manifest = createHash("sha256");
-    let bytes = 0;
-    for (const row of rows) {
+    let bytes = 0,
+      count = 0,
+      after = "";
+    function* entries() {
+      for (;;) {
+        const rows = page.all(level, after);
+        if (!rows.length) return;
+        yield* rows;
+        after = rows.at(-1).code;
+      }
+    }
+    for (const row of entries()) {
+      count++;
       const code = row.code;
-      if (!/^[01][0-3]{2,4}$/.test(code) || code.length !== level)
+      if (!/^[01][0-3]{2,9}$/.test(code) || code.length !== level)
         throw Error("invalid-code");
       try {
-        const response = await request("http://127.0.0.1:3004/meshes/" + code, {
-          redirect: "error",
-          signal: AbortSignal.timeout(15000),
-        });
+        const response = await request(
+          "http://127.0.0.1:3004/meshes/" +
+            code +
+            (v3 ? "?profile=3&namespace=" + stamp.namespace : ""),
+          {
+            redirect: "error",
+            signal: AbortSignal.timeout(15000),
+          },
+        );
         if (!response.ok) throw Error();
         const data = Buffer.from(await response.arrayBuffer()),
           sha = createHash("sha256").update(data).digest("hex");
         const receipt = JSON.parse(row.value);
-        const { metadata: m } = await decode_terrain_bytes_v2(
-          gunzipSync(data, { maxOutputLength: 16777216 }),
-        );
+        // The served hash must match both the validated receipt and the
+        // inventory. Avoid inflating previously validated large levels again.
+        const m =
+          v3 && level >= 6
+            ? null
+            : (await decode(gunzipSync(data, { maxOutputLength: 16777216 })))
+                .metadata;
         if (
-          m.short_code !== code ||
-          m.namespace !== stamp.namespace ||
-          m.source_generation !== stamp.source ||
+          (m &&
+            (m.short_code !== code ||
+              m.namespace !== stamp.namespace ||
+              m.source_generation !== stamp.source ||
+              m.neighbor_mask !== row.neighbor_mask ||
+              m.window_sha256 !== row.window_sha256)) ||
           row.namespace !== stamp.namespace ||
           row.status !== "ready" ||
           row.sha256 !== sha ||
           row.bytes !== data.length ||
-          row.neighbor_mask !== m.neighbor_mask ||
-          row.window_sha256 !== m.window_sha256 ||
-          receipt.version !== 2 ||
-          receipt.neighbor_mask !== m.neighbor_mask ||
-          receipt.namespace !== m.namespace ||
+          !/^[a-f0-9]{64}$/.test(row.window_sha256) ||
+          receipt.version !== version ||
+          receipt.neighbor_mask !== row.neighbor_mask ||
+          receipt.namespace !== row.namespace ||
           receipt.sha256 !== sha ||
-          receipt.window_sha256 !== m.window_sha256
+          receipt.window_sha256 !== row.window_sha256
         )
           throw Error();
-        sources.update(code + " " + m.source_sha256 + "\n");
+        if (m) sources.update(code + " " + m.source_sha256 + "\n");
         coverage.update(code + "\n");
-        windows.update(code + " " + m.window_sha256 + "\n");
+        windows.update(code + " " + row.window_sha256 + "\n");
         manifest.update(code).update(Buffer.from(sha, "hex"));
         bytes += data.length;
       } catch {
@@ -1329,7 +1353,7 @@ export async function flightSnapshot(
       windows: windows.digest("hex"),
       digest: manifest.digest("hex"),
       bytes,
-      count: rows.length,
+      count,
     };
   } finally {
     db.close();
@@ -1365,15 +1389,15 @@ function autoReceipt(count, digest, revision, bytes = 0, job = null) {
 function assignedThrough(n) {
   return Array.from({ length: n - 2 }, (_, i) => i + 3);
 }
-// Only enumerate the two small northern indexes when the proofs disagree.
+// The legacy diagnostic enumerates only levels four and five.
 export async function differingCodes(level, local, peer) {
   check([4, 5].includes(level));
-  const codes = Array.from({ length: 2 * 4 ** (level - 1) }, (_, n) =>
-    n.toString(4).padStart(level, "0"),
-  );
+  const size = 2 * 4 ** (level - 1);
   const differences = [];
-  for (let start = 0; start < codes.length; start += 32) {
-    const page = codes.slice(start, start + 32);
+  for (let start = 0; start < size; start += 32) {
+    const page = Array.from({ length: 32 }, (_, offset) =>
+      (start + offset).toString(4).padStart(level, "0"),
+    );
     const route = "tile_availability?short_codes=" + page.join(",");
     const [a, b] = await Promise.all([local(route), peer(route)]);
     for (const code of page) {
@@ -1398,6 +1422,7 @@ export async function automaticStep({
   remote,
   call,
   compareIndex,
+  saveCoverage,
   snapshot,
   saveProof,
   setLimit,
@@ -1412,12 +1437,25 @@ export async function automaticStep({
   let { p, i, policy } = await read();
   const remoteState = await remote();
   const s = p.fresh;
+  const v3 = scope.v3;
+  const release = v3?.release ?? cleanRelease;
+  if (v3) {
+    for (const state of [p, remoteState])
+      check(
+        state.fresh?.schema === 3 &&
+          state.fresh.run === v3.run &&
+          state.fresh.proof === v3.proof &&
+          state.replication?.settings.maxLevel === state.fresh.last,
+        "wrong-v3-flight",
+      );
+    check(i.profile?.version === 3 && plan.level <= 10, "invalid-v3-flight");
+  } else check(s?.schema !== 3 && plan.level <= 5, "expected-v2-flight");
   const role = owner ? "send" : "receive";
   const settings = p.replication?.settings;
   check(
     p.enabled &&
       s?.namespace === scope.namespace &&
-      s.release === cleanRelease &&
+      s.release === release &&
       s.first === 3 &&
       s.last <= plan.level &&
       settings?.enabled &&
@@ -1481,10 +1519,12 @@ export async function automaticStep({
     }
   }
   const assigned = grant.includes(s.last);
-  m3.launchGate(ip, roster, cleanRelease, { p, i, policy }, assigned);
+  m3.launchGate(ip, roster, release, { p, i, policy }, assigned);
   const proof = s.extensions?.find((e) => e.level === n);
   const verify = async () => {
     const count = s.counts[n];
+    if (owner && p.replication.stats.pending)
+      return { issue: "waiting-replication", retry: true };
     if (row() !== count) {
       if (!owner && row() < count)
         return { issue: "waiting-replication", retry: true };
@@ -1499,8 +1539,6 @@ export async function automaticStep({
         (!proof || manifest.windows === proof.windows),
       "manifest-mismatch",
     );
-    if (owner && p.replication.stats.pending)
-      return { issue: "waiting-replication", retry: true };
     return autoReceipt(count, manifest.digest, i.revision, manifest.bytes);
   };
   if (name === "baseline") {
@@ -1522,7 +1560,7 @@ export async function automaticStep({
       !p.job && !p.workers.active && settings.maxLevel <= plan.level,
       "unexpected-limit",
     );
-    if (settings.maxLevel !== plan.level) {
+    if (!v3 && settings.maxLevel !== plan.level) {
       guard();
       await setLimit(plan.level);
       check(
@@ -1539,7 +1577,10 @@ export async function automaticStep({
     const previous = (await snapshot(n, "audit")).audit;
     if (!same(previous, key)) {
       guard();
-      const report = await call("mesh-work/audit", { level: n });
+      const report = await call(
+        v3 && n >= 6 ? "mesh-work/flight-check" : "mesh-work/audit",
+        { level: n },
+      );
       saveAudit(report);
       check(
         report.passed &&
@@ -1556,11 +1597,30 @@ export async function automaticStep({
     return autoReceipt(row(), fingerprint(key), i.revision);
   }
   check(
-    settings.maxLevel === plan.level &&
-      remoteState.replication.settings.maxLevel === plan.level,
+    v3 ||
+      (settings.maxLevel === plan.level &&
+        remoteState.replication.settings.maxLevel === plan.level),
     "ceiling-mismatch",
   );
   if (name === "index") {
+    if (v3 && !owner && !proof && n >= 6) {
+      const coverage = await remote("mesh-work/next-coverage");
+      check(
+        coverage.run === s.run &&
+          coverage.proof?.level === n &&
+          coverage.proof.namespace === s.namespace &&
+          coverage.proof.release === release &&
+          coverage.proof.previous === s.coverage &&
+          digest(coverage.proof.coverage) &&
+          typeof coverage.bitmap === "string" &&
+          coverage.bitmap.length <= 87384 &&
+          Buffer.from(coverage.bitmap, "base64").length ===
+            (2 * 4 ** (n - 1)) / 8,
+        "invalid-owner-coverage",
+      );
+      guard();
+      saveCoverage(n, coverage);
+    }
     const index = proof ?? (await call("mesh-work/next-index"));
     const { windows, ...candidate } = index;
     check(
@@ -1570,7 +1630,8 @@ export async function automaticStep({
         index.count > 0,
       "bad-next-index",
     );
-    if (owner && compareIndex) await compareIndex(candidate, remoteState.fresh);
+    if (owner && compareIndex && !(v3 && n >= 6))
+      await compareIndex(candidate, remoteState.fresh);
     flightBudget(
       p.performance.resources,
       await snapshot(n, "space"),
@@ -1583,10 +1644,22 @@ export async function automaticStep({
     if (proof) return receipt(fingerprint(proof));
     check(s.last === n - 1 && assigned, "unexpected-level");
     guard();
-    const preview =
+    let preview =
       name === "extend" && p.flight_preview
         ? p.flight_preview
         : await call("mesh-work/probe", { level: n });
+    let scanned = 0;
+    while (v3 && preview.scanned !== undefined) {
+      check(
+        preview.level === n &&
+          preview.scanned > scanned &&
+          preview.scanned < preview.count,
+        "bad-scan-progress",
+      );
+      scanned = preview.scanned;
+      guard();
+      preview = await call("mesh-work/probe", { level: n });
+    }
     check(preview.level === n && digest(preview.windows), "bad-window-proof");
     if (name === "extend") {
       if (!owner && !remoteState.flight_preview)
@@ -1629,7 +1702,7 @@ export async function automaticStep({
       guard();
       const saved = await call("mesh-levels/save", {
         levels: assignedThrough(n),
-        request_id: plan.id.slice(0, -1) + n,
+        request_id: plan.id.slice(0, -1) + n.toString(16),
         expected_revision: policy.local.revision,
         membership_revision: policy.local.membership_revision,
       });
@@ -1648,7 +1721,7 @@ export async function automaticStep({
           peer.queue.paused &&
           !peer.job &&
           !peer.replication.stats.conflicts &&
-          peer.replication.settings.maxLevel === plan.level,
+          peer.replication.settings.maxLevel === (v3 ? n : plan.level),
         "check-peer-flight",
       );
       flightBudget(
@@ -1659,12 +1732,23 @@ export async function automaticStep({
     }
     guard();
     if (!before) await call("mesh-work/verify-windows", { level: n });
-    job = await m3.submitLevel(p, s.counts[n] - before, call);
+    job = await m3.submitLevel(
+      p,
+      s.counts[n] - before,
+      v3
+        ? (route, body) =>
+            route === "mesh-transforms/jobs"
+              ? call("mesh-work/flight-batch", { level: n })
+              : call(route, body)
+        : call,
+    );
     check(uuid(job), "bad-job");
     await trackJob(job);
     ({ p, i, policy } = await read());
-    m3.launchGate(ip, roster, cleanRelease, { p, i, policy }, true);
+    m3.launchGate(ip, roster, release, { p, i, policy }, true);
     check(row() > before, "no-progress");
+    if (v3 && row() < s.counts[n])
+      return { issue: "batch-complete", retry: true };
   }
   return autoReceipt(row(), fingerprint(proof), i.revision, 0, job);
 }
@@ -2545,14 +2629,17 @@ async function runAutomatic(home, ticket, step, root, docker) {
   };
   guard();
   const config = localPath(root, "config", "mesh-m3");
+  const v3 = plan.context.scope.v3;
+  const approvals = v3 ? localPath(config, "v3") : config;
   const launchFile = localPath(config, "launch.json"),
     launch = bounded(launchFile),
-    roster = bounded(localPath(config, "roster.json"));
+    roster = bounded(localPath(approvals, "roster.json"));
   check(
-    launch.mode === "fresh-level-3" &&
-      launch.host === ip &&
-      (plan.operation === candidate ||
-        (launch.release === cleanRelease && digest(launch.windows))),
+    launch.host === ip && (v3
+        ? launch.mode === "fresh-v3" && launch.run === v3.run && launch.proof === v3.proof &&
+          launch.release === v3.release && launch.replicaMaxLevel === 3
+        : launch.mode === "fresh-level-3" && (plan.operation === candidate ||
+          (launch.release === cleanRelease && digest(launch.windows)))),
     "unexpected-launch",
   );
   const build = bounded(localPath(root, ".git", "fracto-build.json"));
@@ -2605,6 +2692,7 @@ async function runAutomatic(home, ticket, step, root, docker) {
           level +
           "," +
           JSON.stringify(mode) +
+          (v3 ? ",undefined,undefined,3" : "") +
           ")))",
       )
         .split("\n")
@@ -2667,10 +2755,10 @@ async function runAutomatic(home, ticket, step, root, docker) {
     throw Error("restart-readiness");
   };
   const saveProof = (n, evidence) => {
-    const file = path.join(config, "level-" + n + ".json");
+    const file = path.join(approvals, "level-" + n + ".json");
     if (fs.existsSync(file))
       check(
-        same(bounded(localPath(config, path.basename(file))), evidence),
+        same(bounded(localPath(approvals, path.basename(file))), evidence),
         "conflicting-admission",
       );
     else exclusive(file, evidence);
@@ -2704,6 +2792,13 @@ async function runAutomatic(home, ticket, step, root, docker) {
     snapshot,
     setLimit,
     saveProof,
+    saveCoverage: (n, coverage) => {
+      const name = "coverage-" + n + ".json";
+      const file = path.join(approvals, name);
+      if (fs.existsSync(file))
+        check(same(bounded(localPath(approvals,name), 100000), coverage), "changed-owner-coverage");
+      else exclusive(file, coverage);
+    },
     compareIndex,
     saveAudit: (report) =>
       write(

@@ -1,13 +1,17 @@
 import { createHash, randomUUID } from "node:crypto";
 import { isDeepStrictEqual as same } from "node:util";
 import { gunzipSync } from "node:zlib";
+import { decode_terrain_bytes_v3 } from "@fracto/sdk/terrain/MeshV3.js";
 import { decode_terrain_bytes_v2 } from "@fracto/sdk/terrain/MeshV2.js";
 import { ensure, labs, roots, web, digest } from "./mesh_m3_launch.js";
 
 // Operator check from any lab workstation. GETs only, no Docker or checkout
 // access on either server. Read each asset exactly as a simulator would.
 export async function verifyReplicas(request = fetch, level = 3) {
-  ensure([3, 4, 5].includes(level), "Expected level 3, 4 or 5");
+  ensure(
+    Number.isInteger(level) && level >= 3 && level <= 10,
+    "Expected level 3 through 10",
+  );
   async function get(host, path) {
     const origin = web(host);
     const res = await request(origin + "/api/tiles/" + path, {
@@ -22,11 +26,12 @@ export async function verifyReplicas(request = fetch, level = 3) {
   const [a, b] = await Promise.all(
     labs.map(async (host) => (await get(host, "mesh-production")).json()),
   );
-  const s = a.fresh;
+  const s = a.fresh,
+    v3 = s?.schema === 3;
   ensure(
     s?.first === 3 &&
       s.last >= level &&
-      s.last <= 5 &&
+      s.last <= (v3 ? 10 : 5) &&
       digest(s.release) &&
       same(s, b.fresh) &&
       same(
@@ -39,7 +44,27 @@ export async function verifyReplicas(request = fetch, level = 3) {
   const proof = s.extensions?.find((x) => x.level === level);
   const codes =
     level === 3 ? roots.filter((code) => !s.missing_roots.includes(code)) : [];
-  if (level > 3) {
+  if (v3 && level >= 6) {
+    const [left, right] = await Promise.all(
+      labs.map(async (host) =>
+        (await get(host, "mesh-work/admitted-coverage?level=" + level)).json(),
+      ),
+    );
+    ensure(
+      same(left, right) &&
+        left.namespace === s.namespace &&
+        left.level === level,
+      "Admitted coverage differs",
+    );
+    const bits = Buffer.from(left.bitmap, "base64");
+    ensure(
+      bits.length === (2 * 4 ** (level - 1)) / 8,
+      "Unexpected admitted bitmap",
+    );
+    for (let i = 0; i < bits.length * 8; i++)
+      if (bits[i >> 3] & (1 << (i & 7)))
+        codes.push(i.toString(4).padStart(level, "0"));
+  } else if (level > 3) {
     const all = Array.from({ length: 2 * 4 ** (level - 1) }, (_, n) =>
       n.toString(4).padStart(level, "0"),
     );
@@ -61,6 +86,8 @@ export async function verifyReplicas(request = fetch, level = 3) {
         if (x.availability[code]) codes.push(code);
       }
     }
+  }
+  if (level > 3) {
     ensure(
       createHash("sha256")
         .update(codes.join("\n") + "\n")
@@ -105,13 +132,22 @@ export async function verifyReplicas(request = fetch, level = 3) {
   for (const code of codes) {
     const [left, right] = await Promise.all(
       labs.map(async (host) =>
-        Buffer.from(await (await get(host, "meshes/" + code)).arrayBuffer()),
+        Buffer.from(
+          await (
+            await get(
+              host,
+              "meshes/" +
+                code +
+                (v3 ? "?profile=3&namespace=" + s.namespace : ""),
+            )
+          ).arrayBuffer(),
+        ),
       ),
     );
     ensure(left.equals(right), "Replica differs at " + code);
-    const { metadata } = await decode_terrain_bytes_v2(
-      gunzipSync(left, { maxOutputLength: 16 * 1024 * 1024 }),
-    );
+    const { metadata } = await (
+      v3 ? decode_terrain_bytes_v3 : decode_terrain_bytes_v2
+    )(gunzipSync(left, { maxOutputLength: 16 * 1024 * 1024 }));
     ensure(
       metadata.short_code === code &&
         metadata.namespace === s.namespace &&

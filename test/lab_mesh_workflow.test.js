@@ -502,7 +502,7 @@ test("mesh-only recovery binds the signed 1.10.0 start and can only verify both 
     () => f.setBundle(old.tools.bundle, "1.10.0"),
     /invalid-request/,
   );
-  f.setBundle(hash("prior"), "1.14.1");
+  f.setBundle(hash("prior"), "1.15.0");
   const head = { plan: original, state: "uncertain" };
   const probe = (patch = {}) =>
     pausedStartup(head, async (url) => {
@@ -2465,6 +2465,29 @@ for (const recover of [false, true])
         application: target, image: response(h, true).image});
       record(owner, f.poll(owner), response(owner, true));
       assert.equal(f.details(update.id).context.outcome, "deployed-paused");
+      f.useTrust(h => ({...trust(h),application:target,image:response(h,true).image}));
+      const automatic = patch => f.call("operator","workflow",{
+        operation:"mesh.auto",scope:{namespace:update.context.scope.namespace, owner,
+          application:target, ceiling:10, v3:{run:scope.run,proof:populated.proof,release:application}, ...patch},
+      }).plan;
+      for (const patch of [{ceiling:11},{ceiling:3},{namespace:scope.namespace},{v3:undefined}])
+        assert.throws(()=>automatic(patch));
+      const auto = automatic();
+      f.submit(f.ticket(auto));
+      let batches=0;
+      for(const group of planSteps(auto)) {
+        for (const s of group) {
+          if (s.name === "produce") {
+            assert.equal(s.host,owner);
+            record(owner,f.poll(owner),{issue:"batch-complete",retry:true});
+            batches++;
+          }
+          record(s.host, f.poll(s.host), {count:1, bytes:4, digest:hash("level"+s.level), revision:hash("rev"), job:null});
+        }
+      }
+      assert.equal(batches,7);
+      assert.equal(f.details(auto.id).context.replica.level,10);
+      assert.equal(f.details(auto.id).state,"succeeded");
     },
   );
 

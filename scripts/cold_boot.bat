@@ -116,9 +116,7 @@ if errorlevel 1 goto failed
 node scripts\production_release.js ready
 if errorlevel 1 goto failed
 echo Managed production is running; prior containers and backups are retained.
-node scripts\managed_production.js logs
-popd
-exit /b %ERRORLEVEL%
+goto production_logs
 
 :start_dev
 node scripts\windows_host_startup.js --port 3101
@@ -135,10 +133,16 @@ if /I "%cold_boot_mode%"=="prod" node scripts\production_release.js ready
 if errorlevel 1 goto failed
 if /I "%cold_boot_mode%"=="dev" (set "cold_boot_url=http://localhost:3106") else (set "cold_boot_url=http://localhost:3006")
 echo Cold boot complete. %cold_boot_mode% is running on %cold_boot_url%.
+if /I "%cold_boot_mode%"=="prod" goto production_logs
 echo Streaming Docker logs; press Ctrl+C to stop viewing logs (the server stays running).
 %cold_boot_log_compose% logs -f %cold_boot_log_service%
 popd
 exit /b 0
+
+:production_logs
+node scripts\follow_production.js
+popd
+exit /b %ERRORLEVEL%
 
 :failed
 set "cold_boot_exit_code=%ERRORLEVEL%"
