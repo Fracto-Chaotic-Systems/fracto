@@ -44,7 +44,7 @@ flowchart TD
 | MA-03 | Arrival | placeholder | — | What counts as arriving in free flight. The Concierge states the location on arrival and gives official passage to the torch room (C-0002). |
 | MA-04 | Scene changes to a torch room, which informs the player of the next challenge | stated | `torch_wall` component exists; no scene change; not publishable yet | One torch room per destination (stated). How the room informs; what the torches show. |
 | MA-05 | Enter a realm of the world for that location | stated | no realm exists | The location's number gives the world (stated); which realm. |
-| MA-06 | Challenge: encapsulated, exits are pass, fail or quit | stated | — | Everything; depends on the world's theme. A pass gives a skill, a more effective material or access to a new area (stated as progression). |
+| MA-06 | Challenge: encapsulated, exits are pass, fail or quit; the player is another being, an avatar, until it ends (I-0021) | stated | — | Everything; depends on the world's theme. A pass gives a skill, a more effective material or access to a new area (stated as progression). |
 | MA-07 | Every ending returns to the torch room, which acknowledges the result | stated | — | How each result is acknowledged. |
 | MA-08 | Has the player earned this world's torch? All candles on the emblem wall lit | stated ("I'm thinking") | — | Number of destinations per world. |
 | MA-09 | Lighting a torch is a ceremonial occasion in the torch room | stated | — | The ceremony. |

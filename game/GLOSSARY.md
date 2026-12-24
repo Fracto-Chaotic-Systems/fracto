@@ -21,6 +21,7 @@ sense `provisional` here until a distinct name is chosen, and say which sense is
 | bailiwick | A self-contained entity, such as a minibrot, with an observable taxonomy bounded by the fractal structures emanating from it. Locations are in the data service's `free_bailiwicks` table (minibrots and nodes; columns include `core_point`, `pattern`, `is_node`, `is_inline`). | user, 2026-12-20; data `SCHEMA.md` |
 | ally | A firefly who has promised to help the player in a final duel by warning of threats and, in dire circumstances, suggesting a move; the alliance is a justified response to an asymmetrical conflict. | user, 2026-12-22; I-0018, C-0004 |
 | arc of light | Appears between the candles of a reflected pair once both challenges are won, in the colour of its identity; for an inline room it curves back on itself as a halo. | user, 2026-12-21; X-0003 |
+| avatar | The being the player becomes on passing through a challenge door, for that challenge only. Not used for characters or opponents. | user, 2026-12-24; I-0021 |
 | base cardinality | The number an octave belongs to: the cardinality with its factors of 2 removed (6 → 3; 2, 4, 8 → 1). | user, 2026-12-20 |
 | Concierge, The | Character: a human figure in the lower right corner when present, there for almost all play. | user, 2026-12-21; C-0002 |
 | coat of arms | Each world's emblem, incorporating its number (for example five books for world 5). | user, 2026-12-20; I-0003 |
@@ -47,6 +48,7 @@ sense `provisional` here until a distinct name is chosen, and say which sense is
 | published package | Immutable component release that Play consumes | ADR-0005 |
 | realm | One place within a world: a torch room and its challenge combined, dedicated to a location on the complex plane and kept by its docent. A world is a collection of realms, like countries and cities on a planet. | user, 2026-12-20 |
 | mirrored pair | A destination and its reflection treated as one design: the same materials, reversed in some way (a track run the other way, a mirrored path). Built once, used for two torch rooms. | user, 2026-12-21; I-0012 |
+| recruit | A docent candidate under test. The player is one, which the player does not learn at first: **never use the word in anything the player can read before the reveal.** | user, 2026-12-24; I-0020 |
 | reflection | The negative-i counterpart of a node or freeform minibrot. Not stored in `free_bailiwicks` but always included with its positive-i form; similar but opposite in meaning. Inline minibrots have none. | user, 2026-12-21; I-0012 |
 | presiding docent | The senior docent or docents of a world: those of its inline minibrots. A world may have one, several, or none. | user, 2026-12-22; C-0003 |
 | primary emblem | The emblem of the torch room the player is in, shown large above the central plate; it returns to its pedestal when the disk is needed for hyper-transit. | user, 2026-12-21; I-0015, I-0011 |
@@ -55,5 +57,6 @@ sense `provisional` here until a distinct name is chosen, and say which sense is
 | torch | Central object of the lore. The player starts with the first torch (red, existence) and must light all the others. | user, 2026-12-20 |
 | torch room complex | A torch room together with its practice rooms, carrying its world's colour-coded iconography. | user, 2026-12-20 |
 | torch room | Scene shown on arrival at a destination; it informs the player of the next challenge. One per destination; those of one world look alike but differ in side rooms. | user, 2026-12-20; existing component `torch_wall` (data `components/blueprints/torch-wall/`) |
+| shunned, the | Docents kept from the torch rooms because they cannot or will not perform the duties. | user, 2026-12-24; I-0020 |
 | transport disk | The disk in the middle of a torch room that carries the player by hyper-transit. | user, 2026-12-21; I-0011 |
 | world | A themed part of the game, numbered by cardinality, with a distinct character reflecting its theme; a collection of realms. Eight worlds have their own torch (1, 3, 5, 7, 9, 11, 13, 15). World 2 is met as a world but shares torch 1. A world encompasses every harmonic of its base. Worlds are attempted in numeric order. Themes come from the Wordnet associations table (All Worlds page). | user, 2026-12-20; ui `GamesWorlds.jsx`, `useWorldsData.js` |

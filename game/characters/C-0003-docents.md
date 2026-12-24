@@ -5,7 +5,7 @@ type: character
 state: concept
 experiences: [torch-room]
 layers: [design, content, presentation, rules]
-links: [X-0003, I-0002, I-0006, I-0004, I-0007, C-0002, ADR-0026]
+links: [X-0003, I-0002, I-0006, I-0004, I-0007, C-0002, ADR-0026, I-0020]
 updated: 2026-12-23
 ---
 
@@ -129,6 +129,15 @@ of their own."
   acceptance** by the others."
 - "**All docents protect each other.**"
 
+### Training, tests and the shunned (user, 2026-12-24)
+
+- "One of the more disturbing aspects of docent culture": all who serve the torch rooms "must endure a rigorous training
+  and test regime".
+- Those "unable or unwilling to perform the duties which the species has self-selected to perform, are **shunned from
+  the torch rooms**". This is the basis of some conflict in the story line.
+- The player is one of the recruits, which is not revealed at first: [I-0020](../ideas/I-0020-the-recruit.md). It also holds the
+  open question of how shunning stands beside "grace and acceptance".
+
 ## Role in play
 
 - **Gate-keeper.** It is a docent who acts as gate-keeper to the room initially, and who
@@ -226,7 +235,7 @@ From building the species (docent-characters, 2026-12-23), none decided:
 - Can a docent hold back or feign these gestures, or do hair and ears always tell the truth? (It decides whether they
   are clues the player may trust, I-0002.)
 - Should passivity and rejection look different? They share hair and ears now; face and body could part them.
-- What does a docent who cannot perform the duties do, and does the player ever meet one?
+- What do the shunned do and where do they live, and does the player ever meet one (I-0020)?
 - What the merit in the hierarchy is based on (magnitude, kind, something earned).
 
 ## Existing work
@@ -256,3 +265,4 @@ From building the species (docent-characters, 2026-12-23), none decided:
 - 2026-12-24 (later): hair and ears as one language (withdraw, confront, delight); baldness as a disability; care among docents (user).
 - 2026-12-24 (later still): hands follow the arms in every clip; joined fingertips when attending (user).
 - 2026-12-24 (population): 158 docents, one per emblem, assembled in the app from a shared kit for review (ADR-0027, user request).
+- 2026-12-24 (lore): the training and test regime; the shunned; the player as a recruit (user, I-0020).

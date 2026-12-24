@@ -18,7 +18,7 @@ edit as the item. Sorted by id within each table.
 | --- | --- | --- | --- |
 | [C-0001](characters/C-0001-cctv.md) | CCTV: tube TV, upper left corner | concept | 2026-12-22 |
 | [C-0002](characters/C-0002-the-concierge.md) | The Concierge: human figure, lower right corner | concept | 2026-12-21 |
-| [C-0003](characters/C-0003-docents.md) | Docents: keeper, gate-keeper and guide of each torch room; species described, first population built | concept | 2026-12-23 |
+| [C-0003](characters/C-0003-docents.md) | Docents: keeper, gate-keeper and guide of each torch room; species described, first population built | concept | 2026-12-24 |
 | [C-0004](characters/C-0004-fireflies.md) | Fireflies: allies glowing in their world's colour; needed to ignite a torch | concept | 2026-12-22 |
 
 ## Ideas
@@ -44,6 +44,8 @@ edit as the item. Sorted by id within each table.
 | [I-0017](ideas/I-0017-skills-that-limit-governors.md) | Skills that limit governors: each guardrail of Boxing Day chess is a player skill | concept | — | 2026-12-22 |
 | [I-0018](ideas/I-0018-the-ally.md) | The ally: clues from the engine as a lifeline in the final duel of world 14 | concept | world-14-justice | 2026-12-22 |
 | [I-0019](ideas/I-0019-latitude-for-absurdity.md) | Latitude for absurdity: boundary-testing players get increasingly absurd, logical outcomes | concept (direction) | world-14-justice, main-arc | 2026-12-22 |
+| [I-0020](ideas/I-0020-the-recruit.md) | The recruit: the player is a docent in training, the challenges are the tests, revealed later; the shunned | concept (direction) | main-arc, torch-room | 2026-12-24 |
+| [I-0021](ideas/I-0021-avatars.md) | Avatars: another identity behind every challenge door, for that challenge only | concept | torch-room, main-arc | 2026-12-24 |
 
 ## Working documents
 

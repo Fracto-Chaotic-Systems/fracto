@@ -69,6 +69,7 @@ The user, 2026-12-22:
 
 - "Capture" in a challenge and "grateful for a deed": one firefly both captured and
   grateful, or two ways of gaining an ally?
+- "The challenge to **elect** a firefly ally" (user, 2026-12-24, with the player perhaps as a butterfly, I-0021): who elects whom?
 - How many fireflies a world has, and whether each helps only once.
 - Their role in worlds other than 14.
 

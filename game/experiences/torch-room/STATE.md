@@ -6,7 +6,7 @@ state: exploring
 experiences: [torch-room]
 layers: [design, content, presentation, rules]
 links: [X-0002, I-0002, I-0003, VISION]
-updated: 2026-12-20
+updated: 2026-12-24
 ---
 
 # Torch room complex — current state
@@ -40,6 +40,7 @@ the next challenge, returns here after every ending, and may use its side rooms.
 - Torch rooms of one world look much alike, but differ in their configuration of side
   rooms, and **each leads to its own unique challenge**.
 - Access to some side rooms may require other accomplishments.
+- Passing through the challenge door turns the player into the avatar that challenge needs, until it ends (I-0021, 2026-12-24).
 - A challenge may be futile without enough energy; the player may still attempt it.
 - Octave destinations have torch rooms too; they open once the base torch is lit.
 - An arc of all eight torches stands over the door to the room's main challenge, only some lit; resonating torches glow more. See [I-0004](../../ideas/I-0004-torch-resonance.md).

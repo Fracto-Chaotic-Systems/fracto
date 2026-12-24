@@ -56,7 +56,10 @@ premise from the existing code._
   associations table shown on the All Worlds page. The table is **open to revision at
   this early stage, but requires absolute definition before the game can be assembled**.
 
-Not yet stated: who the player is.
+**Who the player is (stated 2026-12-24; not revealed to the player at first):** a **docent recruit**. The challenges of each world
+are the endurance tests a candidate must pass to be accepted into the docent ranks. See
+[I-0020](ideas/I-0020-the-recruit.md). Behind each challenge door the player takes on **another identity**, a fantastic avatar, for that
+challenge only. See [I-0021](ideas/I-0021-avatars.md).
 
 ## Worlds, torches and numbers (stated 2026-12-20)
 
