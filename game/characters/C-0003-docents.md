@@ -140,7 +140,7 @@ of their own."
   bulbs near the shore ([I-0023](../ideas/I-0023-the-outer-lands.md)).
 - **How they live.** Farming, fishing, crafting, much art and music; no money, everything shared, with every world. Worker docents are the mechanics
   of the craft. They belong to the clan of their torch number ([I-0026](../ideas/I-0026-the-clans.md)).
-- **How clans talk to each other.** In music, each in the harmonic of its number, building a scale that holds both
+- **How clans talk to each other.** In music. Every world has the same structure on its own tonic, reckoned in fractions
   ([I-0027](../ideas/I-0027-harmonic-speech.md)).
 - **How a torch room is entered.** A docent climbs to the top of the bulb and falls through, to land directly on the designated pedestal
   ([I-0025](../ideas/I-0025-the-sea.md)).

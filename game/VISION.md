@@ -13,6 +13,11 @@ _Outline of the game as a whole agreed by the user as adequate on 2026-12-20 (ta
 "Stated" sections hold the user's words or a close paraphrase. Do not infer a
 premise from the existing code._
 
+## Why "Fracto" (stated 2026-12-24)
+
+- "How the docents incorporate **the rational number system into their very existence** ... it's **the basic reason the game is called 'Fracto'**."
+- Seen first in their music: every world has the same musical structure on its own tonic, and all relations are fractions ([I-0027](ideas/I-0027-harmonic-speech.md)).
+
 ## Theme (stated 2026-12-20)
 
 - The main theme is the **recognition of, and interaction with, chaotic elements in

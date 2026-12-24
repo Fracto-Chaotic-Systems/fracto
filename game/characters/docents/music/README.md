@@ -1,6 +1,9 @@
 # docents/music
 
-`clan_music.py` holds the numbers of the clans' harmonic speech ([I-0027](../../../ideas/I-0027-harmonic-speech.md)) and turns them into sound.
+`world_keys.py` builds the same scale on each world's own tonic and compares them in exact fractions: `python world_keys.py` (plain Python).
+**Use this one for how worlds agree.**
+
+`clan_music.py` is the first study, with all clans on one common home. It holds the numbers of the clans' harmonic speech ([I-0027](../../../ideas/I-0027-harmonic-speech.md)) and turns them into sound.
 Needs Python with numpy.
 
 - `python clan_music.py` prints each clan's note and hue, and all 21 meetings from smoothest to roughest.
