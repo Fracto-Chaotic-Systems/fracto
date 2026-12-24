@@ -36,6 +36,8 @@ import {
   matchesImageNode,
 } from "./inspect.mjs";
 import {
+  priorRelease,
+  populatedFiles,
   managedMesh,
   candidate,
   cleanRelease,
@@ -1800,12 +1802,12 @@ export async function v3Step({
 }
 // The signed listener manifest fixes the release and the root commit. No
 // caller-supplied command, path, repository, image or launch setting is used.
-export function v3DeployIdle(p, namespace, updated) {
+export function v3DeployIdle(p, namespace, updated, scope) {
   const q = p?.queue;
   check(
     p?.enabled === true &&
       p.fresh?.namespace === namespace &&
-      p.fresh.last === 5 &&
+      p.fresh.last === (scope?.populated ? 3 : 5) &&
       q?.paused === true &&
       !q.run &&
       !q.scanning &&
@@ -1814,13 +1816,18 @@ export function v3DeployIdle(p, namespace, updated) {
       !p.assignment_pending &&
       p.workers?.active === 0 &&
       p.workers.waiting === 0 &&
-      p.replication?.settings.maxLevel === 5 &&
+      p.replication?.settings.maxLevel === (scope?.populated ? 3 : 5) &&
       ["pending", "active", "retrying", "conflicts"].every(
         (k) => p.replication.stats[k] === 0,
       ),
     "mesh-not-quiescent",
   );
-  if (updated) check(p.v3_preparation === 1, "missing-readiness-support");
+  if (scope?.populated) {
+    check(p.fresh.schema === 3 && p.fresh.proof === scope.populated.proof &&
+      p.fresh.run === scope.run && p.ready === 20 && !p.invalid && !p.stale &&
+      same(q.targets, [{id: "flight", first: 3, last: 3, region: null}]),
+      "wrong-running-v3-store");
+  } else if (updated) check(p.v3_preparation === 1, "missing-readiness-support");
 }
 export function v3ReleaseSources(r, release, source) {
   check(
@@ -1840,19 +1847,21 @@ async function deployV3(home, ticket, step, root, docker) {
   const { tools } = cleanGate(home).clean;
   const ip = flight[host],
     target = plan.release,
-    previous = scope.previous;
+    previous = priorRelease(scope, host);
   const guard = () => checkTicket(home, ticket);
   const file = path.join(home, "v3-deploy-" + plan.id + ".json");
   const config = () =>
-    ["launch.json", "roster.json"].map((name) =>
-      bounded(localPath(root, "config", "mesh-m3", name)),
+    [["launch.json"], scope.populated ? ["v3", "roster.json"] : ["roster.json"]].map((parts) =>
+      bounded(localPath(root, "config", "mesh-m3", ...parts)),
     );
   const before = config();
   const [launch] = before;
   check(
     launch.host === ip &&
-      launch.mode === "fresh-level-3" &&
-      launch.replicaMaxLevel === 5,
+      (scope.populated
+        ? launch.mode === "fresh-v3" && launch.replicaMaxLevel === 3 &&
+          launch.run === scope.run && launch.proof === scope.populated.proof
+        : launch.mode === "fresh-level-3" && launch.replicaMaxLevel === 5),
     "launch-drift",
   );
   const live = async (addr, updated) => {
@@ -1877,11 +1886,16 @@ async function deployV3(home, ticket, step, root, docker) {
     );
     const release = marker(commits);
     check(
-      health.status === "ready" && release === (updated ? target : previous),
+      health.status === "ready" && release === (updated ? target : priorRelease(scope, addr === flight.lab98 ? "lab98" : "lab182")),
       "unexpected-running-release",
     );
     const p = await get("tiles/mesh-production");
-    v3DeployIdle(p, scope.namespace, updated);
+    v3DeployIdle(p, scope.namespace, updated, scope);
+    if (scope.populated) {
+      check(p.replication.settings.direction === (addr === flight.lab98 ? "send" : "receive") &&
+        same(p.assigned_levels, addr === flight.lab98 ? [3] : []), "unexpected-level-grant");
+      check(await populatedFiles(addr, p.fresh) === scope.populated.files, "changed-level-three-files");
+    }
     return release;
   };
   const record = () => bounded(localPath(root, ".git", "fracto-build.json"));
@@ -2004,7 +2018,20 @@ async function deployV3(home, ticket, step, root, docker) {
       "wrong-deployed-image",
     );
     node("production_release", ["ready"], "application-not-ready");
-    await live(ip, true);
+    // Health may turn ready while assignment and inventory load. Poll
+    // only the reads, never repeat a stop or a build for this startup lag.
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await live(ip, true);
+        break;
+      } catch (error) {
+        if (!scope.populated || attempt >= 29 ||
+          !["mesh-not-quiescent", "unexpected-level-grant", "wrong-running-v3-store",
+            "service-not-ready", "fetch failed"].includes(error.message)) throw error;
+        guard();
+        await wait(2000);
+      }
+    }
     return receipt(target, build.image);
   };
   if (

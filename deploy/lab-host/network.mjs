@@ -29,7 +29,7 @@ import { flight } from "./common.mjs";
 import { cleanReadiness } from "./inspect.mjs";
 import {
   automatic, candidate, managedMesh, cleanGate, cleanPlan, cleanOperations, meshApproval, pausedStartup,
-  authorize, fingerprint, maintenance, stages,
+  authorize, fingerprint, maintenance, stages, populatedFiles,
 } from "./workflow.mjs";
 import path from "node:path";
 import { randomUUID, createPublicKey } from "node:crypto";
@@ -838,14 +838,21 @@ export async function cli(home, args) {
     check(response.ok, "owner-unavailable");
     const baseline = await response.json(),
       gate = cleanGate(home);
+    const populated = value === "deploy" && baseline.fresh?.schema === 3;
     check(
       (value === "deploy" || baseline.v3_preparation === 1) &&
-        baseline.fresh?.last === 5,
+        baseline.fresh?.last === (populated ? 3 : 5),
       "deploy-compatible-v2-first",
     );
     const scope = {
       action: value,
-      run: value === "deploy" ? randomUUID() : (prior?.run ?? randomUUID()),
+      run: populated ? baseline.fresh.run :
+        value === "deploy" ? randomUUID() : (prior?.run ?? randomUUID()),
+      ...(populated ? { populated: {
+        replica: hosts.find(h => h.id === "lab182").meshTrust?.application,
+        proof: baseline.fresh.proof,
+        files: await populatedFiles(flight.lab98, baseline.fresh),
+      }} : {}),
       namespace: baseline.fresh.namespace,
       owner: "lab98",
       first: 3,

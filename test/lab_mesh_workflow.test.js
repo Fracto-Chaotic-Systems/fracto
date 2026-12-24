@@ -502,7 +502,7 @@ test("mesh-only recovery binds the signed 1.10.0 start and can only verify both 
     () => f.setBundle(old.tools.bundle, "1.10.0"),
     /invalid-request/,
   );
-  f.setBundle(hash("prior"), "1.14.0");
+  f.setBundle(hash("prior"), "1.14.1");
   const head = { plan: original, state: "uncertain" };
   const probe = (patch = {}) =>
     pausedStartup(head, async (url) => {
@@ -2432,6 +2432,39 @@ for (const recover of [false, true])
         "active-v3-empty-paused",
       );
       assert.throws(() => draft("rollback"));
+      if (recover) return;
+      const replica = hash("replica-release");
+      const target = f.identity.tools.tools;
+      const trust = h => ({
+        authority: fingerprint(f.identity),
+        application: h === owner ? application : replica,
+        image: "sha256:" + hash(h),
+      });
+      f.useTrust(trust);
+      const populated = { replica, proof: hash("proof"), files: hash("files") };
+      const deploy = patch => draft("deploy", {
+        namespace: "b".repeat(32), previous: application, application: target,
+        populated, ...patch,
+      });
+      assert.throws(() => deploy({run: randomUUID()}));
+      assert.throws(() => deploy({populated: {...populated, replica: application}}));
+      assert.throws(() => deploy({populated: {...populated, proof: hash("other")}}));
+      assert.throws(() => deploy({namespace: scope.namespace}));
+      const update = deploy();
+      f.submit(f.ticket(update));
+      const response = (h, updated) => ({
+        application: updated ? target : trust(h).application,
+        image: updated ? "sha256:" + hash("new-" + h) : trust(h).image,
+        namespace: update.context.scope.namespace, paused: true,
+      });
+      for (const h of hosts) record(h, f.poll(h), response(h, false));
+      assert.equal(f.poll(owner), undefined);
+      record(witness, f.poll(witness), response(witness, true));
+      assert.equal(f.poll(owner), undefined);
+      f.useTrust(h => h === owner ? trust(h) : {...trust(h),
+        application: target, image: response(h, true).image});
+      record(owner, f.poll(owner), response(owner, true));
+      assert.equal(f.details(update.id).context.outcome, "deployed-paused");
     },
   );
 
@@ -2624,4 +2657,39 @@ test("paused v3 switch preserves v2 launch evidence and reconciles lost stop and
     verifyPausedV3({ p, i: { ...i, total: 1 } }, files.stamp, true),
   );
   assert.throws(() => verifyPausedV3({ p, i }, files.stamp, false));
+});
+
+test("populated v3 deployment checks every file and rejects stale or changing inventory", async () => {
+  const { populatedFiles } = await import("../deploy/lab-host/workflow.mjs");
+  const stamp = {schema: 3, run: randomUUID(), proof: hash("proof"), last: 3,
+    namespace: "ns", missing_roots: Array.from({length: 12}, (_, i) => i.toString(4).padStart(3, "0"))};
+  const inv = {profile: {version: 3}, namespace: "ns", total: 20, ready: 20, revision: 20, inventory_epoch: "epoch"};
+  let changed = false, calls = 0;
+  const request = async url => {
+    if (url.endsWith("mesh_inventory")) return Response.json(inv);
+    calls++;
+    return new Response(changed && url.includes("/133?") ? "other" : url);
+  };
+  const read = () => populatedFiles("10.0.0.98", stamp, request);
+  const first = await read();
+  assert.equal(calls, 20);
+  changed = true;
+  assert.notEqual(await read(), first);
+  inv.stale = 1;
+  await assert.rejects(read, /expected-complete/);
+  inv.stale = 0;
+  await assert.rejects(populatedFiles("10.0.0.98", stamp, async url => {
+    if (url.includes("/meshes/")) inv.revision++;
+    return request(url);
+  }), /inventory-changed/);
+  const p = {enabled: true, fresh: stamp, ready: 20, workers: {active: 0, waiting: 0},
+    queue: {paused: true, targets: [{id:"flight", first:3, last:3, region:null}]},
+    replication: {settings:{maxLevel:3},stats:{pending:0,active:0,retrying:0,conflicts:0}}};
+  const verify = () => v3DeployIdle(p, "ns", true, {run: stamp.run, populated: {proof: stamp.proof}});
+  verify();
+  p.queue.targets[0].last = 4;
+  assert.throws(verify);
+  p.queue.targets[0].last = 3;
+  p.replication.stats.pending = 1;
+  assert.throws(verify);
 });

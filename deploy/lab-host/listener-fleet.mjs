@@ -50,7 +50,11 @@ export function validateListener(report, session) {
         uuid(session) &&
         digest(info.digest) &&
         same(info.contract, contract) &&
-        [bundleVersion, ...predecessors].includes(info.version),
+        ([bundleVersion, ...predecessors].includes(info.version) ||
+          // Historical activation recovery evidence only. This does not
+          // change the single signed predecessor allowed for upgrades.
+          (info.version === "1.14.0" &&
+            info.digest === "eb1ad596cc66b8d88d39139541a1fa0dbaf0f4eb0ccba7571b4a044d15a14722")),
     );
   }
   if (receipt) {

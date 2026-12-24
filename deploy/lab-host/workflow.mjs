@@ -116,7 +116,7 @@ export function preparationOrigin(clean) {
   };
 }
 function preparationRecovery(p, clean) {
-  return bundleVersion === "1.14.1" && p.operation === candidate &&
+  return bundleVersion === "1.15.0" && p.operation === candidate &&
     p.context.scope.action === "prepare" &&
     p.release === preparedApplication &&
     p.context.authority === fingerprint(preparationOrigin(clean));
@@ -125,7 +125,7 @@ function preparationRecovery(p, clean) {
 export const preparedApplication = "2d65b997e5ec3b32ddba01821e45f4eee051512ff23689091ce4a8131edb9236";
 function candidateApplication(scope, clean) {
   return scope.application === clean.tools.tools ||
-    (bundleVersion === "1.14.1" && scope.action !== "deploy" &&
+    (bundleVersion === "1.15.0" && scope.action !== "deploy" &&
       scope.application === preparedApplication);
 }
 function recoverActivation(prev, id, registryMembers, clean, key) {
@@ -353,7 +353,7 @@ export function checkCleanApplication(home, id, plan) {
     check(
       live &&
         (live.application === plan.release ||
-          (live.application === plan.context.scope.previous &&
+          (live.application === priorRelease(plan.context.scope, id) &&
             live.image === plan.context.images[id])),
       "application-changed",
     );
@@ -563,7 +563,7 @@ export function validateStep(plan, { host, name, level: stepLevel }, x) {
         x.namespace === plan.context.scope.namespace &&
         /^sha256:[a-f0-9]{64}$/.test(x.image) &&
         (name === "v3-preflight"
-          ? x.application === plan.context.scope.previous &&
+          ? x.application === priorRelease(plan.context.scope, host) &&
             x.image === plan.context.images[host]
           : name === "v3-deploy" && x.application === plan.release),
       "invalid-deployment-receipt",
@@ -952,7 +952,7 @@ export class Workflows {
       const h = host(id);
       meshPeer(h, clean);
       check(
-        h.meshTrust.application === (scope.previous ?? scope.application),
+        h.meshTrust.application === priorRelease(scope, id),
         "application-mismatch",
       );
       images[id] = h.meshTrust.image;
@@ -990,7 +990,16 @@ export class Workflows {
             proof: prev.context.baseline.proof, binding: prev.context.baseline.binding,
           };
         }
-      } else if (prior?.action === "activate") {
+      } else if (scope.populated) {
+        check(prior && ["activate", "deploy"].includes(prior.action) &&
+          prior.run === scope.run &&
+          (prior.action === "activate"
+            ? prev.context.prepared?.namespace === scope.namespace &&
+              prev.context.prepared?.proof === scope.populated.proof
+            : prior.populated?.proof === scope.populated.proof &&
+              prior.namespace === scope.namespace),
+          "wrong-active-v3-store");
+      } else if (prior?.action === "activate" || prior?.populated) {
         throw Error("v3-already-selected");
       } else if (prior?.action === "prepare")
         check(same(prior, scope), "prepared-run-exists");
@@ -1519,12 +1528,51 @@ function advanceAuto(r, stage, a, b) {
 
 export const candidate = "mesh.v3";
 export const managedMesh = (op) => op === candidate || op === automatic;
+export function priorRelease(scope, id) {
+  return id === witness && scope.populated
+    ? scope.populated.replica
+    : (scope.previous ?? scope.application);
+}
+
+// Level 3 has only twenty files. Bind the signed plan to the owner's
+// bytes and repeat the comparison before handing over to the next host.
+export async function populatedFiles(ip, stamp, request = fetch) {
+  const origin = "http://" + ip + ":3000";
+  async function read(route) {
+    const r = await request(origin + "/api/tiles/" + route, {
+      headers: { Origin: origin, Connection: "close" },
+      redirect: "error", cache: "no-store", signal: AbortSignal.timeout(15000),
+    });
+    check(r.ok, "mesh-read-failed");
+    return r;
+  }
+  const inventory = async () => (await read("mesh_inventory")).json();
+  const i = await inventory();
+  const codes = roots.filter(c => !stamp.missing_roots.includes(c));
+  check(codes.length === 20 && stamp.schema === 3 && stamp.last === 3 &&
+    i.profile?.version === 3 && i.namespace === stamp.namespace &&
+    i.total === 20 && i.ready === 20 && !i.invalid && !i.stale,
+    "expected-complete-v3-level-three");
+  const params = new URLSearchParams({profile: "3", namespace: i.namespace,
+    epoch: i.inventory_epoch, revision: i.revision});
+  const files = [];
+  for (const code of codes) {
+    const response = await read("meshes/" + code + "?" + params);
+    const data = Buffer.from(await response.arrayBuffer());
+    check(data.length > 0 && data.length <= 2 ** 21, "invalid-mesh-size");
+    files.push([code, hash(data)]);
+  }
+  const end = await inventory();
+  check(end.revision === i.revision && end.inventory_epoch === i.inventory_epoch,
+    "inventory-changed");
+  return fingerprint(files);
+}
 export function deploymentPeerMatches(r, step, id, live) {
   const c = r.plan.context,
     s = c.scope;
   const unchanged =
     live.image === c.images[id] &&
-    live.application === (s.previous ?? s.application);
+    live.application === priorRelease(s, id);
   if (s.action !== "deploy" || step.name === "v3-preflight") return unchanged;
   const updated = live.application === s.application;
   if (step.host === owner && id === witness)
@@ -1555,6 +1603,11 @@ export function candidateSteps(action) {
 }
 function candidateScope(s) {
   const deploy = s.action === "deploy";
+  if (s.populated) {
+    exact(s.populated, ["replica", "proof", "files"]);
+    check(deploy && digest(s.populated.replica) && digest(s.populated.proof) &&
+      digest(s.populated.files), "invalid-populated-deployment");
+  }
   if (deploy)
     check(
       meshAuthority.candidate.deploy === "replica-first" &&
@@ -1564,6 +1617,7 @@ function candidateScope(s) {
     );
   exact(s, [
     ...(deploy ? ["previous"] : []),
+    ...(s.populated ? ["populated"] : []),
     "action",
     "run",
     "namespace",
@@ -1605,7 +1659,7 @@ function candidatePlan(p, g) {
       candidateApplication(c.scope, g) &&
       same(g.policy, meshAuthority) &&
       (c.authority === fingerprint(g) || preparationRecovery(p, g) ||
-        (activation && bundleVersion === "1.14.1" && p.release === preparedApplication &&
+        (activation && bundleVersion === "1.15.0" && p.release === preparedApplication &&
           c.authority === fingerprint(preparationOrigin(g)))) &&
       both.every((h) => /^sha256:[a-f0-9]{64}$/.test(c.images[h])),
     "invalid-v3-authority",
