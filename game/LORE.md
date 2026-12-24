@@ -54,7 +54,7 @@ until the story reveals it.
 | Every clan has its musical note, the harmonic of its number; the eight torches form a scale that resolves at 16. | Claude, 2026-12-24 | all docents, by ear | I-0026 |
 | Clans speak to each other in music, building a tonal framework out of both harmonic systems; 3 and 5 agree easily, 11 and 13 hardly. | user, 2026-12-24 | all docents | I-0027 |
 | Every world has the same musical structure and calls its own tone the tonic. | user, 2026-12-24 | all docents | I-0027 |
-| Docents speak in words inflected by their own music. The less two speakers' music agrees, the less coherent the words. | user, 2026-12-24 | all docents | I-0027, I-0006 |
+| Docents speak in words inflected by their own music. The less two speakers' music agrees, the less coherent the words: some phrases, or all, are heard in another language. | user, 2026-12-24 | all docents | I-0027, I-0006 |
 | Docents have the rational numbers in their very existence; it is why the game is called Fracto. Notes are fractions, and close ones are not the same. | user, 2026-12-24 | all docents | I-0027, VISION |
 | Serving docents have family in the outer lands and return there off duty. | Claude, 2026-12-24 | all | I-0023 |
 | At times a torch room needs the help of an ordinary docent, and the rule must bend or break. | user, 2026-12-24 | nobody, until it happens | I-0024 |
@@ -124,6 +124,8 @@ Unanswered questions about the background, kept for future sessions. Move an ans
 | Q33 | Where else in a docent's life do the fractions show: names, counting, ages, sharing goods, building, dance? | I-0027, I-0026 |
 | Q34 | Is understanding measured by shared factors (I-0006, 2026-12-20) or by how well the music agrees? They differ for 3 and 5, for example. And with several torches held, which tonic does the player listen from? | I-0006, I-0027 |
 | Q35 | Which music besides the docents' should be in pure tones: none, the torch rooms, or more? | I-0027, ADR-0028 |
+| Q36 | Which languages stand for the other clans, how many, and are they fixed or assigned around the player's own? | I-0006 |
+| Q37 | A player may know the other language. Is that a welcome advantage, or must something still be missing? | I-0006 |
 
 ## History
 

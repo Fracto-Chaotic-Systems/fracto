@@ -52,6 +52,7 @@ And on what this asks for:
   ([ADR-0028](../../docs/decisions/0028-docent-music-and-speech-in-pure-ratios.md)). How is for later; so are the limits of MIDI.
 - Whether the rest of the game's music follows is open, because it would all have to be composed for it (Q35).
 - The less two speakers' music agrees, the less coherent the words. Docents therefore speak in words, inflected by their music.
+  What does not agree is heard as another language ([I-0006](I-0006-resonant-language.md)).
 - Notes that are close but not equal stay different notes.
 - Multiplying is not the only way to a note. The fourth is the tonic **divided by 3** (4/3 after two octaves up). 11 does not stand in for it.
 - 3 and 5 give traditional classical harmony; 7 is close to the dominant seventh; harmonics up to 10 lie near the chromatic notes, 11 does not.
@@ -90,10 +91,10 @@ Multiplying goes out from home, dividing returns.
 
 ## Ideas to weigh (Claude, 2026-12-24; none adopted)
 
-- **Which words are lost follows from the notes, not from chance.** Each word falls on a step of the speaker's scale. If the listener has exactly that note, the
-  word is clear. If the listener has only a near miss, it arrives as **a different, similar word**. If the listener has nothing there, it is only a sound.
-  The same pair always loses the same words, so an attentive player can learn them. On the major scale World 1 hears World 3 with five steps
-  clear, one mistaken (the A, 81/80 off) and one lost.
+- **Which phrases are lost follows from the notes, not from chance.** Each phrase falls on a step of the speaker's scale. If the listener has exactly that note,
+  the phrase is in the listener's language; if not, it is in another ([I-0006](I-0006-resonant-language.md)). The same pair always loses the same phrases, so an
+  attentive player can learn them.
+- **A near miss could be a false friend:** a phrase of the other language that looks like one the listener knows and means something else.
 - **The amount could come from the count of shared notes:** 5 of 7 for 1 and 3, 3 of 7 for 3 and 5, none for 11 and 13 (major scale). This depends on Q30.
 
 - **A docent has no absolute names for notes.** Everyone calls their own tone 1 and names all else by its fraction. Two docents name the same sound differently,
@@ -113,7 +114,7 @@ pure, but every clan is placed on one common home instead of singing from its ow
 
 ## Open questions
 
-Q24 and Q28 to Q35 in [LORE.md](../LORE.md#to-discuss).
+Q24 and Q28 to Q37 in [LORE.md](../LORE.md#to-discuss).
 
 ## History
 
