@@ -741,7 +741,7 @@ for (const ceiling of [5, 34])
           saveCoverage: (level) => assert.equal(level, n),
           guard: () => {},
           snapshot: (l, mode) =>
-            mode === "manifest"
+            mode === (v3 ? "receipts" : "manifest")
               ? {
                   count: 2,
                   digest: coverage,
@@ -802,7 +802,7 @@ for (const ceiling of [5, 34])
             }
             assert.equal(
               route,
-              v3 && n >= 6 ? "mesh-work/flight-check" : "mesh-work/audit",
+              v3 ? "mesh-work/flight-check" : "mesh-work/audit",
             );
             a.audit = { level: n, revision: a.rev, coverage };
             return {
@@ -1053,9 +1053,23 @@ for (const [version, level] of [[2, 4], [3, 10], [3, 34]])
       wrong = false;
       await assert.rejects(verifyReplicas(request, v3 ? 35 : 6));
       file = Buffer.from("bad gzip");
+      const receipts = () => flightSnapshot(level, "receipts", base, () => {
+        throw Error("automatic comparison must not fetch any file");
+      }, version);
+      if (v3) {
+        const recorded = await receipts();
+        for (const key of ["digest", "bytes", "count", "coverage", "windows", "revision"])
+          assert.equal(recorded[key], a[key]);
+      }
       assert.equal((await snapshot()).issue, "invalid-mesh-" + code);
       file = data;
+      if (v3) {
+        db.prepare("UPDATE meshes SET sha256=?").run("f".repeat(64));
+        assert.equal((await receipts()).issue, "invalid-mesh-" + code);
+        db.prepare("UPDATE meshes SET sha256=?").run(sha);
+      }
       db.exec("DELETE FROM inventory_values WHERE collection='validations'");
+      if (v3) assert.equal((await receipts()).issue, "invalid-mesh-" + code);
       assert.equal((await snapshot()).issue, "invalid-mesh-" + code);
     },
   );

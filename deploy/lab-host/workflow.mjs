@@ -116,7 +116,7 @@ export function preparationOrigin(clean) {
   };
 }
 function preparationRecovery(p, clean) {
-  return bundleVersion === "1.17.0" && p.operation === candidate &&
+  return bundleVersion === "1.17.1" && p.operation === candidate &&
     p.context.scope.action === "prepare" &&
     p.release === preparedApplication &&
     p.context.authority === fingerprint(preparationOrigin(clean));
@@ -125,7 +125,7 @@ function preparationRecovery(p, clean) {
 export const preparedApplication = "2d65b997e5ec3b32ddba01821e45f4eee051512ff23689091ce4a8131edb9236";
 function candidateApplication(scope, clean) {
   return scope.application === clean.tools.tools ||
-    (bundleVersion === "1.17.0" && scope.action !== "deploy" &&
+    (bundleVersion === "1.17.1" && scope.action !== "deploy" &&
       scope.application === preparedApplication);
 }
 function recoverActivation(prev, id, registryMembers, clean, key) {
@@ -1006,7 +1006,8 @@ export class Workflows {
           };
         }
       } else if (scope.populated) {
-        check(prior && ["activate", "deploy"].includes(prior.action) &&
+        const handoff=prev?.plan.operation===automatic && prev.context.outcome==="operator-handoff" && prev.plan.context.scope;
+        check(handoff ? handoff.v3.run===scope.run && handoff.namespace===scope.namespace && handoff.v3.proof===scope.populated.proof && handoff.application===scope.previous && scope.previous===scope.populated.replica : prior && ["activate", "deploy"].includes(prior.action) &&
           prior.run === scope.run &&
           (prior.action === "activate"
             ? prev.context.prepared?.namespace === scope.namespace &&
@@ -1592,6 +1593,17 @@ export async function populatedFiles(ip, stamp, request = fetch) {
   }
   const inventory = async () => (await read("mesh_inventory")).json();
   const i = await inventory();
+  // On handoff compare the complete lower levels and the empty next
+  // level against the paired admissions. No per-file downloads.
+  if(stamp.schema===3 && stamp.last>3){
+   const levels=Array.from({length:stamp.last-3},(_,i)=>i+3);
+   const counts=levels.map(n=>stamp.counts[n]);
+   check(i.namespace===stamp.namespace&&i.profile?.version===3&&
+     Number.isInteger(stamp.last)&&stamp.last<=34&&stamp.counts[stamp.last]>0&&
+     counts.every((n,k)=>Number.isSafeInteger(n)&&n>0&&i.levels.find(row=>row.level===levels[k])?.ready===n)&&
+     i.total===counts.reduce((a,b)=>a+b,0)&&i.ready===i.total&&!i.invalid&&!i.stale,"incomplete-handoff");
+   return fingerprint({stamp,bytes:i.compressed_bytes,counts});
+  }
   const codes = roots.filter(c => !stamp.missing_roots.includes(c));
   check(codes.length === 20 && stamp.schema === 3 && stamp.last === 3 &&
     i.profile?.version === 3 && i.namespace === stamp.namespace &&
@@ -1706,7 +1718,7 @@ function candidatePlan(p, g) {
       candidateApplication(c.scope, g) &&
       same(g.policy, meshAuthority) &&
       (c.authority === fingerprint(g) || preparationRecovery(p, g) ||
-        (activation && bundleVersion === "1.17.0" && p.release === preparedApplication &&
+        (activation && bundleVersion === "1.17.1" && p.release === preparedApplication &&
           c.authority === fingerprint(preparationOrigin(g)))) &&
       both.every((h) => /^sha256:[a-f0-9]{64}$/.test(c.images[h])),
     "invalid-v3-authority",

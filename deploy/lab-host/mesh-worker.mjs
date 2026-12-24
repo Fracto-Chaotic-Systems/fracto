@@ -1257,11 +1257,8 @@ export async function flightSnapshot(
   const { DatabaseSync } = await import("node:sqlite");
   const { statfsSync } = await import("node:fs");
   const { createHash } = await import("node:crypto");
-  const { gunzipSync } = await import("node:zlib");
   const v3 = version === 3;
-  const decode = v3
-    ? (await import("@fracto/sdk/terrain/MeshV3.js")).decode_terrain_bytes_v3
-    : (await import("@fracto/sdk/terrain/MeshV2.js")).decode_terrain_bytes_v2;
+  const receiptsOnly = v3 && mode === "receipts";
   const directory = base + (v3 ? "/meshes-v3" : "/meshes-v2");
   const db = new DatabaseSync(directory + "/inventory.sqlite", {
     readOnly: true,
@@ -1282,7 +1279,11 @@ export async function flightSnapshot(
       inodes: space.ffree,
       free: space.bavail * space.bsize,
     };
-    if (mode !== "manifest" && mode !== "v3") return result;
+    if (!receiptsOnly && mode !== "manifest" && mode !== "v3") return result;
+    const { gunzipSync } = await import("node:zlib");
+    const decode = receiptsOnly ? null : v3
+      ? (await import("@fracto/sdk/terrain/MeshV3.js")).decode_terrain_bytes_v3
+      : (await import("@fracto/sdk/terrain/MeshV2.js")).decode_terrain_bytes_v2;
     const stamp = meta(v3 ? "fresh-v3" : "fresh-v2"),
       page = db.prepare(
         `SELECT m.*,v.value FROM meshes m LEFT JOIN inventory_values v
@@ -1309,26 +1310,23 @@ export async function flightSnapshot(
       if (!/^[01][0-3]{2,33}$/.test(code) || code.length !== level)
         throw Error("invalid-code");
       try {
-        const response = await request(
-          "http://127.0.0.1:3004/meshes/" +
-            code +
-            (v3 ? "?profile=3&namespace=" + stamp.namespace : ""),
-          {
-            redirect: "error",
-            signal: AbortSignal.timeout(15000),
-          },
-        );
-        if (!response.ok) throw Error();
-        const data = Buffer.from(await response.arrayBuffer()),
-          sha = createHash("sha256").update(data).digest("hex");
+        // Publication and transfer already validated the payload. Compare
+        // their recorded checksums without reading the files a second time.
+        const sha = row.sha256;
         const receipt = JSON.parse(row.value);
-        // The served hash must match both the validated receipt and the
-        // inventory. Avoid inflating previously validated large levels again.
-        const m =
-          v3 && level >= 6
-            ? null
-            : (await decode(gunzipSync(data, { maxOutputLength: 16777216 })))
-                .metadata;
+        let m;
+        if (!receiptsOnly) {
+          const response = await request(
+            "http://127.0.0.1:3004/meshes/" + code +
+              (v3 ? "?profile=3&namespace=" + stamp.namespace : ""),
+            { redirect: "error", signal: AbortSignal.timeout(15000) },
+          );
+          if (!response.ok) throw Error();
+          const data = Buffer.from(await response.arrayBuffer());
+          if (data.length !== row.bytes ||
+              createHash("sha256").update(data).digest("hex") !== sha) throw Error();
+          m = (await decode(gunzipSync(data, { maxOutputLength: 16777216 }))).metadata;
+        }
         if (
           (m &&
             (m.short_code !== code ||
@@ -1338,8 +1336,8 @@ export async function flightSnapshot(
               m.window_sha256 !== row.window_sha256)) ||
           row.namespace !== stamp.namespace ||
           row.status !== "ready" ||
-          row.sha256 !== sha ||
-          row.bytes !== data.length ||
+          !/^[a-f0-9]{64}$/.test(sha) ||
+          !Number.isSafeInteger(row.bytes) || row.bytes <= 0 ||
           !/^[a-f0-9]{64}$/.test(row.window_sha256) ||
           receipt.version !== version ||
           receipt.neighbor_mask !== row.neighbor_mask ||
@@ -1352,7 +1350,7 @@ export async function flightSnapshot(
         coverage.update(code + "\n");
         windows.update(code + " " + row.window_sha256 + "\n");
         manifest.update(code).update(Buffer.from(sha, "hex"));
-        bytes += data.length;
+        bytes += row.bytes;
       } catch {
         return { issue: "invalid-mesh-" + code };
       }
@@ -1543,7 +1541,7 @@ export async function automaticStep({
         return { issue: "waiting-replication", retry: true };
       throw Error("missing-owner-mesh");
     }
-    const manifest = await snapshot(n, "manifest");
+    const manifest = await snapshot(n, v3 ? "receipts" : "manifest");
     check(!manifest.issue, manifest.issue);
     check(
       manifest.revision === i.revision &&
@@ -1591,7 +1589,7 @@ export async function automaticStep({
     if (!same(previous, key)) {
       guard();
       const report = await call(
-        v3 && n >= 6 ? "mesh-work/flight-check" : "mesh-work/audit",
+        v3 ? "mesh-work/flight-check" : "mesh-work/audit",
         { level: n },
       );
       saveAudit(report);
@@ -1903,10 +1901,12 @@ export async function v3Step({
 // caller-supplied command, path, repository, image or launch setting is used.
 export function v3DeployIdle(p, namespace, updated, scope) {
   const q = p?.queue;
+  const level=scope?.populated?p?.fresh?.last:5;
+  check(Number.isInteger(level)&&level>=3&&level<=34,"wrong-running-v3-store");
   check(
     p?.enabled === true &&
       p.fresh?.namespace === namespace &&
-      p.fresh.last === (scope?.populated ? 3 : 5) &&
+      p.fresh.last === level &&
       q?.paused === true &&
       !q.run &&
       !q.scanning &&
@@ -1915,7 +1915,7 @@ export function v3DeployIdle(p, namespace, updated, scope) {
       !p.assignment_pending &&
       p.workers?.active === 0 &&
       p.workers.waiting === 0 &&
-      p.replication?.settings.maxLevel === (scope?.populated ? 3 : 5) &&
+      p.replication?.settings.maxLevel === level &&
       ["pending", "active", "retrying", "conflicts"].every(
         (k) => p.replication.stats[k] === 0,
       ),
@@ -1923,8 +1923,8 @@ export function v3DeployIdle(p, namespace, updated, scope) {
   );
   if (scope?.populated) {
     check(p.fresh.schema === 3 && p.fresh.proof === scope.populated.proof &&
-      p.fresh.run === scope.run && p.ready === 20 && !p.invalid && !p.stale &&
-      same(q.targets, [{id: "flight", first: 3, last: 3, region: null}]),
+      p.fresh.run === scope.run && p.ready === (level===3?20:Array.from({length:level-3},(_,i)=>p.fresh.counts[i+3]).reduce((a,b)=>a+b,0)) && !p.invalid && !p.stale &&
+      same(q.targets, [{id: "flight", first: level, last: level, region: null}]),
       "wrong-running-v3-store");
   } else if (updated) check(p.v3_preparation === 1, "missing-readiness-support");
 }
@@ -1992,11 +1992,11 @@ async function deployV3(home, ticket, step, root, docker) {
     v3DeployIdle(p, scope.namespace, updated, scope);
     if (scope.populated) {
       check(p.replication.settings.direction === (addr === flight.lab98 ? "send" : "receive") &&
-        same(p.assigned_levels, addr === flight.lab98 ? [3] : []), "unexpected-level-grant");
+        same(p.assigned_levels, addr === flight.lab98 ? Object.keys(p.fresh.counts).map(Number) : []), "unexpected-level-grant");
       // Hash the local store once during preflight and once after restart.
       // Peer checks during the handoff only need current readiness and grants.
       if (verifyFiles)
-        check(await populatedFiles(addr, p.fresh) === scope.populated.files, "changed-level-three-files");
+        check(await populatedFiles(addr, p.fresh) === scope.populated.files, "changed-mesh-inventory");
     }
     return release;
   };

@@ -502,7 +502,7 @@ test("mesh-only recovery binds the signed 1.10.0 start and can only verify both 
     () => f.setBundle(old.tools.bundle, "1.10.0"),
     /invalid-request/,
   );
-  f.setBundle(hash("prior"), "1.16.0");
+  f.setBundle(hash("prior"), "1.17.0");
   const head = { plan: original, state: "uncertain" };
   const probe = (patch = {}) =>
     pausedStartup(head, async (url) => {
@@ -2780,4 +2780,27 @@ test("populated v3 deployment checks every file and rejects stale or changing in
   p.queue.targets[0].last = 3;
   p.replication.stats.pending = 1;
   assert.throws(verify);
+});
+
+test("operator handoff closes at a verified level boundary and refuses in-flight work",async()=>{
+const {finishBoundary}=await import("../scripts/mesh_ui_handoff.mjs");
+const stamp={schema:3,namespace:"n",run:"r",proof:"p",last:7,counts:{3:20,4:64,5:206,6:602,7:1913}};
+const r={plan:{id:"id",context:{scope:{namespace:"n",v3:stamp}}},state:"running",stage:0,context:{paused:true,replica:{level:6,count:602}},steps:[[{level:7,name:"granted",state:"queued"}],[{level:7,name:"produce",state:"queued"}]]};
+const work={head:()=>r,current:()=>r,save:()=>{}};
+const finish=()=>finishBoundary(work,"id",stamp);
+r.steps[1][0].state="running";
+assert.throws(finish);
+r.steps[1][0].state="queued";
+r.context.paused=false;
+assert.throws(finish);
+r.context.paused=true;
+assert.equal(finish().level,7);
+assert.equal(r.context.stopAfter,6);
+assert.equal(r.context.outcome,"operator-handoff");
+assert.throws(finish);
+const p={enabled:true,fresh:stamp,ready:892,workers:{active:0,waiting:0},queue:{paused:true,targets:[{id:"flight",first:7,last:7,region:null}]},replication:{settings:{maxLevel:7},stats:{pending:0,active:0,retrying:0,conflicts:0}}};
+const verify=()=>v3DeployIdle(p,"n",false,{run:"r",populated:{proof:"p"}});
+verify();
+p.ready++;
+assert.throws(verify);
 });

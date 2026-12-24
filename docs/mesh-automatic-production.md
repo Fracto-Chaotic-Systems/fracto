@@ -1,5 +1,14 @@
 # Continuous v3 mesh production
 
+## Operator production on paired v3 stores
+
+For a paused flight at the grant boundary, check both idle queues and the completed inventory with `node scripts/mesh_ui_handoff.mjs RUN_ID check` on Fracto-4. Use `finish` in place of `check` to end automation at the last successfully compared level. This preserves the new assignment and the original signed plan and steps. Deploy the operator-capable release to both hosts before switching control.
+
+Open **Mesh levels on this server** in Admin. Saving switches the idle pair to operator control and prepares the selected levels. Use comma-separated levels 3–34, including nonconsecutive levels. The first server preparing a new level pins its indexed codes and source hashes on both hosts. If preparation stops, fix the reported source or connection and save again. The existing grants remain unchanged until save succeeds. To transfer a level, drain work and pending transfers and release it before claiming it elsewhere.
+
+Open the mesh production panel on the assigned server in **Automation** and start each browser client. Each tab previews the mesh it builds. The default queue scans assigned levels, skips ready output and automatically sends validated meshes to the other server. Stopping a client leaves an already dispatched batch available for other workers and local completion. Pause discovery in Manager to stop new batches. Use the UI for subsequent changes. The coordinator's automatic flight commands below apply only before this handoff.
+
+
 **Level 10 is the first production milestone.** Continue past it automatically while the pair has usable numerical inputs and disk space. For early development, prioritize short iterations and actual flight results. Run focused tests while editing and the full gate once per coordinated release. Do not make additional telemetry, repeated rehearsals or manual level approvals prerequisites to production.
 
 ## Release and deployment
@@ -25,7 +34,9 @@ Timeouts apply to individual operations. If a running batch reports no progress 
 1. Fracto-4 compares level 3 and verifies the generation grant on .98. For levels 4 and 5 both servers must reproduce the original 5×5 window proofs.
 2. From level 6, .98 supplies its indexed codes. Through 10 it uses a bitmap. Higher levels use sorted fixed-width shortcodes so storage scales with actual inputs and even the longest codes remain exact. This handles the twelve level-6 index omissions on .182 without editing either numerical index. Both servers read and validate their own numerical inputs, in pages of up to 512 tiles. A missing input or differing window digest holds admission. Check the affected numerical source and retry. Never substitute zeros or omit an owner tile.
 3. The replica admits each level first. Each server persists the source hashes, level proof and paused queue together. Replication follows the admitted level. Only .98 gets the production grant. It generates up to 4,096 missing meshes per batch while the replication queue transfers validated files to .182.
-4. Before advancing, wait for transfers to drain and compare the served files on both servers against coverage, validation receipts, window hashes and a shared file digest. Through level 5 the checks also decode the files. Higher levels reuse the recorded validations and hash the served bytes. For an independent full decode, run `node scripts/verify_mesh_replicas.mjs N` with an admitted level number. A missing or conflicting mesh holds advancement.
+4. In listener 1.17.1 with the matching tiles server, wait for transfers to drain and compare the recorded file checksums, byte totals, tile coverage and window hashes. The normal level transition uses the validation records from publication and receipt. It does not fetch each file or rebuild the terrain. A gap or conflict holds advancement.
+
+If a visual defect appears, run `node scripts/verify_mesh_replicas.mjs N` with the affected level number. It reads both copies, compares the compressed bytes and decodes the matching mesh. Matching copies can still share a rendering defect. The separate `mesh-work/audit` diagnostic checks the numerical inputs and seams.
 
 ## Historical v2 workflow
 

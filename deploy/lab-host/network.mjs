@@ -848,7 +848,7 @@ export async function cli(home, args) {
     const populated = value === "deploy" && baseline.fresh?.schema === 3;
     check(
       (value === "deploy" || baseline.v3_preparation === 1) &&
-        baseline.fresh?.last === (populated ? 3 : 5),
+        (populated ? baseline.fresh.last>=3 && baseline.fresh.last<=34 : baseline.fresh?.last===5),
       "deploy-compatible-v2-first",
     );
     const scope = {
