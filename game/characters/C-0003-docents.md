@@ -62,6 +62,9 @@ The user, 2026-12-21:
 - It appears "in different areas of the hairstyles", at "any part of the skull (usually in front)", "always the same length as the rest of the hair".
 - **More expressive than the rest of the hair:** it "could move to point in some direction, or wipe the brow dramatically in a tense situation, and
   sometimes it should glow a bit and sparkle".
+- **A streak in one eyebrow** (user, 2026-12-25) "matches the color of the swatch on their scalp. Only on one side, and always on the same side as the scalp ribbon"; "linear in
+  shape, not like a blotch", "not very big but noticeable from a distance, and always angled up and away from the nose". It is won with the swatch, so who has none has no streak,
+  and it glows when the swatch glows (Claude, 2026-12-25; extends "A streak in one eyebrow").
 - Swatches are "separate elements that can be applied to any docent": [docents/swatches.json](docents/swatches.json) (ADR-0029).
 - **A ribbon, not a block:** "a very thin row of hair, the row aimed from front to back and about 1.0 to 1.5 cm in the length of the row. It should appear like
   **a magic ribbon of hair, often moving in its own way, as if more aware of the surroundings** than the other, more ordinary hair around it".

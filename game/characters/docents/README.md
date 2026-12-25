@@ -4,7 +4,7 @@ Working design data for [C-0003](../C-0003-docents.md).
 
 | File | Purpose |
 | --- | --- |
-| `archetype.json` | The docent species as numbers: 152 genes with their base value and their spread: `even` (any docent, the whole range), `individual` (mostly near the middle), `world` (shared by a world: only the clothes); which traits are linked; the worlds' hues. |
+| `archetype.json` | The docent species as numbers: 155 genes with their base value and their spread: `even` (any docent, the whole range), `individual` (mostly near the middle), `world` (shared by a world: only the clothes); which traits are linked; the worlds' hues. |
 | `hairstyles.json` | The hairstyle inventory: twelve ways docent hair grows, each a few flow weights with a one-line description. Independent of the archetype, which only deals them out. |
 | `swatches.json` | The swatch, a thin ribbon of torch-coloured hair: where on the skull it can sit, how strong its colour, and what it does in each movement. |
 | `gestures.json` | What hair and ears do together in each state of mind: one definition for every docent, with timing. `hold` repeats for as long as the feeling lasts. |
