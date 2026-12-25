@@ -1254,7 +1254,8 @@ def face_parts(s, rig, W):
     """Eyeballs on their bones; teeth and tongue on the head with ARKit keys."""
     g, P = s["g"], s["P"]
     e = mh.Part("eyes", "high-poly")
-    V = e.fit(P)
+    V = np.array(e.fit(P))
+    sf.round_eyes(V, [np.array(sf.joint(P, s["groups"], side + "-eye")) for side in "lr"])
     vt = np.array(e.vt)
     centres = np.array([[0.7063, 0.7033], [0.2933, 0.2975]])
     for c in centres:  # bigger irises: UVs near an iris centre are pulled in

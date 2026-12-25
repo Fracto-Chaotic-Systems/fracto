@@ -27,7 +27,7 @@ import swatch
 
 FOLLOW = {"rule": "hands_follow_arms"}
 # frames counted from 0: hands begin to join, are joined, still joined, apart
-RULES = {"attend": [{"rule": "hands_meet", "frames": [2, 17, 59, 77]}, FOLLOW]}
+RULES = {"attend": [{"rule": "hands_meet", "frames": [2, 58, 104, 132]}, FOLLOW]}
 
 
 def pack(a, scale):

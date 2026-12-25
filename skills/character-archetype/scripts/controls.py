@@ -234,7 +234,7 @@ def hands(ctl, splay=0.0, flat=0.0):
     """Both hands. As they rest: fingers together, curled a little, like a loose cup (0). `splay`
     opens them wide, the way the body is modelled; `flat` straightens them, still together.
     Splayed fingers are for the moments the user named: how a drop begins, the middle of the hop,
-    of startle and of confront, and tense."""
+    of startle and of confront, tense and attend."""
     B = lambda n: ctl.data.bones[n].matrix_local.translation.copy()
     for s, S, x in (("l", "L", 1), ("r", "R", -1)):
         along = (B(f"GAME-middle_01_{s}") - B(f"GAME-hand_{s}")).normalized()
@@ -606,24 +606,53 @@ def startle(ctl, rig):
     return act
 
 
+ATTEND = (62, 104, 136)  # frames: bent over, begins to rise, upright again
+
+
 def attend(ctl, rig, ahead=0.95, below=0.2, elbows=8):
-    """Bending to work, fingertips joined: the hair begins to swing in, then withdraws on its own."""
-    act = _begin(ctl, rig, "attend", ["torso", "chest", "head"] + [f"{n}.{S}" for n in (*DIGITS.values(), "upper_arm_ik") for S in "LR"])
-    for f, lean, joined in ((1, 0, 0), (18, 17, 1), (28, 17.7, 1), (39, 18, 1), (50, 17.7, 1), (60, 17, 1), (80, 0, 0)):
+    """Taking in what lies in front: one slow sweep forward, easing at its end, while the spread
+    fingers meet, the brows rise and the hair draws back so that no lock comes between."""
+    there, rise, last = ATTEND
+    act = _begin(ctl, rig, "attend", ["torso", "chest", "head", "upper_arm_ik.L", "upper_arm_ik.R"])
+    lean, moved = 18.0, [f"{n}.{S}" for n in ("hand_ik", "upper_arm_ik") for S in "LR"] + FINGERS
+
+    def body(p, breath=0.0):
+        a = lean * p + breath
         rest(ctl)
         stand(ctl)
-        move(ctl, "torso", (0, 0.0012 * lean, -0.0007 * lean))
-        turn(ctl, "chest", ("X", lean))
-        turn(ctl, "head", ("X", lean * 0.9), ("Z", 5 * joined))
-        if joined:
-            hands(ctl, flat=1)
-            bpy.context.view_layer.update()
-            heart = ctl.pose.bones["GAME-spine_03"].head
-            arm = sum(ctl.data.bones[f"GAME-{n}_l"].length for n in ("upperarm", "lowerarm"))
-            join_hands(ctl, (0, heart.y - ahead * arm, heart.z - below * arm), elbows)
+        move(ctl, "torso", (0, 0.0012 * a, -0.0007 * a))
+        turn(ctl, "chest", ("X", a))
+        turn(ctl, "head", ("X", a * 0.9), ("Z", 5 * p))
+
+    # the hands at both ends of the way
+    body(0)
+    hang = {n: (ctl.pose.bones[n].location.copy(), ctl.pose.bones[n].matrix_basis.to_quaternion()) for n in moved}
+    body(1)
+    hands(ctl, splay=1)
+    bpy.context.view_layer.update()
+    heart = ctl.pose.bones["GAME-spine_03"].head.copy()
+    arm = sum(ctl.data.bones[f"GAME-{n}_l"].length for n in ("upperarm", "lowerarm"))
+    join_hands(ctl, (0, heart.y - ahead * arm, heart.z - below * arm), elbows)
+    met = {n: (ctl.pose.bones[n].location.copy(), ctl.pose.bones[n].matrix_basis.to_quaternion()) for n in moved}
+
+    def way(t):  # under way at once, then slower and slower
+        t = 1 - (1 - min(1.0, max(0.0, t))) ** 1.6
+        return t * t * (3 - 2 * t)
+
+    for f in sorted({*range(1, last, 2), there, rise, last}):
+        p = way((f - 1) / (there - 1)) if f <= rise else 1 - way((f - rise) / (last - rise))
+        held = min(1.0, max(0.0, (f - there) / (rise - there)))
+        body(p, 0.5 * math.sin(2 * math.pi * held) * (there < f < rise))
+        for n in moved:
+            b = ctl.pose.bones[n]
+            b.rotation_mode = "QUATERNION"
+            b.location = hang[n][0].lerp(met[n][0], p)
+            b.rotation_quaternion = hang[n][1].slerp(met[n][1], p)
         key(ctl, f)
-    for f, swing, clear, look in ((1, 0, 0, 0), (16, 0.45, 0, 0.5), (24, 0.35, 0.35, 0.5), (32, 0, 1, 0.5), (60, 0, 0.9, 0.5), (80, 0, 0, 0)):
-        face(rig, f, hairLeanLeft=swing, hairClear=clear, eyeLookDownLeft=look, eyeLookDownRight=look, browDownLeft=look * 0.4, browDownRight=look * 0.4)
+        face(rig, f, hairClear=0.85 * p, browInnerUp=p, browOuterUpLeft=0.9 * p, browOuterUpRight=0.9 * p,
+             eyeWideLeft=0.3 * p, eyeWideRight=0.3 * p, eyeLookDownLeft=0.3 * p, eyeLookDownRight=0.3 * p)
+    for f, v in ((80, 0), (83, 0.9), (87, 0)):
+        face(rig, f, eyeBlinkLeft=v, eyeBlinkRight=v)
     rig.animation_data.action.name = rig.name + "_attend_face"
     return act
 

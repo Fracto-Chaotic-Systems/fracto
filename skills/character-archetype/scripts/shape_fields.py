@@ -50,6 +50,22 @@ def eyes(P, D, groups, k, apart):
         P += w[:, None] * np.array([sign * apart, 0.4 * r * (k - 1), 0.0])
 
 
+def round_eyes(V, centres):
+    """Lay the iris, a flat disc in the asset, on the ball with the slight bulge of a cornea.
+    V: vertices of both eyeballs, changed in place; the line of sight is -y. The game does the
+    same (fracto-ui, population/KitEyes.js): keep them in step."""
+    away = np.stack([np.linalg.norm(V - c, axis=1) for c in centres])
+    for side, c in enumerate(centres):
+        mine = away.argmin(0) == side
+        v = V[mine] - c
+        far = np.maximum(np.linalg.norm(v, axis=1), 1e-9)
+        angle = np.degrees(np.arccos(-v[:, 1] / far))
+        white = np.sort(far[(angle > 33) & (angle < 60)])
+        ball = white[int(len(white) * 0.6)]
+        to = ball * (1 + 0.055 * np.maximum(0, 1 - (angle / 31) ** 2))
+        V[mine] = c + v * ((far + (to - far) * (1 - smooth(24, 31, angle))) / far)[:, None]
+
+
 def ears(P, D, groups, k, lobe, taper):
     """Bigger ears with rounded tops and lobes drawn down to a point.
 
