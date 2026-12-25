@@ -18,9 +18,10 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # profile: how flat the crest is and how steep the flanks (exponent); furrow: depth of the
-# groove along both sides, as a part of the height
+# groove along both sides, as a part of the height; cover: how thick the skin, fat and sheet
+# muscles (such as the platysma) over it are, in metres, which soften and widen what shows
 KINDS = {
-    "muscle": {"profile": 2.6, "furrow": 0.22},
+    "muscle": {"profile": 2.0, "furrow": 0.0, "cover": 0.007},
     "tendon": {"profile": 2.2, "furrow": 0.15},
     "bone": {"profile": 2.4, "furrow": 0.0},
     "hollow": {"profile": 2.0, "furrow": 0.0},
@@ -64,13 +65,18 @@ def parts(T, form):
         yield d, own, part.get("kind", form["kind"])
 
 
+def width(own, kind):
+    return np.hypot(np.maximum(own[:, 3], 1e-4), KINDS[kind].get("cover", 0))
+
+
 def field(T, form):
     """Movement of every vertex in metres on the template. Heads of one muscle melt together
     where they meet, instead of adding up."""
     side = np.where(T[:, 0] < 0, -1.0, 1.0)
     crest, low, way = np.zeros(len(T)), np.zeros(len(T)), np.zeros((len(T), 3))
     for d, own, kind in parts(T, form):
-        k, wide, high, out = KINDS[kind], np.maximum(own[:, 3], 1e-4), own[:, 4], own[:, 5:8]
+        k, high, out = KINDS[kind], own[:, 4], own[:, 5:8]
+        wide = width(own, kind)
         body = np.exp(-((d / wide) ** k["profile"]))
         if kind == "hollow":
             low -= high * body
@@ -89,7 +95,7 @@ def shade(T, form):
     """How much darker the skin is in the hollows and furrows (0 to about 0.3)."""
     dark, crest = np.zeros(len(T)), np.zeros(len(T))
     for d, own, kind in parts(T, form):
-        wide = np.maximum(own[:, 3], 1e-4)
+        wide = width(own, kind)
         if kind == "hollow":
             dark = np.maximum(dark, form.get("shade", 0.2) * np.exp(-((d / wide) ** 2)))
         else:
@@ -102,8 +108,8 @@ def shade(T, form):
 def zone(T, form):
     """True where the skin has to be fine enough to carry the form."""
     on = np.zeros(len(T), bool)
-    for d, own, _ in parts(T, form):
-        on |= d < 1.9 * own[:, 3] + 0.004
+    for d, own, kind in parts(T, form):
+        on |= d < 1.9 * width(own, kind) + 0.004
     return on
 
 

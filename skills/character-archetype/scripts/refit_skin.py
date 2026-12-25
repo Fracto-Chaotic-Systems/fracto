@@ -2,8 +2,8 @@
 
     python refit_skin.py <kit folder> <shape_fields.py the kit was built with> [scale]
 
-The earlier file comes from git (`git show <commit>:.../shape_fields.py > old.py`, with its
-anatomy.json beside it when that changed as well). Only `relief`, `bone_shade` and `shown`
+The earlier file comes from git, together with the anatomy.py and anatomy.json of the same
+commit, all three in one folder of their own. Only `relief`, `bone_shade` and `shown`
 may differ between the two: the clothes are fitted to the body without these forms, so
 nothing else depends on them. Where a new form needs finer skin, the faces are split and all
 that belongs to them goes along, just as the builder does it. `clavicle_zone`, `spine_zone`
@@ -24,15 +24,19 @@ NEAR = 2e-5
 
 
 def module(path, name):
-    """A shape_fields.py, with the anatomy.json beside it if there is one."""
-    spec = importlib.util.spec_from_file_location(name, path)
-    out = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(out)
-    own = os.path.join(os.path.dirname(os.path.abspath(path)), "anatomy.json")
-    if hasattr(out, "shown") and os.path.exists(own):
-        with open(own, encoding="utf-8") as f:
-            forms = json.load(f)["forms"]
-        out.shown = lambda: [forms[n] for n in out.SHOWN]
+    """A shape_fields.py, with the anatomy.py and anatomy.json beside it if there are any."""
+    own = os.path.join(os.path.dirname(os.path.abspath(path)), "anatomy.py")
+    now = sys.modules["anatomy"]
+    if os.path.exists(own):
+        spec = importlib.util.spec_from_file_location(name + "_anatomy", own)
+        sys.modules["anatomy"] = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(sys.modules["anatomy"])
+    try:
+        spec = importlib.util.spec_from_file_location(name, path)
+        out = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(out)
+    finally:
+        sys.modules["anatomy"] = now
     return out
 
 

@@ -62,8 +62,11 @@ template, half width, height, kind: muscle, tendon, bone or hollow). To add one:
 1. Look up its origin, insertion and course, and note the sources in `anatomy.json`. Enter rough points, left side only.
 2. `python anatomy.py lay <kit folder> <form>` sets the points on the skin.
 3. Name the form in `shape_fields.SHOWN`. Run `refit_skin.py` on a **copy** of the installed kit, always from the same starting
-   kit, with the earlier `shape_fields.py` (and `anatomy.json`) from git. It takes seconds and makes finer skin where needed.
+   kit, with the earlier `shape_fields.py`, `anatomy.py` and `anatomy.json` from git, together in one folder. It takes seconds and makes finer skin where needed.
 4. Look at it in the app from the front, half side and side, at rest and moving. Then install the kit.
+
+**A muscle is one soft spindle:** thin at both ends, fullest in the middle, under skin, fat and sheet muscles (`cover`). It swells, it does not
+crease: no grooves, no separate heads or cords unless the user asks for them. Sharp edges belong to bone.
 
 Lay the line for the species, not only for the template: a docent's jaw overhangs the neck, so its neck muscle turns back
 sooner than a human's. What the clothes have to follow (broad mass) belongs in `shape_fields.nape` and needs a full rebuild.
