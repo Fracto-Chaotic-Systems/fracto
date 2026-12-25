@@ -91,6 +91,7 @@ of their own."
 - **Height:** much shorter than modern humans, "averaging 4-4.5 feet" (1.22 to 1.37 m).
 - **Eyelashes** (user, 2026-12-25): "individually specified and finely distributed across the top and bottom of the eyelids", "a distinguishing feature of an individual, with
   lash color matching the hair and eyebrow color". Number, length, curl, thickness and how far the outer ones fan out differ from docent to docent.
+  They grow from the lids alone and stop "where the upper eyelid meets the lower eyelid".
 - **Head:** large eyes, bushy eyebrows, **pointed earlobes with rounded tops of the ears**.
 - **Forehead:** upright, not sloped back.
 - **Body:** muscular but lean, with the upper body slightly broad and the waist narrow;
