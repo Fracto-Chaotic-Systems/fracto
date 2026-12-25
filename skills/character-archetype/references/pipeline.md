@@ -82,6 +82,10 @@ Rigify's 1,000-bone control rig drives it. Each game bone copies a `GAME-` helpe
 - **Check sight lines in every movement**, not only at rest: put a shape key's positions into the mesh, call `clear_view`.
 - **One set of faces for everyone** (kit): clothes are cut once, on the reference genome, and slid over the template shell to other lengths
   (`Cloth.slide`); choose anything that decides topology on the template or the reference, never on the individual.
+- **Cut a neckline on a finer mesh:** `Cloth.refine(where)` halves the edges near the line before `Cloth.trim`; otherwise it comes out ragged.
+- **Short fur by a garment:** none where cloth lies over the skin (`under_cloth`), short beside it, and skinned to its own root; else tips
+  come through when the shoulders move. Fur tucked into a garment follows the bare body and takes no part in hair states.
+- **Rebuild a kit in a separate background Blender** (`blender -b --python …`, about 15 minutes); not with `--factory-startup`, which leaves out MPFB.
 - **Measure, do not assume:** `Kit.compare(world, individual)` gives the distance between added-up genes and the same docent built whole.
 - **Strand placement jumps** when the skin area under it changes, since roots are drawn by area. For the kit, strands follow their root vertex instead.
 - **IK hands keep their own direction**, so a raised arm leaves its hand hanging. `controls.follow_arms` corrects every frame of

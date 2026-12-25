@@ -455,6 +455,13 @@ class Cloth:
     def subdivide(self):
         bmesh.ops.subdivide_edges(self.bm, edges=self.bm.edges[:], cuts=1, use_grid_fill=True)
 
+    def refine(self, where):
+        """Halve the edges of the faces that lie in a region."""
+        bm = self.bm
+        edges = {e for f in bm.faces if where(f.calc_center_median()) for e in f.edges}
+        bmesh.ops.subdivide_edges(bm, edges=list(edges), cuts=1, use_grid_fill=True)
+        bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+
     def arrays(self):
         bm = self.bm
         bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
@@ -700,23 +707,31 @@ def garments(s, rig, W, tree):
                                        plane_co=q, plane_no=ax * m)
             else:
                 c.cut(q, ax * m, side)
-    # neckline: signed distance (metres) to a V at the front joined to a round
-    # opening at the back; positive inside the opening
-    wide, top_z = 0.074 + 0.022 * p0["tunic.neck"], 1.392
-    low = top_z - (0.05 + 0.13 * p0["tunic.neck"])
-    wide1, low1 = 0.074 + 0.022 * g["tunic.neck"], top_z - (0.05 + 0.13 * g["tunic.neck"])
-    slant = wide / (top_z - low)
+    # neckline (user, 2026-12-24): from shoulder to shoulder, in front an arc like the profile of half
+    # an almond, pointed where it meets the shoulders; behind, the tunic covers back and nape.
+    # Signed distance (metres, about): positive inside the opening.
+    wide, top_z = 0.138, 1.384  # half its width, and the height of the shoulders there
+    deep = lambda x: 0.052 + 0.033 * x["tunic.neck"]
+    low, low1 = top_z - deep(p0), top_z - deep(g)
+    shell = T[mh.TIGHTS[0]:mh.TIGHTS[1]]
+    at_x = np.linspace(0.07, 0.15, 9)  # where the ridge of the shoulder runs, from the neck outward
+    ridge = [float(q[np.argsort(-q[:, 2])[:3], 1].mean()) for q in (shell[np.abs(np.abs(shell[:, 0]) - x) < 0.012] for x in at_x)]
+    ridge = np.polyval(np.polyfit(at_x, ridge, 1), at_x)
+    behind = lambda x: float(np.interp(abs(x), at_x, ridge))
+    least = lambda a, b, k: -k * float(np.logaddexp(-a / k, -b / k))  # the smaller, without a corner
 
     def neck(p):
-        if p[2] < 1.15 or abs(p[0]) > 0.2:
+        if p[2] < 1.15 or abs(p[0]) > 0.17:
             return -1.0
-        vee = (slant * (min(p[2], top_z) - low) - abs(p[0])) / math.hypot(1, slant) if p[1] < 0 else -1.0
-        ring = wide - math.hypot(p[0], (p[1] + 0.006) * wide / 0.062) if p[2] > 1.3 else -1.0
-        if p[1] > 0:  # the back of the neck is steep: measure there by height
-            ring = min(ring + 0.02, p[2] - 1.372)
-        return max(vee, ring)
+        back = behind(p[0])
+        arc = low + (top_z - low) * abs(p[0] / wide) ** 2.7
+        lean = 2.7 * (top_z - low) / wide * abs(p[0] / wide) ** 1.7
+        front = least((p[2] - arc) / math.hypot(1, lean), back - p[1], 0.004)
+        collar = p[2] - (1.406 + 0.048 * float(sf.smooth(back - 0.004, back + 0.03, p[1])))
+        return -least(-front, -collar, 0.006)
 
     c.subdivide()
+    c.refine(lambda p: abs(neck(p) + tw / 2) < 0.024 and p[2] > 1.15)  # a clean line needs small faces
     c.trim(neck)
     c.split(lambda p: neck(p) + tw)
     c.arrays()
@@ -726,9 +741,9 @@ def garments(s, rig, W, tree):
         at = ((t * mirror - sh) @ ax) / arm_len
         out = t + mirror * ax * ((knots(at, [0.25, u - tw / arm_len, u], [0.25, u1 - tw1 / arm_len, u1]) - at) * arm_len * (np.abs(t[:, 0]) > 0.17))[:, None]
         near = sf.smooth(0.17, 0.13, np.abs(t[:, 0]))
-        front = sf.smooth(0.0, -0.02, t[:, 1]) * near
+        back = np.interp(np.abs(t[:, 0]), at_x, ridge)
+        front = sf.smooth(back, back - 0.02, t[:, 1]) * near
         out[:, 2] += front * (knots(t[:, 2], [1.04, low - tw, low, top_z], [1.04, low1 - tw1, low1, top_z]) - t[:, 2])
-        out[:, 0] *= 1 + near * sf.smooth(1.25, 1.36, t[:, 2]) * (wide1 / wide - 1)
         return out
 
     c.slide(*mh.TIGHTS, W, fit_bodice if fixed else None)
@@ -799,8 +814,7 @@ def garments(s, rig, W, tree):
     arm = np.abs(t[:, 0]) > 0.17
     margin = 0.035
     if fixed:  # one body for all: hide only what even the shortest clothes cover
-        end, u, wide, low = 0.36, 0.35 + 0.62 * 0.1, 0.096, top_z - 0.18
-        slant = wide / (top_z - low)
+        end, u, low = 0.36, 0.35 + 0.62 * 0.1, top_z - 0.085
     hidden = (t[:, 2] > end + margin) & (t[:, 2] < 0.97) & (np.abs(t[:, 0]) < 0.27)
     hidden |= (t[:, 2] > 0.95) & (t[:, 2] < 1.40) & ~arm & np.array([neck(p) < -0.028 for p in t])
     hidden |= arm & (t[:, 2] > 1.1) & (along < u - 0.16)
@@ -1151,7 +1165,7 @@ def hair(s, rig, W, V, N, F, hidden, cloth):
 
 def hairstyle(s, V, N, F, tri, tc, cov, cloth, rng, colour):
     """Head hair of this docent. The style is from the inventory; its length,
-    volume and reach (neck, shoulders, under the chin) come with age; the rest
+    volume and the fulness of the fur round the neck come with age; the rest
     is this individual's own. Returns the parts for the mesh and its states."""
     g, T, G = s["g"], s["T"][mh.BODY], s["groups"]
     size, old = g["stature"] / 1.3, core.grown(g)
@@ -1181,7 +1195,8 @@ def hairstyle(s, V, N, F, tri, tc, cov, cloth, rng, colour):
     crown = mark(0, -0.02, 1.667)
     centre = (crown + mark(0, 0.02, 1.5)) / 2
     R0 = np.linalg.norm(crown - centre)
-    body = hd.Body(BVHTree.FromPolygons(verts, faces), ears, mark(0.07, -0.055, 1.56)[1], mark(0.03, -0.13, 1.60)[2], centre, R0)
+    body_marks = mark(0.07, -0.055, 1.56)[1], mark(0.03, -0.13, 1.60)[2]
+    body = hd.Body(BVHTree.FromPolygons(verts, faces), ears, *body_marks, centre, R0)
 
     def roots(density, count):
         pos, f, bc = st.sample(rng, V, tri, density, count)
@@ -1203,26 +1218,28 @@ def hairstyle(s, V, N, F, tri, tc, cov, cloth, rng, colour):
     rise = np.clip(hd.flow(own, body, g["hair.part"] * 0.5)(pos)[:, 2], 0, 1)
     ln *= 1 - 0.42 * rise * (1 - 0.5 * min(1, own["curl"] / 3))  # hair that stands stays shorter than hair that lies
     growths.append((hd.Growth(rng, body, pos, nor, near, ln, int(own["locks"] * g["hair.locks"]), vol, 9, 0.42, 0.0082 * size), own, 0.7))
-    # -- down the neck to the shoulders: a mane that comes with years
-    reach = np.clip(old * 1.25 * g["hair.neck"], 0, 1.3)
-    if reach > 0.25:
-        zone = (np.abs(tc[:, 0]) < 0.10) * hd.smooth(-0.045, 0.02, tc[:, 1]) * (tc[:, 2] > 1.36) * hd.smooth(1.51, 1.48, tc[:, 2]) * ~cov
-        pos, nor, near, t = roots(zone, 560 * reach)
-        fall = dict(own, back=0.35, up=-0.4, out=0, side=0.08, lean=0, swirl=0, gravity=0.9, curl=0, flick=0, wave=own["wave"] * 0.3, clump=0.88, sleek=1)
-        ln = np.full(len(pos), (0.05 + 0.13 * reach) * size)
-        growths.append((hd.Growth(rng, body, pos, nor, near, ln, 26, 0.012 * size, 6, 0.3, 0.006 * size, stem=0.12), fall, 0.6))
-    # -- under the chin: the mane carried round beneath the jaw, never on the face
-    chin = np.clip(old * 1.3 * g["hair.chin"], 0, 1.3)
-    if chin > 0.2:
-        under = N[tri].mean(1)[:, 2]
-        zone = (np.abs(tc[:, 0]) < 0.075) * (tc[:, 2] > 1.385) * hd.smooth(1.462, 1.448, tc[:, 2]) * (tc[:, 1] < 0.0) * hd.smooth(-0.1, -0.4, under) * ~cov
-        zone = zone * hd.smooth(0.030, 0.052, np.abs(tc[:, 0])) * hd.smooth(-0.075, -0.01, tc[:, 1])
-        if zone.any():
-            pos, nor, near, t = roots(zone, 640 * chin)
-            fall = dict(own, back=1.5, up=-0.25, out=0, side=0.35, clump=0.85, flick=0, lean=0, swirl=0, gravity=0.55, curl=0, wave=own["wave"] * 0.3, wings=0, crest=0, sleek=1)
-            ln = np.full(len(pos), (0.03 + 0.115 * chin) * size)
-            ln *= 0.22 + 0.98 * hd.smooth(0.028, 0.06, np.abs(t[:, 0]))  # short in the middle, long toward the lobes: a mane, not a beard
-            growths.append((hd.Growth(rng, body, pos, nor, near, ln, 44, 0.007 * size, 6, 0.1, 0.0042 * size, under_chin=True, stem=0.12), fall, 0.5))
+    # The fur of the neck (user, 2026-12-24). Keep in step with KitHair.js in the UI.
+    quiet = dict(own, out=0, lean=0, swirl=0, curl=0, flick=0, wave=own["wave"] * 0.3, sleek=1)
+    # -- the nape: short, close to the skin, and so down inside the collar
+    bare = hd.Body(BVHTree.FromPolygons([Vector(p) for p in V], [tuple(f) for f in F]), ears, body_marks[0], body_marks[1], centre, R0)
+    zone = (np.abs(tc[:, 0]) < 0.10) * (tc[:, 2] > 1.447) * hd.smooth(-0.012, 0.012, tc[:, 1]) * hd.smooth(1.51, 1.48, tc[:, 2])
+    pos, nor, near, t = roots(zone, 420 + 160 * min(1.3, old * g["hair.neck"]))
+    fall = dict(quiet, back=0, up=-1, side=0, gravity=1, clump=0.6)
+    nape = hd.Growth(rng, bare, pos, nor, near, np.full(len(pos), 0.026 * size), 30, 0.003 * size, 6, 0.05, 0.0045 * size, stem=0.12)
+    growths.append((nape, fall, 0.2))
+    # -- the ruff: under the jaw and round the neck, front and sides; never on the face
+    full = 0.6 + 0.4 * min(1.3, 0.35 + old * 1.1) * min(1.5, 0.4 + 0.6 * g["hair.chin"])
+    x, y, z, down = np.abs(tc[:, 0]), tc[:, 1], tc[:, 2], N[tri].mean(1)[:, 2]
+    jaw = hd.smooth(1.462, 1.448, z) * hd.smooth(-0.1, -0.4, down) * hd.smooth(-0.098, -0.07, y)  # from behind the chin back: not a beard
+    neck = hd.smooth(1.335, 1.385, z) * hd.smooth(1.448, 1.438, z) * hd.smooth(-0.1, -0.085, y)
+    zone = np.maximum(0.8 * jaw, neck) * hd.smooth(0.002, -0.02, y) * hd.smooth(0.11, 0.085, x) * (z > 1.335) * (z <= 1.465)
+    zone = zone * ~under_cloth(V, N, tri, np.nonzero(zone)[0], verts[len(V):], size)
+    pos, nor, near, t = roots(zone, 3000 * full)
+    aside, low = np.abs(t[:, 0]), hd.smooth(1.435, 1.39, t[:, 2])
+    ln = (0.034 + 0.034 * full) * size * (0.8 + 0.4 * hd.smooth(0.02, 0.07, aside))
+    ln *= 1 - (0.12 + 0.6 * hd.smooth(0.055, 0.09, aside)) * low  # short by the garment: no tip comes through moving shoulders
+    fall = dict(quiet, back=0.1, up=-0.8, side=0.4, gravity=0.6, clump=0.66, flick=0.2, wings=0, crest=0, sleek=0.45)
+    growths.append((hd.Growth(rng, body, pos, nor, near, ln, 150, 0.017 * size, 6, 0.4, 0.0044 * size, under_chin=True, stem=0.12), fall, 0.5))
 
     part = g["hair.part"] * 0.5
     out, states = [], {n: [] for n in hd.STATES}
@@ -1231,7 +1248,7 @@ def hairstyle(s, V, N, F, tri, tc, cov, cloth, rng, colour):
         v, nn = gr.shape(style, part)
         for n, change in hd.STATES.items():
             moved, _ = gr.shape(hd.in_state(style, change, answer / 0.7, scalp=w == 0), part)
-            states[n].append(moved - v)
+            states[n].append((moved - v) * (gr is not nape))  # what is tucked in stays there
         fc, root, along = gr.topology()
         tone = 0.92 + 0.13 * gr.lock_tone + 0.10 * gr.tone
         c = colour[None] * (tone[root] * (0.66 + 0.46 * along))[:, None]
@@ -1241,8 +1258,27 @@ def hairstyle(s, V, N, F, tri, tc, cov, cloth, rng, colour):
         if g["hair.streak"] and w == 0:  # one lock grew in pale
             a = (gr.lock[root] == pale % len(gr.pick)) | (gr.lock[root] == (pale + 1) % len(gr.pick))
             c = np.where(a[:, None], c * 0.25 + np.array([0.6, 0.56, 0.5]) * 0.75 * tone[root][:, None], c)
-        out.append((v, fc, gr.near[root], c, nn, np.ones(len(v))))
+        # the fur is short and goes with the skin it grows from
+        out.append((v, fc, gr.near[root], c, nn, np.full(len(v), float(w == 0))))
     return out, {n: np.concatenate(x) for n, x in states.items()}
+
+
+def under_cloth(V, N, tri, faces, cloth, size):
+    """Which triangles have a garment lying over them: no fur grows through it."""
+    out = np.zeros(len(tri), bool)
+    if not len(cloth):
+        return out
+    tree = KDTree(len(cloth))
+    for i, p in enumerate(cloth):
+        tree.insert(p, i)
+    tree.balance()
+    for f in faces:
+        p, n = V[tri[f]].mean(0), N[tri[f]].mean(0)
+        to = np.array(tree.find(Vector(p))[0]) - p
+        high = to @ n
+        beside = np.sqrt(max(0.0, to @ to - high * high))
+        out[f] = -0.004 < high < 0.05 and beside < 0.007 * size
+    return out
 
 
 def hash_int(text):

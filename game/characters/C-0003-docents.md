@@ -97,6 +97,8 @@ of their own."
 - **Baldness** is "extremely uncommon", "almost unheard of in the species even at an elderly age". It is a form of
   disability: see "Disability and care" below.
 - **Dress:** tunic style with capri pants, **always barefoot**.
+- **Neckline** (user, 2026-12-24; no longer a V): "half-almond-shaped, meaning shoulder to shoulder but sloping down in the front like the
+  profile of a half-almond, covering the neck and back". It covers the nape behind.
 - **Jewellery is never worn.** (2026-12-23)
 - **Gender ambiguous:** "some varieties of this character will have qualities of both or neither genders".
 - **A population:** many unique individuals are to be built as variations of one archetype.
@@ -119,6 +121,9 @@ of their own."
 - **Ears and lobes are never covered.** Hair flows round the lobes and under the chin, which is also
   part of each docent's individuality.
 - **No facial hair** besides eyebrows and "mane continuations under the chin".
+- **Fur of the neck** (user, 2026-12-24): under the chin and round the neck it is "more extensive and visible"; behind, it is "always"
+  tucked into the back of the garment, and "the back hair should be hidden, for reasons that will be clear later" (reasons not given yet).
+  Read here as the fur of neck and back; the hair of the head still falls over the garment.
 - **Lobes** "are a point of attraction between docents, and at a young age the descending points are
   less prominent".
 - **An inventory of hairstyles** is to be developed independently, for the technical complexity and for
@@ -327,4 +332,5 @@ From building the species (docent-characters, 2026-12-23), none decided:
 - 2026-12-24 (fourth round): slopes, the way in from the summit, the clans and their life (user, I-0023, I-0025, I-0026).
 - 2026-12-24 (evening): no family likeness; the torch-coloured swatch; clips `point` and `tense` (user, ADR-0029).
 - 2026-12-24 (night): the swatch is a thin ribbon, and is won; docents named by room code (user, ADR-0030).
+- 2026-12-24 (last): half-almond neckline; fuller fur round the neck, tucked in behind (user).
 - 2026-12-24 (night, later): the swatch begins at the hairline and flows with the hair; conversation is to drive it (user).
