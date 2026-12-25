@@ -1,0 +1,52 @@
+{
+  "note": "Forms under the skin, left side, on the MakeHuman template in metres. Point: x, y, z (x left, -y front, z up), half width, height, then the way out of the skin (written by `anatomy.py lay`).",
+  "forms": {
+    "sternocleidomastoid": {
+      "kind": "muscle",
+      "shade": 0.22,
+      "about": "From behind the ear to the breastbone (round tendon at the notch) and to the inner third of the collar bone (flat, broad, nearly upright, passing behind the first); narrow and thick in the middle, broad and thin at the ends; a small triangular hollow between the two heads.",
+      "sources": [
+        "StatPearls NBK532881",
+        "PMC4291912",
+        "Wikipedia: Sternocleidomastoid muscle"
+      ],
+      "parts": [
+        {
+          "name": "sternal head",
+          "points": [
+            [0.0119, -0.0694, 1.3731, 0.0042, 0.005, 0.064, -0.971, 0.229],
+            [0.0192, -0.0673, 1.3851, 0.0048, 0.0085, 0.25, -0.968, 0.02],
+            [0.0299, -0.0633, 1.3979, 0.006, 0.0092, 0.515, -0.857, -0.035],
+            [0.0399, -0.0555, 1.4109, 0.0075, 0.0092, 0.707, -0.707, 0.028],
+            [0.0467, -0.0455, 1.4228, 0.0085, 0.0092, 0.846, -0.525, 0.096],
+            [0.0496, -0.0361, 1.4363, 0.0088, 0.0095, 0.946, -0.311, 0.093],
+            [0.05, -0.0278, 1.4563, 0.0088, 0.01, 0.999, 0.023, 0.036],
+            [0.0484, -0.0222, 1.4773, 0.0084, 0.0092, 0.945, 0.324, -0.046],
+            [0.0489, -0.0162, 1.4967, 0.0078, 0.0065, 0.855, 0.451, -0.256],
+            [0.052, -0.0115, 1.5113, 0.0075, 0.0025, 0.805, 0.45, -0.388]
+          ]
+        },
+        {
+          "name": "clavicular head",
+          "points": [
+            [0.0424, -0.0612, 1.3737, 0.0085, 0.0025, 0.355, -0.814, 0.459],
+            [0.0437, -0.0554, 1.3853, 0.008, 0.0055, 0.505, -0.819, 0.271],
+            [0.048, -0.0491, 1.3981, 0.0076, 0.0062, 0.653, -0.734, 0.186],
+            [0.0519, -0.041, 1.4113, 0.0074, 0.006, 0.794, -0.567, 0.22],
+            [0.053, -0.0323, 1.424, 0.0076, 0.005, 0.894, -0.383, 0.231],
+            [0.0521, -0.0255, 1.4378, 0.008, 0.0035, 0.966, -0.16, 0.202]
+          ]
+        },
+        {
+          "name": "hollow between the heads",
+          "kind": "hollow",
+          "points": [
+            [0.0267, -0.0661, 1.377, 0.0062, 0.0025, 0.281, -0.926, 0.253],
+            [0.0323, -0.062, 1.386, 0.0062, 0.0042, 0.448, -0.884, 0.132],
+            [0.0394, -0.0563, 1.398, 0.005, 0.0034, 0.614, -0.787, 0.068]
+          ]
+        }
+      ]
+    }
+  }
+}

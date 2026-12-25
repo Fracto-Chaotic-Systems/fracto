@@ -16,6 +16,7 @@ from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 
+import anatomy
 import archetype_core as core
 import controls as ctl
 import hairdo as hd
@@ -201,87 +202,17 @@ def make(name, V, F, rig, weights=None, uv=None, color=None, material=None, keys
     return o
 
 
-def subdivide(F, UV, pick, n):
-    """One round of subdivision for the faces `pick` accepts; the faces around them
-    gain a corner. New vertices are numbered from n. Returns faces, uvs and a
-    function that carries any per-vertex array to the new vertices."""
-    F = [list(f) for f in F]
-    on = [bool(pick(f)) for f in F]
-    edge, around, whole = {}, {}, {}
-    for i, f in enumerate(F):
-        for a in f:
-            whole[a] = whole.get(a, True) and on[i]
-        if on[i]:
-            for a, b in zip(f, f[1:] + f[:1]):
-                edge.setdefault((min(a, b), max(a, b)), []).append(i)
-                around.setdefault(a, []).append(i)
-    mix, spot = [], {}  # each new vertex as {old: weight}
-
-    def add(key, parts):
-        w = {}
-        for vs, x in parts:
-            for v in vs:
-                w[v] = w.get(v, 0) + x / len(vs)
-        spot[key] = n + len(mix)
-        mix.append(w)
-
-    for e, fs in edge.items():
-        add(e, [(e, 0.5)] + [(F[i], 0.25) for i in fs] if len(fs) == 2 else [(e, 1.0)])
-    for i, f in enumerate(F):
-        if on[i]:
-            add(("f", i), [(f, 1.0)])
-    moved = {}
-    for v, fs in around.items():
-        if whole[v]:  # Catmull-Clark for the inside; the border stays put
-            k = len(fs)
-            ends = [e for e in edge if v in e]
-            w = {v: (k - 3) / k}
-            for i in fs:
-                for u in F[i]:
-                    w[u] = w.get(u, 0) + 1 / (k * k * 4)
-            for e in ends:
-                for u in e:
-                    w[u] = w.get(u, 0) + 1 / (k * len(ends))
-            moved[v] = w
-    F2, UV2 = [], []
-    for i, (f, q) in enumerate(zip(F, UV)):
-        k = len(f)
-        key = [(min(f[j], f[(j + 1) % k]), max(f[j], f[(j + 1) % k])) for j in range(k)]
-        half = [((q[j][0] + q[(j + 1) % k][0]) / 2, (q[j][1] + q[(j + 1) % k][1]) / 2) for j in range(k)]
-        if on[i]:
-            mid = (sum(u[0] for u in q) / k, sum(u[1] for u in q) / k)
-            for j in range(k):
-                F2.append([f[j], spot[key[j]], spot[("f", i)], spot[key[j - 1]]])
-                UV2.append([q[j], half[j], mid, half[j - 1]])
-        else:
-            g, r = [], []
-            for j in range(k):
-                g.append(f[j]), r.append(q[j])
-                if key[j] in spot:
-                    g.append(spot[key[j]]), r.append(half[j])
-            F2.append(g), UV2.append(r)
-
-    def carry(X, axis=0):
-        X = np.moveaxis(np.asarray(X), axis, 0)
-        old = X.copy()
-        for v, w in moved.items():
-            old[v] = sum(X[u] * x for u, x in w.items())
-        new = [sum(X[u] * x for u, x in w.items()) for w in mix]
-        return np.moveaxis(np.concatenate([old, np.array(new, X.dtype)]), 0, axis)
-
-    return F2, UV2, carry
-
-
 def refine_skin(s, F2, uv):
     """Finer faces where the shape asks for them: the earlobes, which curl, and twice along
-    the spine of the neck and the collar bones. Returns faces, uvs, what carries any per-vertex
+    the spine of the neck and the collar bones, then under the forms of anatomy.py. Returns faces, uvs, what carries any per-vertex
     array to the new vertices, and the same for the skin itself, on which the bones stand out."""
     lobe = s.get("lobe_cut", s["lobe"])[mh.BODY]
     zone = np.maximum(sf.spine_zone(s["T"][mh.BODY]), sf.clavicle_zone(s["T"][mh.BODY]))
-    F2, uv, first = subdivide(F2, uv, lambda f: min(lobe[i] for i in f) > 0.22 or min(zone[i] for i in f) > 0.5, 13380)
+    F2, uv, first = anatomy.subdivide(F2, uv, lambda f: min(lobe[i] for i in f) > 0.22 or min(zone[i] for i in f) > 0.5, 13380)
     zone = first(zone)
-    F2, uv, second = subdivide(F2, uv, lambda f: min(zone[i] for i in f) > 0.99, len(zone))
-    carry = lambda X, axis=0: second(first(X, axis), axis)
+    F2, uv, second = anatomy.subdivide(F2, uv, lambda f: min(zone[i] for i in f) > 0.99, len(zone))
+    F2, uv, third = anatomy.refine(second(first(s["T"][mh.BODY])), F2, uv, sf.shown())
+    carry = lambda X, axis=0: third(second(first(X, axis), axis), axis)
     T = carry(s["T"][mh.BODY])
 
     def skin(V, s=s):

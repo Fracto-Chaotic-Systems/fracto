@@ -8,6 +8,8 @@ every fitted part follow without extra work.
 """
 import numpy as np
 
+import anatomy
+
 
 def smooth(a, b, x):
     t = np.clip((x - a) / (b - a), 0, 1)
@@ -193,7 +195,10 @@ def bone_shade(T):
     below = np.exp(-(((x - 0.090) / 0.045) ** 2) - ((a + 0.0165) / 0.0095) ** 2) * here
     notch = np.exp(-((T[:, 0] / 0.0095) ** 2) - ((T[:, 2] - 1.3770) / 0.0120) ** 2) * here
     beside = np.exp(-(((np.abs(T[:, 0]) - 0.0135) / 0.0045) ** 2)) * smooth(1.38, 1.41, T[:, 2]) * smooth(1.50, 1.47, T[:, 2]) * (T[:, 1] > -0.03)
-    return 1 - np.clip(0.30 * above + 0.16 * below + 0.30 * notch + 0.16 * beside, 0, 0.36)
+    out = 1 - np.clip(0.30 * above + 0.16 * below + 0.30 * notch + 0.16 * beside, 0, 0.36)
+    for form in shown():
+        out = out * (1 - anatomy.shade(T, form))
+    return out
 
 
 def clavicles(T, amount):
@@ -212,10 +217,22 @@ def clavicles(T, amount):
     return out[:, None] * np.stack([np.zeros(len(T)), -up, back], 1)
 
 
+# what else shows under the skin, from anatomy.json (sternocleidomastoid: user, 2026-12-25)
+SHOWN = ("sternocleidomastoid",)
+
+
+def shown():
+    forms = anatomy.library()
+    return [forms[n] for n in SHOWN]
+
+
 def relief(T, g):
     """All that stands out on the refined skin of a docent with the genes g, in metres on the
-    template: the spine of the neck and the collar bones."""
-    out = clavicles(T, 1 - 1.2 * (g["weight"] - 0.33))  # the less flesh, the more bone
+    template: the spine of the neck, the collar bones and the forms of anatomy.py."""
+    lean = 1 - 1.2 * (g["weight"] - 0.33)  # the less flesh, the more bone and muscle show
+    out = clavicles(T, lean)
+    for form in shown():
+        out += anatomy.field(T, form) * (lean * strength(g))
     out[:, 1] += vertebrae(T, strength(g))
     return out
 
