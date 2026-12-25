@@ -39,10 +39,11 @@ Measures common to every room (working values at human scale, to be confirmed):
 
 | Measure | Size |
 | --- | ---: |
-| Pedestal diameter | 0.30 m |
+| Pedestal diameter | 0.50 m |
+| Pedestal height | 0.10 m |
 | Personal space round a pedestal (radius) | 0.60 m |
 | Pedestal to pedestal, at the least | 1.20 m |
-| Inline pair, centre to centre | 1.20 m |
+| Inline pair, centre to centre | 1.40 m |
 | East aisle width | 1.20 m |
 | West aisle width | 0.90 m |
 | Walking path width | 0.75 m |

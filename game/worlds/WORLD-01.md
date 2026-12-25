@@ -39,10 +39,11 @@ Measures common to every room (working values at human scale, to be confirmed):
 
 | Measure | Size |
 | --- | ---: |
-| Pedestal diameter | 0.30 m |
+| Pedestal diameter | 0.50 m |
+| Pedestal height | 0.10 m |
 | Personal space round a pedestal (radius) | 0.60 m |
 | Pedestal to pedestal, at the least | 1.20 m |
-| Inline pair, centre to centre | 1.20 m |
+| Inline pair, centre to centre | 1.40 m |
 | East aisle width | 1.20 m |
 | West aisle width | 0.90 m |
 | Walking path width | 0.75 m |
@@ -80,8 +81,8 @@ The main cardioid itself: the home base, with a single challenge. No table entry
 | 2 | W4-N1b | -60.0° | negative-i (reflection) | `N4-CP1.3311320` | node | 0.0543 | 0.28211, -0.53006 | W4-N1a | — |
 | 3 | W4-F1a | +120.0° | positive-i | `B4-CP1.211232000` | freeform | 0.00812 | -0.15652, 1.03225 | W4-F1b | `B4-CP1.211232000.png` |
 | 4 | W4-F1b | -120.0° | negative-i (reflection) | `B4-CP1.211232000` | freeform | 0.00812 | -0.15652, -1.03225 | W4-F1a | `B4-CP1.211232000.png` |
-| 5 | W4-D1 | +172.1° | axis | `N4-inline (derived)` | inline node | 0.0708 | -1.31070, 0.00000 | — | — |
-| 6 | W4-I1 | -172.1° | axis | `B4-CP10.00010103000` | inline | 0.000982 | -1.94080, 0.00000 | — | `B4-CP10.00010103000.png` |
+| 5 | W4-D1 | +170.7° | axis | `N4-inline (derived)` | inline node | 0.0708 | -1.31070, 0.00000 | — | — |
+| 6 | W4-I1 | -170.7° | axis | `B4-CP10.00010103000` | inline | 0.000982 | -1.94080, 0.00000 | — | `B4-CP10.00010103000.png` |
 
 ## 8
 
@@ -97,8 +98,8 @@ The main cardioid itself: the home base, with a single challenge. No table entry
 | 8 | W8-F2b | -120.0° | negative-i (reflection) | `B8-CP1.33130201231` | freeform | 0.00203 | -0.59246, -0.62134 | W8-F2a | `B8-CP1.33130201231.png` |
 | 9 | W8-F3a | +150.0° | positive-i | `B8-CP0.031302302233` | freeform | 0.00138 | 0.40490, 0.14582 | W8-F3b | `B8-CP0.031302302233.png` |
 | 10 | W8-F3b | -150.0° | negative-i (reflection) | `B8-CP0.031302302233` | freeform | 0.00138 | 0.40490, -0.14582 | W8-F3a | `B8-CP0.031302302233.png` |
-| 11 | W8-D1 | +174.5° | axis | `N8-inline (derived)` | inline node | 0.0154 | -1.38155, 0.00000 | — | — |
-| 12 | W8-I1 | -174.5° | axis | `B8-CP10.0200020303030` | inline | 0.00044 | -1.52182, 0.00000 | — | `B8-CP10.0200020303030.png` |
+| 11 | W8-D1 | +173.6° | axis | `N8-inline (derived)` | inline node | 0.0154 | -1.38155, 0.00000 | — | — |
+| 12 | W8-I1 | -173.6° | axis | `B8-CP10.0200020303030` | inline | 0.00044 | -1.52182, 0.00000 | — | `B8-CP10.0200020303030.png` |
 
 ## 16
 
@@ -116,6 +117,6 @@ The main cardioid itself: the home base, with a single challenge. No table entry
 | 10 | W16-F1b | -128.6° | negative-i (reflection) | `B16-CP10.002312033220` | freeform | 0.000686 | -0.83414, -0.21353 | W16-F1a | `B16-CP10.002312033220.png` |
 | 11 | W16-F2a | +154.3° | positive-i | `B16-CP1.3311131230002` | freeform | 0.000665 | 0.27343, 0.59545 | W16-F2b | `B16-CP1.3311131230002.png` |
 | 12 | W16-F2b | -154.3° | negative-i (reflection) | `B16-CP1.3311131230002` | freeform | 0.000665 | 0.27343, -0.59545 | W16-F2a | `B16-CP1.3311131230002.png` |
-| 13 | W16-D1 | +175.8° | axis | `N16-inline (derived)` | inline node | 0.00331 | -1.39695, 0.00000 | — | — |
-| 14 | W16-I1 | -175.8° | axis | `B16-CP10.0201020101010000` | inline | 4.44e-05 | -1.46557, 0.00000 | — | — |
+| 13 | W16-D1 | +175.1° | axis | `N16-inline (derived)` | inline node | 0.00331 | -1.39695, 0.00000 | — | — |
+| 14 | W16-I1 | -175.1° | axis | `B16-CP10.0201020101010000` | inline | 4.44e-05 | -1.46557, 0.00000 | — | — |
 

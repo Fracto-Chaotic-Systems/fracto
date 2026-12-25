@@ -150,7 +150,7 @@ METRES_PER_UNIT = 0.0135
 units = lambda metres: metres / METRES_PER_UNIT
 
 # Plan-view measures. These rooms are meant to feel like sacred places: when in doubt, err towards expanse.
-PEDESTAL_M = 0.30       # diameter of a pedestal
+PEDESTAL_M = 0.50       # diameter of a pedestal (user, 2026-12-24; material torch-room-pedestal, 0.10 m tall)
 PERSONAL_M = 0.60       # clear radius kept round every pedestal: to its neighbours, the steps in front, the wall behind
 WALKWAY_M = 0.75        # width of the carpeted walking path of an outer ring; it runs to the edge of its tier
 AISLE_M = 1.20          # width of the east aisle, from the doorway to the centre floor
@@ -416,6 +416,7 @@ def world_files(base, tiers, today, key):
           "Measures common to every room (working values at human scale, to be confirmed):\n",
           "| Measure | Size |", "| --- | ---: |",
           f"| Pedestal diameter | {PEDESTAL_M:.2f} m |",
+          "| Pedestal height | 0.10 m |",
           f"| Personal space round a pedestal (radius) | {PERSONAL_M:.2f} m |",
           f"| Pedestal to pedestal, at the least | {2 * PERSONAL_M:.2f} m |",
           f"| Inline pair, centre to centre | {WEST_AISLE_M + PEDESTAL_M:.2f} m |",

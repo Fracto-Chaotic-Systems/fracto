@@ -59,6 +59,7 @@ sense `provisional` here until a distinct name is chosen, and say which sense is
 | recruit | A docent candidate under test. The player is one, which the player does not learn at first: **never use the word in anything the player can read before the reveal.** | user, 2026-12-24; I-0020 |
 | reflection | The negative-i counterpart of a node or freeform minibrot. Not stored in `free_bailiwicks` but always included with its positive-i form; similar but opposite in meaning. Inline minibrots have none. | user, 2026-12-21; I-0012 |
 | presiding docent | The senior docent or docents of a world: those of its inline minibrots. A world may have one, several, or none. | user, 2026-12-22; C-0003 |
+| pedestal | The raised disk on which an emblem or docent stands: wood sides, white metal deck like a landing pad, room code etched in brass. The same everywhere; it lights up in the torch's colour as a docent drops onto it. | user, 2026-12-24; I-0015 |
 | primary emblem | The emblem of the torch room the player is in, shown large above the central plate; it returns to its pedestal when the disk is needed for hyper-transit. | user, 2026-12-21; I-0015, I-0011 |
 | sea | The whole exterior round the main cardioid, seen as an ocean from whose bed the minibrots rise as islands. | user, 2026-12-24; I-0025 |
 | relation (the number 2) | A special aspect of existence, present in half of all numbers. No torch of its own; it shares torch 1. World 2 is the first challenge after clearing world 1. | user, 2026-12-20 |

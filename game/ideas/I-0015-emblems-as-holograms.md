@@ -174,12 +174,20 @@ the Worlds is not required. Just continue the carpet in a straight line towards 
 and keep the singular inline emblems in the same position." The docents' rule for walking the
 carpet is in C-0003.
 
+**The pedestal (user, 2026-12-24).** "Basically a raised disk with sloping sides, about 10cm tall and 50cm in diameter. The outer sides of the pedestals should
+appear to be **made of wood, but the main platform is metallic and white, as if it's a landing pad**. Along the base of each pedestal, **etched in brass, should
+be the W# designation, in clearly readable text**. The generic pedestal should be **identical for all torch rooms and Worlds**, with the exception of **the light
+emanating from it while the docent drops into position, which uses the torch color** when it happens."
+It is the material `torch-room-pedestal` in the asset library. The docents page shows it in use, with the landing. The band carries the room code (ADR-0030) on
+four sides. (Fall of 2 m, about 0.6 s, and a shaft of light: made in building.)
+
 Working measures in the layouts (game-design; sizes still to be confirmed by the user). They are
 set in metres at the top of `game/worlds/build_manifest.py`; plans are drawn at 13.5 mm per unit.
 
 | Measure | Size |
 | --- | ---: |
-| Pedestal diameter | 0.30 m |
+| Pedestal diameter | 0.50 m (user, 2026-12-24) |
+| Pedestal height | 0.10 m (user, 2026-12-24) |
 | Personal space round a pedestal (radius) | 0.60 m |
 | East aisle (doorway to centre) | 1.20 m |
 | West aisle (centre to the back) | 0.90 m |
@@ -188,15 +196,15 @@ set in metres at the top of `game/worlds/build_manifest.py`; plans are drawn at 
 | Step up to each tier | 0.17 m |
 | Transport disk diameter | 1.20 m |
 | Centre floor, least radius | 1.80 m |
-| Inline pair, centre to centre | 1.20 m |
+| Inline pair, centre to centre | 1.40 m |
 | Torches of the arc, apart along the wall | 0.25 m |
 
 Room diameters, wall to wall: Torch 1 17.7 m, 3 13.8 m, 5 12.0 m, 7 9.9 m, 9 6.0 m, 11 7.5 m,
-13 8.2 m, 15 6.7 m. The outermost ring of Torch 1 stands 0.68 m above the centre floor.
+13 8.2 m, 15 6.7 m. (Torch 5 is 12.4 m since the pedestals are 0.50 m.) The outermost ring of Torch 1 stands 0.68 m above the centre floor.
 
 Still open:
 
-- An inline pair stands 1.20 m apart, the same as the least spacing of other pedestals, so a
+- An inline pair stands 1.40 m apart, a little more than the least spacing of other pedestals, so a
   person can pass between; it is not "closer together" as first wished.
 - The west aisle is narrower than the east one (0.90 m against 1.20 m).
 - Hologram size is not set; the spacing leaves room for one up to about a metre wide.
@@ -235,3 +243,4 @@ Still open:
   tiers, composition-led ring sizes and walking paths (user). The challenge door question is
   answered: on the outer wall at the east. Later the same evening: no ring for 1, west aisle,
   inline pedestals as pairs straddling the axis, more expanse throughout.
+- 2026-12-24: the pedestal designed and built (user).
