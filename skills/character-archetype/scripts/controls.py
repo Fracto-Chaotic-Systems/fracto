@@ -386,86 +386,23 @@ def _frame(along, across):
     return Matrix((along, across, along.cross(across))).transposed()
 
 
-def _wrap(ctl, rig, S, x, root):
-    """The way a shy lobe goes: in under the skull, round the neck, to the nape."""
-    cy, cz, rx, ry = rig["neck_ring"]
-    gap = 0.011
-    d = Vector((root.x, root.y - cy))
-    r0, a0 = d.length, math.atan2(abs(d.x), -d.y)
-    ease = lambda t: (lambda q: q * q * (3 - 2 * q))(min(1, max(0, t)))
-    out = []
-    for i in range(61):
-        u = i / 60
-        a = a0 + (math.radians(186) - a0) * u**1.25
-        ring = 1 / math.sqrt((math.sin(a) / (rx + gap)) ** 2 + (math.cos(a) / (ry + gap)) ** 2)
-        r = ring + (r0 - ring) * (1 - ease(u / 0.6))
-        # one lobe comes to lie a little above the other
-        z = root.z + (cz + 0.008 * x - root.z) * ease(u / 0.75)
-        out.append((Vector((x * math.sin(a) * r, cy - math.cos(a) * r, z)), Vector((x * math.sin(a), -math.cos(a), 0))))
-    return out
+def fold_ears(ctl, k=1.0):
+    """Ears laid back: the outer edge comes back until it meets the head, and the lobes lie against
+    the neck. They only turn; an ear or a lobe never changes its shape or length (user, 2026-12-24)."""
+    for S, x in (("L", 1), ("R", -1)):
+        turn(ctl, f"ear.{S}", ("Z", 23 * x * k))
+        turn(ctl, f"lobe_01.{S}", ("Y", 18 * x * k))
 
 
-def _reach(ctl, rig, S, x, root, length, curl):
-    """The way a fond lobe goes: outward and forward, its tip turned up to beckon."""
-    out, p = [], root.copy()
-    for i in range(61):
-        u = i / 60
-        lift = -1.15 + 2.1 * min(1, u * 1.7) + curl * 2.4 * max(0, u - 0.4)
-        flat = Vector((0.85 * x, -0.75, 0)).normalized()
-        d = flat * math.cos(lift) + Vector((0, 0, math.sin(lift)))
-        n = Vector((0, 0, 1)) * math.cos(lift) - flat * math.sin(lift)
-        out.append((p.copy(), n))
-        p = p + d * length / 60
-    return out
-
-
-def lobe(ctl, rig, S, way, amount=1.0, curl=0.0):
-    """Pose one earlobe: way "wrap" (round the neck) or "reach" (toward someone).
-    The lobe lengthens as it goes, to at most three times its rest."""
-    x, s = (1, "l") if S == "L" else (-1, "r")
-    names = [f"lobe_0{n}.{S}" for n in range(1, 5)]
-    B = ctl.data.bones
-    rests = [B[n].matrix_local.copy() for n in names]
-    root = rests[0].translation
-    own = sum(B[n].length for n in names)
-    path = _wrap(ctl, rig, S, x, root) if way == "wrap" else _reach(ctl, rig, S, x, root, own * 2.1, curl)
-    far = [0.0]
-    for (a, _), (b, _) in zip(path, path[1:]):
-        far.append(far[-1] + (b - a).length)
-    total = min(far[-1], own * 3)
-
-    def at(d):
-        i = next((i for i, f in enumerate(far) if f >= d), len(far) - 1)
-        i = max(1, i)
-        t = (d - far[i - 1]) / max(1e-9, far[i] - far[i - 1])
-        return path[i - 1][0].lerp(path[i][0], min(1, t)), path[i - 1][1].lerp(path[i][1], min(1, t))
-
-    # the last joint cannot lengthen, so the others make up for it
-    tip = min(B[names[-1]].length, total / 4)
-    step = [(total - tip) * i / 3 for i in range(4)] + [total]
-    parent = B[names[0]].parent
-    above_rest, above = parent.matrix_local.copy(), parent.matrix_local.copy()
-    for i, n in enumerate(names):
-        p, face_out = at(step[i])
-        q, _ = at(step[i + 1])
-        old = rests[i].to_3x3()
-        turned = _frame(q - p, face_out) @ _frame(old.col[1], Vector((x, 0, 0))).inverted() @ old
-        want = turned.to_4x4()
-        want.translation = p
-        basis = (above @ above_rest.inverted() @ rests[i]).inverted() @ want
-        b = ctl.pose.bones[n]
-        b.rotation_mode = "QUATERNION"
-        turnq = basis.to_quaternion()
-        if turnq.w < 0:
-            turnq.negate()
-        b.location = basis.translation * amount
-        b.rotation_quaternion = Matrix.Identity(3).to_quaternion().slerp(turnq, amount)
-        above_rest, above = rests[i], want
-    return total / own
+def curl_lobe(ctl, S, k=1.0):
+    """An earlobe curls up a little, outward from its tip, in its own form."""
+    x = 1 if S == "L" else -1
+    for n, d in ((1, 6), (2, 16), (3, 22), (4, 24)):
+        turn(ctl, f"lobe_0{n}.{S}", ("Y", -d * x * k))
 
 
 def shy(ctl, rig):
-    """Shyness: the head goes down and the lobes slip round behind the neck."""
+    """Shyness: the head goes down and the ears fold back."""
     act = _begin(ctl, rig, "shy", ["torso", "chest", "head", "ear.L", "ear.R", *LOBES])
     for f, a, w in ((1, 0, 0), (12, 0.35, 0.2), (28, 1, 1), (44, 0.94, 1), (58, 1, 0.97), (74, 0.3, 0.35), (90, 0, 0)):
         rest(ctl)
@@ -473,9 +410,7 @@ def shy(ctl, rig):
         move(ctl, "torso", (0.004 * a, 0.006 * a, -0.006 * a))
         turn(ctl, "chest", ("X", 4 * a))
         turn(ctl, "head", ("Y", 7 * a), ("X", 13 * a), ("Z", 14 * a))
-        for S, x in (("L", 1), ("R", -1)):
-            turn(ctl, f"ear.{S}", ("Z", 7 * x * a))
-            lobe(ctl, rig, S, "wrap", w)
+        fold_ears(ctl, w)
         hands_at(ctl, (0.10, 0.06, -0.955), amount=a)  # arms close to the sides
         key(ctl, f)
     for f, a, shut in ((1, 0, 0), (12, 0.4, 0), (28, 1, 0), (44, 1, 0), (47, 1, 0.9), (51, 1, 0), (62, 0.8, 0), (90, 0, 0)):
@@ -486,7 +421,7 @@ def shy(ctl, rig):
 
 
 def flirt(ctl, rig):
-    """Fondness: one lobe reaches out toward someone and beckons with its tip."""
+    """Fondness: one lobe curls up a little and beckons with its tip."""
     act = _begin(ctl, rig, "flirt", ["torso", "chest", "head", "ear.L", "ear.R", *LOBES])
     for f, a, curl in ((1, 0, 0), (18, 1, 0), (30, 1, 1), (40, 1, 0.1), (50, 1, 1), (60, 1, 0.1), (72, 1, 0.6), (96, 0, 0)):
         rest(ctl)
@@ -495,9 +430,8 @@ def flirt(ctl, rig):
         turn(ctl, "chest", ("Z", 5 * a))
         turn(ctl, "head", ("Y", 9 * a), ("X", 3 * a), ("Z", 12 * a))
         turn(ctl, "ear.L", ("Y", -8 * a))
-        lobe(ctl, rig, "L", "reach", a, curl)
-        for n, d in (("lobe_02.R", 8), ("lobe_03.R", 14), ("lobe_04.R", 20)):
-            turn(ctl, n, ("Y", d * a * (0.4 + 0.6 * curl)))
+        curl_lobe(ctl, "L", a * (0.5 + 0.5 * curl))
+        curl_lobe(ctl, "R", 0.4 * a * (0.5 + 0.5 * curl))
         key(ctl, f)
     for f, a, shut in ((1, 0, 0), (18, 1, 0), (42, 1, 0), (47, 1, 0.85), (54, 1, 0), (74, 0.9, 0), (96, 0, 0)):
         face(rig, f, mouthSmileLeft=0.6 * a, mouthSmileRight=0.42 * a, cheekSquintLeft=0.4 * a, cheekSquintRight=0.3 * a, browOuterUpLeft=0.6 * a,
@@ -554,8 +488,7 @@ def gesture(ctl, rig, name):
             lag = k * ear["flutter"] * 1.6 * wave(ear["flutters"], 0.18)
         ears(ctl, ear.get("flat", 0) * soon, ear.get("flare", 0) * soon, shake, lag)
         if ear.get("wrap"):
-            for S in "LR":
-                lobe(ctl, rig, S, "wrap", ear["wrap"] * k)
+            fold_ears(ctl, ear["wrap"] * k)
         key(ctl, f)
         moves = {n: v * soon for n, v in hair.items() if n not in ("hairRoll", "rolls")}
         if hair.get("hairRoll"):
@@ -611,7 +544,7 @@ ATTEND = (62, 104, 136)  # frames: bent over, begins to rise, upright again
 
 def attend(ctl, rig, ahead=0.95, below=0.2, elbows=8):
     """Taking in what lies in front: one slow sweep forward, easing at its end, while the spread
-    fingers meet, the brows rise and the hair draws back so that no lock comes between."""
+    fingers meet, the brows rise, the eyes narrow to focus and the hair draws back so that no lock comes between."""
     there, rise, last = ATTEND
     act = _begin(ctl, rig, "attend", ["torso", "chest", "head", "upper_arm_ik.L", "upper_arm_ik.R"])
     lean, moved = 18.0, [f"{n}.{S}" for n in ("hand_ik", "upper_arm_ik") for S in "LR"] + FINGERS
@@ -650,9 +583,10 @@ def attend(ctl, rig, ahead=0.95, below=0.2, elbows=8):
             b.rotation_quaternion = hang[n][1].slerp(met[n][1], p)
         key(ctl, f)
         face(rig, f, hairClear=0.85 * p, browInnerUp=p, browOuterUpLeft=0.9 * p, browOuterUpRight=0.9 * p,
-             eyeWideLeft=0.3 * p, eyeWideRight=0.3 * p, eyeLookDownLeft=0.3 * p, eyeLookDownRight=0.3 * p)
-    for f, v in ((80, 0), (83, 0.9), (87, 0)):
-        face(rig, f, eyeBlinkLeft=v, eyeBlinkRight=v)
+             eyeSquintLeft=0.6 * p, eyeSquintRight=0.6 * p, eyeLookDownLeft=0.16 * p, eyeLookDownRight=0.16 * p)
+        if not 80 < f < 87:  # the upper lids come down a little as well: a focused look, and one blink
+            face(rig, f, eyeBlinkLeft=0.14 * p, eyeBlinkRight=0.14 * p)
+    face(rig, 83, eyeBlinkLeft=0.9, eyeBlinkRight=0.9)
     rig.animation_data.action.name = rig.name + "_attend_face"
     return act
 

@@ -238,12 +238,13 @@ Pride and dignity; the room is sacred to them.
 - **Faces are kind, never mean** (user, 2026-12-23): rounded, not angular; no strong cheekbones or dark shadows on
   the cheeks. Room between nose and mouth.
 - **Ears** keep their shape but are not large; they match the face in colour. One skin tone from head to toe.
-- **Earlobes are expressive** (user, 2026-12-23): they wrap behind the neck when shy and gesture toward a loved one
-  when flirting.
+- **Earlobes are expressive** (user, 2026-12-23): they fold back when shy and gesture toward a loved one when flirting. **They
+  keep their form** (user, 2026-12-24): no deformation. Flirting is a slight curl up of the lobe as it is; folding back, the outside of the ear comes back until
+  it reaches the head and the lobes lie against the neck.
 - **Hands** (user, 2026-12-24): at rest the fingers lie together, slightly curled, in a relaxed cup, and the hands swivel back and forth ever so
   slightly. Fingers are splayed only at the beginning of the drop, in the middle of the hop, of startle and of confront, in tense and in attend. Shy: arms close to
   the sides, hands relaxed. Withdraw: cupped hands behind the back.
-- **Attend** (user, 2026-12-24): one slow sweep forward that eases at its end, brows raised, "fully taking in what is directly in front", while the hair
+- **Attend** (user, 2026-12-24): one slow sweep forward that eases at its end, brows raised, eyes squinting slightly to focus, "fully taking in what is directly in front", while the hair
   draws back so that no stray lock interferes with the focus.
 - **Neck and eyebrow hair lies slicked back**; it looks scattered only when the docent is surprised or disturbed.
 
@@ -277,8 +278,6 @@ From building the species (docent-characters, 2026-12-23), none decided:
   pitied, never a puzzle to solve. (Claude, 2026-12-24, revised after the user's second round; stands unless the user objects)
 - Two independent gender qualities (masculine 0 to 1, feminine 0 to 1) instead of one scale.
 - Rank could show in dress: a longer tunic or wider trim for presiding docents.
-- Earlobes can lengthen to about two and a half times their rest while they gesture (a choice made in building, not the user's).
-- Clips `shy` (lobes round the neck, head down) and `flirt` (one lobe reaches out and beckons) show the lobes.
 - `drop`: a free fall of about 2 m in 0.6 seconds, then 1.7 seconds in which the arms fold and sink and the delight fades. `hop`: 0.975 m ahead and 0.10 m down, to the middle of the carpet of the plans.
 - First clips: idle, the hop to the carpet, startle, and attend (bending to work, fingertips joined, while the hair clears itself).
 

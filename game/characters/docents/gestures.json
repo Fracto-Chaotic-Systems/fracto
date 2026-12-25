@@ -7,7 +7,7 @@
     "hair.*": "0 to 1, a hair movement built into every docent (hairdo.STATES). `hairRoll` is a wave that travels through the hair; it needs `rolls`, the number of waves in one hold.",
     "ears.flat": "0 to 1, ears laid back against the head",
     "ears.flare": "0 to 1, ears and lobes spread outward",
-    "ears.wrap": "0 to 1, lobes round behind the neck",
+    "ears.wrap": "0 to 1, ears folded back to the head and lobes against the neck, in their own form",
     "ears.tremble": "degrees, quick and small",
     "ears.flutter": "degrees, slow, back and forth",
     "body": "degrees: head and chest (X forward, Y tilt, Z turn); hands in metres (in, forward, up); `splay` 0 to 1, fingers spread (they rest together, in a loose cup); `behind`, hands behind the back",
@@ -18,7 +18,7 @@
       "meaning": "Passivity or rejection: hair and ears close tightly behind the head.",
       "frames": {"in": 22, "hold": 48, "out": 30},
       "hair": {"hairWrap": 1.0},
-      "ears": {"flat": 1.0, "wrap": 1.0},
+      "ears": {"wrap": 1.0},
       "body": {"head": [7, 0, -16], "chest": [-3, 0, -5], "behind": true},
       "face": {
         "eyeLookOutRight": 0.35,
