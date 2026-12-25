@@ -614,39 +614,35 @@ def _between(keys, f):
     return keys[-1][1]
 
 
-def _through(keys, f):
-    """Like _between, but it flows through the keys instead of stopping at each. Values are tuples."""
-    if f <= keys[0][0]:
-        return keys[0][1]
-    if f >= keys[-1][0]:
-        return keys[-1][1]
-    n = next(i for i in range(len(keys) - 1) if f <= keys[i + 1][0])
-
-    def slope(i, k):  # none at the ends, nor where the value turns or rests
-        if i in (0, len(keys) - 1):
-            return 0.0
-        (a, u), (b, v), (d, w) = keys[i - 1:i + 2]
-        before, after = (v[k] - u[k]) / (b - a), (w[k] - v[k]) / (d - b)
-        return 0.0 if before * after <= 0 else 2 * before * after / (before + after)
-
-    (a, u), (b, v) = keys[n], keys[n + 1]
-    t, h = (f - a) / (b - a), b - a
-    return tuple((2 * t**3 - 3 * t**2 + 1) * u[k] + (t**3 - 2 * t**2 + t) * h * slope(n, k) + (3 * t**2 - 2 * t**3) * v[k] + (t**3 - t**2) * h * slope(n + 1, k)
-                 for k in range(len(u)))
-
-
-# The arms of the drop: frame, (wrist from the shoulder in arm lengths: outward, ahead, up; hand
-# lifted forward, hand turned inward, elbow outward: degrees). Up, down before the face with the
-# elbows bending, folded before the chest, and to the sides.
+# The arms of the drop, one unbroken gesture: up, folded before the chest, at the sides. Each stage
+# is (wrist from the shoulder in arm lengths: outward, ahead, up; hand lifted forward, hand turned
+# inward, elbow outward: degrees). The second and fourth only guide the way between them.
 DROP_ARMS = [
-    (1, (0.26, 0.10, 0.91, 165, 0, 0)),
-    (24, (0.28, 0.12, 0.90, 165, 0, 0)),
-    (32, (0.30, 0.56, 0.48, 130, 20, 14)),
-    (40, (-0.30, 0.56, -0.26, 90, 72, 26)),
-    (45, (-0.30, 0.55, -0.30, 88, 72, 26)),
-    (52, (0.08, 0.42, -0.72, 42, 25, 12)),
-    (60, None),  # as in `stand`
+    (0.28, 0.12, 0.90, 165, 0, 0),
+    (0.30, 0.56, 0.48, 130, 20, 14),
+    (-0.30, 0.56, -0.28, 89, 72, 26),
+    (0.08, 0.42, -0.72, 42, 25, 12),
+    None,  # as in `stand`
 ]
+DROP_SINK = (21, 60)  # the frames in which they go from the first to the last
+
+
+def _curve(points, u):
+    """A smooth curve through points (a natural cubic spline), at u from 0 to 1. It runs evenly:
+    points lie on u as far apart as their first three values are in space."""
+    import numpy as np
+    P = np.array(points, float)
+    at = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P[:, :3], axis=0), axis=1))])
+    at /= at[-1]
+    n, h = len(P), np.diff(at)
+    A, b = np.eye(n), np.zeros_like(P)
+    for i in range(1, n - 1):
+        A[i, i - 1:i + 2] = h[i - 1], 2 * (h[i - 1] + h[i]), h[i]
+        b[i] = 6 * ((P[i + 1] - P[i]) / h[i] - (P[i] - P[i - 1]) / h[i - 1])
+    M = np.linalg.solve(A, b)
+    i = min(n - 2, int(np.searchsorted(at, u, side="right")) - 1)
+    a, z = at[i + 1] - u, u - at[i]
+    return (M[i] * a**3 + M[i + 1] * z**3) / (6 * h[i]) + (P[i] / h[i] - M[i] * h[i] / 6) * a + (P[i + 1] / h[i] - M[i + 1] * h[i] / 6) * z
 
 
 def fold_arms(ctl, f, shift=(0, 0, 0), k=1.0):
@@ -654,8 +650,11 @@ def fold_arms(ctl, f, shift=(0, 0, 0), k=1.0):
     moved with the body."""
     B = lambda n: ctl.data.bones[n].matrix_local.translation.copy()
     hang = Vector((0.3, -0.12, -1)).normalized() * 0.965
-    keys = [(at, v or (hang.x, -hang.y, hang.z, 0, 0, 0)) for at, v in DROP_ARMS]
-    out, ahead, up, lift, inward, elbow = _through(keys, f)
+    points = [v or (hang.x, -hang.y, hang.z, 0, 0, 0) for v in DROP_ARMS]
+    # one breath: under way at once, never pausing, taking its time at the finish
+    t = min(1.0, max(0.0, (f - DROP_SINK[0]) / (DROP_SINK[1] - DROP_SINK[0])))
+    t = 1 - (1 - t) ** 1.3
+    out, ahead, up, lift, inward, elbow = (float(v) for v in _curve(points, t * t * (3 - 2 * t)))
     for s, S, x in (("l", "L", 1), ("r", "R", -1)):
         shoulder, joint, wrist = B(f"GAME-upperarm_{s}"), B(f"GAME-lowerarm_{s}"), B(f"GAME-hand_{s}")
         reach = (joint - shoulder).length + (wrist - joint).length
@@ -682,7 +681,7 @@ def drop(ctl, rig, k=1.0, last=72):
     ear, hair = joy["ears"], joy["hair"]
     act = _begin(ctl, rig, "drop", ["root", "torso", "chest", "head", "eye_common", "ear.L", "ear.R", *LOBES] + [f"{n}.{S}" for n in ("toe_ik", "upper_arm_ik") for S in "LR"])
     whole = (DROP_TOUCH - 1) / 30
-    for f in sorted({*range(1, DROP_TOUCH + 7), *range(DROP_TOUCH + 7, last, 2), last}):
+    for f in range(1, last + 1):
         t = (f - 1) / 30
         glad = _between([(48, 1.0), (last - 2, 0.0)], f)
         up = _between([(48, 1.0), (last, 0.0)], f)  # the head
