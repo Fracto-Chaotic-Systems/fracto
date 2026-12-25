@@ -614,36 +614,78 @@ def _between(keys, f):
     return keys[-1][1]
 
 
-def raise_arms(ctl, degrees, shift=(0, 0, 0), k=1.0):
-    """Straight arms swung out and up from where they hang (0) to beside the head (about 165).
-    After `stand`. `shift` is how far the shoulders have moved with the body."""
+def _through(keys, f):
+    """Like _between, but it flows through the keys instead of stopping at each. Values are tuples."""
+    if f <= keys[0][0]:
+        return keys[0][1]
+    if f >= keys[-1][0]:
+        return keys[-1][1]
+    n = next(i for i in range(len(keys) - 1) if f <= keys[i + 1][0])
+
+    def slope(i, k):  # none at the ends, nor where the value turns or rests
+        if i in (0, len(keys) - 1):
+            return 0.0
+        (a, u), (b, v), (d, w) = keys[i - 1:i + 2]
+        before, after = (v[k] - u[k]) / (b - a), (w[k] - v[k]) / (d - b)
+        return 0.0 if before * after <= 0 else 2 * before * after / (before + after)
+
+    (a, u), (b, v) = keys[n], keys[n + 1]
+    t, h = (f - a) / (b - a), b - a
+    return tuple((2 * t**3 - 3 * t**2 + 1) * u[k] + (t**3 - 2 * t**2 + t) * h * slope(n, k) + (3 * t**2 - 2 * t**3) * v[k] + (t**3 - t**2) * h * slope(n + 1, k)
+                 for k in range(len(u)))
+
+
+# The arms of the drop: frame, (wrist from the shoulder in arm lengths: outward, ahead, up; hand
+# lifted forward, hand turned inward, elbow outward: degrees). Up, down before the face with the
+# elbows bending, folded before the chest, and to the sides.
+DROP_ARMS = [
+    (1, (0.26, 0.10, 0.91, 165, 0, 0)),
+    (24, (0.28, 0.12, 0.90, 165, 0, 0)),
+    (32, (0.30, 0.56, 0.48, 130, 20, 14)),
+    (40, (-0.30, 0.56, -0.26, 90, 72, 26)),
+    (45, (-0.30, 0.55, -0.30, 88, 72, 26)),
+    (52, (0.08, 0.42, -0.72, 42, 25, 12)),
+    (60, None),  # as in `stand`
+]
+
+
+def fold_arms(ctl, f, shift=(0, 0, 0), k=1.0):
+    """The arms of the drop at one frame. After `stand`. `shift` is how far the shoulders have
+    moved with the body."""
     B = lambda n: ctl.data.bones[n].matrix_local.translation.copy()
+    hang = Vector((0.3, -0.12, -1)).normalized() * 0.965
+    keys = [(at, v or (hang.x, -hang.y, hang.z, 0, 0, 0)) for at, v in DROP_ARMS]
+    out, ahead, up, lift, inward, elbow = _through(keys, f)
     for s, S, x in (("l", "L", 1), ("r", "R", -1)):
-        shoulder, elbow, wrist = B(f"GAME-upperarm_{s}"), B(f"GAME-lowerarm_{s}"), B(f"GAME-hand_{s}")
-        reach = (elbow - shoulder).length + (wrist - elbow).length
-        swing = Matrix.Rotation(math.radians(-degrees * x), 3, "Y")
-        way = swing @ Vector((0.3 * x, -0.12, -1)).normalized()
-        move(ctl, f"hand_ik.{S}", shoulder + way * reach * 0.965 - wrist + Vector(shift) * k)
+        shoulder, joint, wrist = B(f"GAME-upperarm_{s}"), B(f"GAME-lowerarm_{s}"), B(f"GAME-hand_{s}")
+        reach = (joint - shoulder).length + (wrist - joint).length
+        over = 0.07 * x * max(0.0, min(1.0, inward / 72))  # one forearm lies above the other, and before it
+        way = Vector((out * x, -ahead - over, up + over))
+        move(ctl, f"hand_ik.{S}", shoulder + way * reach - wrist + Vector(shift) * k)
+        r = Matrix.Rotation(math.radians(-inward * x), 3, "Z") @ Matrix.Rotation(math.radians(-lift), 3, "X")
         h = ctl.pose.bones[f"hand_ik.{S}"]
         m = h.bone.matrix_local.to_3x3()
-        h.rotation_quaternion = (m.inverted() @ swing @ m @ h.rotation_quaternion.to_matrix()).to_quaternion()
+        h.rotation_quaternion = (m.inverted() @ r @ m @ h.rotation_quaternion.to_matrix()).to_quaternion()
+        e = ctl.pose.bones[f"upper_arm_ik.{S}"]
+        e.rotation_mode = "QUATERNION"
+        e.rotation_quaternion = Quaternion((0, 1, 0), math.radians(elbow * x))
 
 
 def drop(ctl, rig, k=1.0, last=72):
     """Coming home: the fall onto the pedestal of one's own torch room, from about 2 m, arms
     stretched up, and a landing that goes deep into the knees. Delight (its face, ears and hair,
-    from gestures.json), the head tilted up; it lingers while the arms sink and the light fades."""
+    from gestures.json), the head tilted up; it lingers while the arms fold before the chest and
+    sink to the sides, and the light fades."""
     import json
     from hairdo import roll_weights
     joy = json.loads(rig["gestures"])["delight"]
     ear, hair = joy["ears"], joy["hair"]
-    act = _begin(ctl, rig, "drop", ["root", "torso", "chest", "head", "eye_common", "ear.L", "ear.R", *LOBES] + [f"toe_ik.{S}" for S in "LR"])
+    act = _begin(ctl, rig, "drop", ["root", "torso", "chest", "head", "eye_common", "ear.L", "ear.R", *LOBES] + [f"{n}.{S}" for n in ("toe_ik", "upper_arm_ik") for S in "LR"])
     whole = (DROP_TOUCH - 1) / 30
     for f in sorted({*range(1, DROP_TOUCH + 7), *range(DROP_TOUCH + 7, last, 2), last}):
         t = (f - 1) / 30
         glad = _between([(48, 1.0), (last - 2, 0.0)], f)
         up = _between([(48, 1.0), (last, 0.0)], f)  # the head
-        arms = _between([(1, 158), (16, 166), (20, 160), (25, 140), (50, 0)], f)
         loose = _between([(10, 1.0), (19, 0.0)], f)  # the feet, before the ground is there
         dip = _between(DROP_DIP, f)
         lean = 150 * max(0.0, dip)
@@ -656,7 +698,7 @@ def drop(ctl, rig, k=1.0, last=72):
         move(ctl, "eye_common", (0, 0, 0.25 * up - dip * k))
         turn(ctl, "chest", ("X", lean - 5 * up))
         turn(ctl, "head", ("X", -lean * 0.8 - 16 * up), ("Y", 7 * sway * up), ("Z", 4 * math.sin(2 * math.pi * (t / 1.7 - 0.14)) * up))
-        raise_arms(ctl, arms, (0, body[1] - 0.005 * lean, body[2] - 0.0008 * lean), k)
+        fold_arms(ctl, f, (0, body[1] - 0.005 * lean, body[2] - 0.0008 * lean), k)
         for S in "LR":
             foot = ctl.pose.bones[f"foot_ik.{S}"]
             foot.location += offset(foot, (0, 0, 0.055 * loose * k))

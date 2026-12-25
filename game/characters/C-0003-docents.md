@@ -217,8 +217,8 @@ sanctity of the space."
   as if it is lava should often be the source of mocking comments from CCTV." (C-0001)
 
 - **The drop is a homecoming (user, 2026-12-24).** "The drop movement is like coming home to the docents, arriving at their place of true need and purpose." A docent
-  falls with the arms stretched up and the head tilted upwards, in delight, and lands hard, deep in the knees. The delight lingers while the arms sink and
-  the beam of light fades away.
+  falls with the arms stretched up and the head tilted upwards, in delight, and lands hard, deep in the knees. The delight lingers while the elbows bend,
+  the arms fold in front and return to the sides, and the beam of light fades away.
 - **It is meant as a critique (user, 2026-12-24)** "on the role that work plays in their lives: it is the core of their identity. Comparatively, the outside world is
   like a pleasant decoration that adorns their stature, allowing them to assert the fallacy that there is no real exclusion, since the privileged few circulate
   freely with the masses (even though the reverse is never the case)."
@@ -274,7 +274,7 @@ From building the species (docent-characters, 2026-12-23), none decided:
 - Rank could show in dress: a longer tunic or wider trim for presiding docents.
 - Earlobes can lengthen to about two and a half times their rest while they gesture (a choice made in building, not the user's).
 - Clips `shy` (lobes round the neck, head down) and `flirt` (one lobe reaches out and beckons) show the lobes.
-- `drop`: a free fall of about 2 m in 0.6 seconds, then 1.7 seconds in which the arms sink and the delight fades. `hop`: 0.975 m ahead and 0.10 m down, to the middle of the carpet of the plans.
+- `drop`: a free fall of about 2 m in 0.6 seconds, then 1.7 seconds in which the arms fold and sink and the delight fades. `hop`: 0.975 m ahead and 0.10 m down, to the middle of the carpet of the plans.
 - First clips: idle, the hop to the carpet, startle, and attend (bending to work, fingertips joined, while the hair clears itself).
 
 ## Open questions
