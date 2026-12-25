@@ -18,6 +18,7 @@ Regions (where a sleeve ends, where hair grows) are chosen on an undeformed aver
 | `shape_fields.py` | Eyes, ears, head, hands, feet: smooth local scalings; the forehead, soft cheeks and the room between nose and lip. |
 | `anatomy.py`, `anatomy.json` | Muscles, bones, tendons and hollows as lines under the skin: shape, shade, and finer faces where they need them. |
 | `refit_skin.py` | Puts changed or new forms under the skin of a finished kit in seconds, without Blender. |
+| `brows.py` | Finds the line along the brow ridge, where the app grows the eyebrows; also adds it to a finished kit. |
 | `lashes.py` | Finds the edges of the lids, where the app grows the eyelashes; also adds them to a finished kit. |
 | `build_character.py` | Skeleton, garments, skin colour, hair, materials, assembly. |
 | `strands.py` | Short hair as tapered ribbons: brows, lashes, body hair. |

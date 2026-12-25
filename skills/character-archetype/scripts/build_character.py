@@ -1197,6 +1197,11 @@ def skin_colour(s, tree, V, N, hidden):
     return np.clip(c, 0, 1.0)
 
 
+def brow_strands(g):
+    """Broad strands of both brows, for a docent built in one piece; the app grows finer ones."""
+    return int(8 * g["brow.density"])
+
+
 def hair(s, rig, W, V, N, F, hidden, cloth):
     """Brows, lashes, body hair and scalp, all rooted on the body surface."""
     g = s["g"]
@@ -1221,7 +1226,7 @@ def hair(s, rig, W, V, N, F, hidden, cloth):
     dist = s["brow_distance"]
     dens = np.clip(1 - dist[tri].mean(1) / (0.0065 * k * g["head.scale"]), 0, 1)
     dens *= sf.smooth(0.009, 0.016, np.abs(tc[:, 0]))  # two brows, not one
-    pos, f, emit.bc = st.sample(rng, V, tri, dens, 2.6 * g["brow.count"])
+    pos, f, emit.bc = st.sample(rng, V, tri, dens, brow_strands(g))
     sx = np.sign(pos[:, 0])
     x0, x1 = np.abs(pos[:, 0]).min(), np.abs(pos[:, 0]).max()
     q = (np.abs(pos[:, 0]) - x0) / (x1 - x0)

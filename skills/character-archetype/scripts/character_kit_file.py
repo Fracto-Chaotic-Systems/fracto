@@ -11,6 +11,7 @@ import os
 import numpy as np
 
 import archetype_core as core
+import brows
 import hairdo as hd
 import lashes
 import swatch
@@ -132,7 +133,7 @@ def write(kit):
     for n, spec in arch["genes"].items():
         if n == "hair.bald":
             continue
-        g = {"name": n, "label": arch.get("labels", {}).get(n) or label(n), "value": kit.g0[n] if n not in ("bodyhair", "brow.count") else ck.reference(arch)[n]}
+        g = {"name": n, "label": arch.get("labels", {}).get(n) or label(n), "value": kit.g0[n] if n != "bodyhair" else ck.reference(arch)[n]}
         g["group"] = next((t for t, starts in ck.GROUPS if any(n == x or (n.startswith(x) and x[-1] in ".:") or (":" in x and n.startswith(x)) for x in starts)), "other")
         if isinstance(spec, dict) and "choices" in spec:
             g["choices"] = spec["choices"]
@@ -153,7 +154,7 @@ def write(kit):
         "lash_lines": lashes.lines(np.asarray(kit.parts["body"]["v"], float), kit.parts["body"]["faces"], {s: J["eye_" + s][:3, 3] for s in "lr"}),
         "skeleton": [{"name": j, "parent": index.get(ref["parents"][j], -1), "head": [round(float(x), 6) for x in J[j][:3, 3]],
                       "rest": quaternion(J[j]), "tail": [round(float(x), 6) for x in ref["tails"][j]]} for j in joints],
-        "changes": changes, "strands": {"brows": {"count": "brow.count", "all": kit.g0["brow.count"]}, "bodyhair": {"count": "bodyhair", "all": 1.0}},
+        "changes": changes, "brow_lines": brows.lines(np.asarray(kit.parts["body"]["template"], float)), "strands": {"bodyhair": {"count": "bodyhair", "all": 1.0}},
         "hair": {"styles": arch["inventory"], "states": hd.STATES, "defaults": hd.DEFAULT,
                  **({"swatches": swatch.for_kit(arch["swatches"])} if "swatches" in arch else {})},
     }

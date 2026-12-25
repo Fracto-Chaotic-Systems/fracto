@@ -45,7 +45,6 @@ COLOURS = {
         {"op": "mix", "mask": "brow", "amount": 1, "color": hsv("hair.h", "hair.s", times("hair.v", 0, 0.7))},
         {"op": "multiply", "mask": "open"},
     ],
-    "brows": [{"op": "fill", "color": HAIR}, {"op": "multiply", "mask": "shade"}],
     "bodyhair": [{"op": "fill", "color": HAIR}, {"op": "mix", "amount": 0.4, "color": SKIN}, {"op": "multiply", "mask": "shade"}],
 }
 CLOTH = {"bodice": hsv("@+8", "cloth.s", "cloth.v"), "skirt": hsv("@+8", "cloth.s", "cloth.v"), "capri": hsv("@+14", times("cloth.s", 0, 0.9), "capri.v"),
@@ -102,10 +101,9 @@ class Kit:
         bc.TEXTURES = textures
         os.makedirs(out, exist_ok=True)
         self.g0 = dict(reference(self.arch), **{"hair.bald": 1, "bodyhair": 1.0})
-        self.g0["brow.count"] = reach(self.arch["genes"]["brow.count"])[1]
         self.k = self.ref = None
         self.samples, self.log, self.error, self.done = [], [], None, False
-        self.painted = {x for x in self._names(COLOURS)} | {"stature", "eye.texture", "bodyhair", "brow.count"}
+        self.painted = {x for x in self._names(COLOURS)} | {"stature", "eye.texture", "bodyhair"}
 
     @staticmethod
     def _names(o):
@@ -282,7 +280,7 @@ class Kit:
         me.color_attributes[0].data.foreach_get("color", c)
         c = c.reshape(-1, 4)[:, :3]
         faces = [list(f.vertices) for f in me.polygons]
-        n_brow = int(2.6 * g["brow.count"]) * 9
+        n_brow = bc.brow_strands(g) * 9
         n_lash = n_brow + 2 * 46 * 7
         self.cut = {"brows": (0, n_brow, 9), "lashes": (n_brow, n_lash, 7), "bodyhair": (n_lash, len(v), 5)}
         hair, tint = np.array(core.hsv(g["hair.h"], g["hair.s"], g["hair.v"])), np.array(core.hsv(g["skin.h"], g["skin.s"], g["skin.v"]))
@@ -292,14 +290,13 @@ class Kit:
             kd.insert(q, i)
         kd.balance()
         for n, (lo, hi, per) in self.cut.items():
-            if n == "lashes":
-                continue  # the app grows them, hair by hair (lashes.py)
+            if n in ("brows", "lashes"):
+                continue  # the app grows them, hair by hair (brows.py, lashes.py)
             first = v[lo:hi:per]  # the root end of every strand
             root = np.repeat([kd.find(Vector(q))[1] for q in first], per)
             base = {"brows": hair, "bodyhair": hair * 0.6 + tint * 0.4}.get(n)
             parts[n] = dict(v=v[lo:hi], faces=[[i - lo for i in f] for f in faces if lo <= f[0] < hi], uv=None, root=root, strand=per,
                             masks={} if base is None else dict(shade=(c[lo:hi] / base).mean(1)))
-        parts["brows"]["alert"] = alert[:n_brow]
         self.hidden = b["hidden"]
         b["hidden"] = self.hidden
         self.ref = b
@@ -326,7 +323,7 @@ class Kit:
         """(gene, value) of every sample to take."""
         out = []
         for n, spec in self.arch["genes"].items():
-            if n in self.painted or n.startswith(("hair.", "lash.")) or not isinstance(spec, dict) or "deal" in spec:
+            if n in self.painted or n.startswith(("hair.", "lash.", "brow.")) or not isinstance(spec, dict) or "deal" in spec:
                 continue
             if "choices" in spec:
                 out += [(n, c) for c in spec["choices"] if c != self.g0[n]]
@@ -340,7 +337,7 @@ class Kit:
     def sample(self, gene, value):
         g = dict(self.g0, **{gene: value})
         dress = gene.startswith(("tunic.", "capri.", "trim."))
-        b = self.body(g, clothes=dress, strands=gene.startswith("brow."))
+        b = self.body(g, clothes=dress, strands=False)
         r = self.ref
         delta = {}
         d = self.skin(b["P"][mh.BODY], b["s"])[self.used] - self.parts["body"]["v"]
@@ -348,14 +345,6 @@ class Kit:
         for n, v in b["verts"].items():
             assert len(v) == len(self.parts[n]["v"]), (gene, value, n, len(v), len(self.parts[n]["v"]))
             delta[n] = v - self.parts[n]["v"]
-        lo, hi, _ = self.cut["brows"]
-        if gene.startswith("brow."):
-            delta["brows"] = b["strands"][lo:hi] - self.parts["brows"]["v"]
-        elif gene == "age":  # brows lengthen all through life: the same strands on the same face
-            long = lambda a: 0.7 + 0.6 * core.grown({"age": a})
-            c = self.body(dict(self.g0, **{"brow.length": self.g0["brow.length"] * long(value) / long(self.g0["age"])}), clothes=False, strands=True)
-            delta["brows"] = c["strands"][lo:hi] - self.parts["brows"]["v"]
-            self.drop(c)
         gain = self.carry((b["gain"].sum(0) + 1e-9) / (r["gain"].sum(0) + 1e-9) - 1)[self.used]
         gain[self.carry(r["gain"].max(0))[self.used] < 1e-5] = 0
         joints = np.array([b["joints"].get(n, m)[:3, 3] - m[:3, 3] for n, m in r["joints"].items()])
