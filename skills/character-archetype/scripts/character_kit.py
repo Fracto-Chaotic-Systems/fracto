@@ -46,7 +46,6 @@ COLOURS = {
         {"op": "multiply", "mask": "open"},
     ],
     "brows": [{"op": "fill", "color": HAIR}, {"op": "multiply", "mask": "shade"}],
-    "lashes": [{"op": "fill", "color": HAIR}, {"op": "multiply", "rgb": [0.12] * 3}, {"op": "add", "rgb": [0.02] * 3}],
     "bodyhair": [{"op": "fill", "color": HAIR}, {"op": "mix", "amount": 0.4, "color": SKIN}, {"op": "multiply", "mask": "shade"}],
 }
 CLOTH = {"bodice": hsv("@+8", "cloth.s", "cloth.v"), "skirt": hsv("@+8", "cloth.s", "cloth.v"), "capri": hsv("@+14", times("cloth.s", 0, 0.9), "capri.v"),
@@ -63,7 +62,7 @@ MATERIALS = {
 }
 WEARS = {"body": "skin", "bodice": "cloth", "skirt": "cloth", "capri": "cloth", "sash": "cloth", "eyes": "eyes", "teeth": "teeth", "tongue": "tongue"}
 GROUPS = [["age and build", ["stature", "masc", "fem", "age", "muscle", "weight", "proportions", "t:torso", "t:stomach", "t:measure", "t:upper", "t:lower", "t:neck", "t:hip", "t:butt"]],
-          ["head", ["head.", "skull.", "t:head", "t:forehead", "t:cheek", "cheek.", "t:chin"]], ["eyes", ["eye.", "iris.", "t:eye"]],
+          ["head", ["head.", "skull.", "t:head", "t:forehead", "t:cheek", "cheek.", "t:chin"]], ["eyes", ["eye.", "iris.", "t:eye", "lash."]],
           ["brows", ["brow.", "t:eyebrows"]], ["nose and mouth", ["t:nose", "t:mouth", "lip."]], ["ears", ["ear.", "t:ear"]],
           ["hands and feet", ["hand.", "foot.", "t:hand"]], ["hair", ["hair.", "bodyhair"]], ["skin", ["skin.", "blush"]],
           ["clothes", ["tunic.", "capri.", "cloth.", "trim."]]]
@@ -293,6 +292,8 @@ class Kit:
             kd.insert(q, i)
         kd.balance()
         for n, (lo, hi, per) in self.cut.items():
+            if n == "lashes":
+                continue  # the app grows them, hair by hair (lashes.py)
             first = v[lo:hi:per]  # the root end of every strand
             root = np.repeat([kd.find(Vector(q))[1] for q in first], per)
             base = {"brows": hair, "bodyhair": hair * 0.6 + tint * 0.4}.get(n)
@@ -325,7 +326,7 @@ class Kit:
         """(gene, value) of every sample to take."""
         out = []
         for n, spec in self.arch["genes"].items():
-            if n in self.painted or n.startswith("hair.") or not isinstance(spec, dict) or "deal" in spec:
+            if n in self.painted or n.startswith(("hair.", "lash.")) or not isinstance(spec, dict) or "deal" in spec:
                 continue
             if "choices" in spec:
                 out += [(n, c) for c in spec["choices"] if c != self.g0[n]]

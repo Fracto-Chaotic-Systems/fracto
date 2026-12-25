@@ -12,6 +12,7 @@ import numpy as np
 
 import archetype_core as core
 import hairdo as hd
+import lashes
 import swatch
 from export_character import PARTS
 
@@ -149,6 +150,7 @@ def write(kit):
         "genes": genes, "groups": [t for t, _ in ck.GROUPS] + ["other"], "pattern_hue": arch["pattern_hue"], "years": ck.YEARS,
         "height": {"gene": "stature", "part": "body"}, "scale": float(kit.k),
         "materials": ck.MATERIALS, "parts": parts,
+        "lash_lines": lashes.lines(np.asarray(kit.parts["body"]["v"], float), kit.parts["body"]["faces"], {s: J["eye_" + s][:3, 3] for s in "lr"}),
         "skeleton": [{"name": j, "parent": index.get(ref["parents"][j], -1), "head": [round(float(x), 6) for x in J[j][:3, 3]],
                       "rest": quaternion(J[j]), "tail": [round(float(x), 6) for x in ref["tails"][j]]} for j in joints],
         "changes": changes, "strands": {"brows": {"count": "brow.count", "all": kit.g0["brow.count"]}, "bodyhair": {"count": "bodyhair", "all": 1.0}},
