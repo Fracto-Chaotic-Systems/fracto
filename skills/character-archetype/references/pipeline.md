@@ -83,8 +83,10 @@ Rigify's 1,000-bone control rig drives it. Each game bone copies a `GAME-` helpe
 - **One set of faces for everyone** (kit): clothes are cut once, on the reference genome, and slid over the template shell to other lengths
   (`Cloth.slide`); choose anything that decides topology on the template or the reference, never on the individual.
 - **Cut a neckline on a finer mesh:** `Cloth.refine(where)` halves the edges near the line before `Cloth.trim`; otherwise it comes out ragged.
-- **Short fur by a garment:** none where cloth lies over the skin (`under_cloth`), short beside it, and skinned to its own root; else tips
-  come through when the shoulders move. Fur tucked into a garment follows the bare body and takes no part in hair states.
+- **A collar that stands is a strip of its own** (`sew_collar`): a closed curve of few, damped waves through the seam, swept from the lie of the cloth
+  into the direction of the neck. Bending the cut cloth itself gives ragged edges and kinks at the shoulders. Its layout depends on the cut alone.
+- **Hair that lies along the neck comes through a standing collar.** Short fur beside a garment must be skinned to its own root and end before the cloth
+  (tried in ui `77bc944`, since removed).
 - **Rebuild a kit in a separate background Blender** (`blender -b --python …`, about 15 minutes); not with `--factory-startup`, which leaves out MPFB.
 - **Measure, do not assume:** `Kit.compare(world, individual)` gives the distance between added-up genes and the same docent built whole.
 - **Strand placement jumps** when the skin area under it changes, since roots are drawn by area. For the kit, strands follow their root vertex instead.

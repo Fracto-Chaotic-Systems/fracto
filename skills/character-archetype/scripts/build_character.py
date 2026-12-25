@@ -564,7 +564,7 @@ def cylinder_uv(c, shoulder, axis, tile=0.11):
     return uv
 
 
-def thicken(V, F, rim_edges, depth):
+def thicken(V, F, rim_edges, depth, rings=2):
     """Inner layer and hem faces, so cloth reads as cloth at every opening."""
     n = len(V)
     nor = np.zeros_like(V)
@@ -575,7 +575,7 @@ def thicken(V, F, rim_edges, depth):
     F2 = [list(f) for f in F]
     # only a band next to the rim needs an inside
     near = set(int(i) for e in rim_edges for i in e)
-    for _ in range(2):
+    for _ in range(rings):
         near |= {i for f in F if any(j in near for j in f) for i in f}
     F2 += [[j + n for j in reversed(f)] for f in F if all(j in near for j in f)]
     directed = {}
@@ -598,6 +598,102 @@ def knots(x, old, new):
     return np.interp(x, old, new) + np.where(x < old[0], x - old[0], 0) + np.where(x > old[-1], x - old[-1], 0)
 
 
+COLLAR = {"seam": 0.024, "over": 0.006, "tall": 1.6, "inward": 0.12, "round": 7, "calm": 0.4e-4, "columns": 120, "rows": 9}
+
+
+def sew_collar(c, neck, tw1, axis, centre, k):
+    """The collar (user, 2026-12-25): a strip of its own, sewn on along the neckline. All
+    round, it lies on the cloth where it starts and curves, without a crease, into the
+    direction of the neck, clear of the skin. Joined to the bodice `c`; its faces are
+    marked by a height of 99 in `cut_t`. How it is laid out depends on the cut alone."""
+    phi = np.array([neck(p) for p in c.cut_t]) + COLLAR["seam"]
+    seam = np.nonzero(np.abs(phi) < 1e-4)[0]
+    mid, half = (c.cut_t[seam].max(0) + c.cut_t[seam].min(0)) / 2, np.ptp(c.cut_t[seam], axis=0) / 2
+    around = lambda p: np.arctan2((p[:, 0] - mid[0]) / half[0], -(p[:, 1] - mid[1]) / half[1])
+    a = around(c.cut_t[seam])
+    order = np.argsort(a)
+    seam, a = seam[order], a[order]
+
+    def waves(a, n=COLLAR["round"]):
+        return np.concatenate([[np.ones(len(a))]] + [[np.cos(i * a), np.sin(i * a)] for i in range(1, n + 1)]).T
+
+    # an equal share of the seam for every seam vertex, so that dense places do not pull
+    gap = np.linalg.norm(np.diff(c.cut_t[seam], axis=0, append=c.cut_t[seam[:1]]), axis=1)
+    share = gap + np.roll(gap, 1) + 1e-5
+    share = np.sqrt(share / share.sum())[:, None]
+    base = waves(a)
+    # and the quicker a wave, the less of it: an arc without corners
+    quick = np.concatenate([[0]] + [[i**4] * 2 for i in range(1, COLLAR["round"] + 1)]) * COLLAR["calm"]
+    solve = np.linalg.solve((base * share).T @ (base * share) + np.diag(quick), (base * share).T)
+
+    def smooth(x, at):
+        return waves(at) @ (solve @ (x * share))
+
+    fine = np.linspace(-math.pi, math.pi, 1441)
+    run = np.linalg.norm(np.diff(smooth(c.cut_t[seam], fine), axis=0), axis=1)
+    run = np.concatenate([[0], np.cumsum(run)])
+    n, m = COLLAR["columns"], COLLAR["rows"]
+    at = np.interp(np.arange(n) / n * run[-1], run, fine)
+
+    # which way the cloth runs to the opening, at each seam vertex
+    grad = np.zeros_like(c.v)
+    for f in c.f:
+        if abs(phi[f]).max() > 0.03:
+            continue
+        for i, j, q in ((f[0], f[z], f[z + 1]) for z in range(1, len(f) - 1)):
+            e1, e2 = c.v[j] - c.v[i], c.v[q] - c.v[i]
+            w = np.cross(e1, e2)
+            ww = w @ w
+            if ww > 1e-18:
+                grad[[i, j, q]] += (np.cross(e2, w) * (phi[j] - phi[i]) + np.cross(w, e1) * (phi[q] - phi[i])) / math.sqrt(ww)
+    toward = st.unit(smooth(st.unit(grad[seam] + 1e-12), at))
+    out = st.unit(smooth(c.normals()[seam], at))
+    line, t0 = smooth(c.v[seam], at), smooth(c.t[seam], at)
+    to = centre - line
+    to = st.unit(to - axis * (to @ axis)[:, None])
+    rise = st.unit(axis + COLLAR["inward"] * to)
+    over, tall = COLLAR["over"] * k, tw1 * COLLAR["tall"] * k
+    p = line - toward * over + out * 0.0022 * k
+    rows, steps = [p], 24
+    for i in range(m):
+        for z in range(steps):
+            q = (i + (z + 0.5) / steps) / m
+            turn = sf.smooth(0.08, 0.6, q)
+            p = p + st.unit(toward * (1 - turn) + rise * turn) * (over + tall) / (m * steps)
+        rows.append(p)
+    v = np.concatenate(rows)
+    f = [[i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j] for i in range(m) for j in range(n)]
+    e = f[0]
+    if np.cross(v[e[1]] - v[e[0]], v[e[3]] - v[e[0]]) @ out[0] < 0:
+        f = [q[::-1] for q in f]
+    # the strip lies over the cloth, never in it
+    own = BVHTree.FromPolygons([Vector(x) for x in c.v], [tuple(q) for q in c.f])
+    down = np.zeros((n, 3))
+    for i in range(n):  # sewn on: the first row touches the cloth
+        hit = own.find_nearest(Vector(v[i]))[0]
+        down[i] = np.array(hit) + out[i] * 0.0012 * k - v[i]
+    for _ in range(2):
+        down = (np.roll(down, 1, 0) + 2 * down + np.roll(down, -1, 0)) / 4
+    for i in range(m + 1):
+        v[i * n:(i + 1) * n] += down
+    for i in range(4 * n):
+        hit, hn, _, dist = own.find_nearest(Vector(v[i]))
+        if hit is not None and dist < 0.02:
+            lift = 0.001 * k - (Vector(v[i]) - hit).dot(Vector(out[i % n]))
+            if lift > 0:
+                v[i] += out[i % n] * lift
+    base0 = len(c.v)
+    for b, w in c.w.items():
+        x = np.clip(np.interp(at, np.concatenate([a - 2 * math.pi, a, a + 2 * math.pi]), np.tile(w[seam], 3)), 0, 1)
+        for _ in range(3):
+            x = (np.roll(x, 1) + 2 * x + np.roll(x, -1)) / 4
+        c.w[b] = np.concatenate([w, np.tile(x, m + 1)])
+    c.v = np.concatenate([c.v, v])
+    c.t = np.concatenate([c.t, np.tile(t0, (m + 1, 1))])
+    c.cut_t = np.concatenate([c.cut_t, np.full((len(v), 3), 99.0)])
+    c.f = c.f + [[int(i) + base0 for i in q] for q in f]
+
+
 def garments(s, rig, W, tree):
     """Tunic (bodice, skirt, sash) and capri pants. Returns objects and
     the mask of body skin they hide."""
@@ -614,7 +710,7 @@ def garments(s, rig, W, tree):
     ax = (el - sh) / arm_len
     fore = (wr - el) / np.linalg.norm(wr - el)
 
-    def add(name, c, colour, band):
+    def add(name, c, colour, band, inside=2):
         """Output the cloth. Faces whose centre satisfies `band` become a raised,
         separately coloured trim, so its edge is crisp without a texture."""
         uv = cylinder_uv(c, sh, ax)
@@ -635,7 +731,7 @@ def garments(s, rig, W, tree):
                 for x, y in zip(q, q[1:] + q[:1]):
                     count.setdefault(tuple(sorted((x, y))), []).append(1)
             rim = [e for e, m in count.items() if len(m) == 1]
-            v, f2 = thicken(c.v[used] + nor[used] * up, f, rim, 0.0045)
+            v, f2 = thicken(c.v[used] + nor[used] * up, f, rim, 0.0045, inside)
             per = {}
             for q, face in enumerate(f):
                 for i in face:
@@ -710,6 +806,7 @@ def garments(s, rig, W, tree):
     # neckline (user, 2026-12-24): from shoulder to shoulder, in front an arc like the profile of half
     # an almond, pointed where it meets the shoulders; behind, the tunic covers back and nape.
     # Signed distance (metres, about): positive inside the opening.
+    seam = COLLAR["seam"]  # the collar is sewn on this far outside the opening
     wide, top_z = 0.138, 1.384  # half its width, and the height of the shoulders there
     deep = lambda x: 0.052 + 0.033 * x["tunic.neck"]
     low, low1 = top_z - deep(p0), top_z - deep(g)
@@ -721,19 +818,19 @@ def garments(s, rig, W, tree):
     least = lambda a, b, k: -k * float(np.logaddexp(-a / k, -b / k))  # the smaller, without a corner
 
     def neck(p):
-        if p[2] < 1.15 or abs(p[0]) > 0.17:
+        if p[2] < 1.15 or abs(p[0]) > 0.24:
             return -1.0
         back = behind(p[0])
-        arc = low + (top_z - low) * abs(p[0] / wide) ** 2.7
-        lean = 2.7 * (top_z - low) / wide * abs(p[0] / wide) ** 1.7
+        arc = low + (top_z - low) * abs(p[0] / wide) ** 4.6  # full, since lowered arms draw its sides straight
+        lean = 4.6 * (top_z - low) / wide * abs(p[0] / wide) ** 3.6
         front = least((p[2] - arc) / math.hypot(1, lean), back - p[1], 0.004)
-        collar = p[2] - (1.406 + 0.048 * float(sf.smooth(back - 0.004, back + 0.03, p[1])))
+        collar = p[2] - (1.406 + 0.038 * float(sf.smooth(back - 0.004, back + 0.03, p[1])))
         return -least(-front, -collar, 0.006)
 
     c.subdivide()
-    c.refine(lambda p: abs(neck(p) + tw / 2) < 0.024 and p[2] > 1.15)  # a clean line needs small faces
-    c.trim(neck)
-    c.split(lambda p: neck(p) + tw)
+    c.refine(lambda p: abs(neck(p) + seam) < 0.02 and p[2] > 1.15)  # a clean line needs small faces
+    c.trim(lambda p: neck(p) + seam - 0.012)  # a little cloth goes on under the collar
+    c.split(lambda p: neck(p) + seam)
     c.arrays()
 
     def fit_bodice(t):
@@ -743,7 +840,7 @@ def garments(s, rig, W, tree):
         near = sf.smooth(0.17, 0.13, np.abs(t[:, 0]))
         back = np.interp(np.abs(t[:, 0]), at_x, ridge)
         front = sf.smooth(back, back - 0.02, t[:, 1]) * near
-        out[:, 2] += front * (knots(t[:, 2], [1.04, low - tw, low, top_z], [1.04, low1 - tw1, low1, top_z]) - t[:, 2])
+        out[:, 2] += front * (knots(t[:, 2], [1.04, low - seam, low, top_z], [1.04, low1 - seam, low1, top_z]) - t[:, 2])
         return out
 
     c.slide(*mh.TIGHTS, W, fit_bodice if fixed else None)
@@ -754,8 +851,10 @@ def garments(s, rig, W, tree):
     outer = np.abs(c.t[:, 0]) > 0.17
     c.v += c.normals() * (0.012 * sleeve * outer)[:, None] * k
     c.clear(tree, 0.0075)
+    neck_at, head_at = (sf.joint(P, s["groups"], x) for x in ("neck", "head"))
+    sew_collar(c, neck, tw1, st.unit(head_at - neck_at), neck_at, k)
     along_arm = lambda p: ((np.array([abs(p[0]), p[1], p[2]]) - sh) @ ax) / arm_len
-    add(rig.name + ".bodice", c, main, lambda p: neck(p) + tw > 0 or (abs(p[0]) > 0.17 and along_arm(p) > u - tw / arm_len))
+    add(rig.name + ".bodice", c, main, lambda p: p[2] > 50 or (abs(p[0]) > 0.17 and along_arm(p) > u - tw / arm_len), inside=6)  # one looks down behind the collar
 
     # -- skirt of the tunic, with its own bone chains
     hem, hem1 = (0.735 - 0.2 * x["tunic.length"] for x in (p0, g))
@@ -816,7 +915,7 @@ def garments(s, rig, W, tree):
     if fixed:  # one body for all: hide only what even the shortest clothes cover
         end, u, low = 0.36, 0.35 + 0.62 * 0.1, top_z - 0.085
     hidden = (t[:, 2] > end + margin) & (t[:, 2] < 0.97) & (np.abs(t[:, 0]) < 0.27)
-    hidden |= (t[:, 2] > 0.95) & (t[:, 2] < 1.40) & ~arm & np.array([neck(p) < -0.028 for p in t])
+    hidden |= (t[:, 2] > 0.95) & (t[:, 2] < 1.40) & ~arm & np.array([neck(p) < -0.045 for p in t])  # room to look down behind the collar
     hidden |= arm & (t[:, 2] > 1.1) & (along < u - 0.16)
     hidden &= s["hand"][mh.BODY] < 0.01
     return pieces, hidden
@@ -1165,7 +1264,7 @@ def hair(s, rig, W, V, N, F, hidden, cloth):
 
 def hairstyle(s, V, N, F, tri, tc, cov, cloth, rng, colour):
     """Head hair of this docent. The style is from the inventory; its length,
-    volume and the fulness of the fur round the neck come with age; the rest
+    volume come with age; the rest
     is this individual's own. Returns the parts for the mesh and its states."""
     g, T, G = s["g"], s["T"][mh.BODY], s["groups"]
     size, old = g["stature"] / 1.3, core.grown(g)
@@ -1195,8 +1294,7 @@ def hairstyle(s, V, N, F, tri, tc, cov, cloth, rng, colour):
     crown = mark(0, -0.02, 1.667)
     centre = (crown + mark(0, 0.02, 1.5)) / 2
     R0 = np.linalg.norm(crown - centre)
-    body_marks = mark(0.07, -0.055, 1.56)[1], mark(0.03, -0.13, 1.60)[2]
-    body = hd.Body(BVHTree.FromPolygons(verts, faces), ears, *body_marks, centre, R0)
+    body = hd.Body(BVHTree.FromPolygons(verts, faces), ears, mark(0.07, -0.055, 1.56)[1], mark(0.03, -0.13, 1.60)[2], centre, R0)
 
     def roots(density, count):
         pos, f, bc = st.sample(rng, V, tri, density, count)
@@ -1218,29 +1316,8 @@ def hairstyle(s, V, N, F, tri, tc, cov, cloth, rng, colour):
     rise = np.clip(hd.flow(own, body, g["hair.part"] * 0.5)(pos)[:, 2], 0, 1)
     ln *= 1 - 0.42 * rise * (1 - 0.5 * min(1, own["curl"] / 3))  # hair that stands stays shorter than hair that lies
     growths.append((hd.Growth(rng, body, pos, nor, near, ln, int(own["locks"] * g["hair.locks"]), vol, 9, 0.42, 0.0082 * size), own, 0.7))
-    # The fur of the neck (user, 2026-12-24). Keep in step with KitHair.js in the UI.
-    quiet = dict(own, out=0, lean=0, swirl=0, curl=0, flick=0, wave=own["wave"] * 0.3, sleek=1)
-    # -- the nape: short, close to the skin, and so down inside the collar
-    bare = hd.Body(BVHTree.FromPolygons([Vector(p) for p in V], [tuple(f) for f in F]), ears, body_marks[0], body_marks[1], centre, R0)
-    zone = (np.abs(tc[:, 0]) < 0.10) * (tc[:, 2] > 1.447) * hd.smooth(-0.012, 0.012, tc[:, 1]) * hd.smooth(1.51, 1.48, tc[:, 2])
-    pos, nor, near, t = roots(zone, 420 + 160 * min(1.3, old * g["hair.neck"]))
-    fall = dict(quiet, back=0, up=-1, side=0, gravity=1, clump=0.6)
-    nape = hd.Growth(rng, bare, pos, nor, near, np.full(len(pos), 0.026 * size), 30, 0.003 * size, 6, 0.05, 0.0045 * size, stem=0.12)
-    growths.append((nape, fall, 0.2))
-    # -- the ruff: under the jaw and round the neck, front and sides; never on the face
-    full = 0.6 + 0.4 * min(1.3, 0.35 + old * 1.1) * min(1.5, 0.4 + 0.6 * g["hair.chin"])
-    x, y, z, down = np.abs(tc[:, 0]), tc[:, 1], tc[:, 2], N[tri].mean(1)[:, 2]
-    jaw = hd.smooth(1.462, 1.448, z) * hd.smooth(-0.1, -0.4, down) * hd.smooth(-0.098, -0.07, y)  # from behind the chin back: not a beard
-    neck = hd.smooth(1.335, 1.385, z) * hd.smooth(1.448, 1.438, z) * hd.smooth(-0.1, -0.085, y)
-    zone = np.maximum(0.8 * jaw, neck) * hd.smooth(0.002, -0.02, y) * hd.smooth(0.11, 0.085, x) * (z > 1.335) * (z <= 1.465)
-    zone = zone * ~under_cloth(V, N, tri, np.nonzero(zone)[0], verts[len(V):], size)
-    pos, nor, near, t = roots(zone, 3000 * full)
-    aside, low = np.abs(t[:, 0]), hd.smooth(1.435, 1.39, t[:, 2])
-    ln = (0.034 + 0.034 * full) * size * (0.8 + 0.4 * hd.smooth(0.02, 0.07, aside))
-    ln *= 1 - (0.12 + 0.6 * hd.smooth(0.055, 0.09, aside)) * low  # short by the garment: no tip comes through moving shoulders
-    fall = dict(quiet, back=0.1, up=-0.8, side=0.4, gravity=0.6, clump=0.66, flick=0.2, wings=0, crest=0, sleek=0.45)
-    growths.append((hd.Growth(rng, body, pos, nor, near, ln, 150, 0.017 * size, 6, 0.4, 0.0044 * size, under_chin=True, stem=0.12), fall, 0.5))
-
+    # The neck is bare for now (user, 2026-12-25), until its fur is described anew; the genes
+    # `hair.neck` and `hair.chin` wait for that. `Growth(under_chin=True)` is kept for it.
     part = g["hair.part"] * 0.5
     out, states = [], {n: [] for n in hd.STATES}
     pale = rng.integers(0, 1 << 30)
@@ -1248,7 +1325,7 @@ def hairstyle(s, V, N, F, tri, tc, cov, cloth, rng, colour):
         v, nn = gr.shape(style, part)
         for n, change in hd.STATES.items():
             moved, _ = gr.shape(hd.in_state(style, change, answer / 0.7, scalp=w == 0), part)
-            states[n].append((moved - v) * (gr is not nape))  # what is tucked in stays there
+            states[n].append(moved - v)
         fc, root, along = gr.topology()
         tone = 0.92 + 0.13 * gr.lock_tone + 0.10 * gr.tone
         c = colour[None] * (tone[root] * (0.66 + 0.46 * along))[:, None]
@@ -1258,27 +1335,8 @@ def hairstyle(s, V, N, F, tri, tc, cov, cloth, rng, colour):
         if g["hair.streak"] and w == 0:  # one lock grew in pale
             a = (gr.lock[root] == pale % len(gr.pick)) | (gr.lock[root] == (pale + 1) % len(gr.pick))
             c = np.where(a[:, None], c * 0.25 + np.array([0.6, 0.56, 0.5]) * 0.75 * tone[root][:, None], c)
-        # the fur is short and goes with the skin it grows from
-        out.append((v, fc, gr.near[root], c, nn, np.full(len(v), float(w == 0))))
+        out.append((v, fc, gr.near[root], c, nn, np.ones(len(v))))
     return out, {n: np.concatenate(x) for n, x in states.items()}
-
-
-def under_cloth(V, N, tri, faces, cloth, size):
-    """Which triangles have a garment lying over them: no fur grows through it."""
-    out = np.zeros(len(tri), bool)
-    if not len(cloth):
-        return out
-    tree = KDTree(len(cloth))
-    for i, p in enumerate(cloth):
-        tree.insert(p, i)
-    tree.balance()
-    for f in faces:
-        p, n = V[tri[f]].mean(0), N[tri[f]].mean(0)
-        to = np.array(tree.find(Vector(p))[0]) - p
-        high = to @ n
-        beside = np.sqrt(max(0.0, to @ to - high * high))
-        out[f] = -0.004 < high < 0.05 and beside < 0.007 * size
-    return out
 
 
 def hash_int(text):

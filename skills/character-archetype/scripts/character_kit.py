@@ -55,7 +55,7 @@ for _n, _c in CLOTH.items():
     COLOURS[_n] = [{"op": "fill", "color": _c}, {"op": "mix", "mask": "trim", "amount": 1, "color": hsv("@", "trim.s", "trim.v")}, {"op": "multiply", "mask": "shade"}]
 MATERIALS = {
     "skin": {"map": "skin_{years}", "normal": "relief_{years}", "strength": 0.55, "roughness": 0.52},
-    "cloth": {"map": "weave_color", "normal": "weave_normal", "strength": 0.6, "roughness": 0.88},
+    "cloth": {"map": "weave_color", "normal": "weave_normal", "strength": 0.6, "roughness": 0.88, "double": True},
     "eyes": {"map": "eye_{eye.texture}", "roughness": 0.08, "clearcoat": 0.6},
     "teeth": {"map": "teeth", "roughness": 0.35},
     "tongue": {"map": "tongue", "roughness": 0.35},
