@@ -13,7 +13,7 @@ export const WORLD_LAYOUTS = Object.freeze([
     numbers: [1, 2, 4, 8, 16],
     rooms: 34,
     plan: {
-      floor: 133.3,
+      floor: 133.4,
       wall: 655.6,
       aisle: 88.9,
       west_aisle: 566.6555555555556,
@@ -70,9 +70,9 @@ export const WORLD_LAYOUTS = Object.freeze([
       {
         number: 2,
         tier: 1,
-        elevation_m: 0.17,
+        elevation_m: 0.0,
         radius: 177.8,
-        riser: 133.3,
+        riser: null,
         walkway: null,
         emblems: [
           {
@@ -100,7 +100,7 @@ export const WORLD_LAYOUTS = Object.freeze([
       {
         number: 4,
         tier: 2,
-        elevation_m: 0.34,
+        elevation_m: 0.17,
         radius: 322.2,
         riser: 222.2,
         walkway: {
@@ -235,7 +235,7 @@ export const WORLD_LAYOUTS = Object.freeze([
       {
         number: 8,
         tier: 3,
-        elevation_m: 0.51,
+        elevation_m: 0.34,
         radius: 466.7,
         riser: 366.7,
         walkway: {
@@ -490,7 +490,7 @@ export const WORLD_LAYOUTS = Object.freeze([
       {
         number: 16,
         tier: 4,
-        elevation_m: 0.68,
+        elevation_m: 0.51,
         radius: 611.1,
         riser: 511.1,
         walkway: {
@@ -789,7 +789,7 @@ export const WORLD_LAYOUTS = Object.freeze([
     numbers: [3, 6, 12],
     rooms: 26,
     plan: {
-      floor: 133.3,
+      floor: 133.4,
       wall: 511.1,
       aisle: 88.9,
       west_aisle: 422.25555555555553,
@@ -846,9 +846,9 @@ export const WORLD_LAYOUTS = Object.freeze([
       {
         number: 3,
         tier: 1,
-        elevation_m: 0.17,
+        elevation_m: 0.0,
         radius: 177.8,
-        riser: 133.3,
+        riser: null,
         walkway: null,
         emblems: [
           {
@@ -916,7 +916,7 @@ export const WORLD_LAYOUTS = Object.freeze([
       {
         number: 6,
         tier: 2,
-        elevation_m: 0.34,
+        elevation_m: 0.17,
         radius: 322.2,
         riser: 222.2,
         walkway: {
@@ -1151,7 +1151,7 @@ export const WORLD_LAYOUTS = Object.freeze([
       {
         number: 12,
         tier: 3,
-        elevation_m: 0.51,
+        elevation_m: 0.34,
         radius: 466.7,
         riser: 366.7,
         walkway: {
@@ -1410,7 +1410,7 @@ export const WORLD_LAYOUTS = Object.freeze([
     numbers: [5, 10],
     rooms: 23,
     plan: {
-      floor: 225.8,
+      floor: 225.9,
       wall: 459.2,
       aisle: 88.9,
       west_aisle: 370.25555555555553,
@@ -1467,9 +1467,9 @@ export const WORLD_LAYOUTS = Object.freeze([
       {
         number: 5,
         tier: 1,
-        elevation_m: 0.17,
+        elevation_m: 0.0,
         radius: 270.3,
-        riser: 225.8,
+        riser: null,
         walkway: null,
         emblems: [
           {
@@ -1717,7 +1717,7 @@ export const WORLD_LAYOUTS = Object.freeze([
       {
         number: 10,
         tier: 2,
-        elevation_m: 0.34,
+        elevation_m: 0.17,
         radius: 414.7,
         riser: 314.7,
         walkway: {
@@ -1956,7 +1956,7 @@ export const WORLD_LAYOUTS = Object.freeze([
     numbers: [7, 14],
     rooms: 22,
     plan: {
-      floor: 133.8,
+      floor: 133.9,
       wall: 367.2,
       aisle: 88.9,
       west_aisle: 278.25555555555553,
@@ -2013,9 +2013,9 @@ export const WORLD_LAYOUTS = Object.freeze([
       {
         number: 7,
         tier: 1,
-        elevation_m: 0.17,
+        elevation_m: 0.0,
         radius: 178.3,
-        riser: 133.8,
+        riser: null,
         walkway: null,
         emblems: [
           {
@@ -2243,7 +2243,7 @@ export const WORLD_LAYOUTS = Object.freeze([
       {
         number: 14,
         tier: 2,
-        elevation_m: 0.34,
+        elevation_m: 0.17,
         radius: 322.7,
         riser: 222.7,
         walkway: {
@@ -2482,7 +2482,7 @@ export const WORLD_LAYOUTS = Object.freeze([
     numbers: [9],
     rooms: 11,
     plan: {
-      floor: 133.8,
+      floor: 133.9,
       wall: 222.7,
       aisle: 88.9,
       west_aisle: null,
@@ -2539,9 +2539,9 @@ export const WORLD_LAYOUTS = Object.freeze([
       {
         number: 9,
         tier: 1,
-        elevation_m: 0.17,
+        elevation_m: 0.0,
         radius: 178.3,
-        riser: 133.8,
+        riser: null,
         walkway: null,
         emblems: [
           {
@@ -2773,7 +2773,7 @@ export const WORLD_LAYOUTS = Object.freeze([
     numbers: [11],
     rooms: 15,
     plan: {
-      floor: 188.3,
+      floor: 188.4,
       wall: 277.2,
       aisle: 88.9,
       west_aisle: null,
@@ -2830,9 +2830,9 @@ export const WORLD_LAYOUTS = Object.freeze([
       {
         number: 11,
         tier: 1,
-        elevation_m: 0.17,
+        elevation_m: 0.0,
         radius: 232.8,
-        riser: 188.3,
+        riser: null,
         walkway: null,
         emblems: [
           {
@@ -3144,7 +3144,7 @@ export const WORLD_LAYOUTS = Object.freeze([
     numbers: [13],
     rooms: 16,
     plan: {
-      floor: 215.8,
+      floor: 215.9,
       wall: 304.7,
       aisle: 88.9,
       west_aisle: null,
@@ -3201,9 +3201,9 @@ export const WORLD_LAYOUTS = Object.freeze([
       {
         number: 13,
         tier: 1,
-        elevation_m: 0.17,
+        elevation_m: 0.0,
         radius: 260.3,
-        riser: 215.8,
+        riser: null,
         walkway: null,
         emblems: [
           {
@@ -3535,7 +3535,7 @@ export const WORLD_LAYOUTS = Object.freeze([
     numbers: [15],
     rooms: 12,
     plan: {
-      floor: 160.8,
+      floor: 160.9,
       wall: 249.7,
       aisle: 88.9,
       west_aisle: null,
@@ -3592,9 +3592,9 @@ export const WORLD_LAYOUTS = Object.freeze([
       {
         number: 15,
         tier: 1,
-        elevation_m: 0.17,
+        elevation_m: 0.0,
         radius: 205.3,
-        riser: 160.8,
+        riser: null,
         walkway: null,
         emblems: [
           {

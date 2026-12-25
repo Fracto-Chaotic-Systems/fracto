@@ -159,7 +159,7 @@ DOOR_WIDTH_M = 1.00     # clear width of the challenge doorway
 DOOR_HEIGHT_M = 2.10    # height of the doorway to its straight lintel
 DISK_M = 1.20           # diameter of the transport disk
 FLOOR_M = 1.80          # least radius of the centre floor: the disk and standing room round it
-RISER_M = 0.17          # each tier is one step above the tier inside it; the tier's edge is the step
+RISER_M = 0.17          # each octave's tier is one step above the tier inside it; the tier's edge is the step. The innermost ring is on the floor
 TORCH_SPACING_M = 0.25  # distance along the wall between neighbouring torches of the arc
 
 PERSONAL, WALKWAY, AISLE, WEST_AISLE = units(PERSONAL_M), units(WALKWAY_M), units(AISLE_M), units(WEST_AISLE_M)
@@ -178,8 +178,9 @@ def room_plan(tiers):
     the aisle, and (c) leaves room, inside the ring, for its own step and (outer rings) the
     walking path, beyond the personal space of the ring below. Inline pedestals stand on
     the ring at the west: one alone on the axis, two as a pair straddling it, closer
-    together than other neighbours. Every ring stands on its own tier, one riser above the
-    tier inside it. The wall stands one personal space behind the outermost ring; the
+    together than other neighbours. The innermost ring stands on the centre floor, level with
+    the carpet round the transport disk (user, 2026-12-24); every further ring stands on its
+    own tier, one riser above the tier inside it. The wall stands one personal space behind the outermost ring; the
     doorway is in the wall at the east, with a straight lintel. Outer rings have a walking
     path all the way round, from the east aisle to the west aisle.
     """
@@ -221,8 +222,8 @@ def room_plan(tiers):
             reach = math.degrees(math.asin(AISLE / 2 / path))
             back = math.degrees(math.asin(WEST_AISLE / 2 / path))
             walkway = {"radius": round(path, 1), "width": round(WALKWAY, 1), "from": round(reach, 2), "to": round(180 - back, 2)}
-        rings.append({"number": n, "tier": level + 1, "elevation_m": round((level + 1) * RISER_M, 2),
-                      "radius": round(radius, 1), "riser": round(radius - depth, 1),
+        rings.append({"number": n, "tier": level + 1, "elevation_m": round(level * RISER_M, 2),
+                      "radius": round(radius, 1), "riser": round(radius - depth, 1) if level else None,
                       "walkway": walkway, "step": step, "pairs": pairs, "inline": len(inline), "slots": slots})
         below = radius + PERSONAL
     wall = below
@@ -231,7 +232,7 @@ def room_plan(tiers):
     # The west aisle runs from the centre floor back to the outermost walking path.
     west = rings[-1]["radius"] - PERSONAL if len(rings) > 1 else None
     extent = round(wall + 34)
-    return {"rings": rings, "floor": rings[0]["riser"], "wall": round(wall, 1), "aisle": round(AISLE, 1), "west_aisle": west,
+    return {"rings": rings, "floor": round(rings[0]["radius"] - PERSONAL, 1), "wall": round(wall, 1), "aisle": round(AISLE, 1), "west_aisle": west,
             "west_aisle_width": round(WEST_AISLE, 1), "personal": round(PERSONAL, 2), "inline_gap": round(INLINE_GAP, 2),
             "disk": round(DISK, 1), "metres_per_unit": METRES_PER_UNIT, "extent": extent,
             # Markers and lettering are enlarged in the big rooms so they stay readable; at 1 they are true to scale.
@@ -311,8 +312,8 @@ def plan_svg(base, plan):
         hw = plan["west_aisle_width"] / 2
         svg.append(f'<rect x="{cx - west:.1f}" y="{cy - hw:.1f}" width="{west - plan["floor"]:.1f}" height="{2 * hw:.1f}" fill="{carpet}"/>')
     # The edge of each tier is the one step up to it: an unbroken circle, drawn over the carpet,
-    # because the carpet rises with the tier there.
-    for ring in rings:
+    # because the carpet rises with the tier there. The innermost ring has none: it is on the floor.
+    for ring in rings[1:]:
         svg.append(f'<circle cx="{cx}" cy="{cy}" r="{ring["riser"]:.1f}" fill="none" stroke="#555555" stroke-width="2.2"/>')
     # The line a docent keeps to: the middle of each walking path. (The axis line marks the middle of the aisles.)
     for ring in rings:
@@ -337,7 +338,7 @@ def plan_svg(base, plan):
         for slot in ring["slots"]:
             x, y = pt(r, slot["angle"])
             if slot["angle"] != 180.0:  # the docent's step off the pedestal, towards the centre
-                target = ring["walkway"]["radius"] if ring["walkway"] else ring["riser"]
+                target = ring["walkway"]["radius"] if ring["walkway"] else plan["floor"]
                 (sx, sy), (tx, ty) = pt(r - 13 * k, slot["angle"]), pt(target, slot["angle"])
                 svg.append(f'<line x1="{sx:.1f}" y1="{sy:.1f}" x2="{tx:.1f}" y2="{ty:.1f}" stroke="{carpet_edge}" stroke-dasharray="2 3"/>')
             shape = SHAPES[slot["row"]["kind"]]
@@ -383,8 +384,9 @@ def world_files(base, tiers, today, key):
           "docents preside. Within a pair the positive-i room is listed first; that choice is a placeholder.",
           "- Each ring is one number. Emblems are floor-standing holograms on pedestals (I-0015). The base "
           "number is the innermost ring; each octave is a further ring. An octave is the parent of its base.",
-          "- **Tiers:** every ring stands on its own tier, one step above the tier inside it. The edge of the "
-          "tier is that step; a line marks it.",
+          "- **Tiers:** the innermost ring stands on the centre floor, level with the circle of carpet round the "
+          "transport disk; there is no step between them. Every further ring stands on its own tier, one step above "
+          "the tier inside it. The edge of the tier is that step; a line marks it. A room with one ring is all on one level.",
           "- **Sizes come from the emblems, not from a common formula:** a ring is as large as its pedestals need "
           "to stand with the same personal space all round, clear of the aisle, and with room in "
           "front for its step and walking path. The measures are at the top of `room_plan` in `build_manifest.py`.",
@@ -424,7 +426,7 @@ def world_files(base, tiers, today, key):
           f"| West aisle width | {WEST_AISLE_M:.2f} m |",
           f"| Walking path width | {WALKWAY_M:.2f} m |",
           f"| Doorway, clear width × height to the lintel | {DOOR_WIDTH_M:.2f} m × {DOOR_HEIGHT_M:.2f} m |",
-          f"| Step up to each tier (the tier's edge) | {RISER_M:.2f} m |",
+          f"| Step up to each tier after the first (the tier's edge) | {RISER_M:.2f} m |",
           f"| Transport disk diameter | {DISK_M:.2f} m |",
           f"| Torches of the arc, apart along the wall | {TORCH_SPACING_M:.2f} m |",
           f"| Drawing scale | {METRES_PER_UNIT * 1000:.1f} mm per plan unit |\n",

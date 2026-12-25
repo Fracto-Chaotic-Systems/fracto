@@ -130,7 +130,7 @@ How the layouts apply this (game-design, proposal; measures are at the top of `r
 every other pedestal, to the step in front and to the wall behind; a ring's radius is the smallest
 that satisfies that, keeps the pair nearest the door clear of the aisle, and leaves room in front
 for its step and (outer rings) a walking path. A number with no emblems of its own (1) has no
-ring. Each ring is one tier above the ring inside it. Two inline pedestals stand as a pair
+ring. The innermost ring is on the floor; each further ring is one tier above the ring inside it. Two inline pedestals stand as a pair
 straddling the axis, 66 units apart, with the west aisle between them. The east aisle runs from
 the doorway to the centre floor; the west aisle runs from the centre floor back to the outermost
 walking path. Each outer ring's path runs all the way round on both sides, joining both aisles.
@@ -138,7 +138,6 @@ The eight torches follow the wall across the doorway, torch 1 at the positive-i 
 
 Choices made in the drawings that the user has not ruled on:
 
-- The innermost ring also stands on a tier, one step above the centre floor.
 - A single inline pedestal stays on the axis, standing on the west aisle carpet (user: keep it there).
 - A room with one ring (worlds 9 to 15) has no west aisle: its docents step straight onto the
   centre floor.
@@ -174,6 +173,10 @@ the Worlds is not required. Just continue the carpet in a straight line towards 
 and keep the singular inline emblems in the same position." The docents' rule for walking the
 carpet is in C-0003.
 
+Fifth (user, 2026-12-24, decided): "**there is no riser around the transport disk, just a circle of carpeting.** So torch room 9 should all be one level, with no
+riser. This applies to all the layouts from 1-15." The innermost ring therefore stands level with that carpet, and every further ring is one step up from the
+one inside it. The docents' hop is the same in every ring: 0.975 m ahead, and 0.10 m down from the pedestal.
+
 **The pedestal (user, 2026-12-24).** "Basically a raised disk with sloping sides, about 10cm tall and 50cm in diameter. The outer sides of the pedestals should
 appear to be **made of wood, but the main platform is metallic and white, as if it's a landing pad**. Along the base of each pedestal, **etched in brass, should
 be the W# designation, in clearly readable text**. The generic pedestal should be **identical for all torch rooms and Worlds**, with the exception of **the light
@@ -192,7 +195,7 @@ set in metres at the top of `game/worlds/build_manifest.py`; plans are drawn at 
 | West aisle (centre to the back) | 0.90 m |
 | Walking path of an outer ring | 0.75 m |
 | Doorway, clear width × height to the lintel | 1.00 m × 2.10 m |
-| Step up to each tier | 0.17 m |
+| Step up to each tier after the first | 0.17 m |
 | Transport disk diameter | 1.20 m |
 | Centre floor, least radius | 1.80 m |
 | Inline pair, centre to centre | 1.40 m |
@@ -242,4 +245,4 @@ Still open:
   tiers, composition-led ring sizes and walking paths (user). The challenge door question is
   answered: on the outer wall at the east. Later the same evening: no ring for 1, west aisle,
   inline pedestals as pairs straddling the axis, more expanse throughout.
-- 2026-12-24: the pedestal designed and built (user).
+- 2026-12-24: the pedestal designed and built (user). Later the same day: no riser round the transport disk (user).

@@ -2,9 +2,8 @@
 <rect width="568" height="660" fill="#ffffff"/>
 <text x="20" y="28" font-size="18" fill="#111111">World 15: proposed torch room (plan view)</text>
 <circle cx="284" cy="328" r="249.7" fill="#f5f5f5"/>
-<circle cx="284" cy="328" r="160.8" fill="#e9a5cb"/>
-<rect x="444.8" y="283.6" width="86.1" height="88.9" fill="#e9a5cb"/>
-<circle cx="284" cy="328" r="160.8" fill="none" stroke="#555555" stroke-width="2.2"/>
+<circle cx="284" cy="328" r="160.9" fill="#e9a5cb"/>
+<rect x="444.9" y="283.6" width="86.0" height="88.9" fill="#e9a5cb"/>
 <line x1="6" y1="328" x2="562" y2="328" stroke="#999999" stroke-dasharray="6 5"/>
 <path d="M530.9,291.0 A249.7,249.7 0 1 0 530.9,365.0" fill="none" stroke="#444444" stroke-width="5"/>
 <line x1="530.9" y1="291.0" x2="530.9" y2="365.0" stroke="#444444" stroke-width="2" stroke-dasharray="7 3"/>
@@ -19,40 +18,40 @@
 <circle cx="517.6" cy="390.0" r="4.5" fill="#e6198d" stroke="#222222" stroke-width="0.6"><title>torch 15</title></circle>
 <circle cx="284" cy="328" r="205.3" fill="none" stroke="#b2347b" stroke-width="1.2" stroke-dasharray="2 4"/>
 <text x="484.2" y="286.3" text-anchor="middle" font-weight="bold" font-size="13" fill="#222222" stroke="#ffffff" stroke-width="3" paint-order="stroke">15</text>
-<line x1="457.3" y1="244.6" x2="428.9" y2="258.2" stroke="#a63073" stroke-dasharray="2 3"/>
+<line x1="457.3" y1="244.6" x2="429.0" y2="258.2" stroke="#a63073" stroke-dasharray="2 3"/>
 <circle cx="469.0" cy="238.9" r="11.0" fill="#dddddd" stroke="#222222"/>
 <text x="469.0" y="242.4" text-anchor="middle" font-size="9.0" fill="#111111">N1a</text>
-<line x1="457.3" y1="411.4" x2="428.9" y2="397.8" stroke="#a63073" stroke-dasharray="2 3"/>
+<line x1="457.3" y1="411.4" x2="429.0" y2="397.8" stroke="#a63073" stroke-dasharray="2 3"/>
 <circle cx="469.0" cy="417.1" r="11.0" fill="#ffffff" stroke="#222222"/>
 <text x="469.0" y="420.6" text-anchor="middle" font-size="9.0" fill="#111111">N1b</text>
-<line x1="403.9" y1="177.7" x2="384.3" y2="202.3" stroke="#a63073" stroke-dasharray="2 3"/>
+<line x1="403.9" y1="177.7" x2="384.3" y2="202.2" stroke="#a63073" stroke-dasharray="2 3"/>
 <circle cx="412.0" cy="167.5" r="11.0" fill="#dddddd" stroke="#222222"/>
 <text x="412.0" y="171.0" text-anchor="middle" font-size="9.0" fill="#111111">N2a</text>
-<line x1="403.9" y1="478.3" x2="384.3" y2="453.7" stroke="#a63073" stroke-dasharray="2 3"/>
+<line x1="403.9" y1="478.3" x2="384.3" y2="453.8" stroke="#a63073" stroke-dasharray="2 3"/>
 <circle cx="412.0" cy="488.5" r="11.0" fill="#ffffff" stroke="#222222"/>
 <text x="412.0" y="492.0" text-anchor="middle" font-size="9.0" fill="#111111">N2b</text>
-<line x1="326.8" y1="140.5" x2="319.8" y2="171.2" stroke="#a63073" stroke-dasharray="2 3"/>
+<line x1="326.8" y1="140.5" x2="319.8" y2="171.1" stroke="#a63073" stroke-dasharray="2 3"/>
 <circle cx="329.7" cy="127.8" r="11.0" fill="#dddddd" stroke="#222222"/>
 <text x="329.7" y="131.3" text-anchor="middle" font-size="9.0" fill="#111111">N3a</text>
-<line x1="326.8" y1="515.5" x2="319.8" y2="484.8" stroke="#a63073" stroke-dasharray="2 3"/>
+<line x1="326.8" y1="515.5" x2="319.8" y2="484.9" stroke="#a63073" stroke-dasharray="2 3"/>
 <circle cx="329.7" cy="528.2" r="11.0" fill="#ffffff" stroke="#222222"/>
 <text x="329.7" y="531.7" text-anchor="middle" font-size="9.0" fill="#111111">N3b</text>
-<line x1="241.2" y1="140.5" x2="248.2" y2="171.2" stroke="#a63073" stroke-dasharray="2 3"/>
+<line x1="241.2" y1="140.5" x2="248.2" y2="171.1" stroke="#a63073" stroke-dasharray="2 3"/>
 <polygon points="238.3,114.8 251.3,127.8 238.3,140.8 225.3,127.8" fill="#dddddd" stroke="#222222"/>
 <text x="238.3" y="131.3" text-anchor="middle" font-size="9.0" fill="#111111">F1a</text>
-<line x1="241.2" y1="515.5" x2="248.2" y2="484.8" stroke="#a63073" stroke-dasharray="2 3"/>
+<line x1="241.2" y1="515.5" x2="248.2" y2="484.9" stroke="#a63073" stroke-dasharray="2 3"/>
 <polygon points="238.3,515.2 251.3,528.2 238.3,541.2 225.3,528.2" fill="#ffffff" stroke="#222222"/>
 <text x="238.3" y="531.7" text-anchor="middle" font-size="9.0" fill="#111111">F1b</text>
-<line x1="164.1" y1="177.7" x2="183.7" y2="202.3" stroke="#a63073" stroke-dasharray="2 3"/>
+<line x1="164.1" y1="177.7" x2="183.7" y2="202.2" stroke="#a63073" stroke-dasharray="2 3"/>
 <circle cx="156.0" cy="167.5" r="11.0" fill="#dddddd" stroke="#222222"/>
 <text x="156.0" y="171.0" text-anchor="middle" font-size="9.0" fill="#111111">N4a</text>
-<line x1="164.1" y1="478.3" x2="183.7" y2="453.7" stroke="#a63073" stroke-dasharray="2 3"/>
+<line x1="164.1" y1="478.3" x2="183.7" y2="453.8" stroke="#a63073" stroke-dasharray="2 3"/>
 <circle cx="156.0" cy="488.5" r="11.0" fill="#ffffff" stroke="#222222"/>
 <text x="156.0" y="492.0" text-anchor="middle" font-size="9.0" fill="#111111">N4b</text>
-<line x1="110.7" y1="244.6" x2="139.1" y2="258.2" stroke="#a63073" stroke-dasharray="2 3"/>
+<line x1="110.7" y1="244.6" x2="139.0" y2="258.2" stroke="#a63073" stroke-dasharray="2 3"/>
 <polygon points="99.0,225.9 112.0,238.9 99.0,251.9 86.0,238.9" fill="#dddddd" stroke="#222222"/>
 <text x="99.0" y="242.4" text-anchor="middle" font-size="9.0" fill="#111111">F2a</text>
-<line x1="110.7" y1="411.4" x2="139.1" y2="397.8" stroke="#a63073" stroke-dasharray="2 3"/>
+<line x1="110.7" y1="411.4" x2="139.0" y2="397.8" stroke="#a63073" stroke-dasharray="2 3"/>
 <polygon points="99.0,404.1 112.0,417.1 99.0,430.1 86.0,417.1" fill="#ffffff" stroke="#222222"/>
 <text x="99.0" y="420.6" text-anchor="middle" font-size="9.0" fill="#111111">F2b</text>
 <circle cx="284" cy="328" r="44.4" fill="#ffffff" stroke="#666666"/>

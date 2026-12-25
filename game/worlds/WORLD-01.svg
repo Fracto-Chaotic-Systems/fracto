@@ -5,16 +5,15 @@
 <circle cx="690" cy="734" r="511.1" fill="#e6e6e6"/>
 <circle cx="690" cy="734" r="366.7" fill="#ededed"/>
 <circle cx="690" cy="734" r="222.2" fill="#f5f5f5"/>
-<circle cx="690" cy="734" r="133.3" fill="#e9a5a5"/>
+<circle cx="690" cy="734" r="133.4" fill="#e9a5a5"/>
 <path d="M936.0,689.6 A250.0,250.0 0 0 0 442.2,700.7" fill="none" stroke="#e9a5a5" stroke-width="55.6"/>
 <path d="M442.2,767.3 A250.0,250.0 0 0 0 936.0,778.4" fill="none" stroke="#e9a5a5" stroke-width="55.6"/>
 <path d="M1081.9,689.6 A394.4,394.4 0 0 0 297.0,700.7" fill="none" stroke="#e9a5a5" stroke-width="55.6"/>
 <path d="M297.0,767.3 A394.4,394.4 0 0 0 1081.9,778.4" fill="none" stroke="#e9a5a5" stroke-width="55.6"/>
 <path d="M1227.1,689.6 A538.9,538.9 0 0 0 152.1,700.6" fill="none" stroke="#e9a5a5" stroke-width="55.6"/>
 <path d="M152.1,767.4 A538.9,538.9 0 0 0 1227.1,778.4" fill="none" stroke="#e9a5a5" stroke-width="55.6"/>
-<rect x="823.3" y="689.5" width="521.3" height="88.9" fill="#e9a5a5"/>
-<rect x="123.3" y="700.6" width="433.4" height="66.7" fill="#e9a5a5"/>
-<circle cx="690" cy="734" r="133.3" fill="none" stroke="#555555" stroke-width="2.2"/>
+<rect x="823.4" y="689.5" width="521.2" height="88.9" fill="#e9a5a5"/>
+<rect x="123.3" y="700.6" width="433.3" height="66.7" fill="#e9a5a5"/>
 <circle cx="690" cy="734" r="222.2" fill="none" stroke="#555555" stroke-width="2.2"/>
 <circle cx="690" cy="734" r="366.7" fill="none" stroke="#555555" stroke-width="2.2"/>
 <circle cx="690" cy="734" r="511.1" fill="none" stroke="#555555" stroke-width="2.2"/>
