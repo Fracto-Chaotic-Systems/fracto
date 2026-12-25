@@ -289,6 +289,9 @@ From building the species (docent-characters, 2026-12-23), none decided:
 - Two independent gender qualities (masculine 0 to 1, feminine 0 to 1) instead of one scale.
 - Rank could show in dress: a longer tunic or wider trim for presiding docents.
 - `drop`: a free fall of about 2 m in 0.6 seconds, then 1.7 seconds in which the arms fold and sink and the delight fades. `hop`: 0.975 m ahead and 0.10 m down, to the middle of the carpet of the plans.
+- **Scripts** (user, 2026-12-25; ADR-0031): movements in a row, later with directions such as "walk the centerline of the carpet" and scripts within scripts,
+  such as "promenade": off the podium and along the curved carpets to the centre disk. The first is `intro`: drop, hop, attend, which "might be a way to
+  introduce each docent character before game play begins".
 - First clips: idle, the hop to the carpet, startle, and attend (bending to work, fingertips joined, while the hair clears itself).
 
 ## Open questions
@@ -337,6 +340,7 @@ From building the species (docent-characters, 2026-12-23), none decided:
 - 2026-12-24 (fourth round): slopes, the way in from the summit, the clans and their life (user, I-0023, I-0025, I-0026).
 - 2026-12-24 (evening): no family likeness; the torch-coloured swatch; clips `point` and `tense` (user, ADR-0029).
 - 2026-12-24 (night): the swatch is a thin ribbon, and is won; docents named by room code (user, ADR-0030).
+- 2026-12-25 (later): scripts, first `intro` (user, ADR-0031).
 - 2026-12-25: standing collar; neck fur on hold; the sash is tied on the right, its ends hang down (user).
 - 2026-12-24 (last): half-almond neckline; fuller fur round the neck, tucked in behind (user).
 - 2026-12-24 (night, later): the swatch begins at the hairline and flows with the hair; conversation is to drive it (user).
