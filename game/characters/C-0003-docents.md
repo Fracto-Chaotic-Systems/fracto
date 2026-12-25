@@ -262,6 +262,7 @@ From building the species (docent-characters, 2026-12-23), none decided:
 - Rank could show in dress: a longer tunic or wider trim for presiding docents.
 - Earlobes can lengthen to about two and a half times their rest while they gesture (a choice made in building, not the user's).
 - Clips `shy` (lobes round the neck, head down) and `flirt` (one lobe reaches out and beckons) show the lobes.
+- `drop` is the fall onto the pedestal of the torch room, straight down from about 2 m: arms and hair lifted, knees taking the landing (made for the user's pedestals, 2026-12-24).
 - First clips: idle, the hop to the carpet, startle, and attend (bending to work, fingertips joined, while the hair clears itself).
 
 ## Open questions

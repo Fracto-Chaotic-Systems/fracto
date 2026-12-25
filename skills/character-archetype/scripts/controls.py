@@ -594,6 +594,48 @@ def hop(ctl, rig, k=1.0):
     return act
 
 
+DROP = [  # frame, body height, lean, hands (forward, up), feet up, toes down, blink, brows, hair
+    (1, 0, 3, (-0.08, 0.34), 0.05, 26, 0, 0.8, 0.8),
+    (10, 0, 6, (-0.14, 0.42), 0.09, 22, 0, 0.8, 1),
+    (17, 0.02, 9, (-0.18, 0.32), 0.035, 10, 0, 0.5, 0.9),
+    (20, 0, 12, (-0.18, 0.22), 0, 0, 0.3, 0.2, 0.8),
+    (22, -0.11, 20, (-0.12, 0.1), 0, 0, 0.8, 0, 0.55),
+    (25, -0.155, 26, (-0.06, 0.02), 0, 0, 0.6, 0, 0.2),
+    (34, 0.012, -3, (0.02, -0.01), 0, 0, 0, 0, 0),
+    (46, 0, 0, (0, 0), 0, 0, 0, 0, 0),
+]
+DROP_TOUCH = 20  # the frame in which the feet arrive; the game's light goes by it
+
+
+def drop(ctl, rig, k=1.0):
+    """The fall onto the pedestal of a torch room, straight down from about 2 m, and the landing."""
+    act = bpy.data.actions.new(rig.name + "_drop")
+    ctl.animation_data_create().action = act
+    ctl["keyed"] = ["torso", "chest", "head", "eye_common"] + [f"{b}.{S}" for S in "LR" for b in ("hand_ik", "foot_ik", "toe_ik")]
+    for f, up, lean, hand, feet, toes, blink, brows, hair in DROP:
+        rest(ctl)
+        stand(ctl, k)
+        move(ctl, "torso", (0, -lean * 0.0016 * k, up * k))
+        move(ctl, "eye_common", (0, 0, up * k))
+        turn(ctl, "chest", ("X", lean))
+        turn(ctl, "head", ("X", -lean * 0.5))
+        for S, x in (("L", 1), ("R", -1)):
+            h = ctl.pose.bones[f"hand_ik.{S}"]
+            h.location += offset(h, Vector(((0.05 + 0.5 * hand[1]) * x if hand[1] else 0, hand[0], hand[1] * 1.3 + up)) * k)
+            foot = ctl.pose.bones[f"foot_ik.{S}"]
+            foot.location += offset(foot, (0, 0, feet * k))
+            turn(ctl, f"foot_ik.{S}", ("X", toes))
+        key(ctl, f)
+        face(rig, f, eyeBlinkLeft=blink, eyeBlinkRight=blink, browInnerUp=brows, hairAlert=hair)
+    for f in range(1, DROP_TOUCH + 1):  # falling as things fall, frame by frame
+        fallen, whole = (f - 1) / 30, (DROP_TOUCH - 1) / 30
+        move(ctl, "root", (0, 0, 9.81 / 2 * (whole ** 2 - fallen ** 2)))
+        ctl.pose.bones["root"].keyframe_insert("location", frame=f)
+    if rig.animation_data and rig.animation_data.action:
+        rig.animation_data.action.name = rig.name + "_drop_face"
+    return act
+
+
 def idle(ctl, rig, k=1.0, frames=90):
     """Standing still with dignity: breath, a blink, a glance, a twitch of one ear."""
     act = bpy.data.actions.new(rig.name + "_idle")

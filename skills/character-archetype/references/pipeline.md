@@ -19,7 +19,7 @@ Regions (where a sleeve ends, where hair grows) are chosen on an undeformed aver
 | `build_character.py` | Skeleton, garments, skin colour, hair, materials, assembly. |
 | `strands.py` | Short hair as tapered ribbons: brows, lashes, body hair. |
 | `hairdo.py` | Head hair: locks walked through a style's flow, collision, clear zones, movement states. |
-| `controls.py` | Rigify controls, expression sliders, stance, idle and hop clips. |
+| `controls.py` | Rigify controls, expression sliders, stance, idle, hop and drop clips. |
 | `export_character.py` | Baking, GLB, `compact` (byte weights, 16-bit colours, rounded offsets; core glTF only), provenance, read-back check. |
 | `studio.py`, `session.py` | Preview renders; interactive helpers, including `hair_bust` (one hairstyle as an asset). |
 
