@@ -15,6 +15,7 @@ import os
 
 import bpy
 import numpy as np
+from mathutils import Vector
 
 import archetype_core as core
 import build_character as bc
@@ -33,6 +34,24 @@ def pack(a, scale):
     return base64.b64encode(np.round(np.asarray(a) * scale).astype("<i2").tobytes()).decode()
 
 
+def space(rig, pose, name):
+    """Turns a shift of a joint, as it is written, into the character's space."""
+    b = rig.data.bones[name]
+    return (pose[b.parent.name] @ b.parent.matrix_local.inverted() @ b.matrix_local).to_3x3()
+
+
+def ankle_height(rig, pose, side):
+    """Above the root, as the game has it: from the hips down by turns alone. The rig's legs
+    also stretch a little, which a movement does not carry."""
+    chain = ("pelvis", f"thigh_{side}", f"calf_{side}", f"foot_{side}")
+    at = pose["pelvis"].translation - pose["Root"].translation
+    for above, below in zip(chain, chain[1:]):
+        a, b = rig.data.bones[above], rig.data.bones[below]
+        turned = pose[above].to_quaternion() @ a.matrix_local.to_quaternion().inverted()
+        at = at + turned @ (b.head_local - a.head_local)
+    return at.z
+
+
 def movement(rig, ctl, action, face, name, frames, gestures):
     """One baked clip as turns of joints from rest and values of sliders."""
     ctl.animation_data_create().action = None
@@ -41,6 +60,7 @@ def movement(rig, ctl, action, face, name, frames, gestures):
     rig.animation_data_create().action = face
     names, sl = [b.name for b in rig.data.bones], controls.slider_names(rig)
     turns, places, values = {n: [] for n in names}, {n: [] for n in names}, {n: [] for n in sl}
+    ankles, up = [], []
     for f in range(frames[0], frames[1] + 1):
         bpy.context.scene.frame_set(f)
         pose = {n: rig.pose.bones[n].matrix.copy() for n in names}
@@ -52,8 +72,14 @@ def movement(rig, ctl, action, face, name, frames, gestures):
                 q.negate()
             turns[n].append((q.x, q.y, q.z, q.w))
             places[n].append(tuple(loc))
+        ankles.append(min(ankle_height(rig, pose, x) for x in "lr"))
+        up.append(space(rig, pose, "pelvis").inverted() @ Vector((0, 0, 1)))
         for n in sl:
             values[n].append(rig[n])
+    # without the rig's stretch, bent knees let the feet sink a little into the floor: the hips lift them
+    for i, ankle in enumerate(ankles):
+        sunk = max(0.0, ankles[-1] - ankle)
+        places["pelvis"][i] = tuple(Vector(places["pelvis"][i]) + sunk * up[i])
     doc = {"schema": "fracto-movement/1", "name": name, "fps": 30, "frames": frames[1] - frames[0] + 1}
     if name in gestures:
         a, b = gestures[name]["frames"]["in"], gestures[name]["frames"]["hold"]

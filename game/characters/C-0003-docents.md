@@ -215,6 +215,11 @@ sanctity of the space."
   nearest walkway, which is not that far away, and also the way they avoid the uncarpeted floor
   as if it is lava should often be the source of mocking comments from CCTV." (C-0001)
 
+- **The drop is a homecoming (user, 2026-12-24).** "The drop movement is like coming home to the docents, arriving at their place of true need and purpose." On the way
+  down a docent shows delight, the head tilted upwards and swaying gently; on arrival the expression is neutral again.
+- **The smile belongs to the way down.** Once the feet touch, the face is composed: dignity begins at the deck, and docents do not remark on what
+  they saw in each other's faces above it. (Claude, 2026-12-24; extends the drop as a homecoming, and Voice and manner)
+
 ## Voice and manner
 
 Pride and dignity; the room is sacred to them.
@@ -262,7 +267,7 @@ From building the species (docent-characters, 2026-12-23), none decided:
 - Rank could show in dress: a longer tunic or wider trim for presiding docents.
 - Earlobes can lengthen to about two and a half times their rest while they gesture (a choice made in building, not the user's).
 - Clips `shy` (lobes round the neck, head down) and `flirt` (one lobe reaches out and beckons) show the lobes.
-- `drop` is the fall onto the pedestal of the torch room, straight down from about 2 m: arms and hair lifted, knees taking the landing (made for the user's pedestals, 2026-12-24).
+- `drop`: from about 2 m, two seconds, borne by the light (the slow descent was made in building, so that the swaying can be seen). `hop`: 0.975 m ahead and 0.10 m down, to the middle of the carpet of the plans.
 - First clips: idle, the hop to the carpet, startle, and attend (bending to work, fingertips joined, while the hair clears itself).
 
 ## Open questions

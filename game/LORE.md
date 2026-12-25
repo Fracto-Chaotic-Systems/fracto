@@ -59,6 +59,8 @@ until the story reveals it.
 | Docents of one torch room are not alike. A swatch of hair in the torch's colour, and the tunic, say whom they serve. | user, 2026-12-24 | all | C-0003 |
 | Docents speak in words inflected by their own music. The less two speakers' music agrees, the less coherent the words: some phrases, or all, are heard in another language. | user, 2026-12-24 | all docents | I-0027, I-0006 |
 | Docents have the rational numbers in their very existence; it is why the game is called Fracto. Notes are fractions, and close ones are not the same. | user, 2026-12-24 | all docents | I-0027, VISION |
+| Dropping onto the pedestal is coming home: arriving at their place of true need and purpose. | user, 2026-12-24 | all docents | C-0003 |
+| The smile belongs to the way down; once the feet touch, the face is composed, and nobody remarks on it. | Claude, 2026-12-24 | all docents, unremarked | C-0003 |
 | Serving docents have family in the outer lands and return there off duty. | Claude, 2026-12-24 | all | I-0023 |
 | At times a torch room needs the help of an ordinary docent, and the rule must bend or break. | user, 2026-12-24 | nobody, until it happens | I-0024 |
 | Outsiders, such as CCTV and The Concierge, see the class system for what it is. | user, 2026-12-24 | outsiders | C-0001, C-0002 |
@@ -133,6 +135,7 @@ Unanswered questions about the background, kept for future sessions. Move an ans
 | Q39 | Does one who once served, and is shunned or steps back, keep the swatch? (It is "permanent" for the player.) If so, some in the outer lands wear one. | C-0003, I-0023 |
 | Q40 | What colour is the player's swatch: the torch of the post they take, all eight, or a colour no one has seen? | I-0020, I-0009 |
 | Q41 | How does a swatch come to be: does it grow in at the moment of acceptance, or does ordinary hair change? Who is present? | C-0003, I-0020 |
+| Q42 | The pedestal is home, and serving docents also have family in the outer lands. Which of the two do they call home, and is there strain between them? | C-0003, I-0023 |
 
 ## History
 

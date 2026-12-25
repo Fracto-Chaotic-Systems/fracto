@@ -555,27 +555,32 @@ def attend(ctl, rig, ahead=0.95, below=0.2, elbows=8):
     return act
 
 
-HOP = [  # frame, travel, body height, lean, hands (forward, up), feet up, toes down, blink
-    (1, 0, 0, 0, (0, 0), 0, 0, 0),
-    (9, 0, -0.13, 24, (0.2, 0.03), 0, 0, 0.35),
-    (13, 0.08, 0.05, 10, (-0.05, 0.1), 0.085, 34, 0),
-    (18, 0.42, 0.25, 4, (-0.22, 0.34), 0.27, 24, 0),
-    (23, 0.74, 0.06, 12, (-0.2, 0.22), 0.055, 12, 0),
-    (26, 0.8, -0.14, 26, (-0.1, 0.02), 0, 0, 0.8),
-    (33, 0.8, 0.012, -3, (0.02, -0.01), 0, 0, 0),
-    (40, 0.8, 0, 0, (0, 0), 0, 0, 0),
+# Measures of the torch room (root game/worlds/build_manifest.py): from the middle of a pedestal
+# to the middle of the carpet in front of it, and from the deck down to the floor. Travel is the
+# room's, not the body's: the game does not scale the root with the individual.
+HOP_TRAVEL, HOP_DOWN = 0.975, 0.10
+HOP = [  # frame, share of the travel, share of the way down, body height, lean, hands (forward, up), feet up, toes down, blink
+    (1, 0, 0, 0, 0, (0, 0), 0, 0, 0),
+    (10, 0, 0, -0.14, 26, (0.2, 0.03), 0, 0, 0.35),
+    (14, 0.08, 0, 0.05, 11, (-0.05, 0.1), 0.085, 34, 0),
+    (20, 0.5, 0.1, 0.28, 4, (-0.22, 0.34), 0.3, 24, 0),
+    (26, 0.93, 0.8, 0.07, 12, (-0.2, 0.24), 0.06, 12, 0),
+    (28, 1, 1, -0.05, 18, (-0.16, 0.14), 0, 0, 0.4),
+    (31, 1, 1, -0.155, 27, (-0.1, 0.02), 0, 0, 0.8),
+    (38, 1, 1, 0.012, -3, (0.02, -0.01), 0, 0, 0),
+    (46, 1, 1, 0, 0, (0, 0), 0, 0, 0),
 ]
 
 
 def hop(ctl, rig, k=1.0):
-    """The hop from pedestal to carpet (C-0003), as a control-rig action."""
+    """The hop from the pedestal to the middle of the carpet (C-0003), as a control-rig action."""
     act = bpy.data.actions.new(rig.name + "_hop")
     ctl.animation_data_create().action = act
     ctl["keyed"] = ["root", "torso", "chest", "head", "eye_common"] + [f"{b}.{S}" for S in "LR" for b in ("hand_ik", "foot_ik", "toe_ik")]
-    for f, travel, up, lean, hand, feet, toes, blink in HOP:
+    for f, travel, down, up, lean, hand, feet, toes, blink in HOP:
         rest(ctl)
         stand(ctl, k)
-        move(ctl, "root", (0, -travel * k, 0))
+        move(ctl, "root", (0, -travel * HOP_TRAVEL, -down * HOP_DOWN))
         move(ctl, "torso", (0, -lean * 0.0016 * k, up * k))
         move(ctl, "eye_common", (0, 0, up * k))
         turn(ctl, "chest", ("X", lean))
@@ -588,51 +593,57 @@ def hop(ctl, rig, k=1.0):
             turn(ctl, f"foot_ik.{S}", ("X", toes))
         key(ctl, f)
         face(rig, f, eyeBlinkLeft=blink, eyeBlinkRight=blink)
-        face(rig, f, browInnerUp=0.8 if 12 < f < 25 else 0.0, hairAlert={13: 0.25, 18: 0.75, 23: 0.6, 26: 0.15}.get(f, 0.0))
+        face(rig, f, browInnerUp=0.8 if 13 < f < 27 else 0.0, hairAlert={14: 0.25, 20: 0.75, 26: 0.6, 31: 0.15}.get(f, 0.0))
     if rig.animation_data and rig.animation_data.action:
         rig.animation_data.action.name = rig.name + "_hop_face"
     return act
 
 
-DROP = [  # frame, body height, lean, hands (forward, up), feet up, toes down, blink, brows, hair
-    (1, 0, 3, (-0.08, 0.34), 0.05, 26, 0, 0.8, 0.8),
-    (10, 0, 6, (-0.14, 0.42), 0.09, 22, 0, 0.8, 1),
-    (17, 0.02, 9, (-0.18, 0.32), 0.035, 10, 0, 0.5, 0.9),
-    (20, 0, 12, (-0.18, 0.22), 0, 0, 0.3, 0.2, 0.8),
-    (22, -0.11, 20, (-0.12, 0.1), 0, 0, 0.8, 0, 0.55),
-    (25, -0.155, 26, (-0.06, 0.02), 0, 0, 0.6, 0, 0.2),
-    (34, 0.012, -3, (0.02, -0.01), 0, 0, 0, 0, 0),
-    (46, 0, 0, (0, 0), 0, 0, 0, 0, 0),
-]
-DROP_TOUCH = 20  # the frame in which the feet arrive; the game's light goes by it
+DROP_TOUCH = 61  # the frame in which the feet arrive; the game's light goes by it
+DROP_HEIGHT = 2.0
 
 
-def drop(ctl, rig, k=1.0):
-    """The fall onto the pedestal of a torch room, straight down from about 2 m, and the landing."""
-    act = bpy.data.actions.new(rig.name + "_drop")
-    ctl.animation_data_create().action = act
-    ctl["keyed"] = ["torso", "chest", "head", "eye_common"] + [f"{b}.{S}" for S in "LR" for b in ("hand_ik", "foot_ik", "toe_ik")]
-    for f, up, lean, hand, feet, toes, blink, brows, hair in DROP:
+def drop(ctl, rig, k=1.0, last=96):
+    """Coming home: down onto the pedestal of one's own torch room, borne by its light. Delight
+    (its face, ears and hair, from gestures.json), the head tilted up and swaying gently; calm
+    again once the feet are down."""
+    import json
+    from hairdo import roll_weights
+    joy = json.loads(rig["gestures"])["delight"]
+    ear, hair = joy["ears"], joy["hair"]
+    act = _begin(ctl, rig, "drop", ["root", "torso", "chest", "head", "eye_common", "ear.L", "ear.R", *LOBES] + [f"toe_ik.{S}" for S in "LR"])
+    ease = lambda t: (lambda q: q * q * (3 - 2 * q))(min(1.0, max(0.0, t)))
+    for f in sorted({*range(1, last, 2), DROP_TOUCH, last}):
+        t = (f - 1) / 30
+        u = min(1.0, (f - 1) / (DROP_TOUCH - 1))  # 0..1 on the way down
+        glad = 1 - ease((f - DROP_TOUCH + 4) / 22)
+        head = 1 - ease((f - DROP_TOUCH + 10) / 22)
+        loose = 1 - ease((f - DROP_TOUCH + 14) / 14)  # arms and legs, before the ground is there
+        knees = 0.09 * ease((f - DROP_TOUCH) / 8) * (1 - ease((f - DROP_TOUCH - 9) / 18))
+        sway = math.sin(2 * math.pi * t / 1.9)
+        late = math.sin(2 * math.pi * (t / 1.9 - 0.14))
         rest(ctl)
         stand(ctl, k)
-        move(ctl, "torso", (0, -lean * 0.0016 * k, up * k))
-        move(ctl, "eye_common", (0, 0, up * k))
-        turn(ctl, "chest", ("X", lean))
-        turn(ctl, "head", ("X", -lean * 0.5))
+        move(ctl, "root", (0, 0, DROP_HEIGHT * (0.35 * (1 - u) + 0.65 * (1 - u) ** 2)))
+        move(ctl, "torso", (0.012 * late * loose, -0.25 * knees, -knees * k))
+        move(ctl, "eye_common", (0, 0, 0.25 * head))
+        turn(ctl, "chest", ("X", -5 * head + 120 * knees), ("Y", 1.8 * late * loose))
+        turn(ctl, "head", ("X", -17 * head - 80 * knees), ("Y", 8 * sway * head), ("Z", 5 * late * head))
         for S, x in (("L", 1), ("R", -1)):
             h = ctl.pose.bones[f"hand_ik.{S}"]
-            h.location += offset(h, Vector(((0.05 + 0.5 * hand[1]) * x if hand[1] else 0, hand[0], hand[1] * 1.3 + up)) * k)
+            h.location += offset(h, Vector((0.13 * x * loose, -0.05 * loose - 0.3 * knees, (0.13 + 0.02 * late * x) * loose - 0.6 * knees)) * k)
             foot = ctl.pose.bones[f"foot_ik.{S}"]
-            foot.location += offset(foot, (0, 0, feet * k))
-            turn(ctl, f"foot_ik.{S}", ("X", toes))
+            foot.location += offset(foot, (0, (0.03 if x > 0 else 0.0) * loose, (0.045 if x > 0 else 0.02) * loose * k))
+            turn(ctl, f"foot_ik.{S}", ("X", (30 if x > 0 else 24) * loose))
+        beat = 2 * math.pi * ear["flutters"] / (joy["frames"]["hold"] / 30) * t
+        ears(ctl, 0, ear["flare"] * glad, ear["flutter"] * glad * math.sin(beat), ear["flutter"] * 1.6 * glad * math.sin(beat - 1.13))
         key(ctl, f)
-        face(rig, f, eyeBlinkLeft=blink, eyeBlinkRight=blink, browInnerUp=brows, hairAlert=hair)
-    for f in range(1, DROP_TOUCH + 1):  # falling as things fall, frame by frame
-        fallen, whole = (f - 1) / 30, (DROP_TOUCH - 1) / 30
-        move(ctl, "root", (0, 0, 9.81 / 2 * (whole ** 2 - fallen ** 2)))
-        ctl.pose.bones["root"].keyframe_insert("location", frame=f)
-    if rig.animation_data and rig.animation_data.action:
-        rig.animation_data.action.name = rig.name + "_drop_face"
+        face(rig, f, hairAlert=0.22 * loose, **roll_weights(hair["hairRoll"] * glad, t * hair["rolls"] / (joy["frames"]["hold"] / 30)),
+             **{n: v * glad for n, v in joy["face"].items()})
+    for at in (30, DROP_TOUCH + 12):
+        for f, v in ((at - 4, 0), (at, 0.95), (at + 4, 0)):
+            face(rig, f, eyeBlinkLeft=v, eyeBlinkRight=v)
+    rig.animation_data.action.name = rig.name + "_drop_face"
     return act
 
 
