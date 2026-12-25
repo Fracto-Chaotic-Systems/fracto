@@ -219,7 +219,7 @@ class Kit:
         masks["ear"] = ears
 
         parts = self.parts = {}
-        # -- body: visible skin, finer at the lobes and the spine of the neck
+        # -- body: visible skin, finer at the lobes, the spine of the neck and the collar bones
         src = s["obj"].data
         uvl = src.uv_layers.active.data
         F2, uv = [], []
@@ -238,6 +238,7 @@ class Kit:
                              weights={n: self.carry(w[mh.BODY])[used] for n, w in b["W"].items()},
                              masks={n: self.carry(m)[used] for n, m in masks.items()}, template=self.carry(T[mh.BODY])[used],
                              morphs=self.carry(s["D"][:, mh.BODY], 1)[:, used])
+        parts["body"]["masks"]["open"] = parts["body"]["masks"]["open"] * bc.sf.bone_shade(parts["body"]["template"])
         b["body"] = parts["body"]["v"]
         # -- clothes, eyes, teeth, tongue
         for n, o in b["objs"].items():

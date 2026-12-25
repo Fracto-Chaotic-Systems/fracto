@@ -275,10 +275,10 @@ def subdivide(F, UV, pick, n):
 
 def refine_skin(s, F2, uv):
     """Finer faces where the shape asks for them: the earlobes, which curl, and twice along
-    the spine of the neck. Returns faces, uvs, what carries any per-vertex array to the new
-    vertices, and the same for the skin itself, on which the vertebrae stand out."""
+    the spine of the neck and the collar bones. Returns faces, uvs, what carries any per-vertex
+    array to the new vertices, and the same for the skin itself, on which the bones stand out."""
     lobe = s.get("lobe_cut", s["lobe"])[mh.BODY]
-    zone = sf.spine_zone(s["T"][mh.BODY])
+    zone = np.maximum(sf.spine_zone(s["T"][mh.BODY]), sf.clavicle_zone(s["T"][mh.BODY]))
     F2, uv, first = subdivide(F2, uv, lambda f: min(lobe[i] for i in f) > 0.22 or min(zone[i] for i in f) > 0.5, 13380)
     zone = first(zone)
     F2, uv, second = subdivide(F2, uv, lambda f: min(zone[i] for i in f) > 0.99, len(zone))
@@ -288,6 +288,8 @@ def refine_skin(s, F2, uv):
     def skin(V, s=s):
         V = carry(V)
         V[:, 1] += sf.vertebrae(T, s["strong"]) * s["k"]
+        lean = 1 - 1.2 * (s["g"]["weight"] - 0.33)  # the less flesh, the more bone
+        V += sf.clavicles(T, lean) * s["k"]
         return V
 
     return F2, uv, carry, skin
@@ -697,7 +699,7 @@ def sew_collar(c, neck, tw1, axis, centre, k, body):
     down = np.zeros((n, 3))
     for i in range(n):  # sewn on: the first row touches the cloth
         hit = own.find_nearest(Vector(v[i]))[0]
-        down[i] = np.array(hit) + out[i] * 0.0012 * k - v[i]
+        down[i] = np.array(hit) + out[i] * 0.0030 * k - v[i]
     for _ in range(2):
         down = (np.roll(down, 1, 0) + 2 * down + np.roll(down, -1, 0)) / 4
     for i in range(m + 1):
@@ -705,7 +707,7 @@ def sew_collar(c, neck, tw1, axis, centre, k, body):
     for i in range(4 * n):
         hit, hn, _, dist = own.find_nearest(Vector(v[i]))
         if hit is not None and dist < 0.02:
-            lift = 0.001 * k - (Vector(v[i]) - hit).dot(Vector(out[i % n]))
+            lift = 0.0028 * k - (Vector(v[i]) - hit).dot(Vector(out[i % n]))
             if lift > 0:
                 v[i] += out[i % n] * lift
     # and it stands clear of the neck: where it would not, it leans further out
@@ -1561,7 +1563,7 @@ def build(archetype, world, individual, location=(0, 0, 0), overrides=None, text
             uv.append([tuple(uvl[l].uv) for l in p.loop_indices])
     F2, uv, carry, fine = refine_skin(s, F2, uv)
     uv = [u for q in uv for u in q]
-    V0, V, colour, D = V, fine(V), carry(colour), carry(s["D"][:, mh.BODY], 1)
+    V0, V, colour, D = V, fine(V), carry(colour) * sf.bone_shade(carry(s["T"][mh.BODY]))[:, None], carry(s["D"][:, mh.BODY], 1)
     Wb = {b: carry(w[mh.BODY]) for b, w in W.items()}
     used = np.array(sorted({i for f in F2 for i in f}))
     remap = np.full(len(V), -1)

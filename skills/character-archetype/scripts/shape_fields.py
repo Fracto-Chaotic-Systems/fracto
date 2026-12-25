@@ -145,6 +145,69 @@ def vertebrae(T, amount):
     return amount * out * (T[:, 1] > -0.03)
 
 
+# The left collar bone on the skin of the template, from the breastbone to the tip of the
+# shoulder: x, y, z, then how the skin runs across it (back, up), and per point the half
+# width and the height of what shows, in metres. After ordinary anatomy: about 14.5 cm from
+# end to end; the inner two thirds bow forward, the outer third backward; thick at the
+# breastbone, narrowest in the middle (about 13 mm), flat and broad at the shoulder.
+CLAVICLE = np.array([
+    [0.016, -0.0700, 1.3705, 0.37, 0.93, 0.0100, 0.0090],
+    [0.035, -0.0725, 1.3630, 0.58, 0.81, 0.0078, 0.0088],
+    [0.060, -0.0650, 1.3610, 0.77, 0.64, 0.0068, 0.0088],
+    [0.080, -0.0570, 1.3620, 0.81, 0.58, 0.0067, 0.0092],
+    [0.100, -0.0455, 1.3685, 0.79, 0.61, 0.0070, 0.0094],
+    [0.120, -0.0310, 1.3780, 0.85, 0.53, 0.0078, 0.0084],
+    [0.140, -0.0170, 1.3835, 0.98, 0.20, 0.0095, 0.0040],
+    [0.158, -0.0150, 1.3770, 1.00, 0.00, 0.0105, 0.0020],
+])
+
+
+def _along(T):
+    """Per vertex: distance across the collar bone's line (up and back is positive), distance
+    off the skin there, and the bone's half width, height and the way out of the skin."""
+    x = np.abs(T[:, 0])
+    y, z, back, up, wide, high = (np.interp(x, CLAVICLE[:, 0], c) for c in CLAVICLE.T[1:])
+    n = np.hypot(back, up)
+    back, up = back / n, up / n
+    dy, dz = T[:, 1] - y, T[:, 2] - z
+    return x, dy * back + dz * up, dy * -up + dz * back, wide, high, back, up
+
+
+def clavicle_zone(T):
+    """1 where the skin has to be fine enough to carry the collar bones."""
+    x, across, off, *_ = _along(T)
+    # wider than the bone by the size of the coarse faces there, all of whose corners count
+    return ((x < 0.178) & (across > -0.034 - 0.014 * smooth(0.05, 0.09, x)) & (across < 0.050) & (np.abs(off) < 0.03)) * 1.0
+
+
+def bone_shade(T):
+    """How light the skin stays (1: all) in the hollows round the collar bones and beside the
+    spine: a soft light alone would not show them."""
+    x, a, off, *_ = _along(T)
+    here = np.abs(off) < 0.04
+    above = np.exp(-(((x - 0.072) / 0.036) ** 2) - ((a - 0.0195) / 0.0105) ** 2) * here
+    below = np.exp(-(((x - 0.090) / 0.045) ** 2) - ((a + 0.0165) / 0.0095) ** 2) * here
+    notch = np.exp(-((x / 0.0095) ** 2) - ((T[:, 2] - 1.3770) / 0.0120) ** 2) * here
+    beside = np.exp(-(((x - 0.0135) / 0.0045) ** 2)) * smooth(1.38, 1.41, T[:, 2]) * smooth(1.50, 1.47, T[:, 2]) * (T[:, 1] > -0.03)
+    return 1 - np.clip(0.30 * above + 0.16 * below + 0.30 * notch + 0.16 * beside, 0, 0.36)
+
+
+def clavicles(T, amount):
+    """The collar bones as they show through the skin (user, 2026-12-25), with the hollow above
+    them, a shallow one below toward the shoulder, and the notch between them. Returns the
+    movement of each vertex, in metres on the template."""
+    x, a, off, wide, high, back, up = _along(T)
+    ends = smooth(0.004, 0.016, x) * smooth(0.150, 0.122, x)  # the last part lies under the tunic, which it must not lift
+    # steeper above than below, as the bone's upper edge is
+    ridge = high * np.exp(-np.abs(a / np.where(a > 0, wide * 0.92, wide * 1.15)) ** 2.4)
+    head = 0.0028 * np.exp(-(((x - 0.021) / 0.011) ** 2) - (a / 0.011) ** 2)  # the end at the breastbone
+    above = -0.0115 * np.exp(-(((x - 0.072) / 0.034) ** 2) - ((a - 0.0205) / 0.0105) ** 2)
+    below = -0.0050 * np.exp(-(((x - 0.108) / 0.026) ** 2) - ((a + 0.0200) / 0.0110) ** 2)
+    notch = -0.0065 * np.exp(-((x / 0.0095) ** 2) - ((T[:, 2] - 1.3760) / 0.0120) ** 2)
+    out = amount * ((ridge + head) * ends + above + below + notch) * (np.abs(off) < 0.04)
+    return out[:, None] * np.stack([np.zeros(len(T)), -up, back], 1)
+
+
 def hands(P, D, groups, k):
     out = np.zeros(len(P))
     for side, sign in (("l", 1), ("r", -1)):
