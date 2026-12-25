@@ -101,6 +101,8 @@ of their own."
   profile of a half-almond, covering the neck and back". It covers the nape behind.
 - **Collar** (user, 2026-12-25): it does not lie flat on the skin but angles "away from the skin, almost upwards around the whole collar
   perimeter", and its upward direction flows "very easily to the upward angle of the neck".
+- **Sash** (user, 2026-12-25): it has "a tie-down on the right side, with ends of the sash hanging down". Read as the docent's own right:
+  a knot at the front of the right hip and two ends of unequal length.
 - **Jewellery is never worn.** (2026-12-23)
 - **Gender ambiguous:** "some varieties of this character will have qualities of both or neither genders".
 - **A population:** many unique individuals are to be built as variations of one archetype.
@@ -335,6 +337,6 @@ From building the species (docent-characters, 2026-12-23), none decided:
 - 2026-12-24 (fourth round): slopes, the way in from the summit, the clans and their life (user, I-0023, I-0025, I-0026).
 - 2026-12-24 (evening): no family likeness; the torch-coloured swatch; clips `point` and `tense` (user, ADR-0029).
 - 2026-12-24 (night): the swatch is a thin ribbon, and is won; docents named by room code (user, ADR-0030).
-- 2026-12-25: standing collar; neck fur on hold (user).
+- 2026-12-25: standing collar; neck fur on hold; the sash is tied on the right, its ends hang down (user).
 - 2026-12-24 (last): half-almond neckline; fuller fur round the neck, tucked in behind (user).
 - 2026-12-24 (night, later): the swatch begins at the hairline and flows with the hair; conversation is to drive it (user).

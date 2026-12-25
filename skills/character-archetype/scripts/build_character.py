@@ -396,6 +396,13 @@ def base_faces(obj, lo, hi):
     return [f for f in vs if min(f) >= lo and max(f) < hi]
 
 
+def face_normal(p):
+    """Normal of a face, as long as twice its area. Right for any number of corners,
+    also when some lie on a straight line, as they do beside a cut."""
+    q = p - p[0]
+    return np.cross(q, np.roll(q, -1, 0)).sum(0)
+
+
 class Cloth:
     """A piece of cloth cut from the helper shells on the template body.
 
@@ -517,9 +524,7 @@ class Cloth:
     def normals(self):
         n = np.zeros_like(self.v)
         for f in self.f:
-            p = self.v[f]
-            c = np.cross(p[1] - p[0], p[-1] - p[0]) + (np.cross(p[2] - p[1], p[0] - p[1]) if len(f) > 3 else 0)
-            n[f] += c
+            n[f] += face_normal(self.v[f])
         return st.unit(n)
 
     def clear(self, tree, ease):
@@ -569,8 +574,7 @@ def thicken(V, F, rim_edges, depth, rings=2):
     n = len(V)
     nor = np.zeros_like(V)
     for f in F:
-        p = V[f]
-        nor[f] += np.cross(p[1] - p[0], p[-1] - p[0])
+        nor[f] += face_normal(V[f])
     V2 = np.concatenate([V, V - st.unit(nor) * depth])
     F2 = [list(f) for f in F]
     # only a band next to the rim needs an inside
@@ -692,6 +696,91 @@ def sew_collar(c, neck, tw1, axis, centre, k):
     c.t = np.concatenate([c.t, np.tile(t0, (m + 1, 1))])
     c.cut_t = np.concatenate([c.cut_t, np.full((len(v), 3), 99.0)])
     c.f = c.f + [[int(i) + base0 for i in q] for q in f]
+
+
+TIE = {"angle": -58, "ends": ((0.76, -0.10, 0.0), (0.57, 0.15, 0.0045)), "narrow": 0.012, "broad": 0.027, "knot": 1.25}
+
+
+def tie_sash(c, skirt, k):
+    """The sash is tied at the right hip and its two ends hang down (user, 2026-12-25).
+    The ends lie on the skirt and take their weights from it, so they swing as it does.
+    `TIE`: where round the waist (degrees from the front, minus is the docent's right),
+    then per end its length as a share of the skirt, its slant and its height over the skirt;
+    half the width of an end at the knot and below; the size of the knot."""
+    a = math.radians(TIE["angle"])
+    out, up = np.array([math.sin(a), -math.cos(a), 0.0]), np.array([0.0, 0.0, 1.0])
+    side = np.cross(up, out)
+    mid = np.array([0, (c.v[:, 1].max() + c.v[:, 1].min()) / 2, 0])
+    solid = lambda x: BVHTree.FromPolygons([Vector(p) for p in x.v], [tuple(int(i) for i in f) for f in x.f])
+    sash, cloth = solid(c), solid(skirt)
+    column = np.abs((c.v - mid) @ side) < 0.02
+    column &= (c.v - mid) @ out > 0
+    z0 = float((c.v[column, 2].max() + c.v[column, 2].min()) / 2)
+    outside = lambda tree, u, z: tree.ray_cast(Vector(mid + side * u + up * z + out * 0.8), Vector(-out), 0.8)[0]
+    p0 = np.array(outside(sash, 0.0, z0))
+    # gathered toward the knot
+    d = np.linalg.norm(c.v - p0, axis=1) / k
+    pull = np.exp(-((d / 0.045) ** 2))
+    c.v[:, 2] += (z0 - c.v[:, 2]) * 0.3 * pull
+    c.v += out * (0.0016 * k * np.sin((c.v[:, 2] - z0) / k * 420) * pull)[:, None]
+
+    parts = []  # vertices, faces, weights
+    near = np.argsort(np.linalg.norm(c.v - p0, axis=1))[:8]
+    hold = {b: float(w[near].mean()) for b, w in c.w.items()}
+    # -- the knot: a loop of cloth drawn over the sash, with a few creases
+    n, m, v = 20, 12, []
+    for i in range(m + 1):
+        lat = math.pi * (i / m - 0.5)
+        for j in range(n):
+            lon = 2 * math.pi * j / n
+            bend = lambda x, e: math.copysign(abs(x) ** e, x)
+            x, y, z = bend(math.cos(lat), 0.8) * bend(math.cos(lon), 0.8), bend(math.cos(lat), 0.8) * bend(math.sin(lon), 0.8), bend(math.sin(lat), 0.75)
+            crease = 1 + 0.07 * math.sin(x * 9 + z * 2.2)
+            v.append(p0 + k * TIE["knot"] * (side * (x * 0.0165 + z * 0.004) + up * z * 0.026 + out * (0.004 + y * 0.0135 * crease)))
+    f = [[i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j] for i in range(m) for j in range(n)]
+    parts.append((np.array(v), f, {b: np.full(len(v), w) for b, w in hold.items()}))
+    # -- the two ends
+    drop = z0 - float(skirt.v[:, 2].min())
+    rows, cols = 22, 9
+    for share, slant, over in TIE["ends"]:
+        long = drop * share
+        q, w = np.linspace(0, 1, rows + 1), np.linspace(-1, 1, cols)
+        wide = k * (TIE["narrow"] + (TIE["broad"] - TIE["narrow"]) * sf.smooth(0, 0.55, q))
+        u = slant * q[:, None] * long + wide[:, None] * w[None]
+        z = z0 - 0.012 * k - q[:, None] * long * (1 + 0.09 * w[None] * np.sign(slant))  # cut on the slant
+        far = np.zeros(rows + 1)
+        for i in range(rows + 1):
+            hits = [outside(cloth, u[i, j], z[i, j]) for j in range(cols)]
+            far[i] = max([(np.array(h) - mid) @ out for h in hits if h is not None], default=0)
+        far[0] = max(far[0], (p0 - mid) @ out - 0.004 * k)
+        far = np.maximum.accumulate(np.maximum(far, far[0] - 0.03 * k * sf.smooth(0, 0.3, q)))  # it falls straight, or rests on the skirt
+        for _ in range(4):
+            far[1:-1] = np.maximum(far[1:-1], (far[:-2] + 2 * far[1:-1] + far[2:]) / 4)
+        folds = 0.0028 * k * np.cos(w[None] * 2.6 + 0.8 * np.sin(q[:, None] * 5)) * (1.5 - 0.7 * q[:, None])
+        depth = far[:, None] + (0.0055 + over * sf.smooth(0, 0.2, q)[:, None]) * k + folds
+        v = (mid[None, None] + side * u[..., None] + out * depth[..., None])
+        v[..., 2] = z
+        f = [[i * cols + j, i * cols + j + 1, (i + 1) * cols + j + 1, (i + 1) * cols + j] for i in range(rows) for j in range(cols - 1)]
+        weights = {b: np.zeros((rows + 1, cols)) for b in {*hold, *skirt.w}}
+        for i in range(rows + 1):
+            by = np.argsort(np.linalg.norm(skirt.v - v[i, cols // 2], axis=1))[:10]
+            free = float(sf.smooth(0.05, 0.3, q[i]))  # held by the knot, then by the skirt
+            for b in weights:
+                weights[b][i] = hold.get(b, 0) * (1 - free) + (float(skirt.w[b][by].mean()) if b in skirt.w else 0) * free
+        parts.append((v.reshape(-1, 3), f, {b: x.reshape(-1) for b, x in weights.items()}))
+
+    t0 = c.t[near[0]]
+    for v, f, w in parts:
+        i, j, q, z = f[len(f) // 2]
+        if np.cross(v[j] - v[i], v[z] - v[i]) @ (v[i] - v.mean(0) if v is parts[0][0] else out) < 0:
+            f = [x[::-1] for x in f]
+        base, old = len(c.v), len(c.v)
+        c.f = c.f + [[int(x) + base for x in y] for y in f]
+        c.v = np.concatenate([c.v, v])
+        c.t = np.concatenate([c.t, np.tile(t0, (len(v), 1))])
+        for b in {*c.w, *w}:
+            c.w[b] = np.concatenate([c.w.get(b, np.zeros(old)), w.get(b, np.zeros(len(v)))])
+    c.cut_t = c.t
 
 
 def garments(s, rig, W, tree):
@@ -829,8 +918,7 @@ def garments(s, rig, W, tree):
 
     c.subdivide()
     c.refine(lambda p: abs(neck(p) + seam) < 0.02 and p[2] > 1.15)  # a clean line needs small faces
-    c.trim(lambda p: neck(p) + seam - 0.012)  # a little cloth goes on under the collar
-    c.split(lambda p: neck(p) + seam)
+    c.trim(lambda p: neck(p) + seam)  # the collar starts a little way down the cloth and so covers the cut
     c.arrays()
 
     def fit_bodice(t):
@@ -851,6 +939,8 @@ def garments(s, rig, W, tree):
     outer = np.abs(c.t[:, 0]) > 0.17
     c.v += c.normals() * (0.012 * sleeve * outer)[:, None] * k
     c.clear(tree, 0.0075)
+    lip = np.array([neck(p) for p in c.cut_t]) + seam
+    c.v -= c.normals() * (0.0035 * k * sf.smooth(-0.007, 0, lip))[:, None]  # stays under the collar when the arms move
     neck_at, head_at = (sf.joint(P, s["groups"], x) for x in ("neck", "head"))
     sew_collar(c, neck, tw1, st.unit(head_at - neck_at), neck_at, k)
     along_arm = lambda p: ((np.array([abs(p[0]), p[1], p[2]]) - sh) @ ax) / arm_len
@@ -890,6 +980,7 @@ def garments(s, rig, W, tree):
         near = near * (1 - c.w["pelvis"])
         c.w[ch + "_01"], c.w[ch + "_02"] = near * (1 - lower), near * lower
     add(rig.name + ".skirt", c, main, lambda p: p[2] < hem + tw)
+    skirt = c
 
     # -- sash over the join; plain cloth, since docents wear no jewellery
     c = Cloth(s, *mh.TIGHTS, W)
@@ -905,7 +996,8 @@ def garments(s, rig, W, tree):
     c.clear(tree, 0.0235)
     across = (c.t[:, 2] - WAIST) / 0.033
     c.v += c.normals() * (0.004 * np.cos(across * 1.4) + 0.0016 * np.sin(across * 9 + 3 * np.arctan2(c.v[:, 0], -c.v[:, 1])))[:, None]
-    add(rig.name + ".sash", c, trim * 0.7, lambda p: False)
+    tie_sash(c, skirt, k)
+    add(rig.name + ".sash", c, trim * 0.7, lambda p: False, inside=4)
 
     # -- skin the cloth covers (template space, with a margin inside each hem)
     t = T[mh.BODY]
@@ -915,7 +1007,7 @@ def garments(s, rig, W, tree):
     if fixed:  # one body for all: hide only what even the shortest clothes cover
         end, u, low = 0.36, 0.35 + 0.62 * 0.1, top_z - 0.085
     hidden = (t[:, 2] > end + margin) & (t[:, 2] < 0.97) & (np.abs(t[:, 0]) < 0.27)
-    hidden |= (t[:, 2] > 0.95) & (t[:, 2] < 1.40) & ~arm & np.array([neck(p) < -0.045 for p in t])  # room to look down behind the collar
+    hidden |= (t[:, 2] > 0.95) & (t[:, 2] < 1.40) & ~arm & np.array([neck(p) < -0.028 - 0.017 * float(sf.smooth(0.13, 0.10, abs(p[0]))) for p in t])  # room to look down behind the collar; none at the folds of the arms
     hidden |= arm & (t[:, 2] > 1.1) & (along < u - 0.16)
     hidden &= s["hand"][mh.BODY] < 0.01
     return pieces, hidden
