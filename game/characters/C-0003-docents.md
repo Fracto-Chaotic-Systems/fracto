@@ -240,6 +240,9 @@ Pride and dignity; the room is sacred to them.
 - **Ears** keep their shape but are not large; they match the face in colour. One skin tone from head to toe.
 - **Earlobes are expressive** (user, 2026-12-23): they wrap behind the neck when shy and gesture toward a loved one
   when flirting.
+- **Hands** (user, 2026-12-24): at rest the fingers lie together, slightly curled, in a relaxed cup, and the hands swivel back and forth ever so
+  slightly. Fingers are splayed only at the beginning of the drop, in the middle of the hop, of startle and of confront, and in tense. Shy: arms close to
+  the sides, hands relaxed. Withdraw: cupped hands behind the back.
 - **Neck and eyebrow hair lies slicked back**; it looks scattered only when the docent is surprised or disturbed.
 
 ## Suggestions

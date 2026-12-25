@@ -10,7 +10,7 @@
     "ears.wrap": "0 to 1, lobes round behind the neck",
     "ears.tremble": "degrees, quick and small",
     "ears.flutter": "degrees, slow, back and forth",
-    "body": "degrees: head and chest (X forward, Y tilt, Z turn); hands in metres (in, forward, up)",
+    "body": "degrees: head and chest (X forward, Y tilt, Z turn); hands in metres (in, forward, up); `splay` 0 to 1, fingers spread (they rest together, in a loose cup); `behind`, hands behind the back",
     "face": "ARKit expressions, 0 to 1"
   },
   "gestures": {
@@ -19,7 +19,7 @@
       "frames": {"in": 22, "hold": 48, "out": 30},
       "hair": {"hairWrap": 1.0},
       "ears": {"flat": 1.0, "wrap": 1.0},
-      "body": {"head": [7, 0, -16], "chest": [-3, 0, -5], "hands": [0.03, -0.02, 0.02]},
+      "body": {"head": [7, 0, -16], "chest": [-3, 0, -5], "behind": true},
       "face": {
         "eyeLookOutRight": 0.35,
         "eyeLookInLeft": 0.35,
@@ -37,7 +37,7 @@
       "frames": {"in": 14, "hold": 48, "out": 34},
       "hair": {"hairConfront": 1.0},
       "ears": {"flare": 1.0, "tremble": 3.0, "trembles": 12},
-      "body": {"head": [-3, 0, 0], "chest": [5, 0, 0], "hands": [-0.03, 0.03, 0.05]},
+      "body": {"head": [-3, 0, 0], "chest": [5, 0, 0], "hands": [-0.03, 0.03, 0.05], "splay": 1.0},
       "face": {
         "browDownLeft": 0.55,
         "browDownRight": 0.55,
@@ -87,7 +87,7 @@
       "frames": {"in": 14, "hold": 56, "out": 26},
       "hair": {"hairClear": 0.6},
       "ears": {"flat": 0.55},
-      "body": {"head": [-6, 0, 0], "chest": [-3, 0, 0], "hands": [0.0, 0.02, 0.03]},
+      "body": {"head": [-6, 0, 0], "chest": [-3, 0, 0], "hands": [0.0, 0.02, 0.03], "splay": 1.0},
       "face": {
         "browInnerUp": 0.75,
         "eyeSquintLeft": 0.2,

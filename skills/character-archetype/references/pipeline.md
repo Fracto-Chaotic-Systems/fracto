@@ -107,6 +107,7 @@ Rigify's 1,000-bone control rig drives it. Each game bone copies a `GAME-` helpe
 - **Fixed look for one family:** `"worlds": {"14": {"hair.v": 0.9, "skin.h": 40}}`.
 - **One special individual:** pass `overrides={...}` to `build`.
 - **Earlobe gesture:** `controls.lobe(ctl, rig, side, "wrap" or "reach", amount, curl)`; a new way is a new path function.
+- **Hands:** `controls.stand` gives every movement the relaxed cup (`hands`, values in `CUP`); a movement that spreads them calls `hands(ctl, splay)`, a gesture sets `splay` in gestures.json.
 - **Clip:** key the controls (see `hop`), then list it in `session.deliver`.
 
 ## Sources and licences

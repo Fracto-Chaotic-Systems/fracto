@@ -183,13 +183,17 @@ def rest(ctl):
         b.matrix_basis = Matrix()
 
 
+DIGITS = {"thumb": "thumb.01", "index": "f_index.01", "middle": "f_middle.01", "ring": "f_ring.01", "pinky": "f_pinky.01"}
+FINGERS = [f"{n[:-1]}{i}.{S}" for S in "LR" for n in DIGITS.values() for i in (1, 2, 3)]
+
+
 def key(ctl, frame):
     for b in ctl.pose.bones:
         if b.name.startswith(("ORG-", "DEF-", "MCH-", "VIS_", "GAME-")):
             continue
         if b.location.length > 1e-6 or b.name in ctl["keyed"]:
             b.keyframe_insert("location", frame=frame)
-        if b.rotation_mode == "QUATERNION" and (abs(b.rotation_quaternion.w) < 0.99999 or b.name in ctl["keyed"]):
+        if b.rotation_mode == "QUATERNION" and (abs(b.rotation_quaternion.w) < 0.99999 or b.name in ctl["keyed"] or b.name in FINGERS):
             b.keyframe_insert("rotation_quaternion", frame=frame)
 
 
@@ -216,9 +220,74 @@ def stand(ctl, k=1.0):
         h.rotation_mode = "QUATERNION"
         h.rotation_quaternion = (m.inverted() @ r @ m).to_quaternion()
         move(ctl, f"foot_ik.{S}", (-0.045 * x * k, 0, 0))
+    hands(ctl)
 
 
-DIGITS = {"thumb": "thumb.01", "index": "f_index.01", "middle": "f_middle.01", "ring": "f_ring.01", "pinky": "f_pinky.01"}
+# The relaxed hand: how far each part of a finger points from the line of the hand toward the
+# palm, in degrees, and how far it leans toward the little finger. Thumb: directions along the
+# hand, toward the little finger, toward the palm.
+CUP = {"index": ((15, 36, 50), 8), "middle": ((17, 40, 55), 1), "ring": ((18, 43, 59), -5), "pinky": ((20, 46, 62), -23)}
+CUP_THUMB = ((0.74, -0.50, 0.42), (0.93, -0.16, 0.34), (0.95, 0.02, 0.32))
+
+
+def hands(ctl, splay=0.0, flat=0.0):
+    """Both hands. As they rest: fingers together, curled a little, like a loose cup (0). `splay`
+    opens them wide, the way the body is modelled; `flat` straightens them, still together.
+    Splayed fingers are for the moments the user named: how a drop begins, the middle of the hop,
+    of startle and of confront, and tense."""
+    B = lambda n: ctl.data.bones[n].matrix_local.translation.copy()
+    for s, S, x in (("l", "L", 1), ("r", "R", -1)):
+        along = (B(f"GAME-middle_01_{s}") - B(f"GAME-hand_{s}")).normalized()
+        across = B(f"GAME-pinky_01_{s}") - B(f"GAME-index_01_{s}")
+        across = (across - along * across.dot(along)).normalized()
+        palm = across.cross(along) * x
+        for digit, first in DIGITS.items():
+            above = Quaternion()
+            for i in (1, 2, 3):
+                name = f"{first[:-1]}{i}.{S}"
+                if digit == "thumb":
+                    way = Vector(CUP_THUMB[i - 1])
+                else:
+                    curls, lean = CUP[digit]
+                    curl, lean = math.radians(curls[i - 1] * (1 - 0.8 * flat)), math.radians(lean * (1 - flat))
+                    way = Vector((math.cos(curl) * math.cos(lean), math.sin(lean), math.sin(curl)))
+                want = (along * way.x + across * way.y + palm * way.z).normalized()
+                bone = ctl.data.bones[f"GAME-{digit}_0{i}_{s}"].matrix_local.to_3x3().col[1]
+                whole = bone.rotation_difference(want)
+                own = above.inverted() @ whole
+                above = whole
+                b = ctl.pose.bones[name]
+                m = b.bone.matrix_local.to_quaternion()
+                b.rotation_mode = "QUATERNION"
+                b.rotation_quaternion = (m.inverted() @ own @ m).slerp(Quaternion(), splay)
+
+
+def hands_at(ctl, way, turned=(0, 0, 0), elbow=0.0, amount=1.0, apart=0.0):
+    """Wrists to a place given from the shoulders in arm lengths (outward, ahead, up), hands turned
+    from hanging by degrees about X, Y and Z (for the left; the right mirrors it), elbows outward.
+    `apart`: arm lengths by which the left hand is behind the right one."""
+    B = lambda n: ctl.data.bones[n].matrix_local.translation.copy()
+    for s, S, x in (("l", "L", 1), ("r", "R", -1)):
+        shoulder, joint, wrist = B(f"GAME-upperarm_{s}"), B(f"GAME-lowerarm_{s}"), B(f"GAME-hand_{s}")
+        reach = (joint - shoulder).length + (wrist - joint).length
+        h, e = ctl.pose.bones[f"hand_ik.{S}"], ctl.pose.bones[f"upper_arm_ik.{S}"]
+        go = offset(h, shoulder + Vector((way[0] * x, -way[1] + 0.5 * apart * x, way[2])) * reach - wrist)
+        h.location = h.location.lerp(go, amount)
+        r = Matrix.Identity(3)
+        for axis, degrees, side in zip("XYZ", turned, (1, x, x)):
+            r = Matrix.Rotation(math.radians(degrees * side * amount), 3, axis) @ r
+        m = h.bone.matrix_local.to_3x3()
+        h.rotation_quaternion = (m.inverted() @ r @ m @ h.rotation_quaternion.to_matrix()).to_quaternion()
+        e.rotation_mode = "QUATERNION"
+        e.rotation_quaternion = Quaternion((0, 1, 0), math.radians(elbow * x * amount))
+
+
+def behind_back(ctl, k):
+    """From hanging (0) round the hips to resting behind the back (1), one hand in the other."""
+    hang, wide, back = (0.275, 0.11, -0.918), (0.75, -0.35, -0.85), (-0.24, -0.35, -0.62)
+    way = [(1 - k) ** 2 * a + 2 * k * (1 - k) * b + k * k * c for a, b, c in zip(hang, wide, back)]
+    if k > 0:
+        hands_at(ctl, way, (0, 0, -80 * k), 65 * k, apart=0.12 * k)
 
 
 def _swing(b, q):
@@ -407,8 +476,7 @@ def shy(ctl, rig):
         for S, x in (("L", 1), ("R", -1)):
             turn(ctl, f"ear.{S}", ("Z", 7 * x * a))
             lobe(ctl, rig, S, "wrap", w)
-            h = ctl.pose.bones[f"hand_ik.{S}"]
-            h.location += offset(h, (-0.05 * x * a, -0.07 * a, 0.05 * a))
+        hands_at(ctl, (0.10, 0.06, -0.955), amount=a)  # arms close to the sides
         key(ctl, f)
     for f, a, shut in ((1, 0, 0), (12, 0.4, 0), (28, 1, 0), (44, 1, 0), (47, 1, 0.9), (51, 1, 0), (62, 0.8, 0), (90, 0, 0)):
         face(rig, f, eyeLookDownLeft=0.55 * a, eyeLookDownRight=0.55 * a, browInnerUp=0.55 * a, mouthSmileLeft=0.3 * a, mouthSmileRight=0.22 * a,
@@ -453,7 +521,7 @@ def gesture(ctl, rig, name):
     import json
     from hairdo import roll_weights
     g = json.loads(rig["gestures"])[name]
-    act = _begin(ctl, rig, name, ["torso", "chest", "head", "ear.L", "ear.R", *LOBES])
+    act = _begin(ctl, rig, name, ["torso", "chest", "head", "ear.L", "ear.R", "upper_arm_ik.L", "upper_arm_ik.R", *LOBES])
     a, b, c = (g["frames"][k] for k in ("in", "hold", "out"))
     ear, hair, body = g["ears"], g["hair"], g["body"]
     ease = lambda t: (lambda q: q * q * (3 - 2 * q))(min(1.0, max(0.0, t)))
@@ -471,8 +539,11 @@ def gesture(ctl, rig, name):
         turn(ctl, "head", *zip("XYZ", [v * k for v in body["head"]]))
         for S, x in (("L", 1), ("R", -1)):
             hand = ctl.pose.bones[f"hand_ik.{S}"]
-            inward, forward, up = body["hands"]
+            inward, forward, up = body.get("hands", (0, 0, 0))
             hand.location += offset(hand, (-x * inward * k, -forward * k, up * k))
+        hands(ctl, body.get("splay", 0) * k)
+        if body.get("behind"):
+            behind_back(ctl, k)
         shake = lag = 0.0
         if ear.get("tremble"):
             # both ears together, not quite evenly: strain, not a machine
@@ -515,9 +586,10 @@ def _begin(ctl, rig, name, keyed):
 def startle(ctl, rig):
     """Surprise: the hair is up before the face has caught on, and settles last."""
     act = _begin(ctl, rig, "startle", ["torso", "chest", "head", "ear.L", "ear.R", *LOBES])
-    for f, up, lean, ears, hands in ((1, 0, 0, 0, 0), (4, -0.008, 2, 0, 0), (8, 0.02, -7, 14, 1), (16, 0.012, -5, 9, 0.7), (28, 0, -1, 2, 0.15), (45, 0, 0, 0, 0)):
+    for f, up, lean, ears, lift in ((1, 0, 0, 0, 0), (4, -0.008, 2, 0, 0), (8, 0.02, -7, 14, 1), (16, 0.012, -5, 9, 0.7), (28, 0, -1, 2, 0.15), (45, 0, 0, 0, 0)):
         rest(ctl)
         stand(ctl)
+        hands(ctl, {8: 1.0, 16: 0.9, 28: 0.15}.get(f, 0.0))
         move(ctl, "torso", (0, 0.1 * up, up))
         turn(ctl, "chest", ("X", lean))
         turn(ctl, "head", ("X", lean * 0.5))
@@ -526,7 +598,7 @@ def startle(ctl, rig):
             for n, d in ((1, 0.6), (2, 1.1), (3, 1.4), (4, 1.4)):  # the lobes fly out with it
                 turn(ctl, f"lobe_0{n}.{S}", ("Y", -ears * d * x))
             h = ctl.pose.bones[f"hand_ik.{S}"]
-            h.location += offset(h, (0.05 * x * hands, -0.05 * hands, 0.09 * hands))
+            h.location += offset(h, (0.05 * x * lift, -0.05 * lift, 0.09 * lift))
         key(ctl, f)
     for f, hair, brow, wide, jaw in ((1, 0, 0, 0, 0), (3, 0.15, 0, 0, 0), (6, 1, 0.5, 0.4, 0.1), (9, 0.92, 1, 1, 0.3), (18, 0.8, 0.7, 0.6, 0.12), (30, 0.3, 0.15, 0.1, 0), (45, 0, 0, 0, 0)):
         face(rig, f, hairAlert=hair, browInnerUp=brow, browOuterUpLeft=brow * 0.8, browOuterUpRight=brow * 0.8, eyeWideLeft=wide, eyeWideRight=wide, jawOpen=jaw)
@@ -537,13 +609,14 @@ def startle(ctl, rig):
 def attend(ctl, rig, ahead=0.95, below=0.2, elbows=8):
     """Bending to work, fingertips joined: the hair begins to swing in, then withdraws on its own."""
     act = _begin(ctl, rig, "attend", ["torso", "chest", "head"] + [f"{n}.{S}" for n in (*DIGITS.values(), "upper_arm_ik") for S in "LR"])
-    for f, lean, hands in ((1, 0, 0), (18, 17, 1), (28, 17.7, 1), (39, 18, 1), (50, 17.7, 1), (60, 17, 1), (80, 0, 0)):
+    for f, lean, joined in ((1, 0, 0), (18, 17, 1), (28, 17.7, 1), (39, 18, 1), (50, 17.7, 1), (60, 17, 1), (80, 0, 0)):
         rest(ctl)
         stand(ctl)
         move(ctl, "torso", (0, 0.0012 * lean, -0.0007 * lean))
         turn(ctl, "chest", ("X", lean))
-        turn(ctl, "head", ("X", lean * 0.9), ("Z", 5 * hands))
-        if hands:
+        turn(ctl, "head", ("X", lean * 0.9), ("Z", 5 * joined))
+        if joined:
+            hands(ctl, flat=1)
             bpy.context.view_layer.update()
             heart = ctl.pose.bones["GAME-spine_03"].head
             arm = sum(ctl.data.bones[f"GAME-{n}_l"].length for n in ("upperarm", "lowerarm"))
@@ -559,6 +632,7 @@ def attend(ctl, rig, ahead=0.95, below=0.2, elbows=8):
 # to the middle of the carpet in front of it, and from the deck down to the floor. Travel is the
 # room's, not the body's: the game does not scale the root with the individual.
 HOP_TRAVEL, HOP_DOWN = 0.975, 0.10
+HOP_SPLAY = {14: 0.5, 20: 1.0, 26: 0.8}  # frame: fingers spread, in the air only
 HOP = [  # frame, share of the travel, share of the way down, body height, lean, hands (forward, up), feet up, toes down, blink
     (1, 0, 0, 0, 0, (0, 0), 0, 0, 0),
     (10, 0, 0, -0.14, 26, (0.2, 0.03), 0, 0, 0.35),
@@ -580,6 +654,7 @@ def hop(ctl, rig, k=1.0):
     for f, travel, down, up, lean, hand, feet, toes, blink in HOP:
         rest(ctl)
         stand(ctl, k)
+        hands(ctl, HOP_SPLAY.get(f, 0.0))
         move(ctl, "root", (0, -travel * HOP_TRAVEL, -down * HOP_DOWN))
         move(ctl, "torso", (0, -lean * 0.0016 * k, up * k))
         move(ctl, "eye_common", (0, 0, up * k))
@@ -654,7 +729,9 @@ def fold_arms(ctl, f, shift=(0, 0, 0), k=1.0):
     # one breath: under way at once, never pausing, taking its time at the finish
     t = min(1.0, max(0.0, (f - DROP_SINK[0]) / (DROP_SINK[1] - DROP_SINK[0])))
     t = 1 - (1 - t) ** 1.3
-    out, ahead, up, lift, inward, elbow = (float(v) for v in _curve(points, t * t * (3 - 2 * t)))
+    t = t * t * (3 - 2 * t)
+    out, ahead, up, lift, inward, elbow = (float(v) for v in _curve(points, t))
+    hands(ctl, 1 - t)  # spread at first; they close all the way down, into the loose cup
     for s, S, x in (("l", "L", 1), ("r", "R", -1)):
         shoulder, joint, wrist = B(f"GAME-upperarm_{s}"), B(f"GAME-lowerarm_{s}"), B(f"GAME-hand_{s}")
         reach = (joint - shoulder).length + (wrist - joint).length
@@ -732,6 +809,11 @@ def idle(ctl, rig, k=1.0, frames=90):
         turn(ctl, "chest", ("X", -1.3 * (1 - math.cos(a)) / 2))
         turn(ctl, "head", ("Z", 7 * math.sin(a)), ("X", 1.5 * math.sin(2 * a)))
         turn(ctl, "ear.L", ("Y", 9 if i == 4 else 0))
+        for S, x, late in (("L", 1, 0.4), ("R", -1, 1.9)):  # the hanging hands turn a little, each in its own time
+            h = ctl.pose.bones[f"hand_ik.{S}"]
+            m, way = h.bone.matrix_local.to_3x3(), Vector((0.05 * x, -0.1, -1))
+            swivel = Matrix.Rotation(math.radians(4.5 * math.sin(a - late)), 3, way)
+            h.rotation_quaternion = (m.inverted() @ swivel @ m @ h.rotation_quaternion.to_matrix()).to_quaternion()
         for S, late in (("L", 0.6), ("R", 1.4)):  # never quite still at the tips
             for n, d in ((2, 2), (3, 5), (4, 8)):
                 turn(ctl, f"lobe_0{n}.{S}", ("X", d * (math.sin(a - late) + math.sin(late))))
