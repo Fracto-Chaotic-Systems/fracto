@@ -7,7 +7,8 @@ faces. Numpy only, so that it also works on a finished kit (refit_skin.py).
 
 A new form:
   1. Rough points into anatomy.json: "points": [[x, y, z, half width, height], ...], metres.
-  2. python anatomy.py lay <kit folder> <form>   sets them on the skin, adds the way out of it.
+  2. python anatomy.py lay <kit folder> <form>   sets them on the skin and adds the way out of it.
+     A way that is given already stays (for a form that should lift rather than swell).
   3. Name it in shape_fields.relief, then refit_skin.py; look at it in the app; adjust; again.
 """
 import json
@@ -262,7 +263,7 @@ def lay(folder, name):
         doc = json.load(f)
     for part in doc["forms"][name]["parts"]:
         for p, (q, way, far) in zip(part["points"], on_skin(part["points"], T, tri)):
-            p[:] = [round(float(x), 4) for x in q] + p[3:5] + [round(float(x), 3) for x in way]
+            p[:] = [round(float(x), 4) for x in q] + p[3:5] + (p[5:8] or [round(float(x), 3) for x in way])
             print(p, "moved %.1f mm" % (far * 1000))
     text = json.dumps(doc, indent=2, ensure_ascii=False)
     import re

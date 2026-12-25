@@ -102,7 +102,7 @@ of their own."
   the ear to the breastbone. They lie "beneath layers of skin" and the platysma, "so their appearance is hinted at with bulging on the neck"; no sharp creases "except at
   the point where the two clavicles meet". They pass behind the corner of the wide jaw. The leaner and more muscular, the clearer.
 - **Trapezius** (user, 2026-12-25): "triangular in shape, and connected to the back behind the shoulders", they "make the neck look wider from the front": a soft slope
-  from the side of the neck out onto the shoulder, behind the collar bones.
+  that starts high, "closer to the ends of the side muscles behind the ears", and runs out onto the shoulder, behind the collar bones.
 - **Hair:** full in volume and "**a distinctive aspect of their individuality**". See "Hair, lobes and age" below.
 - **Baldness** is "extremely uncommon", "almost unheard of in the species even at an elderly age". It is a form of
   disability: see "Disability and care" below.
