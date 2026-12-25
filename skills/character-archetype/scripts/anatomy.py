@@ -26,7 +26,8 @@ KINDS = {
     "bone": {"profile": 2.4, "furrow": 0.0},
     "hollow": {"profile": 2.0, "furrow": 0.0},
 }
-FINE = 0.0052  # metres on the template: a longer edge under a form is split
+FINE = 0.0052  # metres on the template: a longer edge under a form is split; wide soft forms
+SOFT = 0.42  # need less, this part of their half width
 
 
 def library():
@@ -106,29 +107,33 @@ def shade(T, form):
 
 
 def zone(T, form):
-    """True where the skin has to be fine enough to carry the form."""
-    on = np.zeros(len(T), bool)
+    """The longest edge the skin may have there to carry the form (infinite away from it)."""
+    out = np.full(len(T), np.inf)
     for d, own, kind in parts(T, form):
-        on |= d < 1.9 * width(own, kind) + 0.004
-    return on
+        wide = width(own, kind)
+        out = np.minimum(out, np.where(d < 1.9 * wide + 0.004, np.maximum(FINE, SOFT * wide), np.inf))
+    return out
 
 
 def coarse(T, F, forms):
     """The faces under one of the forms whose edges are too long, by their corners. They are
     felt at corners, edges and middle, since a form can pass between far corners."""
-    long = [f for f in F if max(np.linalg.norm(T[a] - T[b]) for a, b in zip(f, f[1:] + f[:1])) > FINE]
+    length = [max(np.linalg.norm(T[a] - T[b]) for a, b in zip(f, f[1:] + f[:1])) for f in F]
+    long = [(f, n) for f, n in zip(F, length) if n > FINE]
     if not long:
         return set()
     spots, face = [], []
-    for i, f in enumerate(long):
+    for i, (f, _) in enumerate(long):
         middle = T[f].mean(0)
         for a, b in zip(f, f[1:] + f[:1]):
             half = (T[a] + T[b]) / 2
             spots += [T[a], half, (T[a] + middle) / 2, (half + middle) / 2]
             face += [i] * 4
         spots.append(middle), face.append(i)
-    on = np.any([zone(np.array(spots), f) for f in forms], axis=0)
-    return {tuple(long[i]) for i in set(np.array(face)[on].tolist())}
+    most = np.min([zone(np.array(spots), f) for f in forms], axis=0)
+    face = np.array(face)
+    on = np.array([n for _, n in long])[face] > most
+    return {tuple(long[i][0]) for i in set(face[on].tolist())}
 
 
 def refine(T, F, UV, forms, rounds=3):

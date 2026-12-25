@@ -27,6 +27,28 @@
           ]
         }
       ]
+    },
+    "trapezius": {
+      "kind": "muscle",
+      "shade": 0,
+      "about": "The upper edge of the broad triangular muscle of the back, as it shows from the front: from the back of the skull down the side of the neck and out onto the shoulder, behind the collar bone. Thickest in the corner between neck and shoulder, which it fills to a slope, so that the neck looks wider; it runs out before the collar of the tunic (user, 2026-12-25).",
+      "sources": [
+        "Wikipedia: Trapezius"
+      ],
+      "parts": [
+        {
+          "name": "upper edge",
+          "points": [
+            [0.0344, -0.0001, 1.48, 0.01, 0.0015, 0.686, 0.727, -0.025],
+            [0.0445, -0.0029, 1.4481, 0.015, 0.008, 0.786, 0.515, 0.341],
+            [0.0566, -0.0041, 1.4277, 0.0185, 0.014, 0.802, 0.218, 0.556],
+            [0.071, -0.0029, 1.4111, 0.02, 0.0165, 0.662, -0.009, 0.749],
+            [0.087, 0.0022, 1.4005, 0.019, 0.0125, 0.462, -0.072, 0.884],
+            [0.108, 0.0055, 1.394, 0.016, 0.006, 0.294, -0.033, 0.955],
+            [0.1265, 0.0037, 1.3886, 0.012, 0.001, 0.276, 0.004, 0.961]
+          ]
+        }
+      ]
     }
   }
 }

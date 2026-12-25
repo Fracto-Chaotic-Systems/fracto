@@ -217,8 +217,8 @@ def clavicles(T, amount):
     return out[:, None] * np.stack([np.zeros(len(T)), -up, back], 1)
 
 
-# what else shows under the skin, from anatomy.json (sternocleidomastoid: user, 2026-12-25)
-SHOWN = ("sternocleidomastoid",)
+# what else shows under the skin, from anatomy.json (both: user, 2026-12-25)
+SHOWN = ("sternocleidomastoid", "trapezius")
 
 
 def shown():
