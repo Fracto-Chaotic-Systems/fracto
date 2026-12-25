@@ -93,6 +93,8 @@ of their own."
 - **Forehead:** upright, not sloped back.
 - **Body:** muscular but lean, with the upper body slightly broad and the waist narrow;
   "sometimes lots of body hair".
+- **Neck** (user, 2026-12-25): strong from behind, "built out more on their backs, and more muscular ... even showing some ridges of spine"; the front
+  of the neck stays as it was. Seen from the side it carries the large head. The collar stands clear of it.
 - **Hair:** full in volume and "**a distinctive aspect of their individuality**". See "Hair, lobes and age" below.
 - **Baldness** is "extremely uncommon", "almost unheard of in the species even at an elderly age". It is a form of
   disability: see "Disability and care" below.
@@ -340,6 +342,7 @@ From building the species (docent-characters, 2026-12-23), none decided:
 - 2026-12-24 (fourth round): slopes, the way in from the summit, the clans and their life (user, I-0023, I-0025, I-0026).
 - 2026-12-24 (evening): no family likeness; the torch-coloured swatch; clips `point` and `tense` (user, ADR-0029).
 - 2026-12-24 (night): the swatch is a thin ribbon, and is won; docents named by room code (user, ADR-0030).
+- 2026-12-25 (afternoon): a strong neck from behind, with ridges of spine (user).
 - 2026-12-25 (later): scripts, first `intro` (user, ADR-0031).
 - 2026-12-25: standing collar; neck fur on hold; the sash is tied on the right, its ends hang down (user).
 - 2026-12-24 (last): half-almond neckline; fuller fur round the neck, tucked in behind (user).

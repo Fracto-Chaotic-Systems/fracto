@@ -219,7 +219,7 @@ class Kit:
         masks["ear"] = ears
 
         parts = self.parts = {}
-        # -- body: visible skin, finer at the lobes
+        # -- body: visible skin, finer at the lobes and the spine of the neck
         src = s["obj"].data
         uvl = src.uv_layers.active.data
         F2, uv = [], []
@@ -228,9 +228,8 @@ class Kit:
             if max(f) < 13380 and not all(b["hidden"][i] for i in f):
                 F2.append(f)
                 uv.append([tuple(uvl[l].uv) for l in p.loop_indices])
-        lobe = s["lobe"][mh.BODY]
-        F2, uv, self.carry = bc.subdivide(F2, uv, lambda f: min(lobe[i] for i in f) > 0.22, 13380)
-        full = self.carry(V)
+        F2, uv, self.carry, self.skin = bc.refine_skin(s, F2, uv)
+        full = self.skin(V)
         used = self.used = np.array(sorted({i for f in F2 for i in f}))
         remap = np.full(len(full), -1)
         remap[used] = np.arange(len(used))
@@ -342,7 +341,7 @@ class Kit:
         b = self.body(g, clothes=dress, strands=gene.startswith("brow."))
         r = self.ref
         delta = {}
-        d = self.carry(b["P"][mh.BODY])[self.used] - self.parts["body"]["v"]
+        d = self.skin(b["P"][mh.BODY], b["s"])[self.used] - self.parts["body"]["v"]
         delta["body"] = d
         for n, v in b["verts"].items():
             assert len(v) == len(self.parts[n]["v"]), (gene, value, n, len(v), len(self.parts[n]["v"]))
@@ -392,7 +391,7 @@ class Kit:
         full = self.body(dict(g, **{"hair.bald": 1}), clothes=True, strands=False)
         mine, joints = self.add_up(g)
         out = {}
-        true = dict(full["verts"], body=self.carry(full["P"][mh.BODY])[self.used])
+        true = dict(full["verts"], body=self.skin(full["P"][mh.BODY], full["s"])[self.used])
         for n, v in true.items():
             e = np.linalg.norm(mine[n] - v, axis=1) * 1000
             out[n] = [round(float(x), 1) for x in (e.mean(), np.percentile(e, 95), e.max())]

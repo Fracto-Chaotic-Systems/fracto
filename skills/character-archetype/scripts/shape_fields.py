@@ -103,6 +103,48 @@ def head(P, D, groups, k, forward):
     return w
 
 
+NECK = {"fill": 0.021, "columns": 0.0115, "sides": 0.016, "slopes": 0.013}
+# the points of the vertebrae down the back of the neck, on the template: height, size in metres
+SPINE = ((1.496, 0.0014), (1.474, 0.0026), (1.452, 0.0036), (1.430, 0.0046), (1.406, 0.0064), (1.382, 0.0044))
+
+
+def nape(P, T, amount):
+    """A strong neck from behind (user, 2026-12-25): the hollow under the skull is filled, a
+    column of muscle stands on either side of the spine, and slopes run out to the shoulders.
+    The front of the neck is left alone. T: the template; the clothes' shell moves along."""
+    x, y, z = np.abs(T[:, 0]), T[:, 1], T[:, 2]
+    side = np.where(T[:, 0] < 0, -1, 1)
+    round_ = np.degrees(np.arctan2(x, y + 0.022))  # about the middle of the neck: 0 behind, 90 beside
+    behind = smooth(105, 40, round_) * smooth(-0.045, -0.01, y)
+    tall = smooth(1.335, 1.452, z) * smooth(1.552, 1.478, z)
+    near = smooth(0.075, 0.04, x)
+    middle = smooth(1.375, 1.46, z) * smooth(1.53, 1.49, z)
+    P[:, 1] += amount * behind * near * tall * NECK["fill"]
+    column = np.exp(-((np.maximum(np.abs(x - 0.031) - 0.004, 0) / 0.0145) ** 2))
+    column[13380:] = smooth(0.062, 0.035, x[13380:])  # cloth lies over the muscles, not in the furrow
+    P[:, 1] += amount * behind * middle * NECK["columns"] * column
+    beside = np.exp(-(((round_ - 62) / 24) ** 2)) * smooth(-0.045, -0.015, y) * near
+    P[:, 0] += amount * side * beside * middle * NECK["sides"]
+    # from the neck out to the shoulders
+    slope = np.exp(-(((x - 0.062) / 0.034) ** 2) - ((y - 0.016) / 0.024) ** 2 - ((z - 1.42) / 0.034) ** 2)
+    P += (amount * slope * NECK["slopes"])[:, None] * np.stack([0.2 * side, np.full(len(T), 0.7), np.full(len(T), 0.6)], 1)
+
+
+def spine_zone(T):
+    """1 where the skin has to be fine enough to carry the vertebrae."""
+    return ((np.abs(T[:, 0]) < 0.028) & (T[:, 1] > -0.03) & (T[:, 2] > 1.365) & (T[:, 2] < 1.52)) * 1.0
+
+
+def vertebrae(T, amount):
+    """How far the spine stands out behind, in metres on the template."""
+    out = np.zeros(len(T))
+    for z, size in SPINE:
+        out += size * np.exp(-(((T[:, 2] - z) / 0.0080) ** 2) - (T[:, 0] / 0.0095) ** 2)
+    # a low ridge joins them
+    out += 0.0026 * np.exp(-((T[:, 0] / 0.0075) ** 2)) * smooth(1.365, 1.40, T[:, 2]) * smooth(1.52, 1.47, T[:, 2])
+    return amount * out * (T[:, 1] > -0.03)
+
+
 def hands(P, D, groups, k):
     out = np.zeros(len(P))
     for side, sign in (("l", 1), ("r", -1)):

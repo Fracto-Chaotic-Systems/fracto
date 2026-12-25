@@ -68,6 +68,8 @@ def shape(arch, g, k=None):
                        g["ear.lobe_taper"] * (0.45 + 0.55 * core.grown(g)))
     sf.forehead(P, T, g["skull.forehead"], g["skull.height"], g["skull.breadth"])
     headw = sf.head(P, D, groups, g["head.scale"], g["head.forward"])
+    strong = 1 + 0.6 * (g["muscle"] - 0.8)
+    sf.nape(P, T, strong)
     handw = sf.hands(P, D, groups, g["hand.scale"])
     footw = sf.feet(P, D, groups, g["foot.scale"], g["foot.width"])
     body = P[mh.BODY]
@@ -78,7 +80,7 @@ def shape(arch, g, k=None):
     P[groups["joint-ground"]] -= P[groups["joint-ground"]].mean(0)
     obj.data.vertices.foreach_set("co", P.reshape(-1))
     obj.data.update()
-    return dict(obj=obj, T=T, P=P, D=D, groups=groups, ear=ear, lobe=lobe, head=headw, hand=handw, foot=footw, k=k, g=g)
+    return dict(obj=obj, T=T, P=P, D=D, groups=groups, ear=ear, lobe=lobe, head=headw, hand=handw, foot=footw, strong=strong, k=k, g=g)
 
 
 # ---------------------------------------------------------------- skeleton
@@ -269,6 +271,26 @@ def subdivide(F, UV, pick, n):
         return np.moveaxis(np.concatenate([old, np.array(new, X.dtype)]), 0, axis)
 
     return F2, UV2, carry
+
+
+def refine_skin(s, F2, uv):
+    """Finer faces where the shape asks for them: the earlobes, which curl, and twice along
+    the spine of the neck. Returns faces, uvs, what carries any per-vertex array to the new
+    vertices, and the same for the skin itself, on which the vertebrae stand out."""
+    lobe = s.get("lobe_cut", s["lobe"])[mh.BODY]
+    zone = sf.spine_zone(s["T"][mh.BODY])
+    F2, uv, first = subdivide(F2, uv, lambda f: min(lobe[i] for i in f) > 0.22 or min(zone[i] for i in f) > 0.5, 13380)
+    zone = first(zone)
+    F2, uv, second = subdivide(F2, uv, lambda f: min(zone[i] for i in f) > 0.99, len(zone))
+    carry = lambda X, axis=0: second(first(X, axis), axis)
+    T = carry(s["T"][mh.BODY])
+
+    def skin(V, s=s):
+        V = carry(V)
+        V[:, 1] += sf.vertebrae(T, s["strong"]) * s["k"]
+        return V
+
+    return F2, uv, carry, skin
 
 
 def image(path, colorspace="sRGB"):
@@ -602,10 +624,10 @@ def knots(x, old, new):
     return np.interp(x, old, new) + np.where(x < old[0], x - old[0], 0) + np.where(x > old[-1], x - old[-1], 0)
 
 
-COLLAR = {"seam": 0.024, "over": 0.006, "tall": 1.6, "inward": 0.12, "round": 7, "calm": 0.4e-4, "columns": 120, "rows": 9}
+COLLAR = {"seam": 0.024, "over": 0.006, "tall": 1.6, "inward": 0.12, "round": 7, "calm": 0.4e-4, "columns": 120, "rows": 9, "clear": 0.0125}
 
 
-def sew_collar(c, neck, tw1, axis, centre, k):
+def sew_collar(c, neck, tw1, axis, centre, k, body):
     """The collar (user, 2026-12-25): a strip of its own, sewn on along the neckline. All
     round, it lies on the cloth where it starts and curves, without a crease, into the
     direction of the neck, clear of the skin. Joined to the bodice `c`; its faces are
@@ -686,6 +708,19 @@ def sew_collar(c, neck, tw1, axis, centre, k):
             lift = 0.001 * k - (Vector(v[i]) - hit).dot(Vector(out[i % n]))
             if lift > 0:
                 v[i] += out[i % n] * lift
+    # and it stands clear of the neck: where it would not, it leans further out
+    lean = np.zeros(n)
+    for i in range(3, m + 1):
+        q = i / m
+        for j in range(n):
+            hit, hn, _, dist = body.find_nearest(Vector(v[i * n + j]))
+            if hit is not None and dist < 0.06:
+                lean[j] = max(lean[j], (COLLAR["clear"] * k * q - (Vector(v[i * n + j]) - hit).dot(hn)) / sf.smooth(0, 1, q))
+    lean = np.max([np.roll(lean, z) for z in range(-4, 5)], 0)
+    for _ in range(14):
+        lean = (np.roll(lean, 1) + 2 * lean + np.roll(lean, -1)) / 4
+    for i in range(1, m + 1):
+        v[i * n:(i + 1) * n] -= to * (lean * sf.smooth(0, 1, i / m))[:, None]
     base0 = len(c.v)
     for b, w in c.w.items():
         x = np.clip(np.interp(at, np.concatenate([a - 2 * math.pi, a, a + 2 * math.pi]), np.tile(w[seam], 3)), 0, 1)
@@ -942,7 +977,7 @@ def garments(s, rig, W, tree):
     lip = np.array([neck(p) for p in c.cut_t]) + seam
     c.v -= c.normals() * (0.0035 * k * sf.smooth(-0.007, 0, lip))[:, None]  # stays under the collar when the arms move
     neck_at, head_at = (sf.joint(P, s["groups"], x) for x in ("neck", "head"))
-    sew_collar(c, neck, tw1, st.unit(head_at - neck_at), neck_at, k)
+    sew_collar(c, neck, tw1, st.unit(head_at - neck_at), neck_at, k, tree)
     along_arm = lambda p: ((np.array([abs(p[0]), p[1], p[2]]) - sh) @ ax) / arm_len
     add(rig.name + ".bodice", c, main, lambda p: p[2] > 50 or (abs(p[0]) > 0.17 and along_arm(p) > u - tw / arm_len), inside=6)  # one looks down behind the collar
 
@@ -967,6 +1002,8 @@ def garments(s, rig, W, tree):
     c.v[:, :2] = mid[:2] + r[:, :2] * grow[:, None]
     c.v += st.unit(r) * 0.006
     c.clear(tree, 0.019)
+    # taken in where the sash hides it, by more than the kit's error, so that it never comes through
+    c.v -= st.unit(r) * (0.007 * k * sf.smooth(0.943, 0.962, c.t[:, 2]))[:, None]
     chains, hz = skirt_bones(rig, c, ang, f, mid)
     # skin: pelvis at the waist, the two nearest chains below it
     c.w = {"pelvis": 1 - sf.smooth(0.05, 0.3, f)}
@@ -996,6 +1033,14 @@ def garments(s, rig, W, tree):
     c.clear(tree, 0.0235)
     across = (c.t[:, 2] - WAIST) / 0.033
     c.v += c.normals() * (0.004 * np.cos(across * 1.4) + 0.0016 * np.sin(across * 9 + 3 * np.arctan2(c.v[:, 0], -c.v[:, 1])))[:, None]
+    # an even edge, and room for the skirt under it when the legs move
+    rims = c.edges[c.rim[c.edges].all(1)]
+    for _ in range(6):
+        a, n = np.zeros_like(c.v), np.bincount(rims.reshape(-1), minlength=len(c.v))[:, None]
+        np.add.at(a, rims[:, 0], c.v[rims[:, 1]])
+        np.add.at(a, rims[:, 1], c.v[rims[:, 0]])
+        c.v = np.where(c.rim[:, None], c.v + 0.5 * (a / np.maximum(n, 1) - c.v), c.v)
+    c.clear(BVHTree.FromPolygons([Vector(p) for p in skirt.v], [tuple(f) for f in skirt.f]), 0.0065 * k)
     tie_sash(c, skirt, k)
     add(rig.name + ".sash", c, trim * 0.7, lambda p: False, inside=4)
 
@@ -1514,10 +1559,9 @@ def build(archetype, world, individual, location=(0, 0, 0), overrides=None, text
         if max(f) < 13380 and not all(hidden[i] for i in f):
             F2.append(f)
             uv.append([tuple(uvl[l].uv) for l in p.loop_indices])
-    lobe = s.get("lobe_cut", s["lobe"])[mh.BODY]  # the lobes stretch and curl, so they need more vertices
-    F2, uv, carry = subdivide(F2, uv, lambda f: min(lobe[i] for i in f) > 0.22, 13380)
+    F2, uv, carry, fine = refine_skin(s, F2, uv)
     uv = [u for q in uv for u in q]
-    V0, V, colour, D = V, carry(V), carry(colour), carry(s["D"][:, mh.BODY], 1)
+    V0, V, colour, D = V, fine(V), carry(colour), carry(s["D"][:, mh.BODY], 1)
     Wb = {b: carry(w[mh.BODY]) for b, w in W.items()}
     used = np.array(sorted({i for f in F2 for i in f}))
     remap = np.full(len(V), -1)
