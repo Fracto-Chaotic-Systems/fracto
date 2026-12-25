@@ -97,6 +97,7 @@ of their own."
   of the neck stays as it was. Seen from the side it carries the large head. The collar stands clear of it.
 - **Collar bones** (user, 2026-12-25), after ordinary anatomy: from the breastbone to the tip of the shoulder in an S, the inner two thirds bowed forward and the
   outer third backward; a knob at the breastbone, the shaft narrow, the shoulder end flat; a hollow above, and a notch at the throat. The leaner, the clearer.
+  Their shape and size "are perfect"; their inner points stand about 2 cm apart, so that the far ends lie on the shoulders (user, 2026-12-25).
 - **Hair:** full in volume and "**a distinctive aspect of their individuality**". See "Hair, lobes and age" below.
 - **Baldness** is "extremely uncommon", "almost unheard of in the species even at an elderly age". It is a form of
   disability: see "Disability and care" below.

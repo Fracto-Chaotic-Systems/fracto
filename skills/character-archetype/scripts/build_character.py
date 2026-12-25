@@ -68,8 +68,7 @@ def shape(arch, g, k=None):
                        g["ear.lobe_taper"] * (0.45 + 0.55 * core.grown(g)))
     sf.forehead(P, T, g["skull.forehead"], g["skull.height"], g["skull.breadth"])
     headw = sf.head(P, D, groups, g["head.scale"], g["head.forward"])
-    strong = 1 + 0.6 * (g["muscle"] - 0.8)
-    sf.nape(P, T, strong)
+    sf.nape(P, T, sf.strength(g))
     handw = sf.hands(P, D, groups, g["hand.scale"])
     footw = sf.feet(P, D, groups, g["foot.scale"], g["foot.width"])
     body = P[mh.BODY]
@@ -80,7 +79,7 @@ def shape(arch, g, k=None):
     P[groups["joint-ground"]] -= P[groups["joint-ground"]].mean(0)
     obj.data.vertices.foreach_set("co", P.reshape(-1))
     obj.data.update()
-    return dict(obj=obj, T=T, P=P, D=D, groups=groups, ear=ear, lobe=lobe, head=headw, hand=handw, foot=footw, strong=strong, k=k, g=g)
+    return dict(obj=obj, T=T, P=P, D=D, groups=groups, ear=ear, lobe=lobe, head=headw, hand=handw, foot=footw, k=k, g=g)
 
 
 # ---------------------------------------------------------------- skeleton
@@ -287,9 +286,7 @@ def refine_skin(s, F2, uv):
 
     def skin(V, s=s):
         V = carry(V)
-        V[:, 1] += sf.vertebrae(T, s["strong"]) * s["k"]
-        lean = 1 - 1.2 * (s["g"]["weight"] - 0.33)  # the less flesh, the more bone
-        V += sf.clavicles(T, lean) * s["k"]
+        V += sf.relief(T, s["g"]) * s["k"]
         return V
 
     return F2, uv, carry, skin

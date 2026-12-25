@@ -160,12 +160,16 @@ CLAVICLE = np.array([
     [0.140, -0.0170, 1.3835, 0.98, 0.20, 0.0095, 0.0040],
     [0.158, -0.0150, 1.3770, 1.00, 0.00, 0.0105, 0.0020],
 ])
+# Both bones as they are, moved this far outward (user, 2026-12-25): the inner points stand
+# about 2 cm apart on a docent, and the far ends come to lie on the shoulders.
+APART = 0.0038
 
 
-def _along(T):
+def _along(T, apart=APART):
     """Per vertex: distance across the collar bone's line (up and back is positive), distance
-    off the skin there, and the bone's half width, height and the way out of the skin."""
-    x = np.abs(T[:, 0])
+    off the skin there, and the bone's half width, height and the way out of the skin.
+    First comes the place along the bone, on the scale of CLAVICLE."""
+    x = np.abs(T[:, 0]) - apart
     y, z, back, up, wide, high = (np.interp(x, CLAVICLE[:, 0], c) for c in CLAVICLE.T[1:])
     n = np.hypot(back, up)
     back, up = back / n, up / n
@@ -175,7 +179,7 @@ def _along(T):
 
 def clavicle_zone(T):
     """1 where the skin has to be fine enough to carry the collar bones."""
-    x, across, off, *_ = _along(T)
+    x, across, off, *_ = _along(T, 0)  # the finer faces stay where they are
     # wider than the bone by the size of the coarse faces there, all of whose corners count
     return ((x < 0.178) & (across > -0.034 - 0.014 * smooth(0.05, 0.09, x)) & (across < 0.050) & (np.abs(off) < 0.03)) * 1.0
 
@@ -187,8 +191,8 @@ def bone_shade(T):
     here = np.abs(off) < 0.04
     above = np.exp(-(((x - 0.072) / 0.036) ** 2) - ((a - 0.0195) / 0.0105) ** 2) * here
     below = np.exp(-(((x - 0.090) / 0.045) ** 2) - ((a + 0.0165) / 0.0095) ** 2) * here
-    notch = np.exp(-((x / 0.0095) ** 2) - ((T[:, 2] - 1.3770) / 0.0120) ** 2) * here
-    beside = np.exp(-(((x - 0.0135) / 0.0045) ** 2)) * smooth(1.38, 1.41, T[:, 2]) * smooth(1.50, 1.47, T[:, 2]) * (T[:, 1] > -0.03)
+    notch = np.exp(-((T[:, 0] / 0.0095) ** 2) - ((T[:, 2] - 1.3770) / 0.0120) ** 2) * here
+    beside = np.exp(-(((np.abs(T[:, 0]) - 0.0135) / 0.0045) ** 2)) * smooth(1.38, 1.41, T[:, 2]) * smooth(1.50, 1.47, T[:, 2]) * (T[:, 1] > -0.03)
     return 1 - np.clip(0.30 * above + 0.16 * below + 0.30 * notch + 0.16 * beside, 0, 0.36)
 
 
@@ -203,9 +207,21 @@ def clavicles(T, amount):
     head = 0.0028 * np.exp(-(((x - 0.021) / 0.011) ** 2) - (a / 0.011) ** 2)  # the end at the breastbone
     above = -0.0115 * np.exp(-(((x - 0.072) / 0.034) ** 2) - ((a - 0.0205) / 0.0105) ** 2)
     below = -0.0050 * np.exp(-(((x - 0.108) / 0.026) ** 2) - ((a + 0.0200) / 0.0110) ** 2)
-    notch = -0.0065 * np.exp(-((x / 0.0095) ** 2) - ((T[:, 2] - 1.3760) / 0.0120) ** 2)
+    notch = -0.0065 * np.exp(-((T[:, 0] / 0.0095) ** 2) - ((T[:, 2] - 1.3760) / 0.0120) ** 2)
     out = amount * ((ridge + head) * ends + above + below + notch) * (np.abs(off) < 0.04)
     return out[:, None] * np.stack([np.zeros(len(T)), -up, back], 1)
+
+
+def relief(T, g):
+    """All that stands out on the refined skin of a docent with the genes g, in metres on the
+    template: the spine of the neck and the collar bones."""
+    out = clavicles(T, 1 - 1.2 * (g["weight"] - 0.33))  # the less flesh, the more bone
+    out[:, 1] += vertebrae(T, strength(g))
+    return out
+
+
+def strength(g):
+    return 1 + 0.6 * (g["muscle"] - 0.8)
 
 
 def hands(P, D, groups, k):

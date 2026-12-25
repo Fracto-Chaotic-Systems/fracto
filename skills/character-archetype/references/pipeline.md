@@ -16,6 +16,7 @@ Regions (where a sleeve ends, where hair grows) are chosen on an undeformed aver
 | `archetype_core.py` | Genes, sampling, trait links. Pure Python. |
 | `mh_assets.py` | Base mesh, targets, skin weights, fitted parts (own `.mhclo` reader). |
 | `shape_fields.py` | Eyes, ears, head, hands, feet: smooth local scalings; the forehead, soft cheeks and the room between nose and lip. |
+| `refit_skin.py` | Moves the bones under the skin of a finished kit in seconds, without Blender (`relief`, `bone_shade` in `shape_fields.py`). |
 | `build_character.py` | Skeleton, garments, skin colour, hair, materials, assembly. |
 | `strands.py` | Short hair as tapered ribbons: brows, lashes, body hair. |
 | `hairdo.py` | Head hair: locks walked through a style's flow, collision, clear zones, movement states. |
@@ -88,7 +89,8 @@ Rigify's 1,000-bone control rig drives it. Each game bone copies a `GAME-` helpe
 - **Shape in two layers:** broad mass as a field on the whole base mesh, so that the clothes' shell moves along (`shape_fields.nape`; the shell gets no
   furrows), small forms only on skin refined for them (`refine_skin`, `vertebrae`). Whoever carries the skin to the fine mesh must use the function that adds them.
   The refined zone must reach a whole coarse face beyond the form: a face is only refined when all of its corners lie inside. Hollows also need a little shade
-  (`bone_shade`), or soft light hides them.
+  (`bone_shade`), or soft light hides them. The clothes are fitted without these small forms, so changing only them needs no new kit:
+  change `shape_fields.py`, then `refit_skin.py` with the earlier file from git; as long as the refined zones stay the same.
 - **Do not smooth a kit's samples** to catch stray cloth points: hems move by centimetres where their neighbours do not, and were blurred with them.
 - **What hangs over the skirt takes the skirt's weights** (`tie_sash`): it swings with the cloth under it, and no movement has to be exported again.
 - **Hair that lies along the neck comes through a standing collar.** Short fur beside a garment must be skinned to its own root and end before the cloth

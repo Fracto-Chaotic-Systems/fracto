@@ -147,7 +147,7 @@ def write(kit):
         "schema": "fracto-character-kit/1", "species": arch["name"], "character": arch.get("character"), "axes": "blender",
         "constants": {n: v for n, v in arch["genes"].items() if not isinstance(v, dict)},
         "genes": genes, "groups": [t for t, _ in ck.GROUPS] + ["other"], "pattern_hue": arch["pattern_hue"], "years": ck.YEARS,
-        "height": {"gene": "stature", "part": "body"},
+        "height": {"gene": "stature", "part": "body"}, "scale": float(kit.k),
         "materials": ck.MATERIALS, "parts": parts,
         "skeleton": [{"name": j, "parent": index.get(ref["parents"][j], -1), "head": [round(float(x), 6) for x in J[j][:3, 3]],
                       "rest": quaternion(J[j]), "tail": [round(float(x), 6) for x in ref["tails"][j]]} for j in joints],
