@@ -178,7 +178,7 @@ carpet is in C-0003.
 appear to be **made of wood, but the main platform is metallic and white, as if it's a landing pad**. Along the base of each pedestal, **etched in brass, should
 be the W# designation, in clearly readable text**. The generic pedestal should be **identical for all torch rooms and Worlds**, with the exception of **the light
 emanating from it while the docent drops into position, which uses the torch color** when it happens."
-It is the material `torch-room-pedestal` in the asset library. The docents page shows it in use, with the landing. A brass nameplate in front, only as wide as its text and half way up the side, carries the room code (ADR-0030). On the white deck the bare metal stands out: edge, rings, landing marks and rivets (user, 2026-12-24). (Two metres in two seconds, in a shaft of light: made in building.)
+It is the material `torch-room-pedestal` in the asset library. The docents page shows it in use, with the landing. A brass nameplate in front, only as wide as its text and half way up the side, carries the room code (ADR-0030). On the white deck the bare metal stands out: edge, rings, landing marks and rivets (user, 2026-12-24). (A fall of 2 m in 0.6 seconds, in a shaft of light that fades in 1.2: made in building.)
 
 Working measures in the layouts (game-design; sizes still to be confirmed by the user). They are
 set in metres at the top of `game/worlds/build_manifest.py`; plans are drawn at 13.5 mm per unit.

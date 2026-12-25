@@ -599,49 +599,77 @@ def hop(ctl, rig, k=1.0):
     return act
 
 
-DROP_TOUCH = 61  # the frame in which the feet arrive; the game's light goes by it
-DROP_HEIGHT = 2.0
+DROP_TOUCH = 20  # the frame in which the feet arrive; the game's light goes by it
+DROP_DIP = [(20, 0.0), (22, 0.11), (25, 0.155), (34, -0.012), (44, 0.0)]  # frame, how far the knees give
 
 
-def drop(ctl, rig, k=1.0, last=96):
-    """Coming home: down onto the pedestal of one's own torch room, borne by its light. Delight
-    (its face, ears and hair, from gestures.json), the head tilted up and swaying gently; calm
-    again once the feet are down."""
+def _between(keys, f):
+    """A value between keys, eased, held before the first and after the last."""
+    if f <= keys[0][0]:
+        return keys[0][1]
+    for (a, x), (b, y) in zip(keys, keys[1:]):
+        if f <= b:
+            t = (f - a) / (b - a)
+            return x + (y - x) * t * t * (3 - 2 * t)
+    return keys[-1][1]
+
+
+def raise_arms(ctl, degrees, shift=(0, 0, 0), k=1.0):
+    """Straight arms swung out and up from where they hang (0) to beside the head (about 165).
+    After `stand`. `shift` is how far the shoulders have moved with the body."""
+    B = lambda n: ctl.data.bones[n].matrix_local.translation.copy()
+    for s, S, x in (("l", "L", 1), ("r", "R", -1)):
+        shoulder, elbow, wrist = B(f"GAME-upperarm_{s}"), B(f"GAME-lowerarm_{s}"), B(f"GAME-hand_{s}")
+        reach = (elbow - shoulder).length + (wrist - elbow).length
+        swing = Matrix.Rotation(math.radians(-degrees * x), 3, "Y")
+        way = swing @ Vector((0.3 * x, -0.12, -1)).normalized()
+        move(ctl, f"hand_ik.{S}", shoulder + way * reach * 0.965 - wrist + Vector(shift) * k)
+        h = ctl.pose.bones[f"hand_ik.{S}"]
+        m = h.bone.matrix_local.to_3x3()
+        h.rotation_quaternion = (m.inverted() @ swing @ m @ h.rotation_quaternion.to_matrix()).to_quaternion()
+
+
+def drop(ctl, rig, k=1.0, last=72):
+    """Coming home: the fall onto the pedestal of one's own torch room, from about 2 m, arms
+    stretched up, and a landing that goes deep into the knees. Delight (its face, ears and hair,
+    from gestures.json), the head tilted up; it lingers while the arms sink and the light fades."""
     import json
     from hairdo import roll_weights
     joy = json.loads(rig["gestures"])["delight"]
     ear, hair = joy["ears"], joy["hair"]
     act = _begin(ctl, rig, "drop", ["root", "torso", "chest", "head", "eye_common", "ear.L", "ear.R", *LOBES] + [f"toe_ik.{S}" for S in "LR"])
-    ease = lambda t: (lambda q: q * q * (3 - 2 * q))(min(1.0, max(0.0, t)))
-    for f in sorted({*range(1, last, 2), DROP_TOUCH, last}):
+    whole = (DROP_TOUCH - 1) / 30
+    for f in sorted({*range(1, DROP_TOUCH + 7), *range(DROP_TOUCH + 7, last, 2), last}):
         t = (f - 1) / 30
-        u = min(1.0, (f - 1) / (DROP_TOUCH - 1))  # 0..1 on the way down
-        glad = 1 - ease((f - DROP_TOUCH + 4) / 22)
-        head = 1 - ease((f - DROP_TOUCH + 10) / 22)
-        loose = 1 - ease((f - DROP_TOUCH + 14) / 14)  # arms and legs, before the ground is there
-        knees = 0.09 * ease((f - DROP_TOUCH) / 8) * (1 - ease((f - DROP_TOUCH - 9) / 18))
-        sway = math.sin(2 * math.pi * t / 1.9)
-        late = math.sin(2 * math.pi * (t / 1.9 - 0.14))
+        glad = _between([(48, 1.0), (last - 2, 0.0)], f)
+        up = _between([(48, 1.0), (last, 0.0)], f)  # the head
+        arms = _between([(1, 158), (16, 166), (20, 160), (25, 140), (50, 0)], f)
+        loose = _between([(10, 1.0), (19, 0.0)], f)  # the feet, before the ground is there
+        dip = _between(DROP_DIP, f)
+        lean = 150 * max(0.0, dip)
+        sway = math.sin(2 * math.pi * t / 1.7)
+        body = (0, -lean * 0.0016, -dip)
         rest(ctl)
         stand(ctl, k)
-        move(ctl, "root", (0, 0, DROP_HEIGHT * (0.35 * (1 - u) + 0.65 * (1 - u) ** 2)))
-        move(ctl, "torso", (0.012 * late * loose, -0.25 * knees, -knees * k))
-        move(ctl, "eye_common", (0, 0, 0.25 * head))
-        turn(ctl, "chest", ("X", -5 * head + 120 * knees), ("Y", 1.8 * late * loose))
-        turn(ctl, "head", ("X", -17 * head - 80 * knees), ("Y", 8 * sway * head), ("Z", 5 * late * head))
-        for S, x in (("L", 1), ("R", -1)):
-            h = ctl.pose.bones[f"hand_ik.{S}"]
-            h.location += offset(h, Vector((0.13 * x * loose, -0.05 * loose - 0.3 * knees, (0.13 + 0.02 * late * x) * loose - 0.6 * knees)) * k)
+        move(ctl, "root", (0, 0, 9.81 / 2 * max(0.0, whole ** 2 - t ** 2)))
+        move(ctl, "torso", Vector(body) * k)
+        move(ctl, "eye_common", (0, 0, 0.25 * up - dip * k))
+        turn(ctl, "chest", ("X", lean - 5 * up))
+        turn(ctl, "head", ("X", -lean * 0.8 - 16 * up), ("Y", 7 * sway * up), ("Z", 4 * math.sin(2 * math.pi * (t / 1.7 - 0.14)) * up))
+        raise_arms(ctl, arms, (0, body[1] - 0.005 * lean, body[2] - 0.0008 * lean), k)
+        for S in "LR":
             foot = ctl.pose.bones[f"foot_ik.{S}"]
-            foot.location += offset(foot, (0, (0.03 if x > 0 else 0.0) * loose, (0.045 if x > 0 else 0.02) * loose * k))
-            turn(ctl, f"foot_ik.{S}", ("X", (30 if x > 0 else 24) * loose))
+            foot.location += offset(foot, (0, 0, 0.055 * loose * k))
+            turn(ctl, f"foot_ik.{S}", ("X", 26 * loose))
         beat = 2 * math.pi * ear["flutters"] / (joy["frames"]["hold"] / 30) * t
         ears(ctl, 0, ear["flare"] * glad, ear["flutter"] * glad * math.sin(beat), ear["flutter"] * 1.6 * glad * math.sin(beat - 1.13))
         key(ctl, f)
-        face(rig, f, hairAlert=0.22 * loose, **roll_weights(hair["hairRoll"] * glad, t * hair["rolls"] / (joy["frames"]["hold"] / 30)),
+        wind = _between([(1, 0.7), (17, 0.9), (22, 0.6), (33, 0.0)], f)
+        rolling = glad * _between([(20, 0.0), (34, 1.0)], f)
+        face(rig, f, hairAlert=wind, **roll_weights(hair["hairRoll"] * rolling, t * hair["rolls"] / (joy["frames"]["hold"] / 30)),
              **{n: v * glad for n, v in joy["face"].items()})
-    for at in (30, DROP_TOUCH + 12):
-        for f, v in ((at - 4, 0), (at, 0.95), (at + 4, 0)):
+    for at, much in ((23, 0.7), (56, 0.95)):
+        for f, v in ((at - 4, 0), (at, much), (at + 4, 0)):
             face(rig, f, eyeBlinkLeft=v, eyeBlinkRight=v)
     rig.animation_data.action.name = rig.name + "_drop_face"
     return act

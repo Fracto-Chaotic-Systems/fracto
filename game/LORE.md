@@ -43,7 +43,7 @@ until the story reveals it.
 | --- | --- | --- | --- |
 | A species that chose to administer the torch rooms and evolved for it over hundreds of generations. | user, 2026-12-23 | all | C-0003 |
 | Whoever serves must endure rigorous training and tests; the torch rooms are only for serious practitioners of the "sacred arts" and those in training. | user, 2026-12-24 | all | C-0003 |
-| Outside the torch rooms there is **no other separation**: achievers and non-achievers live together, with grace and mutual protection. | user, 2026-12-24 | all | C-0003 |
+| Outside the torch rooms there is **no other separation**: achievers and non-achievers live together, with grace and mutual protection. So the docents say, and believe; the mingling goes one way only. | user, 2026-12-24 | all | C-0003 |
 | All docents accept this as perfectly normal, **the shunned included**. | user, 2026-12-24 | — | C-0003 |
 | Ordinary docents, those shunned from the torch rooms, live out their lives in tenement-style encampments in the **outer lands**, attached to the slopes of the bulbs near the shore. | user, 2026-12-24 | all; the player sees it before understanding it | I-0023 |
 | Nothing bars the climb from their homes to the summit. No wall stops anyone; custom does. | Claude, 2026-12-24 | all, unremarked | I-0023 |
@@ -60,8 +60,11 @@ until the story reveals it.
 | Docents speak in words inflected by their own music. The less two speakers' music agrees, the less coherent the words: some phrases, or all, are heard in another language. | user, 2026-12-24 | all docents | I-0027, I-0006 |
 | Docents have the rational numbers in their very existence; it is why the game is called Fracto. Notes are fractions, and close ones are not the same. | user, 2026-12-24 | all docents | I-0027, VISION |
 | Dropping onto the pedestal is coming home: arriving at their place of true need and purpose. | user, 2026-12-24 | all docents | C-0003 |
-| The smile belongs to the way down; once the feet touch, the face is composed, and nobody remarks on it. | Claude, 2026-12-24 | all docents, unremarked | C-0003 |
-| Serving docents have family in the outer lands and return there off duty. | Claude, 2026-12-24 | all | I-0023 |
+| Work is the core of a serving docent's identity. The outside world is a pleasant decoration that adorns their stature. | user, 2026-12-24 | outsiders see it; docents do not | C-0003 |
+| "There is no real exclusion", docents say, since the serving few circulate freely with the many. It is a **fallacy**: the reverse is never the case. | user, 2026-12-24 | outsiders | C-0003 |
+| Asked about the shunned, a serving docent names a friend in the outer lands. None can name a time the friend came up. | Claude, 2026-12-24 | docents, without noticing | C-0003 |
+| The smile of the drop goes with the light: when the beam is gone the face is composed, and nobody remarks on it. | Claude, 2026-12-24 | all docents, unremarked | C-0003 |
+| Serving docents have family in the outer lands and visit them off duty; their home is the torch room. | Claude, 2026-12-24, corrected by the user | all | I-0023 |
 | At times a torch room needs the help of an ordinary docent, and the rule must bend or break. | user, 2026-12-24 | nobody, until it happens | I-0024 |
 | Outsiders, such as CCTV and The Concierge, see the class system for what it is. | user, 2026-12-24 | outsiders | C-0001, C-0002 |
 | The catalog of all expressions of reality has a blind spot: its keepers do not see their own order as one of the things to be examined. | Claude, 2026-12-24 | outsiders | I-0022 |
@@ -81,6 +84,8 @@ until the story reveals it.
 - **Grace and exclusion.** The user, 2026-12-24: "There is a cultural parallel to this today, where merit-based academic, religious and media
   institutions (to name a few) can be exclusionary in their own circles, while claiming to show 'grace' to those who can't or won't compete on
   the same intellectual, moral, or social-media plane."
+- **Work as identity.** The drop onto the pedestal is a homecoming, and that is a criticism: work has become the core of who they are, and the world outside
+  an ornament to it, visited freely and cited as proof that nobody is excluded. (user, 2026-12-24)
 - **Order and exception.** The user, 2026-12-24: "Role-based social structures are good for the ordinary situations, but sometimes the rules of a
   social order must bend or break in extraordinary circumstances."
 - **Show it, do not preach it.** The docents are sincere and kind, not villains. The criticism comes from CCTV and The Concierge, who
@@ -135,7 +140,8 @@ Unanswered questions about the background, kept for future sessions. Move an ans
 | Q39 | Does one who once served, and is shunned or steps back, keep the swatch? (It is "permanent" for the player.) If so, some in the outer lands wear one. | C-0003, I-0023 |
 | Q40 | What colour is the player's swatch: the torch of the post they take, all eight, or a colour no one has seen? | I-0020, I-0009 |
 | Q41 | How does a swatch come to be: does it grow in at the moment of acceptance, or does ordinary hair change? Who is present? | C-0003, I-0020 |
-| Q42 | The pedestal is home, and serving docents also have family in the outer lands. Which of the two do they call home, and is there strain between them? | C-0003, I-0023 |
+| ~~Q42~~ | ~~The pedestal is home, and serving docents also have family in the outer lands. Which of the two do they call home?~~ Answered 2026-12-24: the torch room; work is the core of who they are. | C-0003 |
+| Q43 | Has an ordinary docent ever noticed aloud that the visits only go one way? What did the others do? | I-0023, I-0024 |
 
 ## History
 

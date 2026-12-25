@@ -51,8 +51,8 @@ Flies over them on every journey, at first without knowing whose homes they are.
   (extends I-0026, I-0012)
 - **Seen from the first flight.** Lights, roofs and smoke are there before the player has reason to ask. The Concierge does not mention them unless
   asked; CCTV zooms in. (extends VISION, clues in plain sight; C-0001, C-0002)
-- **Home for all.** Torch-room docents have family there and come back to it off duty, which keeps "no other separation" true: the
-  encampments are poor in rank, not in company. (extends C-0003)
+- **Visits, not home.** Torch-room docents have family there and visit off duty. It keeps "no other separation" true in their eyes, but their home is the
+  torch room, and nobody from the encampments visits them there. (extends C-0003; corrected after the user's critique of the same day)
 - **The encampments show who they are:** hair of every length and ear gestures freely used, crowded, lively and barefoot, in contrast to the
   exact silence of the torch rooms. (extends C-0003, gestures)
 
