@@ -80,6 +80,9 @@ The user, 2026-12-21:
   shyness".
 - **It begins at the hairline,** "instead of mid-scalp", and "should **flow with the rest of the hair with an occasional extra undulating motion**. Very rarely
   should it stick up independently, unless for a specific reason."
+- **Silk or satin** (user, 2026-12-25): "very dark in some stretches, then light, with the saturated color mixed in according to lighting conditions".
+- **Place and direction** (user, 2026-12-25): "always position the frontmost point on the hairline, never hidden behind other locks"; the row runs "parallel to a path down the exact
+  center of the top of the head, front to back". This narrows "flow with the rest of the hair": in height and curve it does, to the side it does not. Other hair passes under it.
 - **Its behaviour belongs to the conversation.** It "will probably be more complicated than can be encoded in the model, it will **depend on the context of the
   conversation in real time, like the facial expressions**".
 - **A microcosm.** "The swatch therefore is a microcosm of docent society, in that the swatch is more prominent and more privileged due to the merit earned in

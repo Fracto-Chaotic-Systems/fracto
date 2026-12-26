@@ -1,7 +1,7 @@
 {
   "schema": "fracto-swatches/1",
   "character": "C-0003",
-  "notes": "The swatch: a ribbon of vibrant hair in the colour of the docent's torch, the hair that is won. It is earned by serving a torch room. It grows from one thin row, 1.0 to 1.5 cm long (gene hair.swatch_row), that begins at the hairline and runs back; it is as long as the rest of the hair and flows with it, a moment ahead, with now and then a wave of its own. It stands up alone only for a reason. The movements below are defaults: in a conversation the same channels are to be set live, as the face is. Read by the game only (KitSwatch.js), not by the Blender builder.",
+  "notes": "The swatch: a ribbon of vibrant hair in the colour of the docent's torch, the hair that is won. It is earned by serving a torch room. It grows from one thin row, 1.0 to 1.5 cm long (gene hair.swatch_row), that begins at the hairline and runs straight back, parallel to the middle line of the head (`turn` says how far to the side it stands); it is as long as the rest of the hair and flows with it, a moment ahead, with now and then a wave of its own. It stands up alone only for a reason. The movements below are defaults: in a conversation the same channels are to be set live, as the face is. Read by the game only (KitSwatch.js), not by the Blender builder.",
   "colour": { "s": 0.9, "v": 0.82 },
   "placements": {
     "forelock": { "about": "In the middle of the forehead.", "turn": 0, "rise": 5, "often": 5 },
