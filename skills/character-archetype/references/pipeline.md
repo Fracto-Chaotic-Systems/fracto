@@ -95,6 +95,8 @@ Rigify's 1,000-bone control rig drives it. Each game bone copies a `GAME-` helpe
   The refined zone must reach a whole coarse face beyond the form: a face is only refined when all of its corners lie inside. Hollows also need a little shade
   (`bone_shade`), or soft light hides them. The clothes are fitted without these small forms, so changing only them needs no new kit:
   change `shape_fields.py`, then `refit_skin.py` with the earlier file from git. It also splits faces for a form of `anatomy.json`; the older zones (`spine_zone`, `clavicle_zone`) must stay.
+  Hair roots are dealt out by the area of the faces, so any change of the skin under them would restyle everyone: `refit_skin.py` keeps the old skin as `ground` for them
+  (`KitHair.js`), and a form's `fine_below` keeps its finer faces off the hairline. A full rebuild starts a new ground and does deal the hair anew.
 - **Splitting faces twice meets faces with five and more corners** at the border of the finer skin. Catmull-Clark weights have to count the real corners, and
   corners between only two faces stay put; otherwise the skin throws spikes.
 - **Outside sources for anatomy** (looked at 2026-12-25): Z-Anatomy and BodyParts3D are good open atlases, but share-alike (CC BY-SA), so use them to look

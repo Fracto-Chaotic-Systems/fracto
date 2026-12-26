@@ -113,7 +113,8 @@ def zone(T, form):
     for d, own, kind in parts(T, form):
         wide = width(own, kind)
         out = np.minimum(out, np.where(d < 1.9 * wide + 0.004, np.maximum(FINE, SOFT * wide), np.inf))
-    return out
+    # hair is dealt out over the faces: a form that runs up to the hairline leaves these alone
+    return np.where(T[:, 2] < form.get("fine_below", np.inf), out, np.inf)
 
 
 def coarse(T, F, forms):

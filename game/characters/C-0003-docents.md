@@ -116,6 +116,7 @@ of their own."
 - **Collar bones** (user, 2026-12-25), after ordinary anatomy: from the breastbone to the tip of the shoulder in an S, the inner two thirds bowed forward and the
   outer third backward; a knob at the breastbone, the shaft narrow, the shoulder end flat; a hollow above, and a notch at the throat. The leaner, the clearer.
   Their shape and size "are perfect"; their inner points stand about 2 cm apart, so that the far ends lie on the shoulders (user, 2026-12-25).
+- **Their course** (user, 2026-12-25): their shape, length and lower ends beside the clavicles are right; above, they are "angled upwards" and "end closer to the ear", close below the lobe.
 - **Neck muscles in front** (user, 2026-12-25): the sternocleidomastoids, "just one muscle for each side", "tapered at each end, and bulging in the middle", from behind
   the ear to the breastbone. They lie "beneath layers of skin" and the platysma, "so their appearance is hinted at with bulging on the neck"; no sharp creases "except at
   the point where the two clavicles meet". They pass behind the corner of the wide jaw. The leaner and more muscular, the clearer.

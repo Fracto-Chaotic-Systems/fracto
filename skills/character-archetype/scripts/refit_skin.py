@@ -168,12 +168,16 @@ def refit(folder, old, new, scale=None):
     # 1. the skin without what shows under it
     was = old.relief(T, g0) * scale
     P = numbers(body["position"]).reshape(-1, 3) - was
-    bare = {}
+    bare, dealt = {}, {}
     for gene, samples in kit["changes"].items():
         for i, s in enumerate(samples):
-            bare[gene, i] = full(s["parts"].get("body"), count) - (old.relief(T, {**g0, gene: s["value"]}) * scale - was)
+            before = full(s["parts"].get("body"), count)
+            dealt[gene, i] = full(s.get("ground"), count) + before
+            bare[gene, i] = before - (old.relief(T, {**g0, gene: s["value"]}) * scale - was)
     shade, by = body["masks"]["open"]
     body["masks"]["open"] = (np.clip(shade / old.bone_shade(T), 0, 255), by)
+    # the hair keeps the ground it was dealt out on (KitHair.js): what it differs by from the skin
+    ground = full(body.get("ground"), count) + was
     # 2. finer faces where the new forms need them
     F, UV = polygons(body)
     F, UV, carry = anatomy.refine(T, F, UV, new.shown())
@@ -186,12 +190,21 @@ def refit(folder, old, new, scale=None):
     # 3. the new forms
     now = new.relief(T2, g0) * scale
     body["position"] = ((carry(P) + now).astype(np.float32).reshape(-1), None)
+    roots = numbers(body["masks"]["roots"]) > 0
+    ground = sparse((carry(ground) - now) * roots[:, None], 1e-8)
+    body.pop("ground", None)
+    if ground:
+        body["ground"] = ground
     shade = body["masks"]["open"][0]
     shade = carry(shade.astype(float)) if len(shade) == count else shade.astype(float)
     body["masks"]["open"] = (np.clip(np.round(shade * new.bone_shade(T2)), 0, 255).astype(np.uint8), by)
     for gene, samples in kit["changes"].items():
         for i, s in enumerate(samples):
-            d = sparse(carry(bare[gene, i]) + new.relief(T2, {**g0, gene: s["value"]}) * scale - now, 5e-5)
+            change = carry(bare[gene, i]) + new.relief(T2, {**g0, gene: s["value"]}) * scale - now
+            d = sparse(change, 5e-5)
+            s.pop("ground", None)
+            if g := sparse((carry(dealt[gene, i]) - full(d, len(T2))) * roots[:, None], 1e-8):
+                s["ground"] = g
             s["parts"] = {n: d if n == "body" else x for n, x in s["parts"].items() if n != "body" or d}
             if d and "body" not in s["parts"]:
                 s["parts"]["body"] = d
