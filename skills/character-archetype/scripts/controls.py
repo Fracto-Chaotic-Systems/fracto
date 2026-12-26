@@ -226,7 +226,7 @@ def stand(ctl, k=1.0):
 # The relaxed hand: how far each part of a finger points from the line of the hand toward the
 # palm, in degrees, and how far it leans toward the little finger. Thumb: directions along the
 # hand, toward the little finger, toward the palm.
-CUP = {"index": ((15, 36, 50), 8), "middle": ((17, 40, 55), 1), "ring": ((18, 43, 59), -5), "pinky": ((20, 46, 62), -23)}
+CUP = {"index": ((15, 36, 50), 8), "middle": ((17, 40, 55), 1), "ring": ((18, 43, 59), -5), "pinky": ((12, 34, 48), -10)}  # more lean crosses it under the ring finger
 CUP_THUMB = ((0.74, -0.50, 0.42), (0.93, -0.16, 0.34), (0.95, 0.02, 0.32))
 
 

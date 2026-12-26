@@ -289,7 +289,7 @@ Pride and dignity; the room is sacred to them.
   keep their form** (user, 2026-12-24): no deformation. Flirting is a slight curl up of the lobe as it is; folding back, the outside of the ear comes back until
   it reaches the head and the lobes lie against the neck.
 - **Hands** (user, 2026-12-24): at rest the fingers lie together, slightly curled, in a relaxed cup, and the hands swivel back and forth ever so
-  slightly. Fingers are splayed only at the beginning of the drop, in the middle of the hop, of startle and of confront, in tense and in attend. Shy: arms close to
+  slightly. The little finger may be "a bit irregular", but lies beside the ring finger, not bent under it (user, 2026-12-26). Fingers are splayed only at the beginning of the drop, in the middle of the hop, of startle and of confront, in tense and in attend. Shy: arms close to
   the sides, hands relaxed. Withdraw: cupped hands behind the back.
 - **Attend** (user, 2026-12-24): one slow sweep forward that eases at its end, brows raised, eyes squinting slightly to focus, "fully taking in what is directly in front", while the hair
   draws back so that no stray lock interferes with the focus.
