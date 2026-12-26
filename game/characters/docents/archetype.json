@@ -174,8 +174,6 @@
     { "trait": "masc", "target": "chin-jaw-drop", "gain": 0.4, "from": 0.3 },
     { "trait": "masc", "target": "measure-shoulder-dist", "gain": 0.6, "from": 0.3 },
     { "trait": "masc", "target": "measure-neck-circ", "gain": 0.4, "from": 0.4 },
-    { "trait": "fem", "target": "measure-hips-circ", "gain": 0.6, "from": 0.3 },
-    { "trait": "fem", "target": "measure-waist-circ", "gain": -0.5, "from": 0.3 },
     { "trait": "fem", "target": "mouth-upperlip-volume", "gain": 0.7, "from": 0.3 },
     { "trait": "fem", "target": "mouth-lowerlip-volume", "gain": 0.6, "from": 0.3 },
     { "trait": "fem", "target": "cheek-volume", "gain": 0.4, "from": 0.4 }

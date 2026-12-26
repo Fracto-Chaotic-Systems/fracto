@@ -113,8 +113,10 @@ of their own."
 - **Head:** large eyes, bushy eyebrows, **pointed earlobes with rounded tops of the ears**.
   The lobes still taper, but end round in profile, and are as fleshy to the tip as the rest of the ear, not "paper-thin" (user, 2026-12-25).
 - **Forehead:** upright, not sloped back.
-- **Body:** muscular but lean, with the upper body slightly broad and the waist narrow;
-  "sometimes lots of body hair".
+- **Body:** muscular but lean, with the upper body slightly broad; "sometimes lots of body hair".
+- **Trunk** (user, 2026-12-26): no "female gender specific attributes", and the ribcage "more prominent": "a slightly more barrel chest", so that docents look "more capable of
+  physical work", none "too frail looking and skinny". Breastbone and ribs are part of the form under the tunic, the abdomen is "filled out to fit the ribs", and the garment
+  fits "comfortably around it". This replaces the narrow waist of the first description. The slighter the build, the more the chest makes up for it.
 - **Neck** (user, 2026-12-25): strong from behind, "built out more on their backs, and more muscular ... even showing some ridges of spine"; the front
   of the neck stays as it was. Seen from the side it carries the large head. The collar stands clear of it.
 - **Collar bones** (user, 2026-12-25), after ordinary anatomy: from the breastbone to the tip of the shoulder in an S, the inner two thirds bowed forward and the
@@ -319,7 +321,7 @@ From building the species (docent-characters, 2026-12-23), none decided:
   learned from docent to docent, since the language is the same for all. Young, short-haired docents are harder to read.
 - A docent who cannot serve still speaks with ears, brows and voice, and is met among friends outside the torch rooms: never
   pitied, never a puzzle to solve. (Claude, 2026-12-24, revised after the user's second round; stands unless the user objects)
-- Two independent gender qualities (masculine 0 to 1, feminine 0 to 1) instead of one scale.
+- Two independent gender qualities (masculine 0 to 1, feminine 0 to 1) instead of one scale. They show in face, neck and shoulders; the trunk is the same for all (user, 2026-12-26).
 - Rank could show in dress: a longer tunic or wider trim for presiding docents.
 - `drop`: a free fall of about 2 m in 0.6 seconds, then 1.7 seconds in which the arms fold and sink and the delight fades. `hop`: 0.975 m ahead and 0.10 m down, to the middle of the carpet of the plans.
 - **Scripts** (user, 2026-12-25; ADR-0031): movements in a row, later with directions such as "walk the centerline of the carpet" and scripts within scripts,

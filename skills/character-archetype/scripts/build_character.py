@@ -52,16 +52,19 @@ def shape(arch, g, k=None):
     T[:, 2] -= T[mh.BODY, 2].min()
 
     m = arch["macro"]
-    gender = 0.5 + 0.4 * (g["masc"] - g["fem"])
-    P = B.copy()
-    mh.macro_shape(P, {"gender": gender, "age": g["age"], "muscle": g["muscle"], "weight": g["weight"],
-                       "proportions": g["proportions"], "height": m["height"], "cupsize": m["cupsize"],
-                       "firmness": m["firmness"], "race": m["race"]})
+    P, trunk = B.copy(), B.copy()
+    for Q, gender in ((P, 0.5 + 0.4 * (g["masc"] - g["fem"])), (trunk, sf.trunk_gender(g))):
+        mh.macro_shape(Q, {"gender": gender, "age": g["age"], "muscle": g["muscle"], "weight": g["weight"],
+                           "proportions": g["proportions"], "height": m["height"], "cupsize": m["cupsize"],
+                           "firmness": m["firmness"], "race": m["race"]})
+    trunk -= P
     for name, w in core.target_weights(arch, g).items():
         mh.add_target(P, name, w)
-    D = mh.arkit_deltas(ARKIT)
     faces = np.array(base_faces(obj, 0, 13380))
-    sf.soften(P, T, np.unique(np.sort(np.concatenate([faces[:, [i, (i + 1) % 4]] for i in range(4)]), 1), axis=0), g["cheek.soft"])
+    edges = np.unique(np.sort(np.concatenate([faces[:, [i, (i + 1) % 4]] for i in range(4)]), 1), axis=0)
+    sf.torso(P, T, groups, trunk, g, edges)
+    D = mh.arkit_deltas(ARKIT)
+    sf.soften(P, T, edges, g["cheek.soft"])
     sf.lip_gap(P, T, g["lip.gap"])
 
     sf.eyes(P, D, groups, g["eye.scale"], g["eye.apart"])
@@ -490,9 +493,9 @@ class Cloth:
             n[f] += face_normal(self.v[f])
         return st.unit(n)
 
-    def clear(self, tree, ease):
-        """Push the cloth out to at least `ease` from the body."""
-        n = self.normals()
+    def clear(self, tree, ease, fold=None):
+        """Push the cloth out to at least `ease` from the body. fold: see below."""
+        n, step = self.normals(), np.zeros_like(self.v)
         for i, p in enumerate(self.v):
             hit, hn, _, dist = tree.find_nearest(Vector(p))
             if hit is None:
@@ -500,7 +503,17 @@ class Cloth:
             gap = (Vector(p) - hit).dot(hn)
             e = ease if np.isscalar(ease) else ease[i]
             if gap < e:
-                self.v[i] = p + np.array((0.6 * hn + 0.4 * Vector(n[i])).normalized()) * (e - gap)
+                step[i] = np.array((0.6 * hn + 0.4 * Vector(n[i])).normalized()) * (e - gap)
+        # in the fold under the arm the nearest skin may be the other side's, which throws
+        # single points far out: any that would go further than `fold` go where the points around them go
+        far = np.linalg.norm(step, axis=1) > (fold or np.inf)
+        deg = np.bincount(self.edges.reshape(-1), minlength=len(n))[:, None]
+        for _ in range(60 if far.any() else 0):
+            a = np.zeros_like(step)
+            np.add.at(a, self.edges[:, 0], step[self.edges[:, 1]])
+            np.add.at(a, self.edges[:, 1], step[self.edges[:, 0]])
+            step[far] = (a / np.maximum(deg, 1))[far]
+        self.v = self.v + step
 
 
 def cylinder_uv(c, shoulder, axis, tile=0.11):
@@ -557,7 +570,7 @@ def thicken(V, F, rim_edges, depth, rings=2):
     return V2, F2
 
 
-CAPRI_WAIST, WAIST = 1.0, 0.985
+CAPRI_WAIST, WAIST = 0.86, 0.985  # the pants end under the skirt: any higher and the belly pushes them through it in a crouch
 
 
 def knots(x, old, new):
@@ -922,7 +935,7 @@ def garments(s, rig, W, tree):
     sleeve = np.clip(((c.t * np.array([1, 1, 1]) * np.where(c.t[:, :1] < 0, [[-1, 1, 1]], [[1, 1, 1]]) - sh) @ ax) / arm_len, 0, 1.2)
     outer = np.abs(c.t[:, 0]) > 0.17
     c.v += c.normals() * (0.012 * sleeve * outer)[:, None] * k
-    c.clear(tree, 0.0075)
+    c.clear(tree, 0.0075, 0.009)
     lip = np.array([neck(p) for p in c.cut_t]) + seam
     c.v -= c.normals() * (0.0035 * k * sf.smooth(-0.007, 0, lip))[:, None]  # stays under the collar when the arms move
     neck_at, head_at = (sf.joint(P, s["groups"], x) for x in ("neck", "head"))
@@ -979,7 +992,7 @@ def garments(s, rig, W, tree):
     border(c)
     c.v += c.normals() * 0.02 * k
     c.relax(4)
-    c.clear(tree, 0.0235)
+    c.clear(tree, 0.0285)
     across = (c.t[:, 2] - WAIST) / 0.033
     c.v += c.normals() * (0.004 * np.cos(across * 1.4) + 0.0016 * np.sin(across * 9 + 3 * np.arctan2(c.v[:, 0], -c.v[:, 1])))[:, None]
     # an even edge, and room for the skirt under it when the legs move
@@ -989,7 +1002,7 @@ def garments(s, rig, W, tree):
         np.add.at(a, rims[:, 0], c.v[rims[:, 1]])
         np.add.at(a, rims[:, 1], c.v[rims[:, 0]])
         c.v = np.where(c.rim[:, None], c.v + 0.5 * (a / np.maximum(n, 1) - c.v), c.v)
-    c.clear(BVHTree.FromPolygons([Vector(p) for p in skirt.v], [tuple(f) for f in skirt.f]), 0.0065 * k)
+    c.clear(BVHTree.FromPolygons([Vector(p) for p in skirt.v], [tuple(f) for f in skirt.f]), 0.0115 * k)
     tie_sash(c, skirt, k)
     add(rig.name + ".sash", c, trim * 0.7, lambda p: False, inside=4)
 

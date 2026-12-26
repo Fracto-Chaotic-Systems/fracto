@@ -106,6 +106,10 @@ Rigify's 1,000-bone control rig drives it. Each game bone copies a `GAME-` helpe
 - **What hangs over the skirt takes the skirt's weights** (`tie_sash`): it swings with the cloth under it, and no movement has to be exported again.
 - **Hair that lies along the neck comes through a standing collar.** Short fur beside a garment must be skinned to its own root and end before the cloth
   (tried in ui `77bc944`, since removed).
+- **A change of mass (trunk, clothes) can reach the finished kit without dealing the hair anew:** sample the genes it touches with the old and the new builder (`Kit.first`, `Kit.sample`;
+  about 6 minutes each in background Blenders), and add the difference per vertex to the kit's `position` and `changes`; the clothes have the same vertices in both. On the body, take the
+  difference by nearest `template` points and lower `ground` by it. Done for the trunk on 2026-12-26 (`shape_fields.torso`).
+- **Where the chest meets the arm, fitting throws single points of cloth about** (30 mm spikes): `Cloth.clear(…, fold)`; look at the side and back with the arms down.
 - **Rebuild a kit in a separate background Blender** (`blender -b --python …`, about 15 minutes); not with `--factory-startup`, which leaves out MPFB.
 - **Measure, do not assume:** `Kit.compare(world, individual)` gives the distance between added-up genes and the same docent built whole.
 - **Strand placement jumps** when the skin area under it changes, since roots are drawn by area. For the kit, strands follow their root vertex instead.

@@ -237,6 +237,85 @@ def relief(T, g):
     return out
 
 
+def torso_zone(T):
+    """1 on the trunk of the template, 0 on neck, arms and lower legs."""
+    x, z = np.abs(T[:, 0]), T[:, 2]
+    arm = smooth(0.135, 0.175, x - 0.25 * np.clip(1.27 - z, 0, 0.1)) * smooth(1.12, 1.2, z)
+    arm = np.maximum(arm, smooth(0.2, 0.24, x) * smooth(0.86, 0.9, z))
+    arm = np.maximum(arm, smooth(0.3, 0.34, x))  # the hands hang lower than the hips
+    return (1 - arm) * (1 - smooth(1.33, 1.385, z)) * smooth(0.58, 0.82, z)
+
+
+def rib_arch(T):
+    """How far (m) a point lies above the lower edge of the ribs: from the tip of the
+    breastbone (z 1.185) down and round to the lowest rib at the side (z 1.055)."""
+    x = np.abs(T[:, 0])
+    return T[:, 2] - (1.185 - 0.13 * np.tanh((np.sqrt(x * x + 3e-4) - 0.0173) / 0.085))
+
+
+def ribcage(T, amount):
+    """The push outwards that makes a barrel of the chest and fills the belly up to it, with
+    the breastbone, the arch of the lowest ribs and the ribs above it. The clothes (the
+    vertices after the body's) take all of it but the single ribs."""
+    x, z = T[:, 0], T[:, 2]
+    a = np.arctan2(x, -(T[:, 1] + 0.013))  # 0 at the breastbone, half a turn at the spine
+    c = np.cos(a)
+    front, side, back = np.clip(c, 0, 1), np.sin(a) ** 2, np.clip(-c, 0, 1)
+    skin = np.arange(len(T)) < 13380
+    chest = smooth(0.99, 1.15, z) * (1 - smooth(1.21, 1.39, z))
+    belly = smooth(0.86, 1.0, z) * (1 - smooth(1.09, 1.2, z))
+    out = amount * (chest * (0.029 * front ** 1.5 + 0.021 * side + 0.011 * back)
+                    + belly * (0.021 * front + 0.018 * side + 0.003 * back))
+    # the lower ribs stand out in front too, so that the chest goes over into the belly
+    # in one line; without this the breast muscles alone would carry the tunic like a bosom
+    out += 0.016 * front * smooth(0.86, 1.08, z) * (1 - smooth(1.13, 1.24, z))
+    s = rib_arch(T)
+    edge = 0.0048 * np.exp(-((s - 0.012) / 0.02) ** 2) - 0.0026 * np.exp(-((s + 0.025) / 0.025) ** 2)
+    out += edge * smooth(-0.3, 0.6, c)
+    out += 0.006 * np.exp(-(x / 0.02) ** 2) * smooth(1.13, 1.18, z) * (1 - smooth(1.33, 1.37, z)) * (c > 0)
+    out += 0.003 * np.exp(-(x / 0.014) ** 2) * smooth(1.02, 1.06, z) * (1 - smooth(1.1, 1.17, z)) * front
+    out += skin * 0.0024 * np.cos(2 * np.pi * (s - 0.012) / 0.044) * smooth(0.0, 0.03, s) * (1 - smooth(0.1, 0.17, s)) \
+        * smooth(0.03, 0.07, np.abs(x)) * smooth(-0.75, 0.0, c)
+    return np.stack([np.sin(a), -c, 0 * a], 1) * out[:, None]
+
+
+def frailty(g):
+    """0 for the archetype, about 1 for the slightest build, below 0 for the sturdiest."""
+    return 0.5 * (0.33 - g["weight"]) / 0.21 + 0.2 * (0.8 - g["muscle"]) / 0.2 \
+        - 0.3 * (g["t:torso-scale-horiz"] + g["t:torso-scale-depth"])
+
+
+def trunk_gender(g):
+    """The trunk of a docent has no female form (no breasts, waist or hips); what is left
+    of the two qualities there is a little more or less breadth."""
+    return 0.9 + 0.06 * (g["masc"] - g["fem"])
+
+
+def torso(P, T, groups, change, g, edges):
+    """The trunk. change: from this shape to the same person with the trunk's own gender."""
+    w = torso_zone(T)
+    w[np.concatenate([v for n, v in groups.items() if n.startswith("joint")])] = 0
+    # a difference in stature stays out of it: every height keeps its level
+    trunk = np.flatnonzero(w[:13380] > 0.5)
+    at = np.arange(0.7, 1.4, 0.02)
+    near = np.exp(-((T[trunk, 2][None] - at[:, None]) / 0.025) ** 2)
+    move = change + ribcage(T, 1 + 0.45 * frailty(g))
+    move[:, 2] -= np.interp(T[:, 2], at, (near @ change[trunk, 2]) / near.sum(1))
+    P += move * w[:, None]
+    # nothing is left of the nipples: the skin there relaxes toward its own average
+    w = np.zeros(len(P))
+    for x in (0.1, -0.1):
+        w = np.maximum(w, smooth(0.045, 0.02, np.linalg.norm((T - [x, -0.05, 1.2]) * [1, 0, 1], axis=1)))
+    w *= T[:, 1] < -0.02
+    n = edges.max() + 1
+    deg = np.bincount(edges.reshape(-1), minlength=n)[:, None]
+    for _ in range(12):
+        a = np.zeros((n, 3))
+        np.add.at(a, edges[:, 0], P[edges[:, 1]])
+        np.add.at(a, edges[:, 1], P[edges[:, 0]])
+        P[:n] += 0.6 * w[:n, None] * (a / np.maximum(deg, 1) - P[:n])
+
+
 def strength(g):
     return 1 + 0.6 * (g["muscle"] - 0.8)
 
