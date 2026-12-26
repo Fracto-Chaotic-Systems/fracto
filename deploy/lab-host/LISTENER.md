@@ -1,5 +1,9 @@
 # Listener updates
 
+Listener 1.18.3 compares each idle operator store with its own pre-deployment
+inventory, assignments and queue settings. A newly assigned or partially
+completed level can remain in place across a restart.
+
 Listener 1.18.2 preserves the two operator queues' pause settings independently.
 An idle client scan with a finished count can remain visible after production.
 Active jobs, scans, waiting workers and incomplete counts still prevent cutover.

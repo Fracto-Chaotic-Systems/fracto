@@ -2851,3 +2851,34 @@ test("operator deployment requires the entire admitted level and idle queues on 
   inventory.levels[1].ready--;
   await assert.rejects(populatedFiles("10.0.0.98",fresh,read,true));
 });
+
+test("idle operator deployment preserves sparse and partial work per host", async () => {
+  const {populatedFiles} = await import("../deploy/lab-host/workflow.mjs");
+  const fresh = {schema:3, namespace:"n", run:"r", proof:"p", last:5, counts:{3:20,4:64,5:206}};
+  const scope = {run:"r",populated:{operatorPaused:false,replicaPaused:false,replicaFiles:"a".repeat(64),proof:"p"}};
+  const p = {enabled:true, fresh, ready:24, workers:{active:0,waiting:0}, assigned_levels:[5], v3_operator:true,
+    queue:{paused:false,targets:[{id:"default",first:3,last:34,region:null}]},
+    replication:{settings:{maxLevel:5},stats:{pending:0,active:0,retrying:0,conflicts:0}}};
+  const inventory = {namespace:"n",profile:{version:3},ready:24,total:24,
+    levels:[{level:3,ready:20,compressed_bytes:1000},{level:5,ready:4,compressed_bytes:500}]};
+  const read = () => populatedFiles("10.0.0.98",fresh,async()=>({ok:true,json:async()=>inventory}),true,p);
+  const before = await read();
+  for (const host of ["lab98","lab182"]) {
+    v3DeployIdle(p,"n",true,scope,host);
+    assert.throws(()=>v3DeployIdle({...p,job:{}},"n",true,scope,host));
+  }
+  inventory.levels.reverse();
+  assert.equal(await read(),before);
+  p.assigned_levels = [];
+  assert.notEqual(await read(),before);
+  p.assigned_levels = [5];
+  inventory.levels[0].compressed_bytes++;
+  assert.notEqual(await read(),before);
+  inventory.levels[0].ready++;
+  await assert.rejects(read());
+  inventory.levels = [];
+  inventory.total = inventory.ready = p.ready = 0;
+  assert.notEqual(await read(),before);
+  inventory.invalid = 1;
+  await assert.rejects(read());
+});

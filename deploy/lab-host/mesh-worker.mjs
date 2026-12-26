@@ -1928,8 +1928,12 @@ export function v3DeployIdle(p, namespace, updated, scope, host) {
     "mesh-not-quiescent",
   );
   if (scope?.populated) {
+    const validCount = scope.populated.replicaFiles
+      ? operator && Number.isSafeInteger(p.ready) && p.ready >= 0 &&
+        p.ready <= Object.values(p.fresh.counts).reduce((a,b)=>a+b,0)
+      : p.ready === (level===3?20:Array.from({length:level-3+Number(completed)},(_,i)=>p.fresh.counts[i+3]).reduce((a,b)=>a+b,0));
     check(p.fresh.schema === 3 && p.fresh.proof === scope.populated.proof &&
-      p.fresh.run === scope.run && p.ready === (level===3?20:Array.from({length:level-3+Number(completed)},(_,i)=>p.fresh.counts[i+3]).reduce((a,b)=>a+b,0)) && !p.invalid && !p.stale &&
+      p.fresh.run === scope.run && validCount && !p.invalid && !p.stale &&
       same(q.targets, operator ? [{id:"default",first:3,last:34,region:null}] :
         [{id: "flight", first: level, last: level, region: null}]),
       "wrong-running-v3-store");
@@ -2000,7 +2004,12 @@ async function deployV3(home, ticket, step, root, docker) {
     v3DeployIdle(p, scope.namespace, updated, scope, addr === flight.lab98 ? "lab98" : "lab182");
     if (scope.populated) {
       check(p.replication.settings.direction === (p.v3_operator ? "both" : addr === flight.lab98 ? "send" : "receive") &&
-        same(p.assigned_levels, addr === flight.lab98 ? Object.keys(p.fresh.counts).map(Number) : []), "unexpected-level-grant");
+        (scope.populated.replicaFiles || same(p.assigned_levels, addr === flight.lab98 ? Object.keys(p.fresh.counts).map(Number) : [])), "unexpected-level-grant");
+      if (scope.populated.replicaFiles) {
+        const expected = addr === flight.lab98 ? scope.populated.files : scope.populated.replicaFiles;
+        check(await populatedFiles(addr, p.fresh, fetch, true, p) === expected, "changed-mesh-inventory");
+        return release;
+      }
       // Hash the local store once during preflight and once after restart.
       // Peer checks during the handoff only need current readiness and grants.
       if (verifyFiles)

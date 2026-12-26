@@ -116,7 +116,7 @@ export function preparationOrigin(clean) {
   };
 }
 function preparationRecovery(p, clean) {
-  return bundleVersion === "1.18.2" && p.operation === candidate &&
+  return bundleVersion === "1.18.3" && p.operation === candidate &&
     p.context.scope.action === "prepare" &&
     p.release === preparedApplication &&
     p.context.authority === fingerprint(preparationOrigin(clean));
@@ -125,7 +125,7 @@ function preparationRecovery(p, clean) {
 export const preparedApplication = "2d65b997e5ec3b32ddba01821e45f4eee051512ff23689091ce4a8131edb9236";
 function candidateApplication(scope, clean) {
   return scope.application === clean.tools.tools ||
-    (bundleVersion === "1.18.2" && scope.action !== "deploy" &&
+    (bundleVersion === "1.18.3" && scope.action !== "deploy" &&
       scope.application === preparedApplication);
 }
 function recoverActivation(prev, id, registryMembers, clean, key) {
@@ -1588,7 +1588,7 @@ export function priorRelease(scope, id) {
 
 // Level 3 has only twenty files. Bind the signed plan to the owner's
 // bytes and repeat the comparison before handing over to the next host.
-export async function populatedFiles(ip, stamp, request = fetch, completed = false) {
+export async function populatedFiles(ip, stamp, request = fetch, completed = false, operator) {
   const origin = "http://" + ip + ":3000";
   async function read(route) {
     const r = await request(origin + "/api/tiles/" + route, {
@@ -1600,8 +1600,23 @@ export async function populatedFiles(ip, stamp, request = fetch, completed = fal
   }
   const inventory = async () => (await read("mesh_inventory")).json();
   const i = await inventory();
-  // At handoff the final level is empty. Under UI control require it
-  // to be complete on both hosts before an idle restart.
+  // Independent operator queues can be between batches on different levels.
+  if (operator) {
+    const levels = i.levels.map(({level, ready, compressed_bytes}) =>
+      [level, ready, compressed_bytes]).sort((a,b) => a[0]-b[0]);
+    check(operator.v3_operator === true && stamp.schema === 3 &&
+      i.namespace === stamp.namespace && i.profile?.version === 3 &&
+      !i.invalid && !i.stale && i.total === i.ready && i.ready === operator.ready &&
+      levels.every(([n,count,bytes],k) => Number.isInteger(n) && n >= 3 && n <= 34 &&
+        (!k || levels[k-1][0] < n) && Number.isSafeInteger(count) && count >= 0 &&
+        count <= stamp.counts[n] && Number.isSafeInteger(bytes) && bytes >= 0) &&
+      levels.reduce((sum,row) => sum+row[1],0) === i.ready &&
+      operator.assigned_levels.every(n => Number.isInteger(n) && stamp.counts[n] > 0),
+      "invalid-operator-inventory");
+    return fingerprint({stamp, levels, assigned:operator.assigned_levels,
+      targets:operator.queue.targets, paused:operator.queue.paused});
+  }
+  // Legacy handoff requires matching completed levels.
   if(stamp.schema===3 && stamp.last>3){
    const levels=Array.from({length:stamp.last-3+Number(completed)},(_,i)=>i+3);
    const counts=levels.map(n=>stamp.counts[n]);
@@ -1672,7 +1687,8 @@ function candidateScope(s) {
   if (s.populated) {
     exact(s.populated, ["replica", "proof", "files",
       ...(typeof s.populated.operatorPaused === "boolean" ? ["operatorPaused",
-        ...(typeof s.populated.replicaPaused === "boolean" ? ["replicaPaused"] : [])] : [])]);
+        ...(typeof s.populated.replicaPaused === "boolean" ? ["replicaPaused",
+          ...(digest(s.populated.replicaFiles) ? ["replicaFiles"] : [])] : [])] : [])]);
     check(deploy && digest(s.populated.replica) && digest(s.populated.proof) &&
       digest(s.populated.files), "invalid-populated-deployment");
   }
@@ -1727,7 +1743,7 @@ function candidatePlan(p, g) {
       candidateApplication(c.scope, g) &&
       same(g.policy, meshAuthority) &&
       (c.authority === fingerprint(g) || preparationRecovery(p, g) ||
-        (activation && bundleVersion === "1.18.2" && p.release === preparedApplication &&
+        (activation && bundleVersion === "1.18.3" && p.release === preparedApplication &&
           c.authority === fingerprint(preparationOrigin(g)))) &&
       both.every((h) => /^sha256:[a-f0-9]{64}$/.test(c.images[h])),
     "invalid-v3-authority",
