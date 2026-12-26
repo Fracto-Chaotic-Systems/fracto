@@ -44,6 +44,13 @@ The user, 2026-12-21:
   primes), "so that every type of organization has some type of its own advantages".
 - **A merit-based hierarchy.** The docents of a world respect a hierarchy whose terms are
   "perfectly well understood within the team, and beyond question among them".
+- **Rank follows the emblem** (user, 2026-12-25; ADR-0032): "In every World, the docents should be arranged from youngest to oldest, where the younger docents care for the
+  larger, typically nodal emblems while the elders attend the smaller inline and freeform minibrots." It is "the mark of a more experienced docent to be able to attend the
+  smaller minibrots, because of their extra complexity and smaller magnitude scale". This is what the hierarchy's merit is.
+- **A career** (user, 2026-12-25): each docent rises "in the ranks within their torch room, as the elders retire over the years", normally in "the torch room they originally
+  represent". The recruit begins at one of the larger nodes (I-0020); if everyone moves up by one, that is the largest (Claude's reading).
+  - An elder has kept every larger emblem of the room before, and can speak for all of them. (Claude, 2026-12-25; extends "a career")
+  - On the day an elder retires the whole room moves up, one pedestal each, within the same hour; nobody has ever been seen to hesitate. (Claude, 2026-12-25; extends "a career")
 - **Devotion.** Each docent's devotion to its realm (torch room and challenge combined) is
   unwavering, "like the continuous cyclical patterns they each identify with". Every one
   knows its exact place and duty at all times.
@@ -317,7 +324,8 @@ From building the species (docent-characters, 2026-12-23), none decided:
 
 - Do the octaves (6, 12 in world 3) dress as their base world does?
 - How do presiding docents differ in appearance?
-- Does age, seen in the mane, carry rank in the merit-based hierarchy?
+- ~~Does age, seen in the mane, carry rank in the merit-based hierarchy?~~ Yes: rank follows age and experience (user, 2026-12-25).
+- Who presides where an inline minibrot is not the smallest emblem? In World 3 its keeper is among the youngest of the room (Q45, LORE).
 - How should a world be told without colour (I-0007)? Swatch and tunic both say it by colour only. The way a swatch sparkles or moves could carry the number.
 - A docent who served and no longer does: does the swatch stay (Q39, LORE)?
 

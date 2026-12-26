@@ -6,7 +6,7 @@ state: concept
 experiences: [main-arc, torch-room]
 layers: [design, content, presentation]
 links: [LORE, I-0022, VISION, C-0003, C-0001, C-0002, I-0021, I-0002, I-0009, I-0018, I-0019]
-updated: 2026-12-24
+updated: 2026-12-25
 direction: true
 ---
 
@@ -54,6 +54,8 @@ None.
   drives some of the story's conflict. (user)
 - The player is a docent recruit; the challenges are the endurance tests for acceptance. (user)
 - This is not revealed at once. (user)
+- **The post.** "The new recruit (the player) is training for an opening for one of the larger size nodes, due to one of these attrition shifts",
+  as elders retire and the others rise. (user, 2026-12-25; ADR-0032, C-0003) If everyone moves up by one, the one left open is the room's largest node. (Claude's reading)
 
 - Shunning is from the torch rooms only. In every other way docents live together. (user)
 - Docents, shunned or not, find this normal; outsiders see a class system. (user)
@@ -73,8 +75,7 @@ None.
 
 - **The clue is already in the prelude.** CCTV's rolling text says "This is a test of the chaotic broadcast system. This is
   only a test." On a second play it reads as the plain truth. (extends VISION, C-0001)
-- **The empty post.** The layouts hold 158 emblems, each with a docent, and one room without any: the home base, where the
-  game ends. The post at the core is the one the recruit is tested for. (extends I-0009, the layouts)
+- **The gap in the ring.** On the day of acceptance one large emblem has nobody beside it; an attentive player can have noticed which. (Claude, 2026-12-25; extends "the post")
 - **The player's own hair and ears** are the slowest clue: a shadow, a reflection or a docent's glance that
   answers a gesture the player did not know they had made. (extends C-0003, gestures)
 - **Small slips:** a docent says "we" too early; the carpet rule is explained as if it will be needed. (extends C-0003)
@@ -83,6 +84,8 @@ None.
 - **The swatch the player does not have.** Every docent in a torch room wears one and the player's reflection shows only ordinary hair. An attentive player
   can work out what it means before anyone says so. (Claude, 2026-12-24; extends "the player's own hair and ears")
 - **Refusing the post is as honourable an ending as accepting it.** (extends VISION, "refusing to win is never punished")
+
+Withdrawn 2026-12-25: that the empty post is the home base. The user has said what the opening is (Decided, "The post").
 
 Withdrawn: the shunned waiting in the side rooms with a grievance and a reason to colour the truth. The user's second round rules it out.
 
@@ -95,3 +98,4 @@ Q2 to Q7 in [LORE.md](../LORE.md#to-discuss).
 - 2026-12-24: captured.
 - 2026-12-24 (second round): no separation but the torch rooms; accepted as normal by all docents; suggestions adopted as extensions.
 - 2026-12-24 (evening): the swatch as part of the final prize (user).
+- 2026-12-25: the opening is a large node, left free as elders retire (user).

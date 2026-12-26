@@ -3,7 +3,7 @@ id: LORE
 title: The background story
 type: lore
 state: in-progress
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # The background story
@@ -54,6 +54,9 @@ until the story reveals it.
 | Every clan has its musical note, the harmonic of its number; the eight torches form a scale that resolves at 16. | Claude, 2026-12-24 | all docents, by ear | I-0026 |
 | Clans speak to each other in music, building a tonal framework out of both harmonic systems; 3 and 5 agree easily, 11 and 13 hardly. | user, 2026-12-24 | all docents | I-0027 |
 | Every world has the same musical structure and calls its own tone the tonic. | user, 2026-12-24 | all docents | I-0027 |
+| In every torch room the youngest keep the largest emblems and the oldest the smallest: small minibrots are more complex, and to attend them is the mark of experience. | user, 2026-12-25 | all docents | C-0003, ADR-0032 |
+| A docent rises through the ranks of the torch room first represented, as elders retire. | user, 2026-12-25 | all docents | C-0003 |
+| An elder has kept every larger emblem of the room before. When one retires, the whole room moves up within the hour. | Claude, 2026-12-25 | all docents | C-0003 |
 | A swatch is earned by torch room service: "the hair that is won", not "the hair that was given" at birth. Docents who do not serve have none. | user, 2026-12-24 | all docents | C-0003 |
 | **Hidden:** the player's final prize, after all the challenges, includes a swatch of their own: a medal of honour and a permanent part of their anatomy. | user, 2026-12-24 | not the player | I-0020 |
 | Docents of one torch room are not alike. A swatch of hair in the torch's colour, and the tunic, say whom they serve. | user, 2026-12-24 | all | C-0003 |
@@ -76,7 +79,7 @@ until the story reveals it.
 | **Hidden.** The player is a docent recruit; the challenges are the endurance tests for acceptance. | user, 2026-12-24 | docents, CCTV, The Concierge | I-0020 |
 | Behind each challenge door the player becomes another being, for that challenge only. | user, 2026-12-24 | all | I-0021 |
 | To live as another being is how an experience is documented: from the inside. | Claude, 2026-12-24 | docents | I-0021, I-0022 |
-| **Hidden.** The home base has no docent. Its empty post is the one the recruit is tested for. | Claude, 2026-12-24 | docents | I-0020 |
+| **Hidden.** The recruit trains for an opening at one of the larger nodes, left free as elders retire. | user, 2026-12-25 | docents, CCTV, The Concierge | I-0020 |
 | **Hidden in plain sight.** CCTV's rolling text, "This is only a test", is the literal truth. | Claude, 2026-12-24 | CCTV | I-0020 |
 
 ## Themes behind it
@@ -112,8 +115,8 @@ Unanswered questions about the background, kept for future sessions. Move an ans
 | Q11 | "Elect" a firefly ally: does the player choose, or do the fireflies? | C-0004, I-0021 |
 | Q12 | Can a docent hold back or feign what hair and ears show? | C-0003 |
 | Q13 | Should passivity and rejection look different? | C-0003 |
-| Q14 | What is merit in the docents' hierarchy based on? The tests passed? | C-0003 |
-| Q15 | Is it right that presiding docents are elders? (They are built at least 0.86 of the way through life.) | C-0003 |
+| ~~Q14~~ | ~~What is merit in the docents' hierarchy based on? The tests passed?~~ Answered 2026-12-25: experience, shown by attending ever smaller emblems. | C-0003 |
+| ~~Q15~~ | ~~Is it right that presiding docents are elders?~~ Answered 2026-12-25: age follows the size of the emblem, so nearly always. See Q45. | C-0003 |
 | Q16 | Do serving docents live in the outer lands too, or elsewhere? (Adopted for now: they return there off duty.) | I-0023 |
 | Q17 | Can the player land and walk there, or only fly over? | I-0023 |
 | Q18 | Why tenements, among a people without money: crowding on the slopes, or a liking for closeness? | I-0023 |
@@ -142,6 +145,10 @@ Unanswered questions about the background, kept for future sessions. Move an ans
 | Q41 | How does a swatch come to be: does it grow in at the moment of acceptance, or does ordinary hair change? Who is present? | C-0003, I-0020 |
 | ~~Q42~~ | ~~The pedestal is home, and serving docents also have family in the outer lands. Which of the two do they call home?~~ Answered 2026-12-24: the torch room; work is the core of who they are. | C-0003 |
 | Q43 | Has an ordinary docent ever noticed aloud that the visits only go one way? What did the others do? | I-0023, I-0024 |
+| Q44 | In which torch room is the opening the recruit trains for? Its largest nodes are `W2-D1`, `W3-N1`, `W5-N1`, `W7-N1`, `W9-N1`, `W11-N1`, `W13-N1`, `W15-N1`. (With Q40: the swatch would have that torch's colour.) | I-0020 |
+| Q45 | Does "presiding" go with the inline minibrots, or with the eldest of a torch room? They differ in World 3, whose inline is large, and in Worlds 13 and 15, which have none. | C-0003 |
+| Q46 | Where do retired elders go: the outer lands, among those who never served? Do they keep the swatch (Q39)? | C-0003, I-0023 |
+| Q47 | Who keeps the home base, if anyone? | I-0020 |
 
 ## History
 
@@ -152,3 +159,4 @@ Unanswered questions about the background, kept for future sessions. Move an ans
 - 2026-12-24 (sixth round): harmonic speech.
 - 2026-12-24 (seventh round): every world its own tonic; fractions; why "Fracto". Q24 reopened.
 - 2026-12-24 (eighth round): docents known by swatch and tunic; the swatch is won; the player's final prize.
+- 2026-12-25: rank, careers and retirement; what the recruit trains for. The home base as the empty post withdrawn.

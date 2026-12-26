@@ -6,17 +6,20 @@ Plain Python, no Blender. The places are the torch rooms of the world layouts. A
 by the code of its room, "W5-N2b" (ADR-0030); `world` is the torch whose room it is in. A
 place keeps the individual it was given when the file is written again, so a changed
 layout or archetype never reshuffles who stands where; new places get the next
-number in their world. Changes made in the app are kept elsewhere (edits.json) and
+number in their world. Age follows rank (ADR-0032): in every torch room the youngest keeps
+the largest emblem and the oldest the smallest. Changes made in the app are kept elsewhere (edits.json) and
 are never touched here. After a new gene is added, run it again.
 """
 import json
 import os
+import random
 import re
 import sys
 
 import archetype_core as core
 
-ELDER = 0.86  # who presides is a senior: at least this far through life
+AGES = (0.53, 0.95)  # the youngest and the oldest who serve in a torch room
+UNEVEN = 0.35  # how far a docent's age may be off the even step, in steps; below 0.5 nobody passes anybody
 
 
 def places(folder):
@@ -33,8 +36,24 @@ def places(folder):
                 cells = [c.strip() for c in line.strip().strip("|").split("|")]
                 if number and len(cells) == 10 and cells[0].isdigit():
                     out.append(dict(world=world, number=number, order=int(cells[0]), code=cells[1], angle=float(cells[2].strip("°").replace("−", "-")),
-                                    side=cells[3], bailiwick=cells[4].strip("`"), kind=cells[5]))
+                                    side=cells[3], bailiwick=cells[4].strip("`"), kind=cells[5],
+                                    magnitude=float(cells[6])))
     return out
+
+
+def ranks(where):
+    """{code: (rank, how many)}, 1 for the youngest: by size of the emblem, over all rings of a torch room."""
+    out = {}
+    for world in {p["world"] for p in where}:
+        room = sorted((p for p in where if p["world"] == world), key=lambda p: (-p["magnitude"], p["number"], p["order"]))
+        out.update({p["code"]: (i + 1, len(room)) for i, p in enumerate(room)})
+    return out
+
+
+def age_of(seed, code, rank, many):
+    off = random.Random(f"{seed}|age of rank|{code}").uniform(-UNEVEN, UNEVEN)
+    at = min(1.0, max(0.0, (rank - 1 + off) / max(1, many - 1)))
+    return AGES[0] + (AGES[1] - AGES[0]) * at
 
 
 def assemble(arch, where, before=None):
@@ -45,7 +64,7 @@ def assemble(arch, where, before=None):
     for (w, *_), i in known.items():
         taken.setdefault(w, set()).add(i)
     fixed = {n for n, spec in arch["genes"].items() if not isinstance(spec, dict)}
-    out = []
+    out, ranked = [], ranks(where)
     for p in where:
         w = p["world"]
         key = (w, p["number"], p["bailiwick"], p["side"])
@@ -57,11 +76,10 @@ def assemble(arch, where, before=None):
             taken[w].add(i)
         i = known[key]
         g = core.resolve(arch, w, i)
-        presides = p["kind"].startswith("inline")
-        if presides:
-            g["age"] = max(g["age"], ELDER)
+        rank, many = ranked[p["code"]]
+        g["age"] = age_of(arch["seed"], p["code"], rank, many)
         genes = {n: round(v, 4) if isinstance(v, float) else v for n, v in g.items() if n not in fixed and n not in ("world", "individual")}
-        out.append(dict(id=p["code"], world=w, individual=i, presides=presides,
+        out.append(dict(id=p["code"], world=w, individual=i, rank=rank, presides=p["kind"] == "inline",
                         place={k: v for k, v in p.items() if k not in ("world", "code")}, genes=genes))
     return dict(schema="fracto-population/1", species=arch["name"], character=arch.get("character"), individuals=out)
 
