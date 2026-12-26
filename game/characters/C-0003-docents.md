@@ -95,6 +95,8 @@ of their own."
 - **Eyelashes** (user, 2026-12-25): "individually specified and finely distributed across the top and bottom of the eyelids", "a distinguishing feature of an individual, with
   lash color matching the hair and eyebrow color". Number, length, curl, thickness and how far the outer ones fan out differ from docent to docent.
   They grow from the lids alone and stop "where the upper eyelid meets the lower eyelid".
+- **Eyelids** (user, 2026-12-25): "Even in old age the eyelids should match the form of the eyeballs, and show age only in wrinkles around the eyelids and branching from the
+  endpoints as 'crows feet'". The lids lie on the ball, open, half shut or shut. The wrinkles begin in middle age and deepen; no two docents have the same.
 - **Head:** large eyes, bushy eyebrows, **pointed earlobes with rounded tops of the ears**.
 - **Forehead:** upright, not sloped back.
 - **Body:** muscular but lean, with the upper body slightly broad and the waist narrow;
