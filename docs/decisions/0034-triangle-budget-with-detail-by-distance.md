@@ -42,5 +42,5 @@ A docent has 138-159k triangles, so a full room of 33 has about 4.9 million. Mos
 - Torch rooms should use `share_out` for all that stands in them, not a budget of their own per kind.
 - A kit with new parts needs a look at its rough levels.
 - A much finer kit needs its levels made ahead, in the pipeline: the time in the browser grows with the model (skin of 41k triangles 0.7 s, 662k 12 s). Its memory and download grow too.
-- A lens blur on distant characters is open; `share_out` can already count it (`blur_of`).
+- No blur and no haze for now (user, 2026-12-26: to see what is shown in the distance); `share_out` can already count it (`blur_of`).
 - Only triangles are managed. Memory per docent, and the work of the processor for joints and hair (hair is worked out less often far away), are not in the budget.
