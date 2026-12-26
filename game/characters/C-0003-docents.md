@@ -136,6 +136,7 @@ of their own."
   profile of a half-almond, covering the neck and back". It covers the nape behind.
 - **Collar** (user, 2026-12-25): it does not lie flat on the skin but angles "away from the skin, almost upwards around the whole collar
   perimeter", and its upward direction flows "very easily to the upward angle of the neck".
+- **Sash, tied tight** (user, 2026-12-26): not loose: it should "cinch and even wrinkle the garment a little where it makes contact". Each docent's folds are their own.
 - **Sash** (user, 2026-12-25): it has "a tie-down on the right side, with ends of the sash hanging down". Read as the docent's own right:
   a knot at the front of the right hip and two ends of unequal length.
 - **Jewellery is never worn.** (2026-12-23)
