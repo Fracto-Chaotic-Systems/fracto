@@ -86,6 +86,7 @@ def shape(arch, g, k=None):
 # ---------------------------------------------------------------- skeleton
 
 LOBE = 4  # joints in each earlobe
+LOBE_CUTS = (1.2, 2.2)  # how far down that chain the faces are split once more, and again
 TOES = {"1": "toe_big", "2": "toe_index", "3": "toe_middle", "4": "toe_ring", "5": "toe_pinky"}
 
 
@@ -203,7 +204,7 @@ def make(name, V, F, rig, weights=None, uv=None, color=None, material=None, keys
 
 
 def refine_skin(s, F2, uv):
-    """Finer faces where the shape asks for them: the earlobes, which curl, and twice along
+    """Finer faces where the shape asks for them: the earlobes, which curl and end round, and twice along
     the spine of the neck and the collar bones, then under the forms of anatomy.py. Returns faces, uvs, what carries any per-vertex
     array to the new vertices, and the same for the skin itself, on which the bones stand out."""
     lobe = s.get("lobe_cut", s["lobe"])[mh.BODY]
@@ -212,7 +213,17 @@ def refine_skin(s, F2, uv):
     zone = first(zone)
     F2, uv, second = anatomy.subdivide(F2, uv, lambda f: min(zone[i] for i in f) > 0.99, len(zone))
     F2, uv, third = anatomy.refine(second(first(s["T"][mh.BODY])), F2, uv, sf.shown())
-    carry = lambda X, axis=0: third(second(first(X, axis), axis), axis)
+    steps = [first, second, third]
+
+    def carry(X, axis=0):
+        for step in steps:
+            X = step(X, axis)
+        return X
+
+    for start in LOBE_CUTS:  # finer toward the ends, which the app rounds (KitEars.js)
+        down = carry(lobe)
+        F2, uv, step = anatomy.subdivide(F2, uv, lambda f: min(down[i] for i in f) * LOBE > start, len(down))
+        steps.append(step)
     T = carry(s["T"][mh.BODY])
 
     def skin(V, s=s):

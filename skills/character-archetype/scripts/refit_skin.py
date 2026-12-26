@@ -21,6 +21,7 @@ import anatomy
 
 TYPES = {"f32": np.float32, "i16": np.int16, "u16": np.uint16, "u8": np.uint8, "u32": np.uint32}
 NEAR = 2e-5
+LOBES = (1.2, 2.2)  # as LOBE_CUTS in build_character.py
 
 
 def module(path, name):
@@ -102,6 +103,18 @@ def sparse(d, near=NEAR):
     top = float(f"{np.abs(d[on]).max() / 32767:.7g}")
     step = lambda a: (np.round(a / top).astype(np.int16).reshape(-1), top)
     return {"d": step(d)} if len(on) > 0.7 * len(d) else {"i": (on.astype(np.uint16), None), "d": step(d[on])}
+
+
+def carried(change, n, carry):
+    """A change on the finer skin, in the steps it was kept in: what was there stays to the last digit
+    (hair roots are dealt out by sums over the skin, which feel any rounding)."""
+    top = change["d"][1]
+    a = np.round(carry(full(change, n)) / top)
+    if np.abs(a).max() > 32767:
+        return sparse(a * top, 1e-8)
+    on = np.nonzero(np.abs(a).max(1) > 0)[0]
+    step = lambda x: (x.astype(np.int16).reshape(-1), top)
+    return {"i": (on.astype(np.uint16), None), "d": step(a[on])} if "i" in change else {"d": step(a)}
 
 
 def polygons(part):
@@ -212,7 +225,44 @@ def refit(folder, old, new, scale=None):
     print("body:", count, "->", len(T2), "vertices, the forms stand out up to", round(float(np.linalg.norm(now, axis=1).max()) * 1000, 1), "mm")
 
 
+def finer_lobes(folder, rounds=LOBES):
+    """Splits the faces of the earlobes, so that the app can round them (KitEars.js). `rounds`: how
+    far down the chain of lobe joints (0 to 4) each round begins. Run it once on a kit."""
+    kit = read(folder)
+    body = kit["parts"]["body"]
+    names = [j["name"] for j in kit["skeleton"]]
+    chain = {names.index(f"ear_lobe_0{i}_{side}"): i for i in range(1, 5) for side in "lr"}
+    for start in rounds:
+        n = body["count"]
+        T = numbers(body["template"]).reshape(-1, 3)
+        joints, w = body["joints"][0].reshape(n, 4), body["weights"][0].reshape(n, 4) / 255
+        down = (np.vectorize(lambda j: chain.get(int(j), 0))(joints) * w).sum(1)
+        F, UV = polygons(body)
+        F, UV, carry = anatomy.subdivide(F, UV, lambda f: min(down[i] for i in f) > start, n)
+        refine(kit, T, carry)
+        for name in ("position", "ground"):
+            if name == "position":
+                body[name] = (carry(numbers(body[name]).reshape(-1, 3)).astype(np.float32).reshape(-1), None)
+            elif name in body:
+                body[name] = carried(body[name], n, carry)
+        for samples in kit["changes"].values():
+            for s in samples:
+                if "body" in s["parts"]:
+                    s["parts"]["body"] = carried(s["parts"]["body"], n, carry)
+                if s.get("ground"):
+                    s["ground"] = carried(s["ground"], n, carry)
+        set_faces(body, F, UV)
+        template = carry(T)
+        body["template"] = (np.round(template / body["template"][1]).astype(np.int16).reshape(-1), body["template"][1])
+        body["count"] = len(template)
+        print("body:", n, "->", body["count"], "vertices")
+    save(folder, kit)
+
+
 if __name__ == "__main__":
+    if sys.argv[2] == "--lobes":
+        finer_lobes(sys.argv[1])
+        sys.exit()
     here = os.path.dirname(os.path.abspath(__file__))
     refit(sys.argv[1], module(sys.argv[2], "old_fields"), module(os.path.join(here, "shape_fields.py"), "new_fields"),
           float(sys.argv[3]) if len(sys.argv) > 3 else None)

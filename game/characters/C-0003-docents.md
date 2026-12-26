@@ -108,6 +108,7 @@ of their own."
   endpoints as 'crows feet'". The lids lie on the ball, open, half shut or shut. The wrinkles begin in middle age and deepen; no two docents have the same.
   Crow's feet are "only … directed horizontally away from the eye, not upwards".
 - **Head:** large eyes, bushy eyebrows, **pointed earlobes with rounded tops of the ears**.
+  The lobes still taper, but end round in profile, and are as fleshy to the tip as the rest of the ear, not "paper-thin" (user, 2026-12-25).
 - **Forehead:** upright, not sloped back.
 - **Body:** muscular but lean, with the upper body slightly broad and the waist narrow;
   "sometimes lots of body hair".
