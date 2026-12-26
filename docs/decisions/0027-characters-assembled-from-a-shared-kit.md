@@ -41,4 +41,4 @@ history for every full revision. Every movement was stored again in every docent
   need new bodies. Then run `population.py`; who stands where never changes.
 - Hair rules exist twice, in `hairdo.py` and `KitHair.js`. A change to one must be made in the other.
 - Only the ui can assemble a character today. When gameplay needs docents, it uses the same modules.
-- Simpler versions for distance are still to be made.
+- Simpler versions for distance: ADR-0034.
