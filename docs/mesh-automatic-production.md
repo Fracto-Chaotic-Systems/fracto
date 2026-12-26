@@ -1,21 +1,23 @@
 # Continuous v3 mesh production
 
-## Operator production on paired v3 stores
+## Daily operation on the lab servers
 
-For a paused flight at the grant boundary, check both idle queues and the completed inventory with `node scripts/mesh_ui_handoff.mjs RUN_ID check` on Fracto-4. Use `finish` in place of `check` to end automation at the last successfully compared level. This preserves the new assignment and the original signed plan and steps. Deploy the operator-capable release to both hosts before switching control.
+Use the browser on the server you want to do the work. Once that server has the local operator release, ordinary level changes need no coordinator, listener, release, AI session, or matching peer version.
 
-Open **Mesh levels on this server** in Admin. Saving switches the idle pair to operator control and prepares the selected levels. Use comma-separated levels 3–34, including nonconsecutive levels. The first server preparing a new level pins its indexed codes and source hashes on both hosts. If preparation stops, fix the reported source or connection and save again. The existing grants remain unchanged until save succeeds. To transfer a level, drain work and pending transfers and release it before claiming it elsewhere.
+1. In **Admin → Servers → this server → meshes**, compare saved and active levels. Enter the levels to keep and the levels to add. For example, change `3,4,5,6,7,8` to `3,4,5,6,7,8,9`. Use levels 3–34 in any order, including gaps.
+2. Select **Save this server's levels**. Keep the page open while the server reads its own numerical tiles for each new level. Previously prepared levels reuse the recorded source hashes. If a local source is missing or corrupt, fix it and retry. The prior assignment stays active until the new one commits.
+3. Open **Automation → Mesh Production** on that server. Start a client in each browser tab you want to use. A waiting client can pick up new work. The default queue skips finished meshes. If discovery is paused, resume it in Manager.
+4. When all assigned levels are complete, add more levels on that server or divide work between servers. One server can produce 9 while another produces 10. Adding levels leaves existing work in place. Finish active work and drain pending deliveries before removing a level.
 
-### Taking over a level during an outage
+### Sharing and taking over work
 
-Both members need the takeover-capable admin and tile services. If the other server is offline, keep your current levels and add a level it previously owned. For example, a server covering 3–7 can save `3,4,5,6,7,8` if the other server previously held 8. Start the replacement clients as usual. Only an explicit operator save can take over work.
+Assignments persist locally. The admin service retries publishing the source list and ownership in the background. Mesh transfers queue while a peer is offline or incompatible. The peer must accept the same source coverage and assignment before receiving the meshes. A sharing warning can be investigated while local production continues. Keep an eye on disk space during long outages.
 
-The pair must already have prepared the level and recorded the previous grant. A first assignment of a new level still requires both servers. An online owner, rejected credentials, a different membership, or mismatched source data require resolution before transfer. The normal multi-server assignment rules still apply outside paired v3 operator mode.
+Give each level to one producer. Saving a level with a known peer claim is an explicit takeover. The former owner drops just that level when it confirms the replacement against its prior claim. Avoid running clients for the same level on disconnected hosts. If both assigned a new level independently, their local data may differ. Resolve the overlap before relying on replication.
 
-When connectivity returns, the former owner checks the replacement's committed assignment against its exact prior claim, run, and source digest. It drops the displaced level, retains its other assignments and local mesh files, and accepts replication from the replacement. Wait for that acknowledgment before releasing a transferred level. A network partition can leave both servers working briefly. The operator should avoid running clients on the disconnected machine.
+### Earlier automated flights
 
-Open the mesh production panel on the assigned server in **Automation** and start each browser client. Each tab previews the mesh it builds. The default queue scans assigned levels, skips ready output and automatically sends validated meshes to the other server. Stopping a client leaves an already dispatched batch available for other workers and local completion. Pause discovery in Manager to stop new batches. Use the UI for subsequent changes. The coordinator's automatic flight commands below apply only before this handoff.
-
+The commands below describe the older coordinated workflow. For a flight still under automatic control, use `node scripts/mesh_ui_handoff.mjs RUN_ID check` on Fracto-4 at a paused grant boundary, then use `finish` to retire that run. Do not repeat the handoff on an operator-controlled server.
 
 **Level 10 is the first production milestone.** Continue past it automatically while the pair has usable numerical inputs and disk space. For early development, prioritize short iterations and actual flight results. Run focused tests while editing and the full gate once per coordinated release. Do not make additional telemetry, repeated rehearsals or manual level approvals prerequisites to production.
 

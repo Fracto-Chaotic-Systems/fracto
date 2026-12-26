@@ -923,6 +923,19 @@ export async function cli(home, args) {
         (populated ? baseline.fresh.last>=3 && baseline.fresh.last<=34 : baseline.fresh?.last===5),
       "deploy-compatible-v2-first",
     );
+    const receiver = {};
+    if (populated && baseline.v3_operator === true) {
+      const replica = "http://" + flight.lab182 + ":3000";
+      const response = await fetch(replica + "/api/tiles/mesh-production", {
+        headers: { Origin: replica }, redirect: "error", signal: AbortSignal.timeout(10000),
+      });
+      check(response.ok, "replica-unavailable");
+      const peer = await response.json();
+      if (peer.v3_operator === true) {
+        check(typeof peer.queue?.paused === "boolean", "unexpected-operator-mode");
+        receiver.replicaPaused = peer.queue.paused;
+      }
+    }
     const scope = {
       action: value,
       run: populated ? baseline.fresh.run :
@@ -930,6 +943,7 @@ export async function cli(home, args) {
       ...(populated ? { populated: {
         replica: hosts.find(h => h.id === "lab182").meshTrust?.application,
         proof: baseline.fresh.proof,
+        ...receiver,
         ...(baseline.v3_operator === true && {operatorPaused: baseline.queue.paused}),
         files: await populatedFiles(flight.lab98, baseline.fresh, fetch, baseline.v3_operator === true),
       }} : {}),

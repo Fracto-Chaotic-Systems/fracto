@@ -141,8 +141,8 @@ test("signed tool publication reuses application-only pushes and retries immutab
   fs.writeFileSync(path.join(dir, "listener.key"), pub.key);
   const first = prepareBundle(dir, archive, commits);
   assert.equal(first.publish(home), "available");
-  assert.equal(first.meta.version, "1.18.1");
-  assert.deepEqual(first.meta.predecessors, ["1.18.0"]);
+  assert.equal(first.meta.version, "1.18.2");
+  assert.deepEqual(first.meta.predecessors, ["1.18.1"]);
   assert.equal(first.meta.windowsNode, ">=22.16.0 <23 || >=24.12.0 <25");
   const changed = seal(
     { ...unseal(first.artifact.packet, pub.pub), windowsNode: ">=22" },
@@ -172,7 +172,7 @@ test("signed tool publication reuses application-only pushes and retries immutab
     );
   const info = {
     contract,
-    version: "1.18.0",
+    version: "1.18.1",
     session: randomUUID(),
     digest: hash("prior"),
   };
@@ -209,14 +209,14 @@ async function lab(t) {
   const oldArchive = {
     ...archive,
     "listener.mjs": archive["listener.mjs"]
-      .replace('predecessors = ["1.18.0"]', 'predecessors = ["1.6.4"]')
-      .replace('bundleVersion = "1.18.1"', 'bundleVersion = "1.18.0"'),
+      .replace('predecessors = ["1.18.1"]', 'predecessors = ["1.6.4"]')
+      .replace('bundleVersion = "1.18.2"', 'bundleVersion = "1.18.1"'),
   };
   const prior = buildArtifact(oldArchive, commits, pub.key);
   prior.packet = seal(
     {
       ...unseal(prior.packet, pub.pub),
-      version: "1.18.0",
+      version: "1.18.1",
       predecessors: ["1.6.4"],
     },
     pub.key,
@@ -587,6 +587,12 @@ test("U1 rejects work, stop switches, stale watchers and privileged bootstrap ch
   const get = async (port, route) =>
     route === "mesh-production" ? p : { status: "ready" };
   await liveCheck(dir, catalog, get);
+  const finished = { ...p, v3_operator:true, queue:{...p.queue,run:{finished:true,total:0,processed:0}} };
+  assert.equal(heldIdle(finished), true);
+  assert.equal(heldIdle({...finished,v3_operator:false}), false);
+  assert.equal(heldIdle({...finished,workers:{active:1,waiting:0}}), false);
+  finished.queue.run.total = 1;
+  assert.equal(heldIdle(finished), false);
   for (const change of [
     { job: {} },
     { assignment_pending: true },
@@ -853,8 +859,8 @@ test(
     const mock = {
       ...archive,
       "listener.mjs": archive["listener.mjs"]
-        .replace('predecessors = ["1.18.0"]', 'predecessors = ["1.6.3"]')
-        .replace('bundleVersion = "1.18.1"', 'bundleVersion = "1.6.4"'),
+        .replace('predecessors = ["1.18.1"]', 'predecessors = ["1.6.3"]')
+        .replace('bundleVersion = "1.18.2"', 'bundleVersion = "1.6.4"'),
       "listener-launch.mjs": archive["listener-launch.mjs"].replace(
         "await liveCheck(base, policy(base).catalog);",
         "check(process.env.FIXTURE_IDLE === 'yes', 'busy-fixture');",

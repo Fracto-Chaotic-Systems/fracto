@@ -553,7 +553,8 @@ export function heldIdle(p) {
     p.job === null &&
     p.assignment_pending === false &&
     typeof q?.paused === "boolean" &&
-    q.run === null &&
+    (q.run === null || (p.v3_operator === true && q.run?.finished === true &&
+      Number.isSafeInteger(q.run.total) && q.run.total >= 0 && q.run.processed === q.run.total)) &&
     q.scanning === null &&
     q.counting === false &&
     p.workers?.active === 0 &&

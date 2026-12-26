@@ -2831,6 +2831,18 @@ test("operator deployment requires the entire admitted level and idle queues on 
   const receipt = {application:"release",namespace:"n",image:"sha256:"+"a".repeat(64),paused:false};
   validateStep(plan,{name:"v3-deploy",host:"lab98"},receipt);
   assert.throws(() => validateStep(plan,{name:"v3-deploy",host:"lab182"},receipt));
+  scope.populated.replicaPaused = false;
+  validateStep(plan,{name:"v3-deploy",host:"lab182"},receipt);
+  p.queue.run = {finished:true,processed:0,total:0};
+  v3DeployIdle(p,"n",true,scope,"lab182");
+  verify();
+  p.queue.run.finished = false;
+  assert.throws(verify);
+  p.queue.run = null;
+  scope.populated.replicaPaused = true;
+  assert.throws(() => v3DeployIdle(p,"n",true,scope,"lab182"));
+  assert.throws(() => validateStep(plan,{name:"v3-deploy",host:"lab182"},receipt));
+  verify();
   const inventory = {namespace:"n",profile:{version:3},ready:84,total:84,compressed_bytes:2000,
     levels:[{level:3,ready:20},{level:4,ready:64}]};
   const read = async () => ({ok:true,json:async()=>inventory});

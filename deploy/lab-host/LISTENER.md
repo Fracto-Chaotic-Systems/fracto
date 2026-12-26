@@ -1,5 +1,9 @@
 # Listener updates
 
+Listener 1.18.2 preserves the two operator queues' pause settings independently.
+An idle client scan with a finished count can remain visible after production.
+Active jobs, scans, waiting workers and incomplete counts still prevent cutover.
+
 Listener 1.18.1 supports `v3 deploy` after an operator completes the last
 admitted level on .98. Keep the production tabs idle during cutover. The
 listener pins each running release separately and compares both inventories

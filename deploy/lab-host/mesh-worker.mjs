@@ -38,6 +38,7 @@ import {
 import {
   priorRelease,
   populatedFiles,
+  deploymentPaused,
   managedMesh,
   persistentProduction,
   candidate,
@@ -1902,8 +1903,8 @@ export async function v3Step({
 export function v3DeployIdle(p, namespace, updated, scope, host) {
   const q = p?.queue;
   const completed = typeof scope?.populated?.operatorPaused === "boolean";
-  const operator = completed && host === "lab98";
-  if (completed) check((operator || host === "lab182") &&
+  const operator = completed && (host === "lab98" || typeof scope.populated.replicaPaused === "boolean");
+  if (completed) check((host === "lab98" || host === "lab182") &&
     (p?.v3_operator === true) === operator && !q?.waiting, "unexpected-operator-mode");
   const level=scope?.populated?p?.fresh?.last:5;
   check(Number.isInteger(level)&&level>=3&&level<=34,"wrong-running-v3-store");
@@ -1911,8 +1912,9 @@ export function v3DeployIdle(p, namespace, updated, scope, host) {
     p?.enabled === true &&
       p.fresh?.namespace === namespace &&
       p.fresh.last === level &&
-      q?.paused === (operator ? scope.populated.operatorPaused : true) &&
-      !q.run &&
+      q?.paused === (operator ? deploymentPaused(scope, host) : true) &&
+      (!q.run || (operator && q.run.finished === true && Number.isSafeInteger(q.run.total) &&
+        q.run.total >= 0 && q.run.processed === q.run.total)) &&
       !q.scanning &&
       !q.counting &&
       !p.job &&
@@ -1997,7 +1999,7 @@ async function deployV3(home, ticket, step, root, docker) {
     const operatorMode = typeof scope.populated?.operatorPaused === "boolean";
     v3DeployIdle(p, scope.namespace, updated, scope, addr === flight.lab98 ? "lab98" : "lab182");
     if (scope.populated) {
-      check(p.replication.settings.direction === (addr === flight.lab98 ? (operatorMode ? "both" : "send") : "receive") &&
+      check(p.replication.settings.direction === (p.v3_operator ? "both" : addr === flight.lab98 ? "send" : "receive") &&
         same(p.assigned_levels, addr === flight.lab98 ? Object.keys(p.fresh.counts).map(Number) : []), "unexpected-level-grant");
       // Hash the local store once during preflight and once after restart.
       // Peer checks during the handoff only need current readiness and grants.
@@ -2061,7 +2063,7 @@ async function deployV3(home, ticket, step, root, docker) {
     application,
     image,
     namespace: scope.namespace,
-    paused: host === "lab98" ? scope.populated?.operatorPaused ?? true : true,
+    paused: deploymentPaused(scope, host),
   });
   const prior = images[host];
   const verifyOld = async (verifyFiles = false) => {

@@ -116,7 +116,7 @@ export function preparationOrigin(clean) {
   };
 }
 function preparationRecovery(p, clean) {
-  return bundleVersion === "1.18.1" && p.operation === candidate &&
+  return bundleVersion === "1.18.2" && p.operation === candidate &&
     p.context.scope.action === "prepare" &&
     p.release === preparedApplication &&
     p.context.authority === fingerprint(preparationOrigin(clean));
@@ -125,7 +125,7 @@ function preparationRecovery(p, clean) {
 export const preparedApplication = "2d65b997e5ec3b32ddba01821e45f4eee051512ff23689091ce4a8131edb9236";
 function candidateApplication(scope, clean) {
   return scope.application === clean.tools.tools ||
-    (bundleVersion === "1.18.1" && scope.action !== "deploy" &&
+    (bundleVersion === "1.18.2" && scope.action !== "deploy" &&
       scope.application === preparedApplication);
 }
 function recoverActivation(prev, id, registryMembers, clean, key) {
@@ -565,7 +565,7 @@ export function validateStep(plan, { host, name, level: stepLevel }, x) {
   ) {
     exact(x, ["application", "image", "namespace", "paused"]);
     check(
-      x.paused === (host === owner ? plan.context.scope.populated?.operatorPaused ?? true : true) &&
+      x.paused === deploymentPaused(plan.context.scope, host) &&
         x.namespace === plan.context.scope.namespace &&
         /^sha256:[a-f0-9]{64}$/.test(x.image) &&
         (name === "v3-preflight"
@@ -1576,6 +1576,9 @@ function advanceAuto(r, stage, a, b) {
 }
 
 export const candidate = "mesh.v3";
+export function deploymentPaused(scope, host) {
+  return (host === owner ? scope.populated?.operatorPaused : scope.populated?.replicaPaused) ?? true;
+}
 export const managedMesh = (op) => op === candidate || op === automatic;
 export function priorRelease(scope, id) {
   return id === witness && scope.populated
@@ -1668,7 +1671,8 @@ function candidateScope(s) {
   const deploy = s.action === "deploy";
   if (s.populated) {
     exact(s.populated, ["replica", "proof", "files",
-      ...(typeof s.populated.operatorPaused === "boolean" ? ["operatorPaused"] : [])]);
+      ...(typeof s.populated.operatorPaused === "boolean" ? ["operatorPaused",
+        ...(typeof s.populated.replicaPaused === "boolean" ? ["replicaPaused"] : [])] : [])]);
     check(deploy && digest(s.populated.replica) && digest(s.populated.proof) &&
       digest(s.populated.files), "invalid-populated-deployment");
   }
@@ -1723,7 +1727,7 @@ function candidatePlan(p, g) {
       candidateApplication(c.scope, g) &&
       same(g.policy, meshAuthority) &&
       (c.authority === fingerprint(g) || preparationRecovery(p, g) ||
-        (activation && bundleVersion === "1.18.1" && p.release === preparedApplication &&
+        (activation && bundleVersion === "1.18.2" && p.release === preparedApplication &&
           c.authority === fingerprint(preparationOrigin(g)))) &&
       both.every((h) => /^sha256:[a-f0-9]{64}$/.test(c.images[h])),
     "invalid-v3-authority",
