@@ -554,7 +554,7 @@ def knots(x, old, new):
     return np.interp(x, old, new) + np.where(x < old[0], x - old[0], 0) + np.where(x > old[-1], x - old[-1], 0)
 
 
-COLLAR = {"seam": 0.024, "over": 0.006, "tall": 1.6, "inward": 0.12, "round": 7, "calm": 0.4e-4, "columns": 120, "rows": 9, "clear": 0.0125}
+COLLAR = {"seam": 0.024, "over": 0.006, "lap": 0.0035, "tall": 1.6, "inward": 0.12, "round": 7, "calm": 0.4e-4, "columns": 120, "rows": 9, "clear": 0.0125}
 
 
 def sew_collar(c, neck, tw1, axis, centre, k, body):
@@ -609,6 +609,14 @@ def sew_collar(c, neck, tw1, axis, centre, k, body):
     to = st.unit(to - axis * (to @ axis)[:, None])
     rise = st.unit(axis + COLLAR["inward"] * to)
     over, tall = COLLAR["over"] * k, tw1 * COLLAR["tall"] * k
+    # the cut has corners that the smooth line passes by: there the collar reaches down over them
+    nearest = np.argmin(np.linalg.norm(c.v[seam][:, None] - line[None], axis=2), axis=1)
+    short = np.zeros(n)
+    np.maximum.at(short, nearest, ((line[nearest] - c.v[seam]) * toward[nearest]).sum(1))
+    short = np.max([np.roll(short, z) for z in range(-3, 4)], 0)
+    for _ in range(6):
+        short = (np.roll(short, 1) + 2 * short + np.roll(short, -1)) / 4
+    over = np.maximum(over, short + COLLAR["lap"] * k)[:, None]
     p = line - toward * over + out * 0.0022 * k
     rows, steps = [p], 24
     for i in range(m):

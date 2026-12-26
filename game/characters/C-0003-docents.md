@@ -62,9 +62,6 @@ The user, 2026-12-21:
 - It appears "in different areas of the hairstyles", at "any part of the skull (usually in front)", "always the same length as the rest of the hair".
 - **More expressive than the rest of the hair:** it "could move to point in some direction, or wipe the brow dramatically in a tense situation, and
   sometimes it should glow a bit and sparkle".
-- **A streak in one eyebrow** (user, 2026-12-25) "matches the color of the swatch on their scalp. Only on one side, and always on the same side as the scalp ribbon"; "linear in
-  shape, not like a blotch", "not very big but noticeable from a distance, and always angled up and away from the nose". It is won with the swatch, so who has none has no streak,
-  and it glows when the swatch glows (Claude, 2026-12-25; extends "A streak in one eyebrow").
 - Swatches are "separate elements that can be applied to any docent": [docents/swatches.json](docents/swatches.json) (ADR-0029).
 - **A ribbon, not a block:** "a very thin row of hair, the row aimed from front to back and about 1.0 to 1.5 cm in the length of the row. It should appear like
   **a magic ribbon of hair, often moving in its own way, as if more aware of the surroundings** than the other, more ordinary hair around it".
@@ -94,6 +91,7 @@ of their own."
 - **Height:** much shorter than modern humans, "averaging 4-4.5 feet" (1.22 to 1.37 m).
 - **Eyebrows** (user, 2026-12-25): "individual strands of hair instead of the clumps", evenly spread "and not bunchy"; "a wide variety of eyebrow densities, widths, and shapes",
   the thinnest about half as dense as the thinnest were before ("too full for the entire population"). This narrows "bushy eyebrows" below: some docents are bushy, not all.
+  A patch of the swatch's colour in one eyebrow was tried the same day and taken out; the user wants to work on it later (`memory/BACKLOG.md`).
 - **Eyelashes** (user, 2026-12-25): "individually specified and finely distributed across the top and bottom of the eyelids", "a distinguishing feature of an individual, with
   lash color matching the hair and eyebrow color". Number, length, curl, thickness and how far the outer ones fan out differ from docent to docent.
   They grow from the lids alone and stop "where the upper eyelid meets the lower eyelid".

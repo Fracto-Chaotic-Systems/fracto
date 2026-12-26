@@ -89,6 +89,7 @@ Rigify's 1,000-bone control rig drives it. Each game bone copies a `GAME-` helpe
 - **Cut a neckline on a finer mesh:** `Cloth.refine(where)` halves the edges near the line before `Cloth.trim`; otherwise it comes out ragged.
 - **A collar that stands is a strip of its own** (`sew_collar`): a closed curve of few, damped waves through the seam, swept from the lie of the cloth
   into the direction of the neck. Bending the cut cloth itself gives ragged edges and kinks at the shoulders. Its layout depends on the cut alone.
+  The cut under it has corners that a smooth line passes by; there the strip must reach further down (`COLLAR["lap"]` beyond the seam), or skin shows behind the shoulder.
 - **Shape in two layers:** broad mass as a field on the whole base mesh, so that the clothes' shell moves along (`shape_fields.nape`; the shell gets no
   furrows), small forms only on skin refined for them (`refine_skin`, `vertebrae`). Whoever carries the skin to the fine mesh must use the function that adds them.
   The refined zone must reach a whole coarse face beyond the form: a face is only refined when all of its corners lie inside. Hollows also need a little shade

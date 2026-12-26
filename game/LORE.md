@@ -55,7 +55,6 @@ until the story reveals it.
 | Clans speak to each other in music, building a tonal framework out of both harmonic systems; 3 and 5 agree easily, 11 and 13 hardly. | user, 2026-12-24 | all docents | I-0027 |
 | Every world has the same musical structure and calls its own tone the tonic. | user, 2026-12-24 | all docents | I-0027 |
 | A swatch is earned by torch room service: "the hair that is won", not "the hair that was given" at birth. Docents who do not serve have none. | user, 2026-12-24 | all docents | C-0003 |
-| With the swatch comes a streak of the same colour in the eyebrow on its side. | user, 2026-12-25; that it is won with the swatch and glows with it: Claude, 2026-12-25 | all docents who serve | C-0003 |
 | **Hidden:** the player's final prize, after all the challenges, includes a swatch of their own: a medal of honour and a permanent part of their anatomy. | user, 2026-12-24 | not the player | I-0020 |
 | Docents of one torch room are not alike. A swatch of hair in the torch's colour, and the tunic, say whom they serve. | user, 2026-12-24 | all | C-0003 |
 | Docents speak in words inflected by their own music. The less two speakers' music agrees, the less coherent the words: some phrases, or all, are heard in another language. | user, 2026-12-24 | all docents | I-0027, I-0006 |
