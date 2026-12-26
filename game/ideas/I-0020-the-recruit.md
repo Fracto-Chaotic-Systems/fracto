@@ -55,7 +55,7 @@ None.
 - The player is a docent recruit; the challenges are the endurance tests for acceptance. (user)
 - This is not revealed at once. (user)
 - **The post.** "The new recruit (the player) is training for an opening for one of the larger size nodes, due to one of these attrition shifts",
-  as elders retire and the others rise. (user, 2026-12-25; ADR-0032, C-0003) If everyone moves up by one, the one left open is the room's largest node. (Claude's reading)
+  as elders retire and the others rise. (user, 2026-12-25; ADR-0033, C-0003) If everyone moves up by one, the one left open is the ring's largest node. (Claude's reading)
 
 - Shunning is from the torch rooms only. In every other way docents live together. (user)
 - Docents, shunned or not, find this normal; outsiders see a class system. (user)

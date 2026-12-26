@@ -37,7 +37,7 @@ change, no one moves to another emblem, and reviews stay. The slider appears by 
 
 **To add a movement:** see `character_moves.py`. **To add a hairstyle:** see below, then rebuild the kit.
 
-**Age follows rank** (ADR-0032): in every torch room the youngest keeps the largest emblem and the oldest the smallest. `population.py` works it out from the
+**Age follows rank** (ADR-0033): in every ring of a room the youngest keeps the largest emblem and the oldest the smallest. `population.py` works it out from the
 magnitudes in `game/worlds/`; the gene `age` in `archetype.json` only says how old a docent can be.
 
 Docents are called by room code, `W5-N2b` (ADR-0030); `world` in `population.json` is the torch whose room they are in.

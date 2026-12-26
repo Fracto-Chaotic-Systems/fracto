@@ -54,9 +54,9 @@ until the story reveals it.
 | Every clan has its musical note, the harmonic of its number; the eight torches form a scale that resolves at 16. | Claude, 2026-12-24 | all docents, by ear | I-0026 |
 | Clans speak to each other in music, building a tonal framework out of both harmonic systems; 3 and 5 agree easily, 11 and 13 hardly. | user, 2026-12-24 | all docents | I-0027 |
 | Every world has the same musical structure and calls its own tone the tonic. | user, 2026-12-24 | all docents | I-0027 |
-| In every torch room the youngest keep the largest emblems and the oldest the smallest: small minibrots are more complex, and to attend them is the mark of experience. | user, 2026-12-25 | all docents | C-0003, ADR-0032 |
+| In every ring of a torch room the youngest keep the largest emblems and the oldest the smallest: small minibrots are more complex, and to attend them is the mark of experience. | user, 2026-12-25 | all docents | C-0003, ADR-0033 |
 | A docent rises through the ranks of the torch room first represented, as elders retire. | user, 2026-12-25 | all docents | C-0003 |
-| An elder has kept every larger emblem of the room before. When one retires, the whole room moves up within the hour. | Claude, 2026-12-25 | all docents | C-0003 |
+| An elder has kept every larger emblem of the ring before. When one retires, the whole ring moves up within the hour. | Claude, 2026-12-25 | all docents | C-0003 |
 | A swatch is earned by torch room service: "the hair that is won", not "the hair that was given" at birth. Docents who do not serve have none. | user, 2026-12-24 | all docents | C-0003 |
 | **Hidden:** the player's final prize, after all the challenges, includes a swatch of their own: a medal of honour and a permanent part of their anatomy. | user, 2026-12-24 | not the player | I-0020 |
 | Docents of one torch room are not alike. A swatch of hair in the torch's colour, and the tunic, say whom they serve. | user, 2026-12-24 | all | C-0003 |
@@ -145,8 +145,8 @@ Unanswered questions about the background, kept for future sessions. Move an ans
 | Q41 | How does a swatch come to be: does it grow in at the moment of acceptance, or does ordinary hair change? Who is present? | C-0003, I-0020 |
 | ~~Q42~~ | ~~The pedestal is home, and serving docents also have family in the outer lands. Which of the two do they call home?~~ Answered 2026-12-24: the torch room; work is the core of who they are. | C-0003 |
 | Q43 | Has an ordinary docent ever noticed aloud that the visits only go one way? What did the others do? | I-0023, I-0024 |
-| Q44 | In which torch room is the opening the recruit trains for? Its largest nodes are `W2-D1`, `W3-N1`, `W5-N1`, `W7-N1`, `W9-N1`, `W11-N1`, `W13-N1`, `W15-N1`. (With Q40: the swatch would have that torch's colour.) | I-0020 |
-| Q45 | Does "presiding" go with the inline minibrots, or with the eldest of a torch room? They differ in World 3, whose inline is large, and in Worlds 13 and 15, which have none. | C-0003 |
+| Q44 | In which torch room, and which of its rings, is the opening the recruit trains for? (With Q40: the swatch would have that torch's colour.) | I-0020 |
+| Q45 | Does "presiding" go with the inline minibrots, or with the eldest of a ring? They differ in rings 5 (`W5-I1`) and 6, and rings 12, 13 and 15 have no inline. | C-0003 |
 | Q46 | Where do retired elders go: the outer lands, among those who never served? Do they keep the swatch (Q39)? | C-0003, I-0023 |
 | Q47 | Who keeps the home base, if anyone? | I-0020 |
 

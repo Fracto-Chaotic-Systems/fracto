@@ -1,6 +1,6 @@
 # ADR-0032: A docent's rank follows the size of the emblem, and age follows rank
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0033 (2026-12-25)
 - **Date:** 2026-12-25
 - **Decided by:** user; one ladder per torch room, and who presides, by the docent-characters thread
 - **Affects:** `skills/character-archetype/scripts/population.py`, asset-server `populations/docent/population.json`, ui `games/population/`, `game/` lore

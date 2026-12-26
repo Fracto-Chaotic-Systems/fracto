@@ -6,8 +6,8 @@ Plain Python, no Blender. The places are the torch rooms of the world layouts. A
 by the code of its room, "W5-N2b" (ADR-0030); `world` is the torch whose room it is in. A
 place keeps the individual it was given when the file is written again, so a changed
 layout or archetype never reshuffles who stands where; new places get the next
-number in their world. Age follows rank (ADR-0032): in every torch room the youngest keeps
-the largest emblem and the oldest the smallest. Changes made in the app are kept elsewhere (edits.json) and
+number in their world. Age follows rank (ADR-0033): in every ring of a room the youngest
+keeps the largest emblem and the oldest the smallest. Changes made in the app are kept elsewhere (edits.json) and
 are never touched here. After a new gene is added, run it again.
 """
 import json
@@ -18,7 +18,7 @@ import sys
 
 import archetype_core as core
 
-AGES = (0.53, 0.95)  # the youngest and the oldest who serve in a torch room
+AGES = (0.53, 0.95)  # the youngest and the oldest of a ring
 UNEVEN = 0.35  # how far a docent's age may be off the even step, in steps; below 0.5 nobody passes anybody
 
 
@@ -42,11 +42,11 @@ def places(folder):
 
 
 def ranks(where):
-    """{code: (rank, how many)}, 1 for the youngest: by size of the emblem, over all rings of a torch room."""
+    """{code: (rank, how many)}, 1 for the youngest: by size of the emblem, within one ring."""
     out = {}
-    for world in {p["world"] for p in where}:
-        room = sorted((p for p in where if p["world"] == world), key=lambda p: (-p["magnitude"], p["number"], p["order"]))
-        out.update({p["code"]: (i + 1, len(room)) for i, p in enumerate(room)})
+    for number in {p["number"] for p in where}:
+        ring = sorted((p for p in where if p["number"] == number), key=lambda p: (-p["magnitude"], p["order"]))
+        out.update({p["code"]: (i + 1, len(ring)) for i, p in enumerate(ring)})
     return out
 
 
