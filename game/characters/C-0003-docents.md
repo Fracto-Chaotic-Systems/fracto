@@ -112,6 +112,8 @@ of their own."
   Crow's feet are "only … directed horizontally away from the eye, not upwards".
 - **Head:** large eyes, bushy eyebrows, **pointed earlobes with rounded tops of the ears**.
   The lobes still taper, but end round in profile, and are as fleshy to the tip as the rest of the ear, not "paper-thin" (user, 2026-12-25).
+- **Irises** (user, 2026-12-26): the limbal ring "generally bolder, especially for the lighter eye shades"; in dark eyes "radial streaks of brighter hues away from the pupils", so that the
+  pupils stay distinct and the eyes do not "look like black dots"; pupils large, "because they work in a darkened room". No two docents have the same streaks, nor quite the same pupils.
 - **Forehead:** upright, not sloped back.
 - **Body:** muscular but lean, with the upper body slightly broad; "sometimes lots of body hair".
 - **Trunk** (user, 2026-12-26): no "female gender specific attributes", and the ribcage "more prominent": "a slightly more barrel chest", so that docents look "more capable of
