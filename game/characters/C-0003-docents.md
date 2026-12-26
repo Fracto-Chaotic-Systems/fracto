@@ -97,6 +97,7 @@ of their own."
   They grow from the lids alone and stop "where the upper eyelid meets the lower eyelid".
 - **Eyelids** (user, 2026-12-25): "Even in old age the eyelids should match the form of the eyeballs, and show age only in wrinkles around the eyelids and branching from the
   endpoints as 'crows feet'". The lids lie on the ball, open, half shut or shut. The wrinkles begin in middle age and deepen; no two docents have the same.
+  Crow's feet are "only … directed horizontally away from the eye, not upwards".
 - **Head:** large eyes, bushy eyebrows, **pointed earlobes with rounded tops of the ears**.
 - **Forehead:** upright, not sloped back.
 - **Body:** muscular but lean, with the upper body slightly broad and the waist narrow;
