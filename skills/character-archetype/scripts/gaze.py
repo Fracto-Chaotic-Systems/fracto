@@ -11,6 +11,7 @@ much the eyes go to a point `before` metres in front of the nose instead. How fa
 the individual, and the game works it out (ui `KitGaze.js`), with the lids.
 The hop looks where it lands: head and eyes on a spot of the carpet, by the rule `look_at`, which is put into
 `hop.json` beside its others. A movement that only looks down at the carpet could use the same rule.
+Quick blinks in groups (FLUTTERS), as in "flirt", are put into their movements in the same way.
 `character_moves.write_all` calls `write` itself, so building the movements anew keeps them.
 """
 import base64
@@ -31,6 +32,10 @@ BLINK = (38, 48, 52, 68)  # a slow one, on the way back: lids begin to fall, are
 LANDING = [0, -0.975, -0.1]  # metres from the pedestal: the middle of the carpet (controls.HOP_TRAVEL, HOP_DOWN)
 BOW = 24  # degrees by which the head is inclined at most
 LOOKS = (0, 7, 31, 44, 46)  # frames of the hop: begins to look, looks, has landed and begins to look up, is up, end
+# quick blinks, in groups of two or three: the frames in which the eyes are shut
+FLUTTERS = {"flirt": ((15, 21), (39, 45, 52), (70, 76))}
+QUICK = {-2: 0.25, -1: 0.75, 0: 1.0, 1: 0.75, 2: 0.35, 3: 0.1}  # one of them, frame by frame: 0.2 seconds
+SHUT = 0.92
 MEANING = {
     "look_left": "Test: the eyes on something 5 m away to the docent's own left.",
     "look_right": "Test: the eyes on something 5 m away to the docent's own right.",
@@ -78,6 +83,21 @@ def look_before_you_leap(doc):
     return doc
 
 
+def track(values):
+    """A row of values from 0 to 1, as movements keep them."""
+    return base64.b64encode(struct.pack(f"<{len(values)}h", *(round(v * 10000) for v in values))).decode()
+
+
+def flutter(doc, groups):
+    """The blinks of a movement, in place of those it had. Changes the document."""
+    shut = [0.0] * doc["frames"]
+    for at in (f for group in groups for f in group):
+        for off, much in QUICK.items():
+            shut[at + off] = max(shut[at + off], much * SHUT)
+    doc["values"]["eyeBlinkLeft"] = doc["values"]["eyeBlinkRight"] = track(shut)
+    return doc
+
+
 def movement(name, rule, still):
     """`still`: the document of the movement whose first frame the body holds."""
     def first(text, size):
@@ -94,26 +114,28 @@ def movement(name, rule, still):
     doc["values"] = {}
     if name == "eye_roll":
         a, b, c, d = BLINK
-        lids = [round((smooth(a, b, f) - smooth(c, d, f)) * 10000) for f in range(doc["frames"])]
-        shut = base64.b64encode(struct.pack(f"<{len(lids)}h", *lids)).decode()
+        shut = track([smooth(a, b, f) - smooth(c, d, f) for f in range(doc["frames"])])
         doc["values"] = {"eyeBlinkLeft": shut, "eyeBlinkRight": shut}
     return doc
 
 
 def write(folder):
-    """Writes them beside the others, and the look of the hop; returns the names of the new ones in order."""
+    """Writes them beside the others, the look of the hop and the quick blinks; returns the names of the new ones in order."""
     with open(os.path.join(folder, "idle.json"), encoding="utf-8") as f:
         still = json.load(f)
     made = {name: movement(name, rule, still) for name, rule in rules().items()}
     for name, doc in made.items():
         with open(os.path.join(folder, name + ".json"), "w", encoding="utf-8", newline="\n") as f:
             json.dump(doc, f, separators=(",", ":"))
-    hop = os.path.join(folder, "hop.json")
-    if os.path.exists(hop):
-        with open(hop, encoding="utf-8") as f:
-            doc = look_before_you_leap(json.load(f))
-        with open(hop, "w", encoding="utf-8", newline="\n") as f:
-            json.dump(doc, f, separators=(",", ":"))
+    more = {"hop": look_before_you_leap}
+    more.update({name: lambda doc, groups=groups: flutter(doc, groups) for name, groups in FLUTTERS.items()})
+    for name, change in more.items():
+        path = os.path.join(folder, name + ".json")
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as f:
+                doc = change(json.load(f))
+            with open(path, "w", encoding="utf-8", newline="\n") as f:
+                json.dump(doc, f, separators=(",", ":"))
     return list(made)
 
 

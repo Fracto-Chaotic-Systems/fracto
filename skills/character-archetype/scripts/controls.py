@@ -433,6 +433,7 @@ def flirt(ctl, rig):
         curl_lobe(ctl, "L", a * (0.5 + 0.5 * curl))
         curl_lobe(ctl, "R", 0.4 * a * (0.5 + 0.5 * curl))
         key(ctl, f)
+    # the game's flirt blinks quickly in groups instead of once: gaze.py, FLUTTERS
     for f, a, shut in ((1, 0, 0), (18, 1, 0), (42, 1, 0), (47, 1, 0.85), (54, 1, 0), (74, 0.9, 0), (96, 0, 0)):
         face(rig, f, mouthSmileLeft=0.6 * a, mouthSmileRight=0.42 * a, cheekSquintLeft=0.4 * a, cheekSquintRight=0.3 * a, browOuterUpLeft=0.6 * a,
              eyeSquintLeft=0.25 * a, eyeSquintRight=0.25 * a, eyeBlinkLeft=shut, eyeBlinkRight=shut, hairLeanRight=0.35 * a)

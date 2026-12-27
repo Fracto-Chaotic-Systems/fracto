@@ -15,6 +15,7 @@ extend one, with the work itself. Creators of third-party assets are in the asse
 | Docents: the ends of the sash wave | Claude Opus 5.6 (`claude-opus-5-6`) | Design and making. The idea, and how cloth behaves in a hop: Mike Hall | 2026-12-27 | ui `536607a` |
 | Docents: they look where they hop | Claude Opus 5.6 (`claude-opus-5-6`) | Design and making. The idea: Mike Hall | 2026-12-27 | ui `2255060`, asset server `aeacf90` |
 | Docents page: tabs for attributes, movements and scripts | Claude Opus 5.6 (`claude-opus-5-6`) | Design and making. The idea and how it is organized: Mike Hall | 2026-12-27 | ui `bbb38ca`, asset server `dc94750` |
+| Docents: quick blinks when they flirt | Claude Opus 5.6 (`claude-opus-5-6`) | Making. The idea: Mike Hall | 2026-12-27 | asset server `a2d0b6b` |
 | Lore marked "Claude" ([LORE.md](LORE.md)) | Claude (Anthropic), model not recorded | Extensions of the user's story, adopted unless he objects | 2026-12-24, 25 | LORE.md, "Whose idea" |
 
 Not entered yet: worlds, torch rooms, layouts, Boxing Day chess, pedestals, components, music, the concierge, mesh flight. Whoever knows who
