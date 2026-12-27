@@ -30,8 +30,12 @@ BEFORE = 0.1  # metres from the tip of the nose, when they cross
 ASIDE, UP, DOWN = 21, 14, 18  # degrees
 GLANCE = (10, 15, 62, 67, 90)  # frames: leaves, is there, leaves again, is back, end
 CROSS = (10, 24, 66, 78, 95)  # to something near the eyes go more slowly
-ROLL = (10, 17, 40, 53, 85)  # leaves, is up, is at the right, is back, end
+ROLL = (10, 17, 40, 53, 118)  # leaves, is up, is at the right, is back, end
 BLINK = (38, 48, 52, 68)  # a slow one, on the way back: lids begin to fall, are shut, rise, are open
+# after the eye roll the head shakes a little: the frames in which it begins and is still again, how many times it goes to
+# and fro, and how far to either side at most, in degrees; it is strongest at the beginning
+SHAKE = {"times": (54, 104), "swings": 2.5, "far": 8}
+NECK = {"neck_01": 0.4, "head": 0.6}  # how a turn of the head is shared
 LANDING = [0, -0.975, -0.1]  # metres from the pedestal: the middle of the carpet (controls.HOP_TRAVEL, HOP_DOWN)
 BOW = 24  # degrees by which the head is inclined at most
 LOOKS = (0, 7, 31, 44, 46)  # frames of the hop: begins to look, looks, has landed and begins to look up, is up, end
@@ -52,7 +56,7 @@ MEANING = {
     "look_up": "Test: the eyes on something 5 m away, up.",
     "look_down": "Test: the eyes on something 5 m away, down.",
     "cross_eyed": "Test: the eyes on something 10 cm before the tip of the nose.",
-    "eye_roll": "The eyes go up, round to the docent's own right, and straight back in a slow blink.",
+    "eye_roll": "The eyes go up, round to the docent's own right, and straight back in a slow blink; then the head shakes slightly.",
 }
 
 
@@ -66,14 +70,47 @@ def there_and_back(times):
     return [smooth(a, b, f) - smooth(c, d, f) for f in range(end)]
 
 
+def shake():
+    """Degrees by which the head is turned to the docent's own left, for each frame of the eye roll."""
+    a, b = SHAKE["times"]
+    out = []
+    for f in range(ROLL[-1]):
+        t = min(1.0, max(0.0, (f - a) / (b - a)))
+        out.append(SHAKE["far"] * smooth(0, 0.12, t) * (1 - t) ** 0.8 * math.sin(2 * math.pi * SHAKE["swings"] * t))
+    return out
+
+
+def head_turned(folder, degrees):
+    """The joints of neck and head for a head that turns about the upright: { joint: numbers }."""
+    with open(os.path.join(folder, "..", "kit", "kit.json"), encoding="utf-8") as f:
+        rest = {j["name"]: j["rest"] for j in json.load(f)["skeleton"] if j["name"] in NECK}
+
+    def times(a, b):
+        ax, ay, az, aw = a
+        bx, by, bz, bw = b
+        return (aw * bx + ax * bw + ay * bz - az * by, aw * by - ax * bz + ay * bw + az * bx,
+                aw * bz + ax * by - ay * bx + az * bw, aw * bw - ax * bx - ay * by - az * bz)
+
+    out = {}
+    for joint, share in NECK.items():
+        x, y, z, w = rest[joint]
+        row = []
+        for turn in degrees:
+            half = math.radians(turn * share) / 2
+            row += times((-x, -y, -z, w), times((0, 0, math.sin(half), math.cos(half)), (x, y, z, w)))
+        out[joint] = base64.b64encode(struct.pack(f"<{len(row)}h", *(round(v * 32767) for v in row))).decode()
+    return out
+
+
 def rules():
     """The rule of each movement."""
     glance = there_and_back(GLANCE)
     a, b, c, d, end = ROLL
-    roll = []
+    roll, shaken = [], shake()
     for f in range(end):
         far, turn = smooth(a, b, f) - smooth(c, d, f), math.pi / 2 * smooth(b - 2, c, f)
-        roll.append((-far * ASIDE * math.sin(turn), far * UP * math.cos(turn)))
+        # while the head shakes, the eyes stay on what is ahead
+        roll.append((-far * ASIDE * math.sin(turn) - shaken[f], far * UP * math.cos(turn)))
     on = lambda path: {"rule": "eyes_on", "distance": DISTANCE, "path": [[round(x, 2) + 0.0, round(y, 2) + 0.0] for x, y in path]}
     return {
         "look_left": on([(g * ASIDE, 0) for g in glance]),
@@ -153,6 +190,7 @@ def write(folder):
     with open(os.path.join(folder, "idle.json"), encoding="utf-8") as f:
         still = json.load(f)
     made = {name: movement(name, rule, still) for name, rule in rules().items()}
+    made["eye_roll"]["turns"].update(head_turned(folder, shake()))
     for name, doc in made.items():
         with open(os.path.join(folder, name + ".json"), "w", encoding="utf-8", newline="\n") as f:
             json.dump(doc, f, separators=(",", ":"))
