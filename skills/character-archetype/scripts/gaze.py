@@ -34,8 +34,8 @@ ROLL = (10, 17, 40, 53, 85)  # leaves, is up, is at the right, is back, end
 BLINK = (38, 48, 52, 68)  # a slow one, on the way back: lids begin to fall, are shut, rise, are open
 # at the end of the eye roll the head shakes off what it was about: small and quick, no "no". It begins as the eyes are shut:
 # the frames in which it begins and is still again, how many times it goes to and fro, and how far to either side at most, in
-# degrees; it is strongest at the beginning
-SHAKE = {"times": (BLINK[1], BLINK[1] + 24), "swings": 4, "far": 3.5}
+# degrees; it is strongest at the beginning, and the last is hardly there
+SHAKE = {"times": (BLINK[1], BLINK[1] + 18), "swings": 3, "far": 3.5}
 NECK = {"neck_01": 0.4, "head": 0.6}  # how a turn of the head is shared
 LANDING = [0, -0.975, -0.1]  # metres from the pedestal: the middle of the carpet (controls.HOP_TRAVEL, HOP_DOWN)
 BOW = 24  # degrees by which the head is inclined at most
@@ -77,7 +77,7 @@ def shake():
     out = []
     for f in range(ROLL[-1]):
         t = min(1.0, max(0.0, (f - a) / (b - a)))
-        out.append(SHAKE["far"] * smooth(0, 0.12, t) * (1 - t) ** 0.8 * math.sin(2 * math.pi * SHAKE["swings"] * t))
+        out.append(SHAKE["far"] * smooth(0, 0.12, t) * (1 - t) ** 1.3 * math.sin(2 * math.pi * SHAKE["swings"] * t))
     return out
 
 
