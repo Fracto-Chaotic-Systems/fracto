@@ -19,7 +19,25 @@ export function source_snapshot(generation, entries) {
       throw Error("Invalid v3 source digest");
     sources.set(code, sha);
   }
+  return snapshotOf(generation, sources);
+}
+
+// Operator coverage comes from the numerical index. The first validated
+// read fixes each digest durably, subsequent reads must match it.
+export function indexed_snapshot(base, coverage) {
+  if (!snapshots.has(base)) throw Error("Expected a v3 numerical digest snapshot");
+  return snapshotOf(base.source_generation, {
+    *keys() { yield* base.codes(); yield* coverage.codes(); },
+    has: code => base.has(code) || coverage.has(code),
+    get: code => base.digest(code) ?? coverage.digest(code),
+    indexed: code => coverage.indexed(code),
+    observe: (code, sha) => base.digest(code) ?? coverage.observe(code, sha),
+  });
+}
+
+function snapshotOf(generation, sources) {
   const snapshot = Object.freeze({
+    ...(sources.observe && { observe: sources.observe, indexed: sources.indexed }),
     source_generation: generation,
     codes: () => sources.keys(),
     has: (code) => sources.has(code),
@@ -36,12 +54,15 @@ export function source_snapshot(generation, entries) {
       return changed;
     },
     matches(short_code, record) {
-      if (!record || !sources.has(short_code)) return false;
+      if (!record || !sources.has(short_code) || !sources.get(short_code)) return false;
       let mask = 0;
+      let complete = true;
       const slots = tone_layout_v3(short_code).slots.map((slot, i) => {
         if (!slot || !sources.has(slot.short_code)) return null;
         mask |= 1 << i;
-        return { ...slot, source_sha256: sources.get(slot.short_code) };
+        const source_sha256 = sources.get(slot.short_code);
+        if (!source_sha256) complete = false;
+        return { ...slot, source_sha256 };
       });
       const identity = {
         short_code,
@@ -49,7 +70,7 @@ export function source_snapshot(generation, entries) {
         slots,
       };
       return (
-        mask === record.neighbor_mask &&
+        complete && mask === record.neighbor_mask &&
         createHash("sha256").update(stable_json(identity)).digest("hex") ===
           record.window_sha256
       );

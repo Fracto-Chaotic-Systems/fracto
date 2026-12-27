@@ -167,7 +167,10 @@ export async function validate_window_mesh(
     (record && !same_window(record, metadata))
   )
     throw fail("mesh_source_mismatch");
-  if (!current_window(index, code, metadata))
+  // A replica can first encounter sources in this window. The final
+  // assert_window still checks the full local identity before publication.
+  const learning = !trusted && index.indexed?.(code) && index.has(code);
+  if (!learning && !current_window(index, code, metadata))
     throw fail("mesh_window_mismatch");
   if (!trusted) {
     let window;
@@ -185,7 +188,7 @@ export async function validate_window_mesh(
           source_generation: metadata.source_generation,
           has: (c) => index.has(c),
           read_tile,
-          expected_digest: reuse ? (c) => index.digest(c) : undefined,
+          expected_digest: index.observe ?? (reuse ? (c) => index.digest(c) : undefined),
         });
         cached = { reader, index, read_tile, namespace: metadata.namespace };
         if (reuse) receivingReaders.set(store, cached);

@@ -5,13 +5,19 @@
 Use the browser on the server you want to do the work. Once that server has the local operator release, ordinary level changes need no coordinator, listener, release, AI session, or matching peer version.
 
 1. In **Admin → Servers → this server → meshes**, compare saved and active levels. Enter the levels to keep and the levels to add. For example, change `3,4,5,6,7,8` to `3,4,5,6,7,8,9`. Use levels 3–34 in any order, including gaps.
-2. Select **Save this server's levels**. Keep the page open while the server reads its own numerical tiles for each new level. Previously prepared levels reuse the recorded source hashes. If a local source is missing or corrupt, fix it and retry. The prior assignment stays active until the new one commits.
+2. Select **Save this server's levels**. The server counts indexed column lengths. New levels read and pin numerical sources as each 5×5 window is built. A missing or corrupt tile is discovered when its window is needed. Previously prepared levels keep their saved source hashes. The prior assignment stays active until the new one commits.
 3. Open **Automation → Mesh Production** on that server. Start a client in each browser tab you want to use. A waiting client can pick up new work. The default queue skips finished meshes. If discovery is paused, resume it in Manager.
 4. When all assigned levels are complete, add more levels on that server or divide work between servers. One server can produce 9 while another produces 10. Adding levels leaves existing work in place. Finish active work and drain pending deliveries before removing a level.
 
+### Recovering source gaps
+
+When an operator client encounters a missing, malformed or changed numerical source, the server records the affected mesh and the source code together before the tab stops. Select **Resume** to continue elsewhere. Other tabs keep working. Several windows can depend on one source. The server records additional gaps for the same known source without repeatedly stopping browsers.
+
+Check **Failures** on the producing server. Correct the numerical source shown in the record, which may be a neighbour of the mesh. Restore the original data for previously pinned sources. Select **Retry gaps for this source** to queue its open meshes or **Retry** for one mesh. **Retry all** includes other open build failures on assigned levels. Dismissed gaps need to be reopened. The registry persists through restarts. Successful rebuilds resolve the records. Compare ready and indexed totals to confirm level completion.
+
 ### Sharing and taking over work
 
-Assignments persist locally. The admin service retries publishing the source list and ownership in the background. Mesh transfers queue while a peer is offline or incompatible. The peer must accept the same source coverage and assignment before receiving the meshes. A sharing warning can be investigated while local production continues. Keep an eye on disk space during long outages.
+Assignments persist locally. The admin service retries publishing the level count and ownership for new levels in the background. Mesh transfers queue while a peer is offline or incompatible. The peer must have the same indexed count and accept the assignment before receiving meshes. It checks actual coverage and source hashes for each incoming window. A sharing warning can be investigated while local production continues. Keep an eye on disk space during long outages.
 
 Give each level to one producer. Saving a level with a known peer claim is an explicit takeover. The former owner drops just that level when it confirms the replacement against its prior claim. Avoid running clients for the same level on disconnected hosts. If both assigned a new level independently, their local data may differ. Resolve the overlap before relying on replication.
 

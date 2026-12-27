@@ -148,17 +148,35 @@ function create_reader(
     else active++;
     try {
       on_cache?.("source_reads", code);
-      const tile = await read_tile(code, source_generation);
-      if (!tile) throw Error("Indexed terrain source unavailable: " + code);
-      const samples = terrain_samples(tile, shared);
+      // Carry only the indexed code and a bounded diagnosis across the
+      // worker boundary. Transport and capacity errors keep their retry policy.
+      let tile, samples;
+      const problem = (error, diagnostic) =>
+        Object.assign(error, { sourceFailure: { source_code: code, diagnostic } });
+      try {
+        tile = await read_tile(code, source_generation);
+      } catch (error) {
+        if (error.code === "ENOENT" || error.kind === "missing")
+          throw problem(error, "source_missing");
+        if (["invalid_json", "invalid_gzip"].includes(error.kind) || error instanceof SyntaxError)
+          throw problem(error, "source_malformed");
+        throw error;
+      }
+      if (tile == null)
+        throw problem(Error("Indexed terrain source unavailable: " + code), "source_missing");
+      try {
+        samples = terrain_samples(tile, shared);
+      } catch (error) {
+        throw problem(error, "source_malformed");
+      }
       // JSON.stringify canonicalizes -0 to 0. Match the exact samples a
       // browser can recover from the hashed source payload.
       for (let i = 0; i < samples.iterations.length; i++)
         if (Object.is(samples.iterations[i], -0)) samples.iterations[i] = 0;
       const json = JSON.stringify(tile);
       const sha = await hash(json, digest);
-      if (expected_digest && expected_digest(code) !== sha)
-        throw Error("Snapshot mismatch");
+      if (expected_digest && expected_digest(code, sha) !== sha)
+        throw problem(Error("Snapshot mismatch"), "source_changed");
       if (known.has(code) && known.get(code) !== sha) {
         // Keep the conflict quarantined even if the next read switches back.
         known.set(code, null);
