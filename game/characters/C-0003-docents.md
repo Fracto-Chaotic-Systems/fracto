@@ -147,8 +147,9 @@ of their own."
   perimeter", and its upward direction flows "very easily to the upward angle of the neck".
 - **Sash, tied tight** (user, 2026-12-26): not loose: it should "cinch and even wrinkle the garment a little where it makes contact". Folds differ in size: "some should be longer, every two or three", where "the material begins
   to wave further away from the sash, fed by the small and intermediate folds". No two docents have the same: "because of the way the sash was applied, and because of their own individual shape".
-- **Its ends wave** (user, 2026-12-27): "During the hop movement, the dangling sash tie should wave around". They swing and flutter by what the body
-  does, in every movement, and hang still when it is still.
+- **Its ends wave** (user, 2026-12-27): "During the hop movement, the dangling sash tie should wave around". They swing by what the body
+  does, in every movement, and hang still when it is still. Not too active: "it's more about inertia on the way down, as the material tries to stay in the
+  same place", and slow, "indicating that there is stiffness in the cloth"; they sway to rest.
 - **Sash** (user, 2026-12-25): it has "a tie-down on the right side, with ends of the sash hanging down". Read as the docent's own right:
   a knot at the front of the right hip and two ends of unequal length.
 - **Jewellery is never worn.** (2026-12-23)
