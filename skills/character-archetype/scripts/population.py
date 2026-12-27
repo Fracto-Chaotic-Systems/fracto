@@ -8,7 +8,7 @@ place keeps the individual it was given when the file is written again, so a cha
 layout or archetype never reshuffles who stands where; new places get the next
 number in their world. Age follows rank (ADR-0033): in every ring of a room the youngest
 keeps the largest emblem and the oldest the smallest. Where a kit lies beside the
-population, in `kit/`, every head is fitted to its body (head_fit.py). Changes made in the app are kept elsewhere (edits.json) and
+population, in `kit/`, every head and neck is fitted to its body (head_fit.py). Changes made in the app are kept elsewhere (edits.json) and
 are never touched here. After a new gene is added, run it again.
 """
 import json

@@ -40,8 +40,8 @@ change, no one moves to another emblem, and reviews stay. The slider appears by 
 **Age follows rank** (ADR-0033): in every ring of a room the youngest keeps the largest emblem and the oldest the smallest. `population.py` works it out from the
 magnitudes in `game/worlds/`; the gene `age` in `archetype.json` only says how old a docent can be.
 
-**Heads fit their bodies** (user, 2026-12-27): `population.py` measures head and frame on the kit and sets the gene `head.scale` accordingly (`head_fit.py`; `KEEP` says how
-much of the difference stays). Run it again after the kit or a gene of the body has changed; heads can then shift a little.
+**Heads and necks fit their bodies** (user, 2026-12-27): `population.py` measures head and frame on the kit and sets the gene `head.scale` accordingly (`head_fit.py`; `KEEP` says how
+much of the difference stays). It lengthens short necks by the gene `t:neck-scale-vert` (`LONG`, `SHORT`). Run it again after the kit or a gene of the body has changed; heads can then shift a little.
 
 Docents are called by room code, `W5-N2b` (ADR-0030); `world` in `population.json` is the torch whose room they are in.
 
