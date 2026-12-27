@@ -7,7 +7,7 @@ and lists them there. The body stands as at the beginning of "idle", which must 
 
 They say where the thing is that both eyes look at, as the rule `eyes_on`: `path`, per frame, how
 many degrees to the docent's own left and up, at `distance` metres; `near`, per frame, how
-much the eyes go to the tip of the nose instead. How far each eye turns for that depends on
+much the eyes go to a point `before` metres in front of the nose instead. How far each eye turns for that depends on
 the individual, and the game works it out (ui `KitGaze.js`), with the lids.
 `character_moves.write_all` calls `write` itself, so building the movements anew keeps them.
 """
@@ -20,6 +20,7 @@ import sys
 
 FPS = 30
 DISTANCE = 5  # metres to what they look at
+BEFORE = 0.1  # metres from the tip of the nose, when they cross
 ASIDE, UP, DOWN = 21, 14, 18  # degrees
 GLANCE = (10, 15, 62, 67, 90)  # frames: leaves, is there, leaves again, is back, end
 CROSS = (10, 24, 66, 78, 95)  # to something near the eyes go more slowly
@@ -30,7 +31,7 @@ MEANING = {
     "look_right": "Test: the eyes on something 5 m away to the docent's own right.",
     "look_up": "Test: the eyes on something 5 m away, up.",
     "look_down": "Test: the eyes on something 5 m away, down.",
-    "cross_eyed": "Test: the eyes on something as near as they can, before the tip of the nose.",
+    "cross_eyed": "Test: the eyes on something 10 cm before the tip of the nose.",
     "eye_roll": "The eyes go up, round to the docent's own right, and straight back; then a slow blink.",
 }
 
@@ -59,7 +60,7 @@ def rules():
         "look_right": on([(-g * ASIDE, 0) for g in glance]),
         "look_up": on([(0, g * UP) for g in glance]),
         "look_down": on([(0, -g * DOWN) for g in glance]),
-        "cross_eyed": {"rule": "eyes_on", "distance": DISTANCE, "near": [round(g, 4) for g in there_and_back(CROSS)]},
+        "cross_eyed": {"rule": "eyes_on", "distance": DISTANCE, "before": BEFORE, "near": [round(g, 4) for g in there_and_back(CROSS)]},
         "eye_roll": on(roll),
     }
 
