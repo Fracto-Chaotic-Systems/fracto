@@ -30,11 +30,12 @@ BEFORE = 0.1  # metres from the tip of the nose, when they cross
 ASIDE, UP, DOWN = 21, 14, 18  # degrees
 GLANCE = (10, 15, 62, 67, 90)  # frames: leaves, is there, leaves again, is back, end
 CROSS = (10, 24, 66, 78, 95)  # to something near the eyes go more slowly
-ROLL = (10, 17, 40, 53, 118)  # leaves, is up, is at the right, is back, end
+ROLL = (10, 17, 40, 53, 85)  # leaves, is up, is at the right, is back, end
 BLINK = (38, 48, 52, 68)  # a slow one, on the way back: lids begin to fall, are shut, rise, are open
-# after the eye roll the head shakes a little: the frames in which it begins and is still again, how many times it goes to
-# and fro, and how far to either side at most, in degrees; it is strongest at the beginning
-SHAKE = {"times": (54, 104), "swings": 2.5, "far": 8}
+# at the end of the eye roll the head shakes off what it was about: small and quick, no "no". It begins as the eyes are shut:
+# the frames in which it begins and is still again, how many times it goes to and fro, and how far to either side at most, in
+# degrees; it is strongest at the beginning
+SHAKE = {"times": (BLINK[1], BLINK[1] + 24), "swings": 4, "far": 3.5}
 NECK = {"neck_01": 0.4, "head": 0.6}  # how a turn of the head is shared
 LANDING = [0, -0.975, -0.1]  # metres from the pedestal: the middle of the carpet (controls.HOP_TRAVEL, HOP_DOWN)
 BOW = 24  # degrees by which the head is inclined at most
@@ -56,7 +57,7 @@ MEANING = {
     "look_up": "Test: the eyes on something 5 m away, up.",
     "look_down": "Test: the eyes on something 5 m away, down.",
     "cross_eyed": "Test: the eyes on something 10 cm before the tip of the nose.",
-    "eye_roll": "The eyes go up, round to the docent's own right, and straight back in a slow blink; then the head shakes slightly.",
+    "eye_roll": "The eyes go up, round to the docent's own right, and straight back in a slow blink, in which the head shakes it off, small and quick.",
 }
 
 
