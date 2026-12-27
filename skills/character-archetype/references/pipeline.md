@@ -132,7 +132,7 @@ Rigify's 1,000-bone control rig drives it. Each game bone copies a `GAME-` helpe
 - **Hairstyle:** an entry in the archetype's hairstyle inventory; no code. See the inventory's README.
 - **Shared gesture:** an entry in the archetype's `gestures.json`; `controls.gesture` plays it for anyone and it becomes a clip.
 - **Swatch:** placements and movements are data (`swatches.json`, applied by `swatch.py` without Blender); the game grows and moves it.
-- **Eyes:** the test movements look_left, look_right, look_up, look_down and eye_roll come from `gaze.py`, without Blender (`python gaze.py <populations/docent>`); reach and timing are at its top.
+- **Eyes:** the test movements look_left, look_right, look_up, look_down, cross_eyed and eye_roll come from `gaze.py`, without Blender (`python gaze.py <populations/docent>`); reach and timing are at its top. They name the point both eyes look at (rule `eyes_on`); how far each eye turns, the game works out per individual (ui `KitGaze.js`).
 - **Hair movement:** an entry in `hairdo.STATES` (`set` replaces the style's weights, for the same act in every style) (changes to the flow). It becomes a slider and a morph.
 - **Fixed look for one family:** `"worlds": {"14": {"hair.v": 0.9, "skin.h": 40}}`.
 - **One special individual:** pass `overrides={...}` to `build`.

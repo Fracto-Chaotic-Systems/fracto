@@ -2,38 +2,35 @@
 
     python gaze.py <populations/docent>
 
-Writes look_left, look_right, look_up, look_down and eye_roll into `movements/` and
-lists them there. The body stands as at the beginning of "idle", which must be there. Left is the
-docent's own left. The eyeballs turn as eyes do, without tilting (Listing's law), and
-the lids go with them through the face shapes eyeLook... `character_moves.write_all`
-calls `write` itself, so building the movements anew keeps them.
+Writes look_left, look_right, look_up, look_down, cross_eyed and eye_roll into `movements/`
+and lists them there. The body stands as at the beginning of "idle", which must be there.
+
+They say where the thing is that both eyes look at, as the rule `eyes_on`: `path`, per frame, how
+many degrees to the docent's own left and up, at `distance` metres; `near`, per frame, how
+much the eyes go to the tip of the nose instead. How far each eye turns for that depends on
+the individual, and the game works it out (ui `KitGaze.js`), with the lids.
+`character_moves.write_all` calls `write` itself, so building the movements anew keeps them.
 """
+import base64
 import json
 import math
 import os
 import sys
 
-import base64
-import struct
-
 FPS = 30
-# degrees from rest, where the docents' eyes already look a little up
-REACH = {"left": 28, "right": 28, "up": 15, "down": 20}
-LIDS = 1.0  # of the face shapes, at the end of an eye's reach
-RAISED = 0.45  # of eyeWide..., when it looks up: the upper lid goes along
-OUT, STAY, BACK, END = 10, 15, 62, 90  # frames: eyes leave, are there, leave again, end
-ROLL = (10, 18, 82, 92, 110)  # leaves, is up, is up again, is back, end
+DISTANCE = 5  # metres to what they look at
+ASIDE, UP, DOWN = 21, 14, 18  # degrees
+GLANCE = (10, 15, 62, 67, 90)  # frames: leaves, is there, leaves again, is back, end
+CROSS = (10, 24, 66, 78, 95)  # to something near the eyes go more slowly
+ROLL = (10, 17, 40, 47, 75)  # leaves, is up, is at the right, is back, end
 MEANING = {
-    "look_left": "Test: the eyes go to the docent's own left and back.",
-    "look_right": "Test: the eyes go to the docent's own right and back.",
-    "look_up": "Test: the eyes go up and back.",
-    "look_down": "Test: the eyes go down and back.",
-    "eye_roll": "Test: the eyes go up, once all the way round by the docent's left, and back.",
+    "look_left": "Test: the eyes on something 5 m away to the docent's own left.",
+    "look_right": "Test: the eyes on something 5 m away to the docent's own right.",
+    "look_up": "Test: the eyes on something 5 m away, up.",
+    "look_down": "Test: the eyes on something 5 m away, down.",
+    "cross_eyed": "Test: the eyes on something as near as they can, before the tip of the nose.",
+    "eye_roll": "The eyes go up, round to the docent's own right, and straight back.",
 }
-
-
-def pack(values, scale):
-    return base64.b64encode(struct.pack(f"<{len(values)}h", *(round(v * scale) for v in values))).decode()
 
 
 def smooth(a, b, x):
@@ -41,55 +38,44 @@ def smooth(a, b, x):
     return t * t * (3 - 2 * t)
 
 
-def paths():
-    """Per movement, for each frame, (left, up): -1 to 1, of the reach on that side."""
-    glance = [smooth(OUT, STAY, f) - smooth(BACK, BACK + STAY - OUT, f) for f in range(END)]
+def there_and_back(times):
+    a, b, c, d, end = times
+    return [smooth(a, b, f) - smooth(c, d, f) for f in range(end)]
+
+
+def rules():
+    """The rule of each movement."""
+    glance = there_and_back(GLANCE)
     a, b, c, d, end = ROLL
     roll = []
     for f in range(end):
-        far, turn = smooth(a, b, f) - smooth(c, d, f), 2 * math.pi * smooth(b, c, f)
-        roll.append((far * math.sin(turn), far * math.cos(turn)))
+        far, turn = smooth(a, b, f) - smooth(c, d, f), math.pi / 2 * smooth(b - 2, c, f)
+        roll.append((-far * ASIDE * math.sin(turn), far * UP * math.cos(turn)))
+    on = lambda path: {"rule": "eyes_on", "distance": DISTANCE, "path": [[round(x, 2) + 0.0, round(y, 2) + 0.0] for x, y in path]}
     return {
-        "look_left": [(g, 0) for g in glance],
-        "look_right": [(-g, 0) for g in glance],
-        "look_up": [(0, g) for g in glance],
-        "look_down": [(0, -g) for g in glance],
-        "eye_roll": roll,
+        "look_left": on([(g * ASIDE, 0) for g in glance]),
+        "look_right": on([(-g * ASIDE, 0) for g in glance]),
+        "look_up": on([(0, g * UP) for g in glance]),
+        "look_down": on([(0, -g * DOWN) for g in glance]),
+        "cross_eyed": {"rule": "eyes_on", "distance": DISTANCE, "near": [round(g, 4) for g in there_and_back(CROSS)]},
+        "eye_roll": on(roll),
     }
 
 
-def movement(name, path, still):
+def movement(name, rule, still):
     """`still`: the document of the movement whose first frame the body holds."""
     def first(text, size):
-        raw = base64.b64decode(text)
-        return base64.b64encode(raw[: size * 2]).decode()
+        return base64.b64encode(base64.b64decode(text)[: size * 2]).decode()
 
-    turns, values = [], {}
-    for left, up in path:
-        # about the eye's own axes: x to the docent's right, z up
-        a = math.radians(up * REACH["up" if up > 0 else "down"])
-        b = math.radians(left * REACH["left" if left > 0 else "right"])
-        far = math.hypot(a, b)
-        s = math.sin(far / 2) / far if far > 1e-9 else 0.5
-        turns += [a * s, 0.0, b * s, math.cos(far / 2)]
-        for shape, by in (
-            ("eyeLookOutLeft", left), ("eyeLookInRight", left),
-            ("eyeLookInLeft", -left), ("eyeLookOutRight", -left),
-            ("eyeLookUpLeft", up), ("eyeLookUpRight", up),
-            ("eyeLookDownLeft", -up), ("eyeLookDownRight", -up),
-        ):
-            values.setdefault(shape, []).append(max(0.0, by) * LIDS)
-        for shape in ("eyeWideLeft", "eyeWideRight"):
-            values.setdefault(shape, []).append(max(0.0, up) * RAISED)
-    doc = {"schema": "fracto-movement/1", "name": name, "fps": FPS, "frames": len(path)}
+    doc = {"schema": "fracto-movement/1", "name": name, "fps": FPS, "frames": len(rule.get("path") or rule["near"])}
     if name != "eye_roll":
-        doc["hold"] = [STAY, BACK]
+        times = CROSS if name == "cross_eyed" else GLANCE
+        doc["hold"] = [times[1], times[2]]
     doc["meaning"] = MEANING[name]
-    doc["rules"] = still["rules"]
-    doc["turns"] = {j: first(t, 4) for j, t in still["turns"].items() if j not in ("eye_l", "eye_r")}
-    doc["turns"].update({j: pack(turns, 32767) for j in ("eye_l", "eye_r")})
+    doc["rules"] = still["rules"] + [rule]
+    doc["turns"] = {j: first(t, 4) for j, t in still["turns"].items()}
     doc["places"] = {j: dict(p, data=first(p["data"], 3)) for j, p in still["places"].items()}
-    doc["values"] = {n: pack(v, 10000) for n, v in values.items() if max(v) > 1e-3}
+    doc["values"] = {}
     return doc
 
 
@@ -97,7 +83,7 @@ def write(folder):
     """Writes them beside the others; returns their names in order."""
     with open(os.path.join(folder, "idle.json"), encoding="utf-8") as f:
         still = json.load(f)
-    made = {name: movement(name, path, still) for name, path in paths().items()}
+    made = {name: movement(name, rule, still) for name, rule in rules().items()}
     for name, doc in made.items():
         with open(os.path.join(folder, name + ".json"), "w", encoding="utf-8", newline="\n") as f:
             json.dump(doc, f, separators=(",", ":"))
