@@ -24,15 +24,15 @@ BEFORE = 0.1  # metres from the tip of the nose, when they cross
 ASIDE, UP, DOWN = 21, 14, 18  # degrees
 GLANCE = (10, 15, 62, 67, 90)  # frames: leaves, is there, leaves again, is back, end
 CROSS = (10, 24, 66, 78, 95)  # to something near the eyes go more slowly
-ROLL = (10, 17, 40, 47, 95)  # leaves, is up, is at the right, is back, end
-BLINK = (45, 57, 62, 78)  # a slow one, as the roll ends: lids begin to fall, are shut, rise, are open
+ROLL = (10, 17, 40, 53, 85)  # leaves, is up, is at the right, is back, end
+BLINK = (38, 48, 52, 68)  # a slow one, on the way back: lids begin to fall, are shut, rise, are open
 MEANING = {
     "look_left": "Test: the eyes on something 5 m away to the docent's own left.",
     "look_right": "Test: the eyes on something 5 m away to the docent's own right.",
     "look_up": "Test: the eyes on something 5 m away, up.",
     "look_down": "Test: the eyes on something 5 m away, down.",
     "cross_eyed": "Test: the eyes on something 10 cm before the tip of the nose.",
-    "eye_roll": "The eyes go up, round to the docent's own right, and straight back; then a slow blink.",
+    "eye_roll": "The eyes go up, round to the docent's own right, and straight back in a slow blink.",
 }
 
 
