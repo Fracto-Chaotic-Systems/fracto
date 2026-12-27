@@ -14,7 +14,8 @@ the detail. Read this before writing any character, room or challenge. The pilla
 **Marked "hidden" = the player must not learn it early.** Keep it out of page texts, the in-app persona and character lines
 until the story reveals it.
 
-**Whose idea:** "user" is the user's own. "Claude" is an extension by the agent, adopted under the rule in
+**Whose idea:** "user" is the user's own. "Claude" is an extension by the agent (from 2026-12-26 on with the exact
+model, and any other agent by its own name: ADR-0035), adopted under the rule in
 [README](README.md#rules) (user, 2026-12-24): it stands unless the user objects.
 
 ## The library

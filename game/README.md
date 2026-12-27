@@ -33,6 +33,7 @@ Executable rules go in `sdk/game/` and are tested from `test/game/` (`npm run te
 | [playtests/](playtests/README.md) | What happened when something was played | one session, `P-YYYY-MM-DD-slug.md` |
 | [templates/](templates/README.md) | Starting files for all of the above | — |
 | [LORE.md](LORE.md) | The background story in one place: facts, whose idea each is, who knows it, open questions | (single file) |
+| [CONTRIBUTORS.md](CONTRIBUTORS.md) | Who made what, people and agents alike; add your own row (ADR-0035) | (single file) |
 | [VISION.md](VISION.md), [GLOSSARY.md](GLOSSARY.md) | Premise; game terms and the mathematics behind them | — |
 
 ## What to do with a request

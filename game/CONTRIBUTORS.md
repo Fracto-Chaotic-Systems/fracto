@@ -1,0 +1,16 @@
+# Contributors
+
+Who made what in the game: people, and AI agents of any origin (ADR-0035; how to attribute: `PROJECT_GUIDELINES.md`, "Attribution of contributions"). The game's credits will be drawn from here. Add a row, or
+extend one, with the work itself. Creators of third-party assets are in the asset server's `CREDITS.md`.
+
+| Element | Contributor | Contribution | When | Evidence |
+| --- | --- | --- | --- | --- |
+| The game | Mike Hall | Premise, worlds and torches, rules, characters, lore; direction and decisions in everything below | since 2026-12-20 | `game/` |
+| Docents (C-0003) | Mike Hall | The species, its looks and anatomy, gestures and place in the story; art direction in rounds of review of every feature | since 2026-12-23 | C-0003 |
+| Docents: archetype, shared kit, 158 individuals, hair, swatch, brows and lashes, muscles, garment, sash, movements, scripts | Claude (Anthropic), model not recorded | Design and making, from the user's notes | 2026-12-23 to 26 | commits up to ui `14dae66`, asset server `364b08b`, root `69eccf7` |
+| Docents: detail by distance within a triangle budget (ADR-0034) | Claude Opus 5.6 (`claude-opus-5-6`) | Design and making. The budget, closest first, one triangle for a pixel: ideas of Mike Hall | 2026-12-26 | ui `c2bc312` to `a3c3b1c` |
+| Docents: caruncle and plica, white under the iris, both eyes on one point, eye movements | Claude Opus 5.6 (`claude-opus-5-6`) | Design and making. Each feature, and that eyes meet at what they look at: Mike Hall | 2026-12-26 | ui `2eec1ba` to `f4268b3`, asset server `19da74c` to `e4b4490`; tag `milestone/docent-eyes-v1` |
+| Lore marked "Claude" ([LORE.md](LORE.md)) | Claude (Anthropic), model not recorded | Extensions of the user's story, adopted unless he objects | 2026-12-24, 25 | LORE.md, "Whose idea" |
+
+Not entered yet: worlds, torch rooms, layouts, Boxing Day chess, pedestals, components, music, the concierge, mesh flight. Whoever knows who
+contributed to one of these, from commits (`git log --format="%h %s %(trailers:key=Co-Authored-By)"`), the log or their own session, adds it.

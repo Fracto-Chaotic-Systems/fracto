@@ -84,3 +84,9 @@ sooner than a human's. What the clothes have to follow (broad mass) belongs in `
 
 Read [references/pipeline.md](references/pipeline.md) before changing the builder: it says how each
 part works, what was tried and failed, and how to add garments, hair styles, bones and clips.
+
+## Attribution
+
+Whoever makes or changes a character, person or agent of any origin, is recorded with it: a row in `game/CONTRIBUTORS.md`,
+`contributors` in the header of its file in `game/characters/`, and a commit trailer with the exact model designation
+(`PROJECT_GUIDELINES.md`, "Attribution of contributions"; ADR-0035). A model that is not known is "not recorded".

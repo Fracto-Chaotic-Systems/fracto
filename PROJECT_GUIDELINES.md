@@ -274,6 +274,25 @@ in the README for that feature or service.
   CC-licensed.
 - Background: `docs/decisions/0012-asset-provenance-policy.md`.
 
+## Attribution of contributions
+
+Everything built for the game has a stored attribution: characters, lore, rules, levels, music, assets, code. It
+holds for people and for AI agents of any origin, in every session (ADR-0035).
+
+- **Name the contributor exactly.** An agent gives its product, model designation and, if it knows it, model id: "Claude Opus 5.6
+  (`claude-opus-5-6`)", not "Claude" or "the AI". Name only what you know to be true of yourself. If the model is
+  not known, write "model not recorded"; never guess, for yourself or for others.
+- **Say what each one did:** the idea, the direction, the design, the making, the review. An idea and its making are often
+  by different contributors. The user's notes and decisions are contributions too.
+- **Where it is stored:**
+  - commits: a trailer for each agent, `Co-Authored-By: <model designation> <address the agent's maker uses for this>`;
+  - game elements: a row in `game/CONTRIBUTORS.md`, and `contributors` in the header of the item's own file;
+  - ideas and lore: beside the fact, with the date (`game/LORE.md`, column "Whose idea");
+  - `memory/LOG.md`: the entry names the agent that did the work;
+  - assets from third parties: their creators, as "Asset provenance" says. This section does not replace that one.
+- Correct a wrong or missing attribution when you find it, if there is evidence. Do not rewrite commits or tags for it.
+- Names of people as they wish to be credited; nothing else about them ("Personal information and APIs").
+
 ## Data, logging, and operations
 
 - Telemetry must preserve application algorithmic complexity and remain within a

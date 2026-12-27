@@ -3,6 +3,7 @@
 - **Status:** Proposed | Accepted | Superseded by ADR-MMMM (YYYY-MM-DD) | Retired
 - **Date:** YYYY-MM-DD
 - **Decided by:** user / user with thread `<name>` / thread `<name>` (proposed)
+- **Contributors:** who gave what; agents with their exact model designation (ADR-0035)
 - **Affects:** repos, folders, catalog categories, pages
 - **Supersedes:** none | ADR-NNNN
 - **Sources:** LOG entries (date + thread + title), commits, guideline sections

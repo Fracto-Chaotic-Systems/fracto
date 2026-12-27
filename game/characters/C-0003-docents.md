@@ -6,7 +6,8 @@ state: concept
 experiences: [torch-room]
 layers: [design, content, presentation, rules]
 links: [X-0003, I-0002, I-0006, I-0004, I-0007, C-0002, ADR-0026, I-0020, I-0022, LORE]
-updated: 2026-12-23
+contributors: [Mike Hall, "Claude (model not recorded, to 2026-12-26)", Claude Opus 5.6]
+updated: 2026-12-26
 ---
 
 # Docents

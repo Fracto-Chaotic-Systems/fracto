@@ -5,6 +5,7 @@ type: flow
 state: placeholder
 experiences: [key]
 links: []
+contributors: [] # who, and agents with their exact model designation (ADR-0035)
 updated: YYYY-MM-DD
 ---
 

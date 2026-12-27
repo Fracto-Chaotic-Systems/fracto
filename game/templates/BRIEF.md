@@ -6,6 +6,7 @@ state: ready
 experiences: []
 layers: []
 links: []
+contributors: [] # who, and agents with their exact model designation (ADR-0035)
 repository: root
 updated: YYYY-MM-DD
 ---
