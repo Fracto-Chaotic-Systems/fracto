@@ -113,7 +113,8 @@ of their own."
   lash color matching the hair and eyebrow color". Number, length, curl, thickness and how far the outer ones fan out differ from docent to docent.
   They grow from the lids alone and stop "where the upper eyelid meets the lower eyelid".
 - **Eyelids** (user, 2026-12-25): "Even in old age the eyelids should match the form of the eyeballs, and show age only in wrinkles around the eyelids and branching from the
-  endpoints as 'crows feet'". The lids lie on the ball, open, half shut or shut. The wrinkles begin in middle age and deepen; no two docents have the same.
+  endpoints as 'crows feet'". The lids lie on the ball, open, half shut or shut. Shut, they look like they cover "spherical eyes", not
+  "wavy" (user, 2026-12-27): their edges meet on one even arc, and the skin that comes out of the crease has the tone of the skin around it. The wrinkles begin in middle age and deepen; no two docents have the same.
   Crow's feet are "only … directed horizontally away from the eye, not upwards".
 - **Head:** large eyes, bushy eyebrows, **pointed earlobes with rounded tops of the ears**.
   The lobes still taper, but end round in profile, and are as fleshy to the tip as the rest of the ear, not "paper-thin" (user, 2026-12-25).
