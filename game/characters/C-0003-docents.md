@@ -116,6 +116,7 @@ of their own."
   endpoints as 'crows feet'". The lids lie on the ball, open, half shut or shut. Shut, they look like they cover "spherical eyes", not
   "wavy" (user, 2026-12-27): their edges meet on one even arc, and the skin that comes out of the crease has the tone of the skin around it. The wrinkles begin in middle age and deepen; no two docents have the same.
   Crow's feet are "only … directed horizontally away from the eye, not upwards".
+- **Upper lip** (user, 2026-12-27): no "very small space between the nose and upper lip": there is a least room between them, in every docent (ui `KitNose.js`).
 - **Smile** (user, 2026-12-27): "the cheek muscles should play important part of the smile movement": the cheeks go along with the corners of the mouth, rise and bulge,
   and the skin folds in beside the mouth, across its line ("nasolabial folds"), in the form itself, not only as shading. "On older faces, these lines extend towards the top of the nostril"; in the oldest they show a little at rest (ui `KitSmile.js`).
 - **Head:** large eyes, bushy eyebrows, **pointed earlobes with rounded tops of the ears**.
