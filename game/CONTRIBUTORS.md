@@ -11,6 +11,7 @@ extend one, with the work itself. Creators of third-party assets are in the asse
 | Docents: detail by distance within a triangle budget (ADR-0034) | Claude Opus 5.6 (`claude-opus-5-6`) | Design and making. The budget, closest first, one triangle for a pixel: ideas of Mike Hall | 2026-12-26 | ui `c2bc312` to `a3c3b1c` |
 | Docents: caruncle and plica, white under the iris, both eyes on one point, eye movements | Claude Opus 5.6 (`claude-opus-5-6`) | Design and making. Each feature, and that eyes meet at what they look at: Mike Hall | 2026-12-26 | ui `2eec1ba` to `f4268b3`, asset server `19da74c` to `e4b4490`; tag `milestone/docent-eyes-v1` |
 | Docents: shut eyelids | Claude Opus 5.6 (`claude-opus-5-6`) | Design and making. What was wrong, and that the lids must show the ball below: Mike Hall | 2026-12-27 | ui `36ef7ee` |
+| Docents: hair and swatch lie still at rest | Claude Opus 5.6 (`claude-opus-5-6`) | Found and mended; seen by Mike Hall on W16-N1a | 2026-12-27 | ui `dc3d120` |
 | Lore marked "Claude" ([LORE.md](LORE.md)) | Claude (Anthropic), model not recorded | Extensions of the user's story, adopted unless he objects | 2026-12-24, 25 | LORE.md, "Whose idea" |
 
 Not entered yet: worlds, torch rooms, layouts, Boxing Day chess, pedestals, components, music, the concierge, mesh flight. Whoever knows who
