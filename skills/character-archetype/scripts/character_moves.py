@@ -22,6 +22,7 @@ import build_character as bc
 import character_kit as ck
 import controls
 import export_character as ex
+import gaze
 import session
 import swatch
 
@@ -122,6 +123,7 @@ def write_all(archetype, out, textures, only=None):
             swatch.into_movement(doc, arch["swatches"])
         with open(os.path.join(out, name + ".json"), "w", encoding="utf-8", newline="\n") as f:
             json.dump(doc, f, separators=(",", ":"))
+    listed += gaze.write(out)  # the eyes alone, for tests; they stand as idle does
     with open(os.path.join(out, "index.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump({"schema": "fracto-movements/1", "movements": listed}, f, indent=1)
     c = rig.users_collection[0]
