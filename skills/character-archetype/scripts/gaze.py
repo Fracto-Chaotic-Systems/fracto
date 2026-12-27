@@ -11,7 +11,8 @@ much the eyes go to a point `before` metres in front of the nose instead. How fa
 the individual, and the game works it out (ui `KitGaze.js`), with the lids.
 The hop looks where it lands: head and eyes on a spot of the carpet, by the rule `look_at`, which is put into
 `hop.json` beside its others. A movement that only looks down at the carpet could use the same rule.
-Quick blinks in groups (FLUTTERS), as in "flirt", are put into their movements in the same way.
+Quick blinks in groups (FLUTTERS), as in "flirt", are put into their movements in the same way, and
+so are slow ones with the eyes half closed in between (CONTENT), as in "delight".
 `character_moves.write_all` calls `write` itself, so building the movements anew keeps them.
 """
 import base64
@@ -36,6 +37,10 @@ LOOKS = (0, 7, 31, 44, 46)  # frames of the hop: begins to look, looks, has land
 FLUTTERS = {"flirt": ((15, 21), (39, 45, 52), (70, 76))}
 QUICK = {-2: 0.25, -1: 0.75, 0: 1.0, 1: 0.75, 2: 0.35, 3: 0.1}  # one of them, frame by frame: 0.2 seconds
 SHUT = 0.92
+# slow blinks: how far the eyes are closed between them, the frames in which they close so far and open again at the
+# end, and those in which they are shut
+CONTENT = {"delight": {"between": 0.25, "times": (4, 16, 86, 106), "blinks": (25, 47, 73)}}
+SLOW = (-6, -1, 2, 11)  # one of them: lids begin to fall, are shut, rise, are back; about half a second
 MEANING = {
     "look_left": "Test: the eyes on something 5 m away to the docent's own left.",
     "look_right": "Test: the eyes on something 5 m away to the docent's own right.",
@@ -98,6 +103,18 @@ def flutter(doc, groups):
     return doc
 
 
+def half_closed(doc, between, times, blinks):
+    """Slow blinks, in place of those the movement had. Changes the document."""
+    a, b, c, d = SLOW
+    lids = []
+    for f in range(doc["frames"]):
+        rest = between * (smooth(*times[:2], f) - smooth(*times[2:], f))
+        shut = max(smooth(at + a, at + b, f) - smooth(at + c, at + d, f) for at in blinks)
+        lids.append(rest + (SHUT - rest) * shut)
+    doc["values"]["eyeBlinkLeft"] = doc["values"]["eyeBlinkRight"] = track(lids)
+    return doc
+
+
 def movement(name, rule, still):
     """`still`: the document of the movement whose first frame the body holds."""
     def first(text, size):
@@ -120,7 +137,7 @@ def movement(name, rule, still):
 
 
 def write(folder):
-    """Writes them beside the others, the look of the hop and the quick blinks; returns the names of the new ones in order."""
+    """Writes them beside the others, the look of the hop and the blinks; returns the names of the new ones in order."""
     with open(os.path.join(folder, "idle.json"), encoding="utf-8") as f:
         still = json.load(f)
     made = {name: movement(name, rule, still) for name, rule in rules().items()}
@@ -129,6 +146,7 @@ def write(folder):
             json.dump(doc, f, separators=(",", ":"))
     more = {"hop": look_before_you_leap}
     more.update({name: lambda doc, groups=groups: flutter(doc, groups) for name, groups in FLUTTERS.items()})
+    more.update({name: lambda doc, how=how: half_closed(doc, **how) for name, how in CONTENT.items()})
     for name, change in more.items():
         path = os.path.join(folder, name + ".json")
         if os.path.exists(path):

@@ -301,7 +301,8 @@ Pride and dignity; the room is sacred to them.
 - **Ears** keep their shape but are not large; they match the face in colour. One skin tone from head to toe.
 - **Earlobes are expressive** (user, 2026-12-23): they fold back when shy and gesture toward a loved one when flirting. **They
   keep their form** (user, 2026-12-24): no deformation. Flirting is a slight curl up of the lobe as it is, with
-  "more blinking, in groups of two or three blinks in quick succession" (user, 2026-12-27); folding back, the outside of the ear comes back until
+  "more blinking, in groups of two or three blinks in quick succession" (user, 2026-12-27; in delight they blink slowly, "with the eyes partially closed
+  between blinks", "not the same kind of rapid blinking"); folding back, the outside of the ear comes back until
   it reaches the head and the lobes lie against the neck.
 - **Hands** (user, 2026-12-24): at rest the fingers lie together, slightly curled, in a relaxed cup, and the hands swivel back and forth ever so
   slightly. The little finger may be "a bit irregular", but lies beside the ring finger, not bent under it (user, 2026-12-26). Fingers are splayed only at the beginning of the drop, in the middle of the hop, of startle and of confront, in tense and in attend. Shy: arms close to
