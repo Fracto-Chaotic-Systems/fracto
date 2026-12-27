@@ -2,12 +2,13 @@
 
     python population.py <archetype.json> <folder with WORLD-NN.md> <population.json>
 
-Plain Python, no Blender. The places are the torch rooms of the world layouts. An individual is called
+Python with numpy, no Blender. The places are the torch rooms of the world layouts. An individual is called
 by the code of its room, "W5-N2b" (ADR-0030); `world` is the torch whose room it is in. A
 place keeps the individual it was given when the file is written again, so a changed
 layout or archetype never reshuffles who stands where; new places get the next
 number in their world. Age follows rank (ADR-0033): in every ring of a room the youngest
-keeps the largest emblem and the oldest the smallest. Changes made in the app are kept elsewhere (edits.json) and
+keeps the largest emblem and the oldest the smallest. Where a kit lies beside the
+population, in `kit/`, every head is fitted to its body (head_fit.py). Changes made in the app are kept elsewhere (edits.json) and
 are never touched here. After a new gene is added, run it again.
 """
 import json
@@ -17,6 +18,7 @@ import re
 import sys
 
 import archetype_core as core
+import head_fit
 
 AGES = (0.53, 0.95)  # the youngest and the oldest of a ring
 UNEVEN = 0.35  # how far a docent's age may be off the even step, in steps; below 0.5 nobody passes anybody
@@ -90,6 +92,11 @@ def main(archetype, worlds, target):
         with open(target, encoding="utf-8") as f:
             before = json.load(f)
     pop = assemble(core.load_archetype(archetype), places(worlds), before)
+    kit = os.path.join(os.path.dirname(os.path.abspath(target)), "kit")
+    if os.path.exists(os.path.join(kit, "kit.json")):
+        head_fit.fit_all(kit, pop["individuals"])
+    else:
+        print("no kit beside the population: heads are not fitted to their bodies; run again when it is there")
     os.makedirs(os.path.dirname(os.path.abspath(target)), exist_ok=True)
     with open(target, "w", encoding="utf-8", newline="\n") as f:
         head = {k: v for k, v in pop.items() if k != "individuals"}
