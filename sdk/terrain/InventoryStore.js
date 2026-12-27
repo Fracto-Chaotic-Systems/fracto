@@ -323,7 +323,12 @@ export class MeshInventoryStore extends EventEmitter {
   /** Read stable on-disk state without publishing it; caller holds owner queue.
    * Used to commit a bounded publication group after all file writes settle.
    */
-  async observation_event(short_code, complete = false, force = true) {
+  async observation_event(
+    short_code,
+    complete = false,
+    force = true,
+    installed,
+  ) {
     if (
       this.inventory.windowed &&
       !complete &&
@@ -351,6 +356,35 @@ export class MeshInventoryStore extends EventEmitter {
           !(complete && this.journal.pending.has(short_code))
         )
           return;
+        // A validated replica was just atomically renamed by this owner.
+        // Reuse the verified buffer only for the exact file we flushed.
+        // A different or unavailable stamp takes the usual recovery path.
+        if (
+          installed &&
+          complete &&
+          this.v3 &&
+          before.ino !== 0n &&
+          installed.stat?.ino === before.ino &&
+          installed.stat.dev === before.dev &&
+          installed.stat.size === before.size &&
+          installed.stat.mtimeNs === before.mtimeNs &&
+          before.size === BigInt(installed.bytes) &&
+          this.journal.intents.get(short_code)?.target_sha256 ===
+            installed.sha256
+        ) {
+          const { metadata, sha256, bytes } = installed;
+          this.assert_window(short_code, metadata);
+          record = {
+            short_code,
+            sha256,
+            compressed_bytes: bytes,
+            namespace: this.inventory.namespace,
+            status: "ready",
+            ...window_fields(metadata),
+            dependency_current: true,
+          };
+          break;
+        }
         const compressed = await fs.readFile(filename);
         const after = await fs.lstat(filename, { bigint: true });
         if (stamp !== signature(after)) {

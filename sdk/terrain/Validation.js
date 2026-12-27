@@ -147,7 +147,13 @@ export async function validate_window_mesh(
   bytes,
   code,
   store,
-  { record, trusted = false, read_tile, reuse_sources = false } = {},
+  {
+    record,
+    trusted = false,
+    read_tile,
+    reuse_sources = false,
+    peerValidated = false,
+  } = {},
 ) {
   const index = store.window_index;
   const codec = window_codec(store.inventory.profile);
@@ -172,7 +178,8 @@ export async function validate_window_mesh(
   const learning = !trusted && index.indexed?.(code) && index.has(code);
   if (!learning && !current_window(index, code, metadata))
     throw fail("mesh_window_mismatch");
-  if (!trusted) {
+  const replica = peerValidated && codec.work === 3 && reuse_sources;
+  if (!trusted && !(replica && current_window(index, code, metadata))) {
     let window;
     try {
       const reuse =
@@ -185,20 +192,34 @@ export async function validate_window_mesh(
         cached.namespace !== metadata.namespace
       ) {
         const reader = codec.reader({
+          ...(reuse && { capacity: 128, cache_bytes: 128 * 1024 * 1024 }),
           source_generation: metadata.source_generation,
           has: (c) => index.has(c),
           read_tile,
-          expected_digest: index.observe ?? (reuse ? (c) => index.digest(c) : undefined),
+          expected_digest:
+            index.observe ?? (reuse ? (c) => index.digest(c) : undefined),
         });
         cached = { reader, index, read_tile, namespace: metadata.namespace };
         if (reuse) receivingReaders.set(store, cached);
       }
-      window = await cached.reader(code);
+      if (replica) {
+        // Never learn a numerical digest from the mesh. The independent
+        // snapshot comparison below also checks coverage and slot order.
+        const codes = new Set([
+          code,
+          ...metadata.slots.filter(Boolean).map((s) => s.short_code),
+        ]);
+        await Promise.all(
+          [...codes]
+            .filter((c) => index.has(c) && !index.digest(c))
+            .map((c) => cached.reader.resolve(c)),
+        );
+      } else window = await cached.reader(code);
     } catch {
       throw fail("mesh_source_unavailable");
     }
     try {
-      await codec.validate(raw, window);
+      if (!replica) await codec.validate(raw, window);
     } catch {
       throw fail("mesh_content_mismatch");
     }

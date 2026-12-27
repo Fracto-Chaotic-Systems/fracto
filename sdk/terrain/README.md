@@ -8,7 +8,8 @@ decoded and GPU cache identity and `mesh_query(plan)` for generation-bound
 file requests. The shared height policy alone cannot distinguish v2 from v3.
 Both compact profiles render the stored tone bytes directly.
 
-V3 readers retain up to 64 numerical tiles within a 64 MiB budget. Supply
+V3 readers default to 64 numerical tiles within a 64 MiB budget. Online
+receive validation uses 128 entries and a 128 MiB limit per active snapshot. Supply
 `expected_digest(code)` from the same immutable snapshot as `has(code)` to
 avoid a second per-code digest ledger. The local v3 producer shares read-only
 sample arrays with the compute worker. Online receive validation reuses
@@ -36,8 +37,13 @@ A verified owner intent interrupted after rename can recover the receipt
 and replay its delivery when the replication queue opens.
 
 V3 uses work version 3, validation receipts version 3 and sync version 5.
-A receiver reconstructs new content from its own source tiles even with
-a matching peer receipt. V2 keeps work version 2 and sync version 4.
+Automatic v3 flight replication accepts a matching production peer receipt
+after checking the compressed payload, compact format, profile, generation,
+namespace and complete local 5x5 window identity. An indexed receiver learns
+missing source digests only from its own numerical tiles. A missing or
+contradictory input prevents publication. This path relies on the producer
+for numerical correctness. Independent audits and new files from ordinary
+sync still reconstruct the terrain. V2 keeps work version 2 and sync version 4.
 Browser generation is testable offline. The v3 pilot accepts local workers
 only. For a portability check, save the result of `window_source_json` from a
 reader with `retain_json: true` outside any store, then run

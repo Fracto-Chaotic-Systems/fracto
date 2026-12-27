@@ -153,18 +153,26 @@ function create_reader(
       // worker boundary. Transport and capacity errors keep their retry policy.
       let tile, samples;
       const problem = (error, diagnostic) =>
-        Object.assign(error, { sourceFailure: { source_code: code, diagnostic } });
+        Object.assign(error, {
+          sourceFailure: { source_code: code, diagnostic },
+        });
       try {
         tile = await read_tile(code, source_generation);
       } catch (error) {
         if (error.code === "ENOENT" || error.kind === "missing")
           throw problem(error, "source_missing");
-        if (["invalid_json", "invalid_gzip"].includes(error.kind) || error instanceof SyntaxError)
+        if (
+          ["invalid_json", "invalid_gzip"].includes(error.kind) ||
+          error instanceof SyntaxError
+        )
           throw problem(error, "source_malformed");
         throw error;
       }
       if (tile == null)
-        throw problem(Error("Indexed terrain source unavailable: " + code), "source_missing");
+        throw problem(
+          Error("Indexed terrain source unavailable: " + code),
+          "source_missing",
+        );
       try {
         samples = terrain_samples(tile, shared);
       } catch (error) {
@@ -219,7 +227,7 @@ function create_reader(
       );
     return pending.get(code);
   }
-  return async function read_window(short_code) {
+  async function read_window(short_code) {
     const { slots, bounds } = layoutFor(short_code);
     if (has(short_code) !== true)
       throw Error("Centre missing from numerical index");
@@ -253,7 +261,13 @@ function create_reader(
     };
     if (identify) Object.assign(identity, await identify(identity, digest));
     return { tiles, metadata: identity };
+  }
+  // The indexed receiver needs local digests for previously unseen sources.
+  // Share the normal bounded loader and in-flight work with full validation.
+  read_window.resolve = async (code) => {
+    await get(code);
   };
+  return read_window;
 }
 
 export function create_window_reader(options) {
@@ -276,9 +290,11 @@ export function create_window_reader_v3(options) {
     ...options,
     capacity: options.capacity ?? 64,
   });
-  return async function read_window_v3(code) {
+  async function read_window_v3(code) {
     const window = await read(code);
     window.metadata.profile = TERRAIN_MESH_PROFILE_V3;
     return window;
-  };
+  }
+  read_window_v3.resolve = read.resolve;
+  return read_window_v3;
 }
