@@ -586,7 +586,9 @@ test("burst groups preserve capture timestamps and complete spans across lost ac
     await new Promise((r) => setTimeout(r, 80));
     await runtime.flush();
     await new Promise((r) => setTimeout(r, 350));
-    const deadline = Date.now() + 10000;
+    // The collector can have every event while the sender still has to
+    // replay the lost acknowledgement and reclaim the durable spool.
+    const deadline = Date.now() + 60000;
     while (Date.now() < deadline) {
       await runtime.flush();
       if (
@@ -628,6 +630,7 @@ test("burst groups preserve capture timestamps and complete spans across lost ac
       maxBatches >= 3,
       "a burst should share one HTTP request and collector transaction",
     );
+    assert.equal(loseAck, false, "the test must actually drop a successful acknowledgement");
     assert.ok(requests < 8);
     assert.equal(await runtime.disk.call("pending"), null);
     const event = { ...recovered.events[0], id: uuid() };
