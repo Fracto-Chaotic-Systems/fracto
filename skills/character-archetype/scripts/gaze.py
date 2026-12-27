@@ -15,6 +15,7 @@ import base64
 import json
 import math
 import os
+import struct
 import sys
 
 FPS = 30
@@ -22,14 +23,15 @@ DISTANCE = 5  # metres to what they look at
 ASIDE, UP, DOWN = 21, 14, 18  # degrees
 GLANCE = (10, 15, 62, 67, 90)  # frames: leaves, is there, leaves again, is back, end
 CROSS = (10, 24, 66, 78, 95)  # to something near the eyes go more slowly
-ROLL = (10, 17, 40, 47, 75)  # leaves, is up, is at the right, is back, end
+ROLL = (10, 17, 40, 47, 95)  # leaves, is up, is at the right, is back, end
+BLINK = (45, 57, 62, 78)  # a slow one, as the roll ends: lids begin to fall, are shut, rise, are open
 MEANING = {
     "look_left": "Test: the eyes on something 5 m away to the docent's own left.",
     "look_right": "Test: the eyes on something 5 m away to the docent's own right.",
     "look_up": "Test: the eyes on something 5 m away, up.",
     "look_down": "Test: the eyes on something 5 m away, down.",
     "cross_eyed": "Test: the eyes on something as near as they can, before the tip of the nose.",
-    "eye_roll": "The eyes go up, round to the docent's own right, and straight back.",
+    "eye_roll": "The eyes go up, round to the docent's own right, and straight back; then a slow blink.",
 }
 
 
@@ -76,6 +78,11 @@ def movement(name, rule, still):
     doc["turns"] = {j: first(t, 4) for j, t in still["turns"].items()}
     doc["places"] = {j: dict(p, data=first(p["data"], 3)) for j, p in still["places"].items()}
     doc["values"] = {}
+    if name == "eye_roll":
+        a, b, c, d = BLINK
+        lids = [round((smooth(a, b, f) - smooth(c, d, f)) * 10000) for f in range(doc["frames"])]
+        shut = base64.b64encode(struct.pack(f"<{len(lids)}h", *lids)).decode()
+        doc["values"] = {"eyeBlinkLeft": shut, "eyeBlinkRight": shut}
     return doc
 
 
