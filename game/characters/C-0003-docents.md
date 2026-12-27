@@ -285,6 +285,7 @@ sanctity of the space."
 - **The drop is a homecoming (user, 2026-12-24).** "The drop movement is like coming home to the docents, arriving at their place of true need and purpose." A docent
   falls with the arms stretched up and the head tilted upwards, in delight, and lands hard, deep in the knees. The delight lingers while the elbows bend,
   the arms fold in front and return to the sides, and the beam of light fades away.
+  They blink in it as they do in delight. Drop and delight are "movements ... combined ... but not promoted to the level of a script", as are the hop and the look at the carpet (user, 2026-12-27).
 - **It is meant as a critique (user, 2026-12-24)** "on the role that work plays in their lives: it is the core of their identity. Comparatively, the outside world is
   like a pleasant decoration that adorns their stature, allowing them to assert the fallacy that there is no real exclusion, since the privileged few circulate
   freely with the masses (even though the reverse is never the case)."

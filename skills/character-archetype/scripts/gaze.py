@@ -13,6 +13,8 @@ The hop looks where it lands: head and eyes on a spot of the carpet, by the rule
 `hop.json` beside its others. A movement that only looks down at the carpet could use the same rule.
 Quick blinks in groups (FLUTTERS), as in "flirt", are put into their movements in the same way, and
 so are slow ones with the eyes half closed in between (CONTENT), as in "delight".
+A movement can have another one in it without being a script: the hop looks down at the carpet, the drop is in delight. Its
+blinks are then taken from the other one (WITHIN), so that a change there reaches both.
 `character_moves.write_all` calls `write` itself, so building the movements anew keeps them.
 """
 import base64
@@ -41,6 +43,9 @@ SHUT = 0.92
 # end, and those in which they are shut
 CONTENT = {"delight": {"between": 0.25, "times": (4, 16, 86, 106), "blinks": (25, 47, 73)}}
 SLOW = (-6, -1, 2, 11)  # one of them: lids begin to fall, are shut, rise, are back; about half a second
+# movements with another in them: `of` which, `ahead` how many frames that one is ahead, `fades` the frames in which it goes.
+# It is under way from the first frame; its smile, brows and hair are built in (controls.drop, from gestures.json)
+WITHIN = {"drop": {"of": "delight", "ahead": 3, "fades": (47, 69)}}
 MEANING = {
     "look_left": "Test: the eyes on something 5 m away to the docent's own left.",
     "look_right": "Test: the eyes on something 5 m away to the docent's own right.",
@@ -115,6 +120,13 @@ def half_closed(doc, between, times, blinks):
     return doc
 
 
+def in_the_mood(doc, of, ahead, fades):
+    """The slow blinks of a movement that has another in it: those of the other that are over before this one ends."""
+    other = CONTENT[of]
+    blinks = [at - ahead for at in other["blinks"] if 0 <= at - ahead + SLOW[0] and at - ahead + SLOW[-1] < doc["frames"]]
+    return half_closed(doc, other["between"], (-2, -1, *fades), blinks)
+
+
 def movement(name, rule, still):
     """`still`: the document of the movement whose first frame the body holds."""
     def first(text, size):
@@ -147,6 +159,7 @@ def write(folder):
     more = {"hop": look_before_you_leap}
     more.update({name: lambda doc, groups=groups: flutter(doc, groups) for name, groups in FLUTTERS.items()})
     more.update({name: lambda doc, how=how: half_closed(doc, **how) for name, how in CONTENT.items()})
+    more.update({name: lambda doc, how=how: in_the_mood(doc, **how) for name, how in WITHIN.items()})
     for name, change in more.items():
         path = os.path.join(folder, name + ".json")
         if os.path.exists(path):

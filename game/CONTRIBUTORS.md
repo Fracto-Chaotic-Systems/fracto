@@ -22,6 +22,7 @@ extend one, with the work itself. Creators of third-party assets are in the asse
 | Docents: longer necks | Claude Opus 5.6 (`claude-opus-5-6`) | Making. The idea: Mike Hall | 2026-12-27 | asset server `a588ee8`, `head_fit.py` |
 | Docents page: tab for effects (light), tabs renamed and in a new order | Claude Opus 5.6 (`claude-opus-5-6`) | Design and making. The idea, names and order: Mike Hall | 2026-12-27 | ui `38bd5be` |
 | Docents: shadows beside the feet | Claude Opus 5.6 (`claude-opus-5-6`) | Design and making. The idea: Mike Hall | 2026-12-27 | ui `adf3169` |
+| Docents: the drop blinks as delight does | Claude Opus 5.6 (`claude-opus-5-6`) | Making. The idea: Mike Hall | 2026-12-27 | asset server `0440173`, `gaze.py` |
 | Lore marked "Claude" ([LORE.md](LORE.md)) | Claude (Anthropic), model not recorded | Extensions of the user's story, adopted unless he objects | 2026-12-24, 25 | LORE.md, "Whose idea" |
 
 Not entered yet: worlds, torch rooms, layouts, Boxing Day chess, pedestals, components, music, the concierge, mesh flight. Whoever knows who

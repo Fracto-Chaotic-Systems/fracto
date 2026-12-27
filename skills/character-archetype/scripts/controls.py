@@ -750,7 +750,7 @@ def drop(ctl, rig, k=1.0, last=72):
         rolling = glad * _between([(20, 0.0), (34, 1.0)], f)
         face(rig, f, hairAlert=wind, **roll_weights(hair["hairRoll"] * rolling, t * hair["rolls"] / (joy["frames"]["hold"] / 30)),
              **{n: v * glad for n, v in joy["face"].items()})
-    for at, much in ((23, 0.7), (56, 0.95)):
+    for at, much in ((23, 0.7), (56, 0.95)):  # in the kit, the blinks of delight take their place (gaze.py, WITHIN)
         for f, v in ((at - 4, 0), (at, much), (at + 4, 0)):
             face(rig, f, eyeBlinkLeft=v, eyeBlinkRight=v)
     rig.animation_data.action.name = rig.name + "_drop_face"
