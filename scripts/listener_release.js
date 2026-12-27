@@ -14,6 +14,8 @@ import {
   files,
   buildArtifact,
   verifyArtifact,
+  signApplication,
+  verifyApplication,
   ensurePath,
   newer,
 } from "../deploy/lab-host/listener.mjs";
@@ -76,16 +78,25 @@ export function prepareBundle(dir, archive, commits) {
         ).digest === meta.digest,
       );
       const latest = path.join(inbox, "latest.json");
+      let state = "available";
       if (fs.existsSync(latest)) {
         const previous = bounded(latest);
-        if (previous.digest === meta.digest) return "unchanged";
-        check(
+        if (previous.digest === meta.digest) state = "unchanged";
+        else check(
           newer(meta.version, previous.version),
           "listener-release-regression",
         );
       }
-      write(latest, { version: meta.version, digest: meta.digest });
-      return "available";
+      if (state === "available") write(latest, { version: meta.version, digest: meta.digest });
+      // Always publish the checked application, even when reusing the listener.
+      const packet = signApplication(commits, key);
+      const { release } = verifyApplication(packet, publisher);
+      const out = ensurePath(home, "applications");
+      const file = path.join(out, release + ".json");
+      if (!fs.existsSync(file)) write(file, packet);
+      verifyApplication(bounded(localPath(out, release + ".json"), 8192), publisher, release);
+      write(path.join(out, "latest.json"), packet);
+      return state;
     },
   };
 }

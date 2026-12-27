@@ -1,6 +1,7 @@
 import {
   listenerOnly,
   pinsAt,
+  readApplication,
   verifyTicket,
   verifyArtifact,
   routineTarget,
@@ -30,7 +31,7 @@ import { isDeepStrictEqual as same } from "node:util";
 import { flight } from "./common.mjs";
 import { cleanReadiness } from "./inspect.mjs";
 import {
-  automatic, candidate, managedMesh, cleanGate, cleanPlan, cleanOperations, meshApproval, pausedStartup,
+  automatic, candidate, preparedApplication, managedMesh, cleanGate, cleanPlan, cleanOperations, meshApproval, pausedStartup,
   authorize, fingerprint, maintenance, stages, populatedFiles,
 } from "./workflow.mjs";
 import path from "node:path";
@@ -701,7 +702,7 @@ export async function confirmMeshOnly(
       fs.existsSync(path.join(home, "registry.json")),
     "coordinator-required",
   );
-  cleanPlan(plan, gate.clean);
+  cleanPlan(plan, gate.clean, gate.publisher);
   const registry = jsonFile(home, "registry").agents;
   for (const [id, ip] of Object.entries(flight)) {
     const agent = registry[id];
@@ -871,11 +872,12 @@ export async function cli(home, args) {
         "expected-v3-run-id",
       );
     else check(!flags.length);
-    if (active.state === "running" && value === prior.action) return active;
+    if (active.state === "running" && value === prior?.action) return active;
+    const target = value === "deploy" ? readApplication(home, pinsAt(home).publisher) : null;
     if (
       (["prepare", "activate", "rollback"].includes(value) ||
         (value === "deploy" &&
-          prior?.application === cleanGate(home).clean.tools.tools)) &&
+          prior?.application === target.application)) &&
       prior?.action === value &&
       active.ok
     )
@@ -917,6 +919,7 @@ export async function cli(home, args) {
     check(response.ok, "owner-unavailable");
     const baseline = await response.json(),
       gate = cleanGate(home);
+    const currentApplication = hosts.find((h) => h.id === "lab98").meshTrust?.application;
     const populated = value === "deploy" && baseline.fresh?.schema === 3;
     check(
       (value === "deploy" || baseline.v3_preparation === 1) &&
@@ -955,14 +958,11 @@ export async function cli(home, args) {
       ceiling: 5,
       ...(value === "deploy"
         ? {
-            application: gate.clean.tools.tools,
-            previous: hosts.find((h) => h.id === "lab98").meshTrust
-              ?.application,
+            ...target, previous: currentApplication,
           }
-        : {
-            application: hosts.find((h) => h.id === "lab98").meshTrust
-              ?.application,
-          }),
+        : currentApplication === gate.clean.tools.tools || currentApplication === preparedApplication
+          ? { application: currentApplication }
+          : gate.applicationRecord(currentApplication)),
       profile: gate.clean.policy.candidate.profile,
     };
     const { plan } = await send("workflow", { operation, scope });

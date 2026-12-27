@@ -440,6 +440,12 @@ export async function finish_publication(
   if (!home) return deploy_after_push(marker, !!event, env);
   try {
     check(env.FRACTO_AUTO_DEPLOY !== "1", "conflicting-application-deployment");
+    // An immutable bundle reused by a later application release requires
+    // no listener handoff or live fleet inspection.
+    if (listener.published && marker !== "refs/tags/fracto-checked/" + listener.meta.release) {
+      console.log("Application published. Listener " + listener.meta.version + " unchanged.");
+      return;
+    }
     const state = await update(home, listener);
     console.log("Managed listener " + listener.meta.version + " " + state + " across the lab.");
   } catch (error) {

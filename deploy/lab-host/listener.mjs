@@ -17,8 +17,8 @@ import {
 import { seal, unseal, manifestId, supportedWindows } from "./runtime.mjs";
 
 // Bundle SemVer is independent of the signed application catalog.
-export const bundleVersion = "1.18.5";
-export const predecessors = ["1.18.4"];
+export const bundleVersion = "1.18.6";
+export const predecessors = ["1.18.5"];
 // The publisher explicitly delegates just these operations to the operator
 // already pinned during managed enrollment. No change to the H1 catalog.
 export const meshAuthority = Object.freeze({
@@ -151,6 +151,27 @@ export function verifyArtifact(
   );
   return { ...m, digest: manifestId(packet) };
 }
+// Separate signature domain from executable listener bundles and operator tickets.
+const applicationKind = "fracto.mesh.application.v1";
+export function signApplication(commits, key) {
+  const release = marker(commits);
+  return seal({ kind: applicationKind, release, commits, tag: "refs/tags/fracto-checked/" + release }, key);
+}
+export function verifyApplication(packet, publisher, expected) {
+  const record = unseal(packet, publisher);
+  exact(record, ["kind", "release", "commits", "tag"]);
+  check(record.kind === applicationKind && marker(record.commits) === record.release &&
+    record.tag === "refs/tags/fracto-checked/" + record.release &&
+    (expected === undefined || record.release === expected), "invalid-application-release");
+  return record;
+}
+export function readApplication(home, publisher, expected) {
+  check(expected === undefined || digest(expected), "invalid-application-release");
+  const applicationProof = bounded(localPath(home, "applications", (expected ?? "latest") + ".json"), 8192);
+  const { release } = verifyApplication(applicationProof, publisher, expected);
+  return { application: release, applicationProof };
+}
+
 export function ensurePath(home, name) {
   const dir = path.join(home, name);
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { mode: 0o700 });

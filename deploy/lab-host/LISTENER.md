@@ -1,5 +1,19 @@
 # Listener updates
 
+Starting with listener 1.18.6, each checked main push on Fracto-4 publishes a
+signed application record containing all seven commits and the checked tag.
+Application-only changes reuse the installed listener and skip fleet polling
+during publication. Use the existing `v3 deploy` command to deploy the latest
+published application. Publishing alone leaves both applications running.
+
+The coordinator keeps signed records in `applications/<release>.json` and
+selects `applications/latest.json` when planning a deployment. Each agent
+verifies the signature and checks the selected revisions against Git before
+building. A later push cannot redirect an existing plan. If main moves before
+the build, the source check stops that build. Retry publication with
+`npm run push:repos` if the application record is missing or invalid.
+Bump the listener only for changes to its signed files or contract.
+
 Listener 1.18.3 compares each idle operator store with its own pre-deployment
 inventory, assignments and queue settings. A newly assigned or partially
 completed level can remain in place across a restart.
@@ -280,7 +294,7 @@ maintenance window below. Do not use it to convert held machines.
 
 ## What is versioned
 
-Bundle 1.7.1 includes the coordinator, outbound agent and CLI. Protocol 1
+Bundle 1.18.6 includes the coordinator, outbound agent and CLI. Protocol 1
 uses the existing signed catalog 1.2.0. Its operations, workflows, checked
 application commits, script hashes, runtime helper and stored schema stay
 pinned. The signed bundle names one adjacent predecessor. The same schema

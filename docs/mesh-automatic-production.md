@@ -23,6 +23,12 @@ When an operator client encounters a missing, malformed or changed numerical sou
 
 Check **Failures** on the producing server. Correct the numerical source shown in the record, which may be a neighbour of the mesh. Restore the original data for previously pinned sources. Select **Retry gaps for this source** to queue its open meshes or **Retry** for one mesh. **Retry all** includes other open build failures on assigned levels. Dismissed gaps need to be reopened. The registry persists through restarts. Successful rebuilds resolve the records. Compare ready and indexed totals to confirm level completion.
 
+### Replication throughput
+
+V3 operator production leases up to 16 meshes or 16 MiB of compressed data at a time. Each batch sends up to two parallel groups of eight files. When more work is due, a second batch for the same destination can use a free sender slot. Other ready peers get priority. The default sender has two slots. Setting `FRACTO_MESH_ACTIVE_PEERS=1` limits it to one batch at a time.
+
+A fully acknowledged batch can continue on the next 50 ms scheduler tick. Empty queues cool down and failures retain retry delays. Each lease settles independently. A slow receive has up to 90 seconds to finish. Background checks still cover up to 64 records, with a 64 KiB request limit. If an older peer rejects a check or offer as too large, the sender splits the read-only request and verifies both replies before proceeding.
+
 ### Sharing and taking over work
 
 Assignments persist locally. The admin service retries publishing the level count and ownership for new levels in the background. Mesh transfers queue while a peer is offline or incompatible. The peer must have the same indexed count and accept the assignment before receiving meshes. It checks actual coverage and source hashes for each incoming window. A sharing warning can be investigated while local production continues. Keep an eye on disk space during long outages.

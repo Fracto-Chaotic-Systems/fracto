@@ -45,6 +45,8 @@ import {
   buildArtifact,
   files,
   verifyArtifact,
+  readApplication,
+  verifyApplication,
   installed,
   routineTarget,
   stage,
@@ -141,8 +143,8 @@ test("signed tool publication reuses application-only pushes and retries immutab
   fs.writeFileSync(path.join(dir, "listener.key"), pub.key);
   const first = prepareBundle(dir, archive, commits);
   assert.equal(first.publish(home), "available");
-  assert.equal(first.meta.version, "1.18.5");
-  assert.deepEqual(first.meta.predecessors, ["1.18.4"]);
+  assert.equal(first.meta.version, "1.18.6");
+  assert.deepEqual(first.meta.predecessors, ["1.18.5"]);
   assert.equal(first.meta.windowsNode, ">=22.16.0 <23 || >=24.12.0 <25");
   const changed = seal(
     { ...unseal(first.artifact.packet, pub.pub), windowsNode: ">=22" },
@@ -158,6 +160,26 @@ test("signed tool publication reuses application-only pushes and retries immutab
   });
   assert.equal(next.meta.digest, first.meta.digest);
   assert.equal(next.publish(home), "unchanged");
+  const rootOnly = readApplication(home, pub.pub);
+  assert.equal(rootOnly.application, marker({...commits, fracto: "a".repeat(40)}));
+  assert.equal(readApplication(home, pub.pub, release).application, release);
+  const revisions = {...commits, fracto: "a".repeat(40), "fracto-tiles-server": "b".repeat(40)};
+  const service = prepareBundle(dir, archive, revisions);
+  assert.equal(service.publish(home), "unchanged");
+  assert.equal(service.meta.digest, first.meta.digest);
+  const current = readApplication(home, pub.pub);
+  assert.equal(current.application, marker(revisions));
+  assert.deepEqual(readApplication(home, pub.pub, rootOnly.application), rootOnly);
+  assert.throws(() => verifyApplication(current.applicationProof, app.pub));
+  assert.throws(() => verifyApplication(current.applicationProof, pub.pub, release));
+  assert.throws(() => verifyApplication(first.artifact.packet, pub.pub));
+  const record = unseal(current.applicationProof, pub.pub);
+  for (const patch of [{commits}, {tag:"main"}, {kind:"listener"}, {command:"custom"}])
+    assert.throws(() => verifyApplication(seal({...record, ...patch}, pub.key), pub.pub));
+  write(path.join(home,"applications","latest.json"), {...current.applicationProof, signature:"bad"});
+  assert.throws(() => readApplication(home, pub.pub));
+  assert.equal(service.publish(home), "unchanged");
+  assert.deepEqual(readApplication(home, pub.pub), current);
   assert.throws(
     () => prepareBundle(dir, { ...archive, "agent.mjs": "changed" }, commits),
     /version-already-used/,
@@ -172,7 +194,7 @@ test("signed tool publication reuses application-only pushes and retries immutab
     );
   const info = {
     contract,
-    version: "1.18.4",
+    version: "1.18.5",
     session: randomUUID(),
     digest: hash("prior"),
   };
@@ -209,14 +231,14 @@ async function lab(t) {
   const oldArchive = {
     ...archive,
     "listener.mjs": archive["listener.mjs"]
-      .replace('predecessors = ["1.18.4"]', 'predecessors = ["1.6.4"]')
-      .replace('bundleVersion = "1.18.5"', 'bundleVersion = "1.18.4"'),
+      .replace('predecessors = ["1.18.5"]', 'predecessors = ["1.6.4"]')
+      .replace('bundleVersion = "1.18.6"', 'bundleVersion = "1.18.5"'),
   };
   const prior = buildArtifact(oldArchive, commits, pub.key);
   prior.packet = seal(
     {
       ...unseal(prior.packet, pub.pub),
-      version: "1.18.4",
+      version: "1.18.5",
       predecessors: ["1.6.4"],
     },
     pub.key,
@@ -389,6 +411,14 @@ test("automatic listener handoff requires a fresh check and the managed local in
   calls.length = 0;
   await finish(true);
   assert.deepEqual(calls, ["publish", "update"]);
+  calls.length = 0;
+  listener.published = true;
+  listener.meta.release = hash("older-application");
+  await finish(true);
+  assert.deepEqual(calls, ["publish"]);
+  listener.meta.release = release;
+  await finish(true);
+  assert.deepEqual(calls, ["publish", "publish", "update"]);
 });
 
 test("automatic listener handoff survives coordinator restart, verifies the fleet and skips current tools", async (t) => {
@@ -859,8 +889,8 @@ test(
     const mock = {
       ...archive,
       "listener.mjs": archive["listener.mjs"]
-        .replace('predecessors = ["1.18.4"]', 'predecessors = ["1.6.3"]')
-        .replace('bundleVersion = "1.18.5"', 'bundleVersion = "1.6.4"'),
+        .replace('predecessors = ["1.18.5"]', 'predecessors = ["1.6.3"]')
+        .replace('bundleVersion = "1.18.6"', 'bundleVersion = "1.6.4"'),
       "listener-launch.mjs": archive["listener-launch.mjs"].replace(
         "await liveCheck(base, policy(base).catalog);",
         "check(process.env.FIXTURE_IDLE === 'yes', 'busy-fixture');",

@@ -1,3 +1,4 @@
+import { verifyApplication } from "./listener.mjs";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -1954,7 +1955,7 @@ export function v3ReleaseSources(r, release, source) {
 async function deployV3(home, ticket, step, root, docker) {
   const { plan, host } = ticket,
     { scope, images } = plan.context;
-  const { tools } = cleanGate(home).clean;
+  const { commits } = verifyApplication(scope.applicationProof, cleanGate(home).publisher, plan.release);
   const ip = flight[host],
     target = plan.release,
     previous = priorRelease(scope, host);
@@ -2022,9 +2023,9 @@ async function deployV3(home, ticket, step, root, docker) {
     const r = empty("ok");
     repositories(r, root, {
       release: target,
-      commits: { fracto: tools.source },
+      commits,
     });
-    v3ReleaseSources(r, target, tools.source);
+    v3ReleaseSources(r, target, commits.fracto);
     return r;
   };
   const machine = jsonFile(home, "machine");

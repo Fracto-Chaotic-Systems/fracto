@@ -20,6 +20,7 @@ import {
 import {
   bundleVersion,
   predecessors,
+  signApplication,
   contract,
   meshAuthority,
 } from "../deploy/lab-host/listener.mjs";
@@ -82,6 +83,10 @@ const app = {
   "fracto-tiles-server": "8a0d6bccafad4f21654847ad7c8e47852532bdac",
   "fracto-ai-server": "de4f190c367d2dcd1e2630a0ad8c5cfcc4c9e8c2",
 };
+const publisher = generateKeyPairSync("rsa", { modulusLength: 3072 });
+function applicationProof(commits) {
+  return signApplication(commits, publisher.privateKey.export({ type: "pkcs8", format: "pem" }));
+}
 function setup(t, clean = false) {
   const home = fixture(t),
     file = path.join(home, "runs.db");
@@ -114,7 +119,9 @@ function setup(t, clean = false) {
       () => maintenance(home, release, now),
     );
     if (clean) {
-      instance.work.gate = () => ({ clean: identity, key: operator.publicKey });
+      instance.work.gate = () => ({ clean: identity, key: operator.publicKey,
+        publisher: publisher.publicKey.export({format:"jwk"}),
+        applicationRecord: () => ({application: marker(remote)}) });
       instance.work.clean = () => instance.work.gate().clean;
     }
     return instance;
@@ -2155,6 +2162,9 @@ test("v3 deployment checks both checkouts and requires a confirmed replica befor
   const f = setup(t, true),
     operation = "mesh.v3",
     previous = hash("old-app");
+  f.remote.fracto = hash("new-root").slice(0,40);
+  f.remote["fracto-tiles-server"] = hash("new-service").slice(0,40);
+  assert.notEqual(marker(f.remote), f.identity.tools.tools);
   const scope = {
     action: "deploy",
     run: randomUUID(),
@@ -2162,7 +2172,8 @@ test("v3 deployment checks both checkouts and requires a confirmed replica befor
     owner,
     first: 3,
     ceiling: 5,
-    application: f.identity.tools.tools,
+    application: marker(f.remote),
+    applicationProof: applicationProof(f.remote),
     previous,
     profile: v3Profile,
   };
@@ -2177,6 +2188,8 @@ test("v3 deployment checks both checkouts and requires a confirmed replica befor
     f.call("operator", "workflow", { operation, scope: { ...scope, ...patch } })
       .plan;
   for (const patch of [
+    { applicationProof: undefined },
+    { applicationProof: applicationProof({...f.remote, fracto: f.identity.tools.source}) },
     { previous: hash("other") },
     { application: hash("wrong") },
     { owner: witness },
@@ -2185,7 +2198,14 @@ test("v3 deployment checks both checkouts and requires a confirmed replica befor
   ])
     assert.throws(() => draft(patch));
   const plan = draft();
+  const original = f.remote.fracto;
+  f.remote.fracto = hash("later-push").slice(0,40);
+  assert.throws(() => draft(), /application-release-changed/);
+  assert.throws(() => f.submit(f.ticket(plan)), /application-release-changed/);
+  f.remote.fracto = original;
   f.submit(f.ticket(plan));
+  // Once submitted, the original signed record survives a publication and restart.
+  f.remote.fracto = hash("later-push").slice(0,40);
   const record = (w, patch = {}) =>
     f.call(w.host, "record", {
       id: plan.id,
@@ -2248,6 +2268,7 @@ test("signed v3 deployment rejects a wrong tag, dirty checkout, active productio
     { clean: "dirty" },
     { marker: "missing" },
     { remote: { ...remote, fracto: hash("x").slice(0, 40) } },
+    { remote: { ...remote, "fracto-tiles-server": hash("x").slice(0, 40) } },
   ])
     assert.throws(() =>
       v3ReleaseSources({ ...state, ...patch }, target, remote.fracto),
@@ -2491,7 +2512,7 @@ for (const recover of [false, true])
       const populated = { replica, proof: hash("proof"), files: hash("files") };
       const deploy = patch => draft("deploy", {
         namespace: "b".repeat(32), previous: application, application: target,
-        populated, ...patch,
+        applicationProof: applicationProof(f.remote), populated, ...patch,
       });
       assert.throws(() => deploy({run: randomUUID()}));
       assert.throws(() => deploy({populated: {...populated, replica: application}}));

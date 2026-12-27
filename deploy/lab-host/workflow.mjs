@@ -26,6 +26,8 @@ import {
   current,
   bundleVersion,
   pinsAt,
+  readApplication,
+  verifyApplication,
 } from "./listener.mjs";
 const both = Object.keys(flight),
   [owner, witness] = both;
@@ -116,16 +118,20 @@ export function preparationOrigin(clean) {
   };
 }
 function preparationRecovery(p, clean) {
-  return bundleVersion === "1.18.5" && p.operation === candidate &&
+  return bundleVersion === "1.18.6" && p.operation === candidate &&
     p.context.scope.action === "prepare" &&
     p.release === preparedApplication &&
     p.context.authority === fingerprint(preparationOrigin(clean));
 }
 // Exact application that produced the sibling manifests. No redeployment.
 export const preparedApplication = "2d65b997e5ec3b32ddba01821e45f4eee051512ff23689091ce4a8131edb9236";
-function candidateApplication(scope, clean) {
+function candidateApplication(scope, clean, publisher) {
+  if (scope.action === "deploy" || Object.hasOwn(scope, "applicationProof")) {
+    verifyApplication(scope.applicationProof, publisher, scope.application);
+    return true;
+  }
   return scope.application === clean.tools.tools ||
-    (bundleVersion === "1.18.5" && scope.action !== "deploy" &&
+    (bundleVersion === "1.18.6" &&
       scope.application === preparedApplication);
 }
 function recoverActivation(prev, id, registryMembers, clean, key) {
@@ -301,7 +307,7 @@ export function cleanInputs(byHost) {
 // cannot select an approval key, application, signing policy or trust root.
 export function cleanGate(home) {
   const tools = cleanTools(home);
-  const { approver } = pinsAt(home);
+  const { approver, publisher } = pinsAt(home);
   const key = createPublicKey({ key: approver, format: "jwk" });
   check(
     key.asymmetricKeyType === "rsa" &&
@@ -314,7 +320,8 @@ export function cleanGate(home) {
     );
     check(operator.equals(key), "wrong-mesh-authority");
   }
-  return { key, clean: { tools, policy: meshAuthority } };
+  return { key, publisher, clean: { tools, policy: meshAuthority },
+    applicationRecord: (release) => readApplication(home, publisher, release) };
 }
 
 // Advertise only the verified authority and image, never a credential.
@@ -386,8 +393,8 @@ function meshPeer(current, clean, frozen) {
 export function meshApproval(plan) {
   return { kind: meshAuthority.kind, digest: fingerprint(plan) };
 }
-export function cleanPlan(plan, g) {
-  if (plan.operation === candidate) return candidatePlan(plan, g);
+export function cleanPlan(plan, g, publisher) {
+  if (plan.operation === candidate) return candidatePlan(plan, g, publisher);
   if (plan.operation === automatic) return autoPlan(plan, g);
   const c = plan.context;
   check(
@@ -482,7 +489,7 @@ export function authorize(plan, signature, gate, now) {
     if (plan.operation === "mesh.activate")
       check(digest(plan.previous) && plan.context.receipts);
   }
-  const { key, until, clean } = gate();
+  const { key, until, clean, publisher } = gate();
   if (Object.hasOwn(plan.context, "reverify"))
     check(
       clean &&
@@ -490,7 +497,7 @@ export function authorize(plan, signature, gate, now) {
         uuid(plan.context.reverify),
     );
   if (managedMesh(plan.operation)) check(clean, "automatic-authority-required");
-  if (clean) cleanPlan(plan, clean);
+  if (clean) cleanPlan(plan, clean, publisher);
   else
     check(
       !Object.hasOwn(plan.context, "authority") &&
@@ -937,7 +944,8 @@ export class Workflows {
         hosts,
         level: application ? (this.head()?.plan.context.scope?.populated || this.head()?.plan.context.scope?.v3 ? 34 : 5) : 3,
         operations: application
-          ? candidateApplication({ application, action: "check" }, clean)
+          ? candidateApplication({ application, action: "check" }, clean) ||
+            this.head()?.plan.context.scope?.application === application
             ? [automatic, candidate]
             : [automatic]
           : cleanOperations,
@@ -952,7 +960,8 @@ export class Workflows {
     const v3 = operation === candidate;
     if (v3) candidateScope(scope);
     else checkScope(scope, scope.ceiling);
-    const clean = this.clean();
+    const gate = v3 ? this.gate() : undefined;
+    const clean = v3 ? gate.clean : this.clean();
     const images = {};
     for (const id of both) {
       const h = host(id);
@@ -984,8 +993,11 @@ export class Workflows {
     }
     let prepared;
     if (v3) {
+      const { publisher, applicationRecord } = gate;
+      if (scope.action === "deploy")
+        check(applicationRecord().application === scope.application, "application-release-changed");
       check(
-        candidateApplication(scope, clean),
+        candidateApplication(scope, clean, publisher),
         "incompatible-application",
       );
       const prior =
@@ -1701,6 +1713,7 @@ function candidateScope(s) {
     );
   exact(s, [
     ...(deploy ? ["previous"] : []),
+    ...(Object.hasOwn(s, "applicationProof") ? ["applicationProof"] : []),
     ...(s.populated ? ["populated"] : []),
     "action",
     "run",
@@ -1723,7 +1736,7 @@ function candidateScope(s) {
     "invalid-v3-scope",
   );
 }
-function candidatePlan(p, g) {
+function candidatePlan(p, g, publisher) {
   const c = p.context;
   const activation = c.scope.action === "activate";
   exact(c, ["authority", "scope", "images", ...(activation ? ["prepared"] : [])]);
@@ -1740,10 +1753,10 @@ function candidatePlan(p, g) {
   check(
     p.level === 5 &&
       p.release === c.scope.application &&
-      candidateApplication(c.scope, g) &&
+      candidateApplication(c.scope, g, publisher) &&
       same(g.policy, meshAuthority) &&
       (c.authority === fingerprint(g) || preparationRecovery(p, g) ||
-        (activation && bundleVersion === "1.18.5" && p.release === preparedApplication &&
+        (activation && bundleVersion === "1.18.6" && p.release === preparedApplication &&
           c.authority === fingerprint(preparationOrigin(g)))) &&
       both.every((h) => /^sha256:[a-f0-9]{64}$/.test(c.images[h])),
     "invalid-v3-authority",
