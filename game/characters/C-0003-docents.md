@@ -104,7 +104,7 @@ of their own."
 - **Eyebrows** (user, 2026-12-25): "individual strands of hair instead of the clumps", evenly spread "and not bunchy"; "a wide variety of eyebrow densities, widths, and shapes",
   the thinnest about half as dense as the thinnest were before ("too full for the entire population"). This narrows "bushy eyebrows" below: some docents are bushy, not all.
   A patch of the swatch's colour in one eyebrow was tried the same day and taken out; the user wants to work on it later (`memory/BACKLOG.md`).
-- **Lacrimal caruncle** (user, 2026-12-26): "should be placed in both eyes of each docent". The pink mound in the inner corner, with the flat fold beside it; size and form differ a little per docent (ui `KitCaruncle.js`).
+- **Lacrimal caruncle** (user, 2026-12-26): "should be placed in both eyes of each docent". A distinct, rounded pink mound in the inner corner; the plica semilunaris beside it is narrow and pale (user, same day: "can be reduced somewhat", "the caruncle should be more distinct"); size and form differ a little per docent (ui `KitCaruncle.js`).
 - **Eyelashes** (user, 2026-12-25): "individually specified and finely distributed across the top and bottom of the eyelids", "a distinguishing feature of an individual, with
   lash color matching the hair and eyebrow color". Number, length, curl, thickness and how far the outer ones fan out differ from docent to docent.
   They grow from the lids alone and stop "where the upper eyelid meets the lower eyelid".
