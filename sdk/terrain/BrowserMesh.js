@@ -10,11 +10,12 @@ export async function build_browser_mesh(
   metadata,
   {
     preview = false,
+    workCache,
     digest = (bytes) => globalThis.crypto.subtle.digest("SHA-256", bytes),
   } = {},
 ) {
   if (metadata?.window_sha256 || tile?.work_version) {
-    const window = await read_work_window(tile, metadata, digest);
+    const window = await read_work_window(tile, metadata, digest, workCache);
     const codec = window_codec(window.metadata.profile);
     const mesh = codec.build(window);
     const raw = codec.pack(mesh, window.metadata);

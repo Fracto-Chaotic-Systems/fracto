@@ -117,6 +117,7 @@ function create_reader(
     expected_digest,
     shared = false,
     retain_json = false,
+    verified_samples,
   },
 ) {
   if (
@@ -200,6 +201,7 @@ function create_reader(
     }
   }
   function get(code) {
+    if (verified_samples?.has(code)) return verified_samples.get(code);
     if (known.get(code) === null)
       throw Error("Quarantined terrain source: " + code);
     if (cache.has(code)) {

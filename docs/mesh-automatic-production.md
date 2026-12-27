@@ -9,6 +9,14 @@ Use the browser on the server you want to do the work. Once that server has the 
 3. Open **Automation → Mesh Production** on that server. Start a client in each browser tab you want to use. A waiting client can pick up new work. The default queue skips finished meshes. If discovery is paused, resume it in Manager.
 4. When all assigned levels are complete, add more levels on that server or divide work between servers. One server can produce 9 while another produces 10. Adding levels leaves existing work in place. Finish active work and drain pending deliveries before removing a level.
 
+### Spatial production
+
+Automate groups eligible v3 tiles into 25 by 25 squares. Each active client prefers one square and walks alternating rows in six-column strips. The server shares remaining work when all squares are occupied. A release or source failure drops the preference, and an abandoned lease expires normally. Per-mesh leases, gap records and replication stay independent.
+
+Updated tabs negotiate `pipeline=1`. A worker retains up to 64 verified numerical tiles (48 MiB of samples) and requests only missing or changed inputs. It checks the full window identity before building. Older tabs continue receiving complete windows. One upload can overlap the next build. Pause drains both and counts only acknowledged results. Stop releases outstanding work while an already submitted mesh can still commit.
+
+The inventory owner can group up to four new meshes in one durable intent transaction and one observation and validation transaction. Each file retains its own write guards and recovery record. Repairs keep their original serial path.
+
 ### Recovering source gaps
 
 When an operator client encounters a missing, malformed or changed numerical source, the server records the affected mesh and the source code together before the tab stops. Select **Resume** to continue elsewhere. Other tabs keep working. Several windows can depend on one source. The server records additional gaps for the same known source without repeatedly stopping browsers.
