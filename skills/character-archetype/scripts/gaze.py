@@ -36,9 +36,9 @@ BLINK = (38, 48, 52, 68)  # a slow one, on the way back: lids begin to fall, are
 # the frames in which it begins and is still again, how many times it goes to and fro, and how far to either side at most, in
 # degrees; it is strongest at the beginning, and the last is hardly there
 SHAKE = {"times": (BLINK[1], BLINK[1] + 18), "swings": 3, "far": 3.5}
-# meanwhile the ears go back as in "confront", without its trembling, in one slow motion, until the shake: the frames in which they
+# meanwhile the ears fold back as in "withdraw", in one slow motion, until the shake: the frames in which they
 # begin and are back, and in which they return, quickly; the lobes swing home a little later, the outer the later
-EARS = {"of": "confront", "times": (ROLL[0], BLINK[1] - 1, BLINK[1], BLINK[1] + 6), "late": 1}
+EARS = {"of": "withdraw", "times": (ROLL[0], BLINK[1] - 1, BLINK[1], BLINK[1] + 6), "late": 1}
 NECK = {"neck_01": 0.4, "head": 0.6}  # how a turn of the head is shared
 LANDING = [0, -0.975, -0.1]  # metres from the pedestal: the middle of the carpet (controls.HOP_TRAVEL, HOP_DOWN)
 BOW = 24  # degrees by which the head is inclined at most
@@ -60,7 +60,7 @@ MEANING = {
     "look_up": "Test: the eyes on something 5 m away, up.",
     "look_down": "Test: the eyes on something 5 m away, down.",
     "cross_eyed": "Test: the eyes on something 10 cm before the tip of the nose.",
-    "eye_roll": "The eyes go up, round to the docent's own right, and straight back in a slow blink, in which the head shakes it off, small and quick; the ears go back slowly until then.",
+    "eye_roll": "The eyes go up, round to the docent's own right, and straight back in a slow blink, in which the head shakes it off, small and quick; the ears fold back slowly until then.",
 }
 
 
@@ -94,7 +94,7 @@ def ears_back(folder):
         if not joint.startswith("ear_"):
             continue
         data = base64.b64decode(text)
-        # as the hold begins: the trembling goes to either side of that
+        # as the hold begins
         x, y, z, w = (v / 32767 for v in struct.unpack_from("<4h", data, 8 * other["hold"][0]))
         whole, long = 2 * math.acos(min(1.0, abs(w))), math.sqrt(x * x + y * y + z * z)
         side = -1 if w < 0 else 1
