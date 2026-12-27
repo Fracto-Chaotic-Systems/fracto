@@ -124,8 +124,13 @@ def write_all(archetype, out, textures, only=None):
         with open(os.path.join(out, name + ".json"), "w", encoding="utf-8", newline="\n") as f:
             json.dump(doc, f, separators=(",", ":"))
     listed += gaze.write(out)  # the eyes alone, for tests; they stand as idle does
-    with open(os.path.join(out, "index.json"), "w", encoding="utf-8", newline="\n") as f:
-        json.dump({"schema": "fracto-movements/1", "movements": listed}, f, indent=1)
+    index, doc = os.path.join(out, "index.json"), {}
+    if os.path.exists(index):  # how they are sorted (`groups`) is done by hand, and stays
+        with open(index, encoding="utf-8") as f:
+            doc = json.load(f)
+    doc.update(schema="fracto-movements/1", movements=listed)
+    with open(index, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(doc, f, indent=1)
     c = rig.users_collection[0]
     for o in list(c.objects):
         bpy.data.objects.remove(o, do_unlink=True)
