@@ -1,4 +1,4 @@
-"""Movements of the eyes alone, to test them: no Blender needed.
+"""Where docents look: movements of the eyes alone, to test them, and the look of the hop. No Blender needed.
 
     python gaze.py <populations/docent>
 
@@ -9,6 +9,8 @@ They say where the thing is that both eyes look at, as the rule `eyes_on`: `path
 many degrees to the docent's own left and up, at `distance` metres; `near`, per frame, how
 much the eyes go to a point `before` metres in front of the nose instead. How far each eye turns for that depends on
 the individual, and the game works it out (ui `KitGaze.js`), with the lids.
+The hop looks where it lands: head and eyes on a spot of the carpet, by the rule `look_at`, which is put into
+`hop.json` beside its others. A movement that only looks down at the carpet could use the same rule.
 `character_moves.write_all` calls `write` itself, so building the movements anew keeps them.
 """
 import base64
@@ -26,6 +28,9 @@ GLANCE = (10, 15, 62, 67, 90)  # frames: leaves, is there, leaves again, is back
 CROSS = (10, 24, 66, 78, 95)  # to something near the eyes go more slowly
 ROLL = (10, 17, 40, 53, 85)  # leaves, is up, is at the right, is back, end
 BLINK = (38, 48, 52, 68)  # a slow one, on the way back: lids begin to fall, are shut, rise, are open
+LANDING = [0, -0.975, -0.1]  # metres from the pedestal: the middle of the carpet (controls.HOP_TRAVEL, HOP_DOWN)
+BOW = 24  # degrees by which the head is inclined at most
+LOOKS = (0, 7, 31, 44, 46)  # frames of the hop: begins to look, looks, has landed and begins to look up, is up, end
 MEANING = {
     "look_left": "Test: the eyes on something 5 m away to the docent's own left.",
     "look_right": "Test: the eyes on something 5 m away to the docent's own right.",
@@ -65,6 +70,14 @@ def rules():
     }
 
 
+def look_before_you_leap(doc):
+    """Head and eyes of a hop on the spot where it lands. Changes the document; doing it again changes nothing."""
+    assert doc["frames"] == LOOKS[-1], "the hop has other frames now: see LOOKS"
+    rule = {"rule": "look_at", "point": LANDING, "bow": BOW, "much": [round(x, 4) for x in there_and_back(LOOKS)]}
+    doc["rules"] = [r for r in doc["rules"] if r["rule"] != "look_at"] + [rule]
+    return doc
+
+
 def movement(name, rule, still):
     """`still`: the document of the movement whose first frame the body holds."""
     def first(text, size):
@@ -88,12 +101,18 @@ def movement(name, rule, still):
 
 
 def write(folder):
-    """Writes them beside the others; returns their names in order."""
+    """Writes them beside the others, and the look of the hop; returns the names of the new ones in order."""
     with open(os.path.join(folder, "idle.json"), encoding="utf-8") as f:
         still = json.load(f)
     made = {name: movement(name, rule, still) for name, rule in rules().items()}
     for name, doc in made.items():
         with open(os.path.join(folder, name + ".json"), "w", encoding="utf-8", newline="\n") as f:
+            json.dump(doc, f, separators=(",", ":"))
+    hop = os.path.join(folder, "hop.json")
+    if os.path.exists(hop):
+        with open(hop, encoding="utf-8") as f:
+            doc = look_before_you_leap(json.load(f))
+        with open(hop, "w", encoding="utf-8", newline="\n") as f:
             json.dump(doc, f, separators=(",", ":"))
     return list(made)
 

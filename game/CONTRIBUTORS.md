@@ -13,6 +13,7 @@ extend one, with the work itself. Creators of third-party assets are in the asse
 | Docents: shut eyelids | Claude Opus 5.6 (`claude-opus-5-6`) | Design and making. What was wrong, and that the lids must show the ball below: Mike Hall | 2026-12-27 | ui `36ef7ee` |
 | Docents: hair and swatch lie still at rest | Claude Opus 5.6 (`claude-opus-5-6`) | Found and mended; seen by Mike Hall on W16-N1a | 2026-12-27 | ui `dc3d120` |
 | Docents: the ends of the sash wave | Claude Opus 5.6 (`claude-opus-5-6`) | Design and making. The idea, and how cloth behaves in a hop: Mike Hall | 2026-12-27 | ui `536607a` |
+| Docents: they look where they hop | Claude Opus 5.6 (`claude-opus-5-6`) | Design and making. The idea: Mike Hall | 2026-12-27 | ui `2255060`, asset server `aeacf90` |
 | Lore marked "Claude" ([LORE.md](LORE.md)) | Claude (Anthropic), model not recorded | Extensions of the user's story, adopted unless he objects | 2026-12-24, 25 | LORE.md, "Whose idea" |
 
 Not entered yet: worlds, torch rooms, layouts, Boxing Day chess, pedestals, components, music, the concierge, mesh flight. Whoever knows who

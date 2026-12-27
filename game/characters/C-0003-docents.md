@@ -274,6 +274,8 @@ sanctity of the space."
   pedestal. It should be a bit comical to see them deliberately pounce to the center of the
   nearest walkway, which is not that far away, and also the way they avoid the uncarpeted floor
   as if it is lava should often be the source of mocking comments from CCTV." (C-0001)
+  Before and during it they "tilt their heads down a bit and look at the carpet where they will land": part of the hop itself, "because
+  hopping requires this extra precaution". A movement that is only "looking down at the carpet" may come later (user, 2026-12-27).
 
 - **The drop is a homecoming (user, 2026-12-24).** "The drop movement is like coming home to the docents, arriving at their place of true need and purpose." A docent
   falls with the arms stretched up and the head tilted upwards, in delight, and lands hard, deep in the knees. The delight lingers while the elbows bend,

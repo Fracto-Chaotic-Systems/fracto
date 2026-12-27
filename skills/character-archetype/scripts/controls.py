@@ -598,7 +598,7 @@ HOP_TRAVEL, HOP_DOWN = 0.975, 0.10
 HOP_SPLAY = {14: 0.5, 20: 1.0, 26: 0.8}  # frame: fingers spread, in the air only
 HOP = [  # frame, share of the travel, share of the way down, body height, lean, hands (forward, up), feet up, toes down, blink
     (1, 0, 0, 0, 0, (0, 0), 0, 0, 0),
-    (10, 0, 0, -0.14, 26, (0.2, 0.03), 0, 0, 0.35),
+    (10, 0, 0, -0.14, 26, (0.2, 0.03), 0, 0, 0),  # eyes open: it looks where it will land (gaze.py, LANDING)
     (14, 0.08, 0, 0.05, 11, (-0.05, 0.1), 0.085, 34, 0),
     (20, 0.5, 0.1, 0.28, 4, (-0.22, 0.34), 0.3, 24, 0),
     (26, 0.93, 0.8, 0.07, 12, (-0.2, 0.24), 0.06, 12, 0),
