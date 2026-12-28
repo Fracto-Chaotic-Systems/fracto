@@ -148,10 +148,11 @@ of their own."
 - **Collar bones** (user, 2026-12-25), after ordinary anatomy: from the breastbone to the tip of the shoulder in an S, the inner two thirds bowed forward and the
   outer third backward; a knob at the breastbone, the shaft narrow, the shoulder end flat; a hollow above, and a notch at the throat. The leaner, the clearer.
   Their shape and size "are perfect"; their inner points stand about 2 cm apart, so that the far ends lie on the shoulders (user, 2026-12-25).
+  Since 2026-12-28 (user) they are lower: "more like subtle ridges and not so prominent".
 - **Their course** (user, 2026-12-25): their shape, length and lower ends beside the clavicles are right; above, they are "angled upwards" and "end closer to the ear", close below the lobe.
 - **Neck muscles in front** (user, 2026-12-25): the sternocleidomastoids, "just one muscle for each side", "tapered at each end, and bulging in the middle", from behind
   the ear to the breastbone. They lie "beneath layers of skin" and the platysma, "so their appearance is hinted at with bulging on the neck"; no sharp creases "except at
-  the point where the two clavicles meet". They pass behind the corner of the wide jaw. The leaner and more muscular, the clearer.
+  the point where the two clavicles meet". They pass behind the corner of the wide jaw. At the collar bones they "come to more of a point", "so that the muscles are distinct from them" (user, 2026-12-28). The leaner and more muscular, the clearer.
 - **Trapezius** (user, 2026-12-25): "triangular in shape, and connected to the back behind the shoulders", they "make the neck look wider from the front": a soft slope
   that starts high, "closer to the ends of the side muscles behind the ears", and runs out onto the shoulder, behind the collar bones.
 - **Hair:** full in volume and "**a distinctive aspect of their individuality**". See "Hair, lobes and age" below.

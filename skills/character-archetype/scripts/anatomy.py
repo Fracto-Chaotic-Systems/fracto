@@ -20,7 +20,8 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 # profile: how flat the crest is and how steep the flanks (exponent); furrow: depth of the
 # groove along both sides, as a part of the height; cover: how thick the skin, fat and sheet
-# muscles (such as the platysma) over it are, in metres, which soften and widen what shows
+# muscles (such as the platysma) over it are, in metres, which soften and widen what shows;
+# a part can have a "cover" of its own for each of its points
 KINDS = {
     "muscle": {"profile": 2.0, "furrow": 0.0, "cover": 0.007},
     "tendon": {"profile": 2.2, "furrow": 0.15},
@@ -63,12 +64,16 @@ def along(T, points):
 
 def parts(T, form):
     for part in form["parts"]:
-        d, own = along(T, part["points"])
+        points = part["points"]
+        if "cover" in part:  # its own at every point: less where a muscle runs out into a tendon
+            points = [[*p[:8], c] for p, c in zip(points, part["cover"], strict=True)]
+        d, own = along(T, points)
         yield d, own, part.get("kind", form["kind"])
 
 
 def width(own, kind):
-    return np.hypot(np.maximum(own[:, 3], 1e-4), KINDS[kind].get("cover", 0))
+    cover = own[:, 8] if own.shape[1] > 8 else KINDS[kind].get("cover", 0)
+    return np.hypot(np.maximum(own[:, 3], 1e-4), cover)
 
 
 def field(T, form):

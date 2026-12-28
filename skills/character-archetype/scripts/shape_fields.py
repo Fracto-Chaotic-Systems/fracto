@@ -165,6 +165,8 @@ CLAVICLE = np.array([
 # Both bones as they are, moved this far outward (user, 2026-12-25): the inner points stand
 # about 2 cm apart on a docent, and the far ends come to lie on the shoulders.
 APART = 0.0038
+# They are subtle ridges, not bars (user, 2026-12-28): so much of the heights above is seen, and of the hollows round them.
+RIDGE, HOLLOWS = 0.55, 0.5
 
 
 def _along(T, apart=APART):
@@ -195,7 +197,7 @@ def bone_shade(T):
     below = np.exp(-(((x - 0.090) / 0.045) ** 2) - ((a + 0.0165) / 0.0095) ** 2) * here
     notch = np.exp(-((T[:, 0] / 0.0095) ** 2) - ((T[:, 2] - 1.3770) / 0.0120) ** 2) * here
     beside = np.exp(-(((np.abs(T[:, 0]) - 0.0135) / 0.0045) ** 2)) * smooth(1.38, 1.41, T[:, 2]) * smooth(1.50, 1.47, T[:, 2]) * (T[:, 1] > -0.03)
-    out = 1 - np.clip(0.30 * above + 0.16 * below + 0.30 * notch + 0.16 * beside, 0, 0.36)
+    out = 1 - np.clip(0.15 * above + 0.07 * below + 0.26 * notch + 0.16 * beside, 0, 0.36)
     for form in shown():
         out = out * (1 - anatomy.shade(T, form))
     return out
@@ -208,12 +210,12 @@ def clavicles(T, amount):
     x, a, off, wide, high, back, up = _along(T)
     ends = smooth(0.004, 0.016, x) * smooth(0.150, 0.122, x)  # the last part lies under the tunic, which it must not lift
     # steeper above than below, as the bone's upper edge is
-    ridge = high * np.exp(-np.abs(a / np.where(a > 0, wide * 0.92, wide * 1.15)) ** 2.4)
-    head = 0.0028 * np.exp(-(((x - 0.021) / 0.011) ** 2) - (a / 0.011) ** 2)  # the end at the breastbone
+    ridge = RIDGE * high * np.exp(-np.abs(a / np.where(a > 0, wide * 1.0, wide * 1.25)) ** 2.1)
+    head = 0.0016 * np.exp(-(((x - 0.021) / 0.011) ** 2) - (a / 0.011) ** 2)  # the end at the breastbone
     above = -0.0115 * np.exp(-(((x - 0.072) / 0.034) ** 2) - ((a - 0.0205) / 0.0105) ** 2)
     below = -0.0050 * np.exp(-(((x - 0.108) / 0.026) ** 2) - ((a + 0.0200) / 0.0110) ** 2)
     notch = -0.0065 * np.exp(-((T[:, 0] / 0.0095) ** 2) - ((T[:, 2] - 1.3760) / 0.0120) ** 2)
-    out = amount * ((ridge + head) * ends + above + below + notch) * (np.abs(off) < 0.04)
+    out = amount * ((ridge + head) * ends + HOLLOWS * (above + below) + 0.8 * notch) * (np.abs(off) < 0.04)
     return out[:, None] * np.stack([np.zeros(len(T)), -up, back], 1)
 
 

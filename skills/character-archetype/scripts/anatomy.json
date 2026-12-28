@@ -4,7 +4,7 @@
     "sternocleidomastoid": {
       "kind": "muscle",
       "shade": 0,
-      "about": "One spindle on each side, from close behind and below the ear to the breastbone beside the notch: tapered at both ends, fullest in the middle. Its lower part follows the collar bones' ends; from there it climbs straight up the side of the neck to the ear, not round to the back (user, 2026-12-25). It lies under the skin and the platysma, so it only shows as a soft swelling, without creases (user, 2026-12-25). Its second head, to the collar bone, lies deeper and is left out.",
+      "about": "One spindle on each side, from close behind and below the ear to the breastbone beside the notch: tapered at both ends, fullest in the middle; below it comes to a point, a thin tendon, so that it stays distinct from the collar bone (user, 2026-12-28). Its lower part follows the collar bones' ends; from there it climbs straight up the side of the neck to the ear, not round to the back (user, 2026-12-25). It lies under the skin and the platysma, so it only shows as a soft swelling, without creases (user, 2026-12-25). Its second head, to the collar bone, lies deeper and is left out.",
       "sources": [
         "StatPearls NBK532881",
         "PMC4291912",
@@ -14,10 +14,11 @@
       "parts": [
         {
           "name": "muscle",
+          "cover": [0.0012, 0.0024, 0.005, 0.007, 0.007, 0.007, 0.007, 0.007, 0.007, 0.007],
           "points": [
-            [0.0126, -0.0692, 1.3739, 0.004, 0.0026, 0.076, -0.974, 0.215],
-            [0.0209, -0.0669, 1.387, 0.007, 0.004, 0.293, -0.956, 0.001],
-            [0.0315, -0.0624, 1.4, 0.0098, 0.006, 0.549, -0.835, -0.032],
+            [0.0126, -0.0692, 1.3739, 0.002, 0.0046, 0.076, -0.974, 0.215],
+            [0.0209, -0.0669, 1.387, 0.0034, 0.0062, 0.293, -0.956, 0.001],
+            [0.0315, -0.0624, 1.4, 0.0072, 0.0072, 0.549, -0.835, -0.032],
             [0.041, -0.0541, 1.413, 0.0118, 0.0082, 0.729, -0.683, 0.04],
             [0.044, -0.0498, 1.4375, 0.0128, 0.0098, 0.882, -0.468, -0.052],
             [0.0474, -0.0451, 1.4548, 0.0126, 0.0102, 0.962, -0.245, -0.122],

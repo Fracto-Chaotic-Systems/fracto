@@ -67,6 +67,7 @@ template, half width, height, kind: muscle, tendon, bone or hollow). To add one:
 
 **A muscle is one soft spindle:** thin at both ends, fullest in the middle, under skin, fat and sheet muscles (`cover`). It swells, it does not
 crease: no grooves, no separate heads or cords unless the user asks for them. Sharp edges belong to bone.
+Where it meets a bone it comes to a point, so that the two stay distinct: give the part a `cover` of its own, one number for each point, thinner toward the tendon.
 
 Lay the line for the species, not only for the template: a docent's jaw overhangs the neck, so its neck muscle turns back
 sooner than a human's. What the clothes have to follow (broad mass) belongs in `shape_fields.nape` and needs a full rebuild.
