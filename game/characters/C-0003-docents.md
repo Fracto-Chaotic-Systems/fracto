@@ -347,6 +347,8 @@ From building the species (docent-characters, 2026-12-23), none decided:
   pitied, never a puzzle to solve. (Claude, 2026-12-24, revised after the user's second round; stands unless the user objects)
 - Two independent gender qualities (masculine 0 to 1, feminine 0 to 1) instead of one scale. They show in face, neck and shoulders; the trunk is the same for all (user, 2026-12-26).
 - Rank could show in dress: a longer tunic or wider trim for presiding docents.
+- `walk` and `run` (user, 2026-12-27: "walking and running", first "without traveling on the carpet"): on the spot, on the carpet and along it. The walk is upright and unhurried, one second for two steps; the run is light, three steps a second,
+  leaning a little, the hair drawn back and the ears half folded. (How they carry themselves: Claude Opus 5.6, 2026-12-27; extends Pride and dignity)
 - `drop`: a free fall of about 2 m in 0.6 seconds, then 1.7 seconds in which the arms fold and sink and the delight fades. `hop`: 0.975 m ahead and 0.10 m down, to the middle of the carpet of the plans.
 - **Scripts** (user, 2026-12-25; ADR-0031): movements in a row, later with directions such as "walk the centerline of the carpet" and scripts within scripts,
   such as "promenade": off the podium and along the curved carpets to the centre disk. The first is `intro`: drop, hop, attend, which "might be a way to

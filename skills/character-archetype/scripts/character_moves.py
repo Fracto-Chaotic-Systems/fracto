@@ -22,6 +22,7 @@ import build_character as bc
 import character_kit as ck
 import controls
 import export_character as ex
+import gait
 import gaze
 import session
 import swatch
@@ -124,6 +125,7 @@ def write_all(archetype, out, textures, only=None):
         with open(os.path.join(out, name + ".json"), "w", encoding="utf-8", newline="\n") as f:
             json.dump(doc, f, separators=(",", ":"))
     listed += gaze.write(out)  # the eyes alone, for tests; they stand as idle does
+    listed += gait.write(out)  # walk and run
     index, doc = os.path.join(out, "index.json"), {}
     if os.path.exists(index):  # how they are sorted (`groups`) is done by hand, and stays
         with open(index, encoding="utf-8") as f:
