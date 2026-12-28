@@ -127,7 +127,6 @@ class Body:
         self.names = [j["name"] for j in joints]
         self.up = {j["name"]: self.names[j["parent"]] if j["parent"] >= 0 else None for j in joints}
         self.head = {j["name"]: np.array(j["head"], float) for j in joints}
-        self.tail = {j["name"]: np.array(j["tail"], float) for j in joints}
         self.rest = {j["name"]: np.array(j["rest"], float) for j in joints}
 
     def own(self, joint, change, above):

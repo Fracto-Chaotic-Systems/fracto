@@ -21,7 +21,7 @@ Before a movement is made, look for what it can be built from. There are four wa
 1. **Layer** (`over`): holds only its own joints and values, and is laid over another movement when it is played. Nothing is copied. For whatever can happen during something
    else: gestures of the arms, looks. It can be laid over any movement, and over another layer. **Postures** (added 2026-12-27) are layers that lie between the two and last as long as the gesture: walking, torso to the left, waving.
 2. **Script** (ADR-0031): movements one after the other, by name.
-3. **Rule**: what must fit the individual (feet on the floor, fingertips that meet, eyes on a point) is said once and worked out by the game for every docent.
+3. **Rule**: what must fit the individual (feet on the floor, fingertips that meet, eyes on a point, fingers that lie on the palm) is said once and worked out by the game for every docent.
 4. **Borrowed part** (`uses`): a movement takes a part of another when it is made (the ears of withdraw, the smile of delight). The file names its source with a
    fingerprint. `motion.py` makes all of them anew in the right order, and a test of the asset server fails while one is older than its source.
 

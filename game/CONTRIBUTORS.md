@@ -30,6 +30,7 @@ extend one, with the work itself. Creators of third-party assets are in the asse
 | Docents: the torso turned over the hips; postures | Claude Opus 5.6 (`claude-opus-5-6`) | Making. The idea: Mike Hall | 2026-12-27 | ui `d2f1268`, asset server `7a832ab`, `torso.py` |
 | Docents: hair excited by walking and running | Claude Opus 5.6 (`claude-opus-5-6`) | Making. The idea: Mike Hall | 2026-12-27 | asset server `8155d06`, `gait.py` |
 | Docents: the greeting as a salute | Claude Opus 5.6 (`claude-opus-5-6`) | Making. The idea: Mike Hall | 2026-12-27 | asset server `936f4a0`, `arms.py` |
+| Docents: shapes of the hand | Claude Opus 5.6 (`claude-opus-5-6`) | Making. The idea: Mike Hall | 2026-12-27 | ui `cbb6737`, asset server `579ec26`, `KitHand.js`, `arms.py` |
 | Lore marked "Claude" ([LORE.md](LORE.md)) | Claude (Anthropic), model not recorded | Extensions of the user's story, adopted unless he objects | 2026-12-24, 25 | LORE.md, "Whose idea" |
 
 Not entered yet: worlds, torch rooms, layouts, Boxing Day chess, pedestals, components, music, the concierge, mesh flight. Whoever knows who

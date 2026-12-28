@@ -13,7 +13,7 @@ import math
 
 import numpy as np
 
-from motion import FPS, Body, about, back, carry, code, load, numbers, partly, save, smooth, times, track, turn_of
+from motion import FPS, Body, about, back, code, load, numbers, partly, save, smooth, times, track, turn_of
 
 GROUP = "Arms"
 FINGERS = ("index", "middle", "ring", "pinky")
@@ -28,13 +28,17 @@ POSES = {
     "pushed": {"upper": (-0.32, -0.18, -0.93), "fore": (-0.08, -0.70, 0.71), "palm": (0.06, -0.98, -0.16), "fingers": (-0.04, -0.18, 0.98)},
 }
 # how far the fingers are bent, as a share of what they are when it hangs at rest, and by how many degrees they are spread
-# (the kit's own hand is spread wide, so less than nothing brings them together). Or, for a hand with a shape of its own: `folds`, by how many degrees the
-# joints of the four fingers bend, and where the three parts of the `thumb` point: along the hand, the way the palm faces, away from the little finger
+# (the kit's own hand is spread wide, so less than nothing brings them together).
 HANDS = {
     "open": {"bent": 0.25, "thumb": 0.5, "spread": -5},
     "together": {"bent": 0.3, "thumb": 0.7, "spread": -12},
-    # as an "a" is spelled with the fingers: they lie flat on the palm, not clenched, and the thumb stands straight up beside them
-    "a": {"folds": (70, 108, 27), "thumb": ((0.80, 0.45, 0.42), (0.98, 0.13, 0.12), (1, 0, 0))},
+}
+# Hands whose fingers touch something: what they do is said here, and the game works it out on every docent's own hand (rule `hand`, KitHand.js, which also
+# explains the words). For fingerspelling and the like, add shapes here.
+SHAPES = {
+    # as an "a" is spelled: the fingers laid on the palm side by side, not clenched, the thumb beside them, a little bent
+    "a": {"bend": {"all": [78, "palm", 14]}, "together": ["index", "middle", "ring", "pinky"],
+          "thumb": {"points": [[0.55, 0.45, 0.70], [0.95, 0.26, 0.06], [0.88, 0.38, -0.24]], "beside": "index"}},
 }
 
 GESTURES = [
@@ -104,36 +108,9 @@ def arm(body, pose, side):
     return out
 
 
-def shaped(body, hand, side):
-    """The joints of a hand that is not at all as it hangs at rest."""
-    at = lambda name: body.head[f"{name}_{side}"]
-    way = lambda finger, n: (at(f"{finger}_0{n + 1}") if n < 3 else body.tail[f"{finger}_03_{side}"]) - at(f"{finger}_0{n}")
-    along, palm, _ = axes = frame(at("middle_01") - at("hand"), at("middle_03") - at("middle_01")).T
-    thumb = at("thumb_02") - at("hand")
-    away = axes[2] * np.sign(axes[2] @ thumb)
-    still, out = np.array([0, 0, 0, 1.0]), {}
-    for finger in FINGERS:
-        above = still
-        for n, bent in enumerate(np.radians(np.cumsum(hand["folds"])), 1):
-            now = turn_of(frame(along * math.cos(bent) + palm * math.sin(bent), away) @ frame(way(finger, n), away).T)
-            out[f"{finger}_0{n}_{side}"] = body.own(f"{finger}_0{n}_{side}", now, above)
-            above = now
-    above = still
-    for n, to in enumerate(hand["thumb"], 1):
-        a, b = carry(above, way("thumb", n)), np.array(to) @ np.stack([along, palm, away])
-        a, b = a / np.linalg.norm(a), b / np.linalg.norm(b)
-        q = np.append(np.cross(a, b), 1 + a @ b)  # the shortest way
-        now = times(q / np.linalg.norm(q), above)
-        out[f"thumb_0{n}_{side}"] = body.own(f"thumb_0{n}_{side}", now, above)
-        above = now
-    return {joint: code(np.atleast_2d(q)) for joint, q in out.items()}
-
-
 def fingers(body, still, shape, side):
     """The joints of a hand of HANDS; `still`: the movement in which it hangs at rest."""
     hand, x, out = HANDS[shape], 1 if side == "r" else -1, {}
-    if "folds" in hand:
-        return shaped(body, hand, side)
     at = lambda name: body.head[f"{name}_{side}"]
     axis = frame(at("middle_01") - at("hand"), at("middle_03") - at("middle_01"))[:, 1]  # the way the palm faces
     for finger in ("thumb", *FINGERS):
@@ -204,9 +181,13 @@ def make(gesture, body, folder):
             now = times(about("y", tilted), now)
         turns[joint] = code(np.atleast_2d(body.own(joint, now, above[part])))
         much[joint] = track(there(*gesture["times"]["lowerarm" if "twist" in part else part]))
-    bent = fingers(body, over, gesture["hand"], side)
-    turns.update(bent)
-    much.update({joint: track(there(*gesture["times"]["fingers"])) for joint in bent})
+    rules, on = [], there(*gesture["times"]["fingers"])
+    if gesture["hand"] in SHAPES:
+        rules.append({"rule": "hand", "side": side, "shape": SHAPES[gesture["hand"]], "much": [round(t, 4) for t in on]})
+    else:
+        bent = fingers(body, over, gesture["hand"], side)
+        turns.update(bent)
+        much.update({joint: track(on) for joint in bent})
     # head and neck are not taken over but moved a little from where they are
     a, b, down = gesture["nod"]
     *lean, far = gesture.get("tilt", (0, 1, 2, 3, 0))
@@ -219,7 +200,7 @@ def make(gesture, body, folder):
     values = {n: track(on * share * numbers(t, 1)[face["hold"][0] + 6, 0] * 3.2767) for n, t in face["values"].items()
               if n.startswith(("mouth", "cheek", "brow", "eyeSquint", "jaw"))}
     return {"schema": "fracto-movement/1", "name": gesture["name"], "fps": FPS, "frames": N, "hold": [gesture["times"]["hand"][1], gesture["times"]["hand"][2]],
-            "meaning": gesture["meaning"], "over": gesture["over"], "rules": [], "turns": turns, "much": much, "adds": ["neck_01", "head"], "places": {}, "values": values}
+            "meaning": gesture["meaning"], "over": gesture["over"], "rules": rules, "turns": turns, "much": much, "adds": ["neck_01", "head"], "places": {}, "values": values}
 
 
 def write(folder):
