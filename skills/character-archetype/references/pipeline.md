@@ -20,6 +20,7 @@ Regions (where a sleeve ends, where hair grows) are chosen on an undeformed aver
 | `refit_skin.py` | Puts changed or new forms under the skin of a finished kit in seconds, without Blender. |
 | `brows.py` | Finds the line along the brow ridge, where the app grows the eyebrows; also adds it to a finished kit. |
 | `lashes.py` | Finds the edges of the lids, where the app grows the eyelashes; also adds them to a finished kit. |
+| `capture_hands.py`, `.bat` | Films a person's hand with a RealSense D415 on Windows (colour, depth, times, the camera's measures), to measure how joints bend. The films stay in `captures/`, outside git. |
 | `build_character.py` | Skeleton, garments, skin colour, hair, materials, assembly. |
 | `strands.py` | Short hair as tapered ribbons: brows, lashes, body hair. |
 | `hairdo.py` | Head hair: locks walked through a style's flow, collision, clear zones, movement states. |
