@@ -149,6 +149,7 @@ of their own."
   outer third backward; a knob at the breastbone, the shaft narrow, the shoulder end flat; a hollow above, and a notch at the throat. The leaner, the clearer.
   Their shape and size "are perfect"; their inner points stand about 2 cm apart, so that the far ends lie on the shoulders (user, 2026-12-25).
   Since 2026-12-28 (user) they are lower: "more like subtle ridges and not so prominent".
+  The skin has the same colour on them as beside them, also with a light from behind (user, 2026-12-28, of W8-F2b).
 - **Their course** (user, 2026-12-25): their shape, length and lower ends beside the clavicles are right; above, they are "angled upwards" and "end closer to the ear", close below the lobe.
 - **Neck muscles in front** (user, 2026-12-25): the sternocleidomastoids, "just one muscle for each side", "tapered at each end, and bulging in the middle", from behind
   the ear to the breastbone. They lie "beneath layers of skin" and the platysma, "so their appearance is hinted at with bulging on the neck"; no sharp creases "except at
