@@ -1,9 +1,8 @@
 """Where docents look: movements of the eyes alone, to test them, and the look of the hop. No Blender needed.
 
-    python gaze.py <populations/docent>
+    python motion.py <populations/docent>
 
-Writes look_left, look_right, look_up, look_down, cross_eyed and eye_roll into `movements/`
-and lists them there. The body stands as at the beginning of "idle", which must be there.
+makes them with all the others. Writes look_left, look_right, look_up, look_down, cross_eyed and eye_roll into `movements/`. The body stands as at the beginning of "idle", which must be there.
 
 They say where the thing is that both eyes look at, as the rule `eyes_on`: `path`, per frame, how
 many degrees to the docent's own left and up, at `distance` metres; `near`, per frame, how
@@ -15,16 +14,13 @@ Quick blinks in groups (FLUTTERS), as in "flirt", are put into their movements i
 so are slow ones with the eyes half closed in between (CONTENT), as in "delight".
 A movement can have another one in it without being a script: the hop looks down at the carpet, the drop is in delight. Its
 blinks are then taken from the other one (WITHIN), so that a change there reaches both.
-`character_moves.write_all` calls `write` itself, so building the movements anew keeps them.
 """
 import base64
-import json
 import math
-import os
-import struct
-import sys
 
-FPS = 30
+from motion import FPS, Body, about, code, load, numbers, partly, save, smooth, track
+
+GROUP = "Eyes"
 DISTANCE = 5  # metres to what they look at
 BEFORE = 0.1  # metres from the tip of the nose, when they cross
 ASIDE, UP, DOWN = 21, 14, 18  # degrees
@@ -64,11 +60,6 @@ MEANING = {
 }
 
 
-def smooth(a, b, x):
-    t = min(1.0, max(0.0, (x - a) / (b - a)))
-    return t * t * (3 - 2 * t)
-
-
 def there_and_back(times):
     a, b, c, d, end = times
     return [smooth(a, b, f) - smooth(c, d, f) for f in range(end)]
@@ -86,47 +77,20 @@ def shake():
 
 def ears_back(folder):
     """The joints of the ears through the eye roll: { joint: numbers }."""
-    with open(os.path.join(folder, EARS["of"] + ".json"), encoding="utf-8") as f:
-        other = json.load(f)
-    out = {}
+    other, out = load(folder, EARS["of"]), {}
     a, b, c, d = EARS["times"]
     for joint, text in other["turns"].items():
-        if not joint.startswith("ear_"):
-            continue
-        data = base64.b64decode(text)
-        # as the hold begins
-        x, y, z, w = (v / 32767 for v in struct.unpack_from("<4h", data, 8 * other["hold"][0]))
-        whole, long = 2 * math.acos(min(1.0, abs(w))), math.sqrt(x * x + y * y + z * z)
-        side = -1 if w < 0 else 1
-        late = EARS["late"] * int(joint.split("_")[2]) if "lobe" in joint else 0
-        row = []
-        for f in range(ROLL[-1]):
-            half = whole / 2 * (smooth(a, b, f) - smooth(c, d + late, f))
-            row += (*(side * v / long * math.sin(half) for v in (x, y, z)), math.cos(half))
-        out[joint] = base64.b64encode(struct.pack(f"<{len(row)}h", *(round(v * 32767) for v in row))).decode()
+        if joint.startswith("ear_"):
+            held = numbers(text, 4)[other["hold"][0]]
+            late = EARS["late"] * int(joint.split("_")[2]) if "lobe" in joint else 0
+            out[joint] = code([partly(held, smooth(a, b, f) - smooth(c, d + late, f)) for f in range(ROLL[-1])])
     return out
 
 
 def head_turned(folder, degrees):
     """The joints of neck and head for a head that turns about the upright: { joint: numbers }."""
-    with open(os.path.join(folder, "..", "kit", "kit.json"), encoding="utf-8") as f:
-        rest = {j["name"]: j["rest"] for j in json.load(f)["skeleton"] if j["name"] in NECK}
-
-    def times(a, b):
-        ax, ay, az, aw = a
-        bx, by, bz, bw = b
-        return (aw * bx + ax * bw + ay * bz - az * by, aw * by - ax * bz + ay * bw + az * bx,
-                aw * bz + ax * by - ay * bx + az * bw, aw * bw - ax * bx - ay * by - az * bz)
-
-    out = {}
-    for joint, share in NECK.items():
-        x, y, z, w = rest[joint]
-        row = []
-        for turn in degrees:
-            half = math.radians(turn * share) / 2
-            row += times((-x, -y, -z, w), times((0, 0, math.sin(half), math.cos(half)), (x, y, z, w)))
-        out[joint] = base64.b64encode(struct.pack(f"<{len(row)}h", *(round(v * 32767) for v in row))).decode()
-    return out
+    body, still = Body(folder), (0, 0, 0, 1.0)
+    return {joint: code(body.own(joint, about("z", [turn * share for turn in degrees]), still)) for joint, share in NECK.items()}
 
 
 def rules():
@@ -155,11 +119,6 @@ def look_before_you_leap(doc):
     rule = {"rule": "look_at", "point": LANDING, "bow": BOW, "much": [round(x, 4) for x in there_and_back(LOOKS)]}
     doc["rules"] = [r for r in doc["rules"] if r["rule"] != "look_at"] + [rule]
     return doc
-
-
-def track(values):
-    """A row of values from 0 to 1, as movements keep them."""
-    return base64.b64encode(struct.pack(f"<{len(values)}h", *(round(v * 10000) for v in values))).decode()
 
 
 def flutter(doc, groups):
@@ -214,34 +173,16 @@ def movement(name, rule, still):
 
 def write(folder):
     """Writes them beside the others, the look of the hop and the blinks; returns the names of the new ones in order."""
-    with open(os.path.join(folder, "idle.json"), encoding="utf-8") as f:
-        still = json.load(f)
+    still = load(folder, "idle")
     made = {name: movement(name, rule, still) for name, rule in rules().items()}
     made["eye_roll"]["turns"].update({**head_turned(folder, shake()), **ears_back(folder)})
     for name, doc in made.items():
-        with open(os.path.join(folder, name + ".json"), "w", encoding="utf-8", newline="\n") as f:
-            json.dump(doc, f, separators=(",", ":"))
-    more = {"hop": look_before_you_leap}
-    more.update({name: lambda doc, groups=groups: flutter(doc, groups) for name, groups in FLUTTERS.items()})
-    more.update({name: lambda doc, how=how: half_closed(doc, **how) for name, how in CONTENT.items()})
-    more.update({name: lambda doc, how=how: in_the_mood(doc, **how) for name, how in WITHIN.items()})
-    for name, change in more.items():
-        path = os.path.join(folder, name + ".json")
-        if os.path.exists(path):
-            with open(path, encoding="utf-8") as f:
-                doc = change(json.load(f))
-            with open(path, "w", encoding="utf-8", newline="\n") as f:
-                json.dump(doc, f, separators=(",", ":"))
+        save(folder, doc, uses=("idle", EARS["of"]) if name == "eye_roll" else ("idle",))
+    save(folder, look_before_you_leap(load(folder, "hop")))
+    for name, groups in FLUTTERS.items():
+        save(folder, flutter(load(folder, name), groups))
+    for name, how in CONTENT.items():
+        save(folder, half_closed(load(folder, name), **how))
+    for name, how in WITHIN.items():
+        save(folder, in_the_mood(load(folder, name), **how), uses=(how["of"],))
     return list(made)
-
-
-if __name__ == "__main__":
-    folder = os.path.join(sys.argv[1], "movements")
-    index = os.path.join(folder, "index.json")
-    names = write(folder)
-    with open(index, encoding="utf-8") as f:
-        doc = json.load(f)
-    doc["movements"] = [n for n in doc["movements"] if n not in names] + names
-    with open(index, "w", encoding="utf-8", newline="\n") as f:
-        json.dump(doc, f, indent=1)
-    print("written:", ", ".join(names))

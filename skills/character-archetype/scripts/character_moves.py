@@ -22,8 +22,7 @@ import build_character as bc
 import character_kit as ck
 import controls
 import export_character as ex
-import gait
-import gaze
+import motion
 import session
 import swatch
 
@@ -124,8 +123,6 @@ def write_all(archetype, out, textures, only=None):
             swatch.into_movement(doc, arch["swatches"])
         with open(os.path.join(out, name + ".json"), "w", encoding="utf-8", newline="\n") as f:
             json.dump(doc, f, separators=(",", ":"))
-    listed += gaze.write(out)  # the eyes alone, for tests; they stand as idle does
-    listed += gait.write(out)  # walk and run
     index, doc = os.path.join(out, "index.json"), {}
     if os.path.exists(index):  # how they are sorted (`groups`) is done by hand, and stays
         with open(index, encoding="utf-8") as f:
@@ -133,6 +130,7 @@ def write_all(archetype, out, textures, only=None):
     doc.update(schema="fracto-movements/1", movements=listed)
     with open(index, "w", encoding="utf-8", newline="\n") as f:
         json.dump(doc, f, indent=1)
+    motion.make_all(out)  # those that need no Blender, and what is made from these
     c = rig.users_collection[0]
     for o in list(c.objects):
         bpy.data.objects.remove(o, do_unlink=True)

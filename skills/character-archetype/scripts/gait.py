@@ -1,8 +1,8 @@
 """Walking and running on the spot, on the reference body of the kit. No Blender needed, only numpy.
 
-    python gait.py <populations/docent>
+    python motion.py <populations/docent>
 
-Writes walk and run into `movements/` and lists them there. `idle` must be there: arms, fingers and face
+makes them with all the others: walk and run in `movements/`. `idle` must be there: arms, fingers and face
 are as at its beginning, before they swing.
 
 What is given (WALK, RUN) is where a foot is under the hips through one cycle, how it is tilted, and how pelvis, trunk and arms go along;
@@ -13,17 +13,14 @@ In the files: `cycle`, the last frame is the first again; `stage`, where one sta
 (`at`, metres, and `turn`, degrees to the docent's own left): in the middle of the carpet, along it. It is not a part of the movement, so a script or
 a room can put it to use anywhere. The rule `soles_on_floor` says for each frame how high the lowest sole is
 (0 but in a run, when both feet are in the air); the game sets the hips of each docent accordingly, whatever its legs are like.
-`character_moves.write_all` calls `write` itself.
 """
-import base64
-import json
 import math
-import os
-import sys
 
 import numpy as np
 
-FPS = 30
+from motion import FPS, Body, about, back, carry, code, load, matrix, numbers, save, times, track, turn_of
+
+GROUP = "Whole body"
 STAGE = {"at": [0, -0.975, -0.1], "turn": 90}  # gaze.LANDING; the carpet runs from side to side
 TUNIC = {"front": (0.1, 0.45, 0.45), "front_l": (0.08, 0.92, 0), "side_l": (0.25, 0.75, 0), "back_l": (0.45, 0.55, 0),
          "back": (0.4, 0.3, 0.3), "back_r": (0.45, 0, 0.55), "side_r": (0.25, 0, 0.75), "front_r": (0.08, 0, 0.92)}  # as controls.TUNIC
@@ -53,52 +50,6 @@ RUN = {
     "lobes": 13, "meaning": "Running, light on the feet, on the spot.",
 }
 KEEN = {"walk": 0, "run": 0.4}  # how far the ears lie back, of what they do in "withdraw"
-
-
-# -- turns, as (x, y, z, w), many at once: the last axis is the four numbers
-def times(a, b):
-    a, b = np.broadcast_arrays(np.asarray(a, float), np.asarray(b, float))
-    ax, ay, az, aw = np.moveaxis(a, -1, 0)
-    bx, by, bz, bw = np.moveaxis(b, -1, 0)
-    return np.stack([aw * bx + ax * bw + ay * bz - az * by, aw * by - ax * bz + ay * bw + az * bx,
-                     aw * bz + ax * by - ay * bx + az * bw, aw * bw - ax * bx - ay * by - az * bz], -1)
-
-
-def back(q):
-    return np.asarray(q) * (-1, -1, -1, 1)
-
-
-def about(axis, degrees):
-    half = np.radians(np.asarray(degrees, float)) / 2
-    out = np.zeros((*half.shape, 4))
-    out[..., "xyz".index(axis)], out[..., 3] = np.sin(half), np.cos(half)
-    return out
-
-
-def matrix(q):
-    x, y, z, w = np.moveaxis(np.asarray(q, float), -1, 0)
-    return np.stack([np.stack([1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], -1),
-                     np.stack([2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], -1),
-                     np.stack([2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)], -1)], -2)
-
-
-def turn_of(m):
-    """The turn of one matrix; what is not a turn in it is left out."""
-    u, _, v = np.linalg.svd(m)
-    m = u @ v
-    w = math.sqrt(max(0, 1 + m[0, 0] + m[1, 1] + m[2, 2])) / 2
-    if w > 0.1:
-        return np.array([(m[2, 1] - m[1, 2]), (m[0, 2] - m[2, 0]), (m[1, 0] - m[0, 1]), 4 * w * w]) / (4 * w)
-    k = int(np.argmax(np.diag(m)))
-    i, j = (k + 1) % 3, (k + 2) % 3
-    s = 2 * math.sqrt(max(1e-12, 1 + m[k, k] - m[i, i] - m[j, j]))
-    q = np.zeros(4)
-    q[k], q[i], q[j], q[3] = s / 4, (m[i, k] + m[k, i]) / s, (m[j, k] + m[k, j]) / s, (m[j, i] - m[i, j]) / s
-    return q
-
-
-def carry(q, v):
-    return np.einsum("...ij,...j->...i", matrix(q), np.asarray(v, float))
 
 
 def through(keys, at, round_=1.0):
@@ -131,16 +82,6 @@ def spline(x, y, first, last, at):
         a[i, i - 1:i + 2] = 1 / h[i - 1], 2 / h[i - 1] + 2 / h[i], 1 / h[i]
         b[i] = 3 * ((y[i] - y[i - 1]) / h[i - 1] ** 2 + (y[i + 1] - y[i]) / h[i] ** 2)
     return hermite(x, y, np.linalg.solve(a, b), at)
-
-
-class Body:
-    def __init__(self, folder):
-        with open(os.path.join(folder, "..", "kit", "kit.json"), encoding="utf-8") as f:
-            joints = json.load(f)["skeleton"]
-        self.names = [j["name"] for j in joints]
-        self.up = {j["name"]: self.names[j["parent"]] if j["parent"] >= 0 else None for j in joints}
-        self.head = {j["name"]: np.array(j["head"], float) for j in joints}
-        self.rest = {j["name"]: np.array(j["rest"], float) for j in joints}
 
 
 def soles(body, side):
@@ -231,9 +172,7 @@ def leg(hip, ankle, rest_hip, rest_knee, rest_ankle, out):
 
 
 def make(gait, body, folder):
-    read = lambda name: json.load(open(os.path.join(folder, name + ".json"), encoding="utf-8"))
-    numbers = lambda text, n: np.frombuffer(base64.b64decode(text), "<i2").reshape(-1, n) / 32767
-    idle, shy = read("idle"), read("withdraw")
+    idle, shy = load(folder, "idle"), load(folder, "withdraw")
     N = gait["frames"]
     u = np.arange(N) / N
     wave = lambda k, at=0.0: np.cos(2 * np.pi * k * (u - at))  # k times a cycle, highest at a share of it
@@ -316,15 +255,12 @@ def make(gait, body, folder):
     # -- as the game reads it
     count = N * gait["cycles"] + 1
     again = np.arange(count) % N
-    code = lambda a: base64.b64encode(np.round(np.asarray(a) * 32767).astype("<i2").tobytes()).decode()
     doc = {"schema": "fracto-movement/1", "name": gait["name"], "fps": FPS, "frames": count, "cycle": True, "stage": STAGE,
            "pace": round((gait["lands"] - gait["leaves"]) / gait["stands"] * FPS / N, 3), "meaning": gait["meaning"],
            "rules": [{"rule": "hands_follow_arms"}, {"rule": "soles_on_floor", "high": [round(float(x), 4) for x in clear[again]]}],
            "turns": {}, "places": {}, "values": {}}
     for n in body.names:
-        above = change[body.up[n]] if body.up[n] else np.array([0, 0, 0, 1.0])
-        r = body.rest[n]
-        q = times(back(r), times(times(back(above), change[n]), r))
+        q = body.own(n, change[n], change[body.up[n]] if body.up[n] else np.array([0, 0, 0, 1.0]))
         for i in range(1, N):
             if q[i] @ q[i - 1] < 0:
                 q[i] = -q[i]
@@ -346,9 +282,9 @@ def make(gait, body, folder):
     lids = np.zeros(count)
     for at in gait["blinks"]:
         lids[at:at + len(QUICK)] = np.array(QUICK) * SHUT
-    doc["values"]["eyeBlinkLeft"] = doc["values"]["eyeBlinkRight"] = base64.b64encode(np.round(lids * 10000).astype("<i2").tobytes()).decode()
+    doc["values"]["eyeBlinkLeft"] = doc["values"]["eyeBlinkRight"] = track(lids)
     if gait["name"] == "run":  # the air
-        doc["values"]["hairWrap"] = base64.b64encode(np.full(count, 3500, "<i2").tobytes()).decode()
+        doc["values"]["hairWrap"] = track(np.full(count, 0.35))
     return doc
 
 
@@ -356,20 +292,6 @@ def write(folder):
     """Writes them beside the others; returns their names."""
     body, out = Body(folder), []
     for gait in (WALK, RUN):
-        doc = make(gait, body, folder)
-        with open(os.path.join(folder, gait["name"] + ".json"), "w", encoding="utf-8", newline="\n") as f:
-            json.dump(doc, f, separators=(",", ":"))
+        save(folder, make(gait, body, folder), uses=("idle", "withdraw"))
         out.append(gait["name"])
     return out
-
-
-if __name__ == "__main__":
-    folder = os.path.join(sys.argv[1], "movements")
-    index = os.path.join(folder, "index.json")
-    names = write(folder)
-    with open(index, encoding="utf-8") as f:
-        doc = json.load(f)
-    doc["movements"] += [n for n in names if n not in doc["movements"]]
-    with open(index, "w", encoding="utf-8", newline="\n") as f:
-        json.dump(doc, f, indent=1)
-    print("written:", ", ".join(names))

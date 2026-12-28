@@ -1,0 +1,130 @@
+"""What docents say with their arms. No Blender needed, only numpy.
+
+    python motion.py <populations/docent>
+
+makes them with all the others. These are layers (ADR-0036): they hold only the joints they need, and are laid over another movement, `over`
+in the file, or any other that is asked for: a greeting while standing, walking or running. What lies beneath is not copied, so every change
+of it shows at once.
+
+A gesture is put together from what is there: a pose of the arm (POSES), an open or a closed hand (HANDS), a face borrowed from another
+movement (`face`), and the times at which each part of the arm goes and returns. Add a pose or a hand once, and use it in many gestures.
+"""
+import math
+
+import numpy as np
+
+from motion import FPS, Body, about, code, load, numbers, partly, save, smooth, times, track, turn_of
+
+GROUP = "Arms"
+FINGERS = ("index", "middle", "ring", "pinky")
+
+# Where a right arm goes, as directions in the character's axes (x to its own left, -y ahead, z up), from the shoulder: `upper` arm,
+# `fore` arm, `palm` (what it faces) and `fingers` (where they point). A left arm is the mirror image.
+POSES = {
+    # beside the face, the elbow low and near: friendly, not a signal across a field
+    "raised": {"upper": (-0.50, -0.42, -0.72), "fore": (-0.22, -0.26, 0.94), "palm": (0.12, -0.98, 0.08), "fingers": (-0.08, -0.10, 0.99)},
+}
+# how far the fingers are bent, as a share of what they are when it hangs at rest, and by how many degrees they are spread
+HANDS = {"open": {"bent": 0.25, "thumb": 0.5, "spread": 5}}
+
+GESTURES = [
+    {
+        "name": "greet", "over": "idle", "frames": 100, "side": "r", "pose": "raised", "hand": "open",
+        "meaning": "A hand raised in a friendly greeting.",
+        # frames in which each part leaves and is there, leaves again and is back: the forearm leads, the hand comes last
+        "times": {"clavicle": (3, 19, 64, 84), "upperarm": (3, 19, 64, 84), "lowerarm": (0, 17, 66, 86), "hand": (5, 22, 62, 82), "fingers": (6, 24, 62, 80)},
+        "shoulder": 4,  # degrees by which it is lifted
+        "sways": (24, 62, 4.5),  # the hand tilts once to either side: from, to, degrees
+        "face": ("delight", 0.75, (4, 20, 72, 94)),  # three quarters of its smile
+        "nod": (16, 40, 6),  # from, to, degrees
+        "tilt": (10, 26, 62, 84, 4),  # the head leans toward the hand
+    },
+]
+
+
+def frame(a, b):
+    """Three axes: along a, and b as far as it is square to a."""
+    a, b = np.array(a, float), np.array(b, float)
+    a /= np.linalg.norm(a)
+    b -= a * (a @ b)
+    b /= np.linalg.norm(b)
+    return np.stack([a, b, np.cross(a, b)], 1)
+
+
+def arm(body, pose, side):
+    """Change from rest of upper arm, forearm, its twist and the hand, that puts an arm into a pose."""
+    x = 1 if side == "r" else -1
+    want = {n: np.array(v, float) * (x, 1, 1) for n, v in POSES[pose].items()}
+    at = lambda n: body.head[f"{n}_{side}"]
+    upper, fore = at("lowerarm") - at("upperarm"), at("hand") - at("lowerarm")
+    hinge, bent = np.cross(upper, fore), np.cross(want["upper"], want["fore"])
+    out = {"upperarm": turn_of(frame(want["upper"], bent) @ frame(upper, hinge).T), "lowerarm": turn_of(frame(want["fore"], bent) @ frame(fore, hinge).T)}
+    # fingers bend toward the palm
+    long = at("middle_01") - at("hand")
+    palm = at("middle_03") - at("middle_01")
+    out["hand"] = turn_of(frame(want["fingers"], want["palm"]) @ frame(long, palm).T)
+    # what the hand is turned about the forearm goes through the forearm bit by bit
+    way = want["fore"] / np.linalg.norm(want["fore"])
+    x_, y_, z_, w = times(out["hand"], out["lowerarm"] * (-1, -1, -1, 1))
+    angle = 2 * math.atan2(np.dot((x_, y_, z_), way), w)
+    angle = (angle + math.pi) % (2 * math.pi) - math.pi
+    turned = lambda share: np.append(way * math.sin(angle * share / 2), math.cos(angle * share / 2))
+    out["lowerarm_twist_01"] = times(turned(0.6), out["lowerarm"])
+    out["lowerarm"] = times(turned(0.25), out["lowerarm"])
+    return out
+
+
+def make(gesture, body, folder):
+    N, side = gesture["frames"], gesture["side"]
+    x = 1 if side == "r" else -1
+    over = load(folder, gesture["over"])
+    there = lambda a, b, c, d: [smooth(a, b, f) - smooth(c, d, f) for f in range(N)]
+    turns, much = {}, {}
+    change = arm(body, gesture["pose"], side)
+    lifted = about("y", x * gesture["shoulder"])
+    above = {"clavicle": np.array([0, 0, 0, 1.0]), "upperarm": lifted, "lowerarm": change["upperarm"], "lowerarm_twist_01": change["lowerarm"], "hand": change["lowerarm"]}
+    change["clavicle"] = lifted
+    a, b, far = gesture["sways"]
+    tilted = [far * math.sin(2 * math.pi * min(1, max(0, (f - a) / (b - a)))) * math.sin(math.pi * min(1, max(0, (f - a) / (b - a)))) for f in range(N)]
+    for part, now in change.items():
+        joint = f"{part}_{side}"
+        if part == "hand":
+            now = times(about("y", tilted), now)
+        turns[joint] = code(np.atleast_2d(body.own(joint, now, above[part])))
+        much[joint] = track(there(*gesture["times"]["lowerarm" if "twist" in part else part]))
+    hand = HANDS[gesture["hand"]]
+    for finger in ("thumb", *FINGERS):
+        for n in (1, 2, 3):
+            joint = f"{finger}_0{n}_{side}"
+            if joint not in over["turns"]:
+                continue
+            q = partly(numbers(over["turns"][joint], 4)[0], hand["thumb" if finger == "thumb" else "bent"])
+            if n == 1 and finger != "thumb":  # apart, about the way the palm faces
+                out = (1 - FINGERS.index(finger) * 2 / 3) * hand["spread"]
+                at = lambda name: body.head[f"{name}_{side}"]
+                axis = frame(at("middle_01") - at("hand"), at("middle_03") - at("middle_01"))[:, 1]
+                half = math.radians(out) / 2 * x
+                q = times(body.own(joint, np.append(axis * math.sin(half), math.cos(half)), (0, 0, 0, 1.0)), q)
+            turns[joint] = code(np.atleast_2d(q))
+            much[joint] = track(there(*gesture["times"]["fingers"]))
+    # head and neck are not taken over but moved a little from where they are
+    a, b, down = gesture["nod"]
+    *lean, far = gesture["tilt"]
+    nod = [down * math.sin(math.pi * smooth(a, b, f)) for f in range(N)]
+    lean = np.array(there(*lean)) * far * -x
+    for joint, share in (("neck_01", 0.4), ("head", 0.6)):
+        turns[joint] = code(body.own(joint, times(about("y", lean * share), about("x", np.array(nod) * share)), (0, 0, 0, 1.0)))
+    of, share, times_ = gesture["face"]
+    face, on = load(folder, of), np.array(there(*times_))
+    values = {n: track(on * share * numbers(t, 1)[face["hold"][0] + 6, 0] * 3.2767) for n, t in face["values"].items()
+              if n.startswith(("mouth", "cheek", "brow", "eyeSquint", "jaw"))}
+    return {"schema": "fracto-movement/1", "name": gesture["name"], "fps": FPS, "frames": N, "hold": [gesture["times"]["hand"][1], gesture["times"]["hand"][2]],
+            "meaning": gesture["meaning"], "over": gesture["over"], "rules": [], "turns": turns, "much": much, "adds": ["neck_01", "head"], "places": {}, "values": values}
+
+
+def write(folder):
+    """Writes them beside the others; returns their names."""
+    body = Body(folder)
+    for gesture in GESTURES:
+        save(folder, make(gesture, body, folder), uses=(gesture["over"], gesture["face"][0]))
+    return [gesture["name"] for gesture in GESTURES]
