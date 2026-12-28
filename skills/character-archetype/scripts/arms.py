@@ -55,10 +55,10 @@ GESTURES = [
     },
     {
         "name": "greet", "over": "idle", "frames": 100, "side": "r", "pose": "shoulder", "hand": "a",
-        "meaning": "A salute: the fingers laid against the palm, the thumb up beside them, snapped forward a little from the shoulder.",
+        "meaning": "A salute: the fingers laid against the palm, the thumb up beside them, snapped forward a little from the shoulder and back.",
         "times": {"clavicle": (3, 17, 66, 84), "upperarm": (3, 17, 66, 84), "lowerarm": (0, 16, 67, 86), "hand": (3, 17, 66, 84), "fingers": (2, 13, 68, 84)},
         "shoulder": 2,
-        "snap": ("pushed", 0.5, 24),  # toward another pose: how far, and the frame in which it goes off
+        "snap": ("pushed", 0.5, (24, 27)),  # toward another pose: how far, and from which frame to which; from there it springs back
         "face": ("delight", 0.6, (6, 24, 72, 94)),
         "nod": (20, 42, 6),
     },
@@ -177,8 +177,8 @@ def make(gesture, body, folder):
     turns, much = {}, {}
     change = arm(body, gesture["pose"], side)
     if "snap" in gesture:
-        pose, far, start = gesture["snap"]
-        way = [far * sprung((f - start) / FPS) for f in range(N)]
+        pose, far, (a, b) = gesture["snap"]
+        way = [far * (smooth(a, b, f) - sprung((f - b) / FPS)) for f in range(N)]
         for part, to in arm(body, pose, side).items():
             change[part] = np.array([times(partly(times(to, back(change[part])), t), change[part]) for t in way])
     lifted = about("y", x * gesture["shoulder"])
