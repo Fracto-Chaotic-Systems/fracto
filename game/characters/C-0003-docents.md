@@ -349,6 +349,8 @@ From building the species (docent-characters, 2026-12-23), none decided:
 - Rank could show in dress: a longer tunic or wider trim for presiding docents.
 - `walk` and `run` (user, 2026-12-27: "walking and running", first "without traveling on the carpet"): on the spot, on the carpet and along it. The walk is upright and unhurried, one second for two steps; the run is light, three steps a second,
   leaning a little, the hair drawn back and the ears half folded. (How they carry themselves: Claude Opus 5.6, 2026-12-27; extends Pride and dignity)
+- **Exertion excites the hair** (user, 2026-12-27): in walk and run it undulates "as in delight, both because of the wind in their hair and because the exertion excites a higher energy state for their body overall"; in the walk
+  "less than delight, but more than would be caused by air flow". Taken from `delight` itself: the run has all of it, the walk 55 percent. The swatch ripples along but keeps its sparkle and glow for joy (Claude Opus 5.6, 2026-12-27; extends the language of the hair).
 - **Built on what is there** (user, 2026-12-27; ADR-0036): "there should always be a way to systematically build on what has been done in the past".
 - `greet` (user, 2026-12-27): "a hand raised in a friendly greeting", the first of the arms: the right hand open beside the face, a nod, and three quarters of the smile of delight. Standing, walking or running. Fist bumps are to follow.
 - `wave` (user, 2026-12-27): on `greet`, "the fingers closer together", "the hand rock[s] gently side to side, like a metronome"; "the arm moves a little with the wave as well, but most of the motion is in the wrist".

@@ -3,7 +3,7 @@
     python motion.py <populations/docent>
 
 makes them with all the others: walk and run in `movements/`. `idle` must be there: arms, fingers and face
-are as at its beginning, before they swing.
+are as at its beginning, before they swing. The hair rolls as in `delight`, the ears of a runner lie back as in `withdraw`.
 
 What is given (WALK, RUN) is where a foot is under the hips through one cycle, how it is tilted, and how pelvis, trunk and arms go along;
 hips and knees are worked out from that, so that a foot on the floor neither slides nor sinks. While a foot stands it goes back at
@@ -49,6 +49,9 @@ RUN = {
     "hips": (0.042, 0.025, 0.17), "sway": 0.007, "turn": 8, "drop": 3, "lean": (8, 5), "arms": ((36, -8), (66, 12), 22),
     "lobes": 13, "meaning": "Running, light on the feet, on the spot.",
 }
+# The hair rolls as in "delight" (borrowed from there, so many whole waves in the file): exertion excites it, more than the air alone would. `roll`: how far, of delight;
+# `air`: how far the wind of the way lays it back (hairWrap)
+HAIR = {"walk": {"roll": 0.55, "air": 0.12}, "run": {"roll": 1.0, "air": 0.35}}
 KEEN = {"walk": 0, "run": 0.4}  # how far the ears lie back, of what they do in "withdraw"
 
 
@@ -171,6 +174,21 @@ def leg(hip, ankle, rest_hip, rest_knee, rest_ankle, out):
     return turn(knee - hip, rest_knee - rest_hip), turn(hip + way - knee, rest_ankle - rest_knee)
 
 
+def rolling(delight, count):
+    """The waves that run through the hair in delight, over and over: as many whole ones as fit best, so that the last frame is the first."""
+    rows = {n: numbers(t, 1)[:, 0] * 32767 / 10000 for n, t in delight["values"].items() if n.startswith("hairRoll")}
+    a, b = delight["hold"]
+    steady = {n: row[a:b + 1] for n, row in rows.items()}
+    long = b - a + 1
+    # frames from one wave to the next
+    one = min(range(12, long // 2 + 1), key=lambda k: (round(max(np.abs(r[k:] - r[:-k]).max() for r in steady.values()), 3), k))
+    waves = round((count - 1) / one)
+    at = np.mod(np.arange(count) * waves / (count - 1), 1) * one
+    # the swatch ripples along; that it sparkles and glows is for joy alone
+    steady["swatchRipple"] = np.full(long, numbers(delight["values"]["swatchRipple"], 1)[a:b + 1].max() * 32767 / 10000)
+    return {n: np.interp(at, np.arange(one + 1), np.append(r[:one], r[0])) for n, r in steady.items()}
+
+
 def make(gait, body, folder):
     idle, shy = load(folder, "idle"), load(folder, "withdraw")
     N = gait["frames"]
@@ -283,8 +301,10 @@ def make(gait, body, folder):
     for at in gait["blinks"]:
         lids[at:at + len(QUICK)] = np.array(QUICK) * SHUT
     doc["values"]["eyeBlinkLeft"] = doc["values"]["eyeBlinkRight"] = track(lids)
-    if gait["name"] == "run":  # the air
-        doc["values"]["hairWrap"] = track(np.full(count, 0.35))
+    hair = HAIR[gait["name"]]
+    doc["values"]["hairWrap"] = track(np.full(count, hair["air"]))
+    for name, row in rolling(load(folder, "delight"), count).items():
+        doc["values"][name] = track(hair["roll"] * row)
     return doc
 
 
@@ -292,6 +312,6 @@ def write(folder):
     """Writes them beside the others; returns their names."""
     body, out = Body(folder), []
     for gait in (WALK, RUN):
-        save(folder, make(gait, body, folder), uses=("idle", "withdraw"))
+        save(folder, make(gait, body, folder), uses=("idle", "withdraw", "delight"))
         out.append(gait["name"])
     return out
