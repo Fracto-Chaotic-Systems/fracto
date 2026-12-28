@@ -7,7 +7,7 @@ import {
 } from "./listener-fleet.mjs";
 import { pinsAt, listenerOnly } from "./listener.mjs";
 import { runtimeClient } from "./runtime-agent.mjs";
-import { isNodePhase, activeApplication, uiTicket, uiFailures } from "./release.mjs";
+import { isNodePhase, activeApplication, uiTicket, uiFailures, chunkSize } from "./release.mjs";
 import { verifiedStep } from "./cutover.mjs";
 import os from "node:os";
 import path from "node:path";
@@ -364,7 +364,7 @@ export function agent(home, send = client(home, "agent"), execute = worker, prev
         try {
           const result = fs.existsSync(path.join(home, "LISTENER-HOLD"))
             ? { current: null, backup: null, issue: "ui-unavailable" }
-            : await preview(plan, ui.content, jsonFile(home, "identity").ip, (request) =>
+            : await preview(plan, plan.archive ? await receiveUI(plan,send) : ui.content, jsonFile(home, "identity").ip, (request) =>
                 dockerUI(home, request),
               );
           lastUI = { id: plan.id, issued: plan.issued, result };
@@ -521,6 +521,18 @@ export async function serveAgent(home) {
   }
 }
 
+export async function receiveUI(plan,send) {
+  const parts = [];
+  for (let offset=0;offset<plan.size;offset+=chunkSize) {
+    const {part} = await send("uichunk",{id:plan.id,session:plan.session,offset});
+    const bytes = Buffer.from(part,"base64");
+    check(bytes.length === Math.min(chunkSize,plan.size-offset),"ui-invalid-asset");
+    parts.push(bytes);
+  }
+  const bytes = Buffer.concat(parts);
+  check(hash(bytes) === plan.archive && Date.now() < plan.issued+90000,"ui-invalid-asset");
+  return bytes.toString("base64");
+}
 // This function also runs inside the container. Only the fixed function is
 // code. All job data, including browser JS, travels separately on stdin.
 export function overlayUI(root, request, require) {
@@ -529,7 +541,9 @@ export function overlayUI(root, request, require) {
   const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
   const { file, operation, expected, target, content } = request;
   const path = require("node:path");
-  const asset = path.join(root, "dist", "assets", file);
+  const bundle = file === "index.html";
+  const dist = path.join(root,"dist");
+  const asset = bundle ? path.join(dist,file) : path.join(dist,"assets",file);
   const save = path.join(root, ".fracto-undo-" + file);
   function read(name, max) {
     const stat = fs.lstatSync(name);
@@ -546,21 +560,65 @@ export function overlayUI(root, request, require) {
       if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
     }
   }
-  if (!/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,119}-[A-Za-z0-9_-]{8}\.(js|css)$/.test(file))
+  if (!bundle && !/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,119}-[A-Za-z0-9_-]{8}\.(js|css)$/.test(file))
     throw Error("ui-invalid-asset");
   const old = read(asset, 4 * 1024 * 1024);
   const current = sha(old);
   const record = fs.existsSync(save) ? JSON.parse(read(save, 6 * 1024 * 1024)) : null;
   const backup = record?.target === current ? record.previous : null;
   if (expected && current !== expected) throw Error("ui-base-mismatch");
-  if (operation === "ui.verify") return { current, backup };
+  const manifest = id => path.join(root,".fracto-ui-"+id+".json");
+  function validateFiles(files, install, previous) {
+    const seen = new Set(), pending = [];
+    let index;
+    if (!Array.isArray(files) || files.length > 4096) throw Error("ui-invalid-asset");
+    for (const item of files) {
+      const {file,sha:sum,data} = item;
+      if (typeof file !== "string" || seen.has(file) ||
+          !file.split("/").every(p=>/^[a-z0-9_][a-z0-9_. -]*$/i.test(p)) ||
+          !/^[a-f0-9]{64}$/.test(sum)) throw Error("ui-invalid-asset");
+      seen.add(file);
+      const name = path.join(dist,file);
+      if (file === "index.html") {
+        index = install ? Buffer.from(data,"base64") : previous ?? read(name,1048576);
+        if (sha(index)!==sum) throw Error("ui-invalid-asset");
+      } else if (install && data !== null) {
+        if (!/^assets\/[A-Za-z0-9_.-]+-[A-Za-z0-9_-]{8}\.[A-Za-z0-9]+$/.test(file) ||
+            fs.realpathSync(path.dirname(name))!==path.dirname(name))
+          throw Error("ui-invalid-asset");
+        const bytes = Buffer.from(data,"base64");
+        if (sha(bytes)!==sum) throw Error("ui-invalid-asset");
+        if (fs.existsSync(name)) {
+          if (sha(read(name,67108864))!==sum) throw Error("ui-base-mismatch");
+        } else pending.push([name,bytes]);
+      } else if (!fs.existsSync(name) || sha(read(name,67108864))!==sum)
+        throw Error("ui-base-mismatch");
+    }
+    if (!index || (install && sha(index)!==target)) throw Error("ui-invalid-asset");
+    for (const [name,bytes] of pending) atomic(name,bytes,0o644);
+    return index;
+  }
+  if (operation === "ui.verify") {
+    if (bundle && fs.existsSync(manifest(current)))
+      validateFiles(JSON.parse(read(manifest(current),4194304)),false);
+    return { current, backup };
+  }
   let bytes;
   if (operation === "ui.undo") {
     if (!backup) throw Error("ui-no-backup");
     bytes = Buffer.from(record.content, "base64");
     if (sha(bytes) !== backup) throw Error("ui-no-backup");
+    if (bundle && fs.existsSync(manifest(backup)))
+      validateFiles(JSON.parse(read(manifest(backup),4194304)),false,bytes);
   } else {
     bytes = Buffer.from(content, "base64");
+    if (bundle) {
+      if (operation!=="ui.apply" || sha(bytes)!==request.archive) throw Error("ui-invalid-asset");
+      const packet = JSON.parse(require("node:zlib").gunzipSync(bytes,{maxOutputLength:100*1024*1024}));
+      if (packet.version!==1) throw Error("ui-invalid-asset");
+      bytes = validateFiles(packet.files,true);
+      atomic(manifest(target),JSON.stringify(packet.files.map(({file,sha})=>({file,sha}))),0o600);
+    }
     if (operation !== "ui.apply" || sha(bytes) !== target)
       throw Error("ui-invalid-asset");
     atomic(
@@ -575,7 +633,6 @@ export function overlayUI(root, request, require) {
 
 export function dockerUI(home, request, execute = execFileSync) {
   const { root, context } = jsonFile(home, "machine");
-  const c = managedContainer(root);
   const docker = (args, input) =>
     execute("docker", args, {
       input,
@@ -583,7 +640,7 @@ export function dockerUI(home, request, execute = execFileSync) {
       env: workerEnvironment(),
       encoding: "utf8",
       windowsHide: true,
-      timeout: 12000,
+      timeout: request.archive ? 45000 : 12000,
       maxBuffer: 8192,
       stdio: ["pipe", "pipe", "pipe"],
     }).trim();
@@ -599,6 +656,11 @@ export function dockerUI(home, request, execute = execFileSync) {
         ]),
       ),
   );
+  const c = fs.existsSync(path.join(root,".fracto-production.json")) ? managedContainer(root) : {
+    container_id:docker(["compose","-f","compose.yaml","ps","-q","--no-trunc","fracto"]),
+    image_id:JSON.parse(fs.readFileSync(path.join(root,".git","fracto-build.json"))).image,
+  };
+  check(/^[a-f0-9]{64}$/.test(c.container_id) && /^sha256:[a-f0-9]{64}$/.test(c.image_id));
   check(
     docker([
       "container",
@@ -629,7 +691,7 @@ export async function runUI(plan, content, ip, execute, get = fetch) {
     backup = null;
   try {
     ({ current, backup } = execute({ ...plan, content }));
-    const res = await get("http://" + ip + ":3000/assets/" + plan.file, {
+    const res = await get("http://" + ip + ":3000/" + (plan.file==="index.html" ? "" : "assets/"+plan.file), {
       redirect: "error",
       cache: "no-store",
       signal: AbortSignal.timeout(8000),

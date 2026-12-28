@@ -118,7 +118,7 @@ export function preparationOrigin(clean) {
   };
 }
 function preparationRecovery(p, clean) {
-  return bundleVersion === "1.18.6" && p.operation === candidate &&
+  return bundleVersion === "1.19.0" && p.operation === candidate &&
     p.context.scope.action === "prepare" &&
     p.release === preparedApplication &&
     p.context.authority === fingerprint(preparationOrigin(clean));
@@ -131,7 +131,7 @@ function candidateApplication(scope, clean, publisher) {
     return true;
   }
   return scope.application === clean.tools.tools ||
-    (bundleVersion === "1.18.6" &&
+    (bundleVersion === "1.19.0" &&
       scope.application === preparedApplication);
 }
 function recoverActivation(prev, id, registryMembers, clean, key) {
@@ -564,7 +564,22 @@ function receipt(x, host, plan) {
       ),
   );
 }
+export const handoffStages = ["reuse","inspect","save","run","start","stop","tag","create","rename","logs","exec","wait","rm","volume","compose","docker","node","other"];
+const deploymentStages = new Set([
+  "local-readiness","peer-readiness","source-check",
+  ...handoffStages.map(name=>"child-"+name), "engine","git-fetch","git-merge-base","git-merge",
+  "configuration-preflight","application-build","wrong-image-tag","managed-stop","port-startup",
+  "managed-upgrade","relay-check","application-not-ready",
+]);
 export function validateStep(plan, { host, name, level: stepLevel }, x) {
+  if (plan.operation === candidate && plan.context.scope.action === "deploy" && x?.timings) {
+    const {timings,...base} = x;
+    check(typeof timings === "object" && !Array.isArray(timings) &&
+      Object.entries(timings).every(([key,ms])=>deploymentStages.has(key) &&
+        Number.isSafeInteger(ms) && ms >= 0 && ms <= 86400000), "invalid-deployment-timing");
+    validateStep(plan,{host,name,level:stepLevel},base);
+    return x;
+  }
   if (
     plan.operation === candidate &&
     plan.context.scope.action === "deploy" &&
@@ -1385,6 +1400,8 @@ export class Workflows {
       (!b.result || b.result.issue)
     ) {
       const failure = b.result ?? { issue: "worker-interrupted", retry: true };
+      if (r.plan.operation === candidate && r.plan.context.scope.action === "deploy")
+        s.attempts = [...(s.attempts || []), {issue:failure.issue, timings:failure.timings || {}, finished:this.clock()}].slice(-8);
       s.state = "queued";
       s.retries = (s.retries ?? 0) + 1;
       r.issue = actor + "-" + s.name + "-" + failure.issue;
@@ -1756,7 +1773,7 @@ function candidatePlan(p, g, publisher) {
       candidateApplication(c.scope, g, publisher) &&
       same(g.policy, meshAuthority) &&
       (c.authority === fingerprint(g) || preparationRecovery(p, g) ||
-        (activation && bundleVersion === "1.18.6" && p.release === preparedApplication &&
+        (activation && bundleVersion === "1.19.0" && p.release === preparedApplication &&
           c.authority === fingerprint(preparationOrigin(g)))) &&
       both.every((h) => /^sha256:[a-f0-9]{64}$/.test(c.images[h])),
     "invalid-v3-authority",

@@ -83,15 +83,29 @@ export function configuration_mounts(
       ReadOnly: true,
     };
   });
-  const setting = (configuration.services?.fracto?.volumes || []).find(item => item.target === "/var/lib/fracto/configuration");
+  const setting = (configuration.services?.fracto?.volumes || []).find(
+    (item) => item.target === "/var/lib/fracto/configuration",
+  );
   if (setting) {
     const source = configuration.volumes?.[setting.source]?.name;
-    if (setting.type !== "volume" || setting.read_only || !source || !/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(source))
+    if (
+      setting.type !== "volume" ||
+      setting.read_only ||
+      !source ||
+      !/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(source)
+    )
       throw Error("Invalid persistent platform configuration volume");
-    const existing = current?.Mounts?.find(item => item.Destination === setting.target);
+    const existing = current?.Mounts?.find(
+      (item) => item.Destination === setting.target,
+    );
     if (existing && (existing.Type !== "volume" || existing.Name !== source))
       throw Error("Refusing to replace an existing server configuration store");
-    result.push({ Type: "volume", Source: source, Target: setting.target, ReadOnly: false });
+    result.push({
+      Type: "volume",
+      Source: source,
+      Target: setting.target,
+      ReadOnly: false,
+    });
   }
   return result;
 }
@@ -107,8 +121,12 @@ export function reconcile_managed_mounts(payload, required) {
     binds = [...(host.Binds || [])];
   for (const item of required) {
     if (
-      !((item.Type === "bind" && item.ReadOnly === true) ||
-        (item.Type === "volume" && item.ReadOnly === false && item.Target === "/var/lib/fracto/configuration")) ||
+      !(
+        (item.Type === "bind" && item.ReadOnly === true) ||
+        (item.Type === "volume" &&
+          item.ReadOnly === false &&
+          item.Target === "/var/lib/fracto/configuration")
+      ) ||
       typeof item.Source !== "string" ||
       !item.Source ||
       !item.Target?.startsWith("/") ||
@@ -130,7 +148,10 @@ export function reconcile_managed_mounts(payload, required) {
         !same_source(matches[0].Source, item.Source)
       )
         throw Error("Conflicting managed configuration mount");
-      mounts[mounts.indexOf(matches[0])] = { ...matches[0], ReadOnly: item.ReadOnly };
+      mounts[mounts.indexOf(matches[0])] = {
+        ...matches[0],
+        ReadOnly: item.ReadOnly,
+      };
     } else if (matching_binds.length) {
       const { index, match } = matching_binds[0];
       if (!same_source(match[1], item.Source))
@@ -152,6 +173,15 @@ export function apply_managed_configuration_mounts(
   payload,
   { root = ROOT, rehearsal = false } = {},
 ) {
+  const image = process.env.FRACTO_HANDOFF_IMAGE;
+  if (image) {
+    if (
+      !/^sha256:[0-9a-f]{64}$/.test(image) ||
+      ![image, "fracto:local"].includes(payload.Image)
+    )
+      throw Error("Unexpected managed candidate image");
+    payload = { ...payload, Image: image };
+  }
   if (rehearsal) return payload;
   const contract = JSON.parse(
     fs.readFileSync(path.join(root, MOUNT_CONTRACT), "utf8"),

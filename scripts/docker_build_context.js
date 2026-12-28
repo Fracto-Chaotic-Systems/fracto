@@ -39,14 +39,20 @@ export const context_filter = source => {
    }
 }
 
-export const context_files = root => {
+export const context_files = (root,checked) => {
    const included = context_filter(fs.readFileSync(path.join(root, '.dockerignore'), 'utf8'))
    const files = []
+   const selected = new Set()
+   if (checked) for (const file of checked) {
+      for (let name=file; name && !selected.has(name); name=name.substring(0,name.lastIndexOf('/')))
+         selected.add(name)
+   }
    const visit = relative => {
       const entries = fs.readdirSync(path.join(root, relative), {withFileTypes: true})
          .sort((left, right) => left.name.localeCompare(right.name))
       for (const entry of entries) {
          const child = relative ? `${relative}/${entry.name}` : entry.name
+         if (checked && !selected.has(child)) continue
          if (!included(child)) continue
          if (entry.isSymbolicLink()) throw new Error(`Build context contains a link: ${child}`)
          if (entry.isDirectory()) visit(child)
@@ -90,12 +96,33 @@ const header_for = (relative, stat) => {
    return header
 }
 
-export const create_context_archive = async (root, destination, checked_files) => {
+export const create_context_archive = async (root, destination, checked_files, models) => {
    root = path.resolve(root)
    const relative_destination = path.relative(root, path.resolve(destination))
    if (!relative_destination.startsWith(`..${path.sep}`) && !path.isAbsolute(relative_destination))
       throw new Error('Build context archive must be outside the source checkout')
-   const files = context_files(root).filter(file => !checked_files || checked_files.has(file))
+   const files = []
+   let modelBytes = 0, modelFiles = 0
+   for (const file of context_files(root,checked_files)) {
+      if (checked_files && !checked_files.has(file)) continue
+      if (!models || !checked_files || !/^servers\/fracto-asset-server\/(models|components)\//.test(file)) {
+         files.push(file)
+         continue
+      }
+      // Preserve even catalog-declared originals. BuildKit can reuse unchanged
+      // files from a local named context. Never expose the whole working tree.
+      const src = path.join(root, file), dest = path.join(models, file)
+      fs.mkdirSync(path.dirname(dest), {recursive:true})
+      try { fs.linkSync(src, dest) }
+      catch (error) {
+         if (!['EXDEV','EPERM','ENOTSUP','EMLINK'].includes(error.code)) throw error
+         fs.copyFileSync(src, dest, fs.constants.COPYFILE_EXCL)
+         const stat = fs.statSync(src)
+         fs.utimesSync(dest, stat.atime, stat.mtime)
+      }
+      modelBytes += fs.statSync(dest).size
+      modelFiles++
+   }
    async function* contents() {
       for (const relative of files) {
          const filename = path.join(root, relative)
@@ -113,5 +140,5 @@ export const create_context_archive = async (root, destination, checked_files) =
       yield Buffer.alloc(1024)
    }
    await pipeline(contents(), createGzip(), fs.createWriteStream(destination, {flags: 'wx', mode: 0o600}))
-   return {files: files.length, bytes: fs.statSync(destination).size}
+   return {files: files.length, bytes: fs.statSync(destination).size, modelFiles, modelBytes}
 }

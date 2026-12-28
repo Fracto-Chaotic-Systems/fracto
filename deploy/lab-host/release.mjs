@@ -1007,6 +1007,8 @@ if (import.meta.filename === process.argv[1]) {
 // The signed digest covers the payload without expanding it twice on the wire.
 export const uiOperations = ["ui.verify", "ui.apply", "ui.undo"];
 export const uiLimit = 44 * 1024;
+export const bundleLimit = 32 * 1024 * 1024;
+export const chunkSize = 1024 * 1024;
 export const uiFailures = [
   "ui-unavailable",
   "ui-base-mismatch",
@@ -1016,6 +1018,7 @@ export const uiFailures = [
   "ui-stale-request",
 ];
 export function uiAsset(name) {
+  if (name === "index.html") return;
   check(
     typeof name === "string" &&
       /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,119}-[A-Za-z0-9_-]{8}\.(js|css)$/.test(name),
@@ -1025,7 +1028,9 @@ export function uiAsset(name) {
 export function uiTicket(message, key, release, now = Date.now()) {
   exact(message, ["ticket", "content"]);
   const p = unseal(message.ticket, key);
+  const bundle = p.file === "index.html" && p.operation === "ui.apply";
   exact(p, [
+    ...(bundle ? ["archive","size"] : []),
     "kind",
     "id",
     "operation",
@@ -1053,7 +1058,11 @@ export function uiTicket(message, key, release, now = Date.now()) {
   );
   uiAsset(p.file);
   check(digest(p.expected) || (p.operation === "ui.verify" && p.expected === null));
-  if (p.operation === "ui.apply") {
+  if (bundle) {
+    check(message.content === null && digest(p.archive) && digest(p.target) &&
+      p.target !== p.expected && Number.isSafeInteger(p.size) && p.size > 0 &&
+      p.size <= bundleLimit, "ui-invalid-asset");
+  } else if (p.operation === "ui.apply") {
     check(typeof message.content === "string" && message.content.length < 61000);
     const bytes = Buffer.from(message.content, "base64");
     check(

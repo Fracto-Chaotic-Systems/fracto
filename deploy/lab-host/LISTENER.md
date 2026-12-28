@@ -72,7 +72,7 @@ up to 44 KiB, so it fits in the existing 64 KiB request after encoding.
 The installed filename must end in a dash and eight Vite hash characters
 before the extension. The listener checks JS syntax and the bytes served
 over HTTP. It cannot check whether imports resolve or how the page looks.
-Use an application release for dependency changes or multi-file updates.
+For a multi-file browser change use the bundle procedure below.
 
 For example, use the current preview filename from the browser's Network
 tab and a matching replacement file prepared on Fracto-4.
@@ -105,6 +105,47 @@ payload digest. The agent uses its existing authenticated poll channel.
 The update and undo copy last until container replacement. Include source
 changes in the next build. Undo covers only the latest listener-managed
 update to each asset. Earlier manual changes have no listener backup.
+
+### Apply a complete Vite build
+
+Listener 1.19.0 supports managed and Compose production containers with a
+verified running image. From the checkout on Fracto-4 build once with the
+same public environment as the servers. Use a fresh output directory.
+
+```powershell
+$ctl = "$env:LOCALAPPDATA\FractoLabH1\labctl.ps1"
+$env:VITE_FRACTO_PROD_URL = 'https://fracto.mikehallstudio.com'
+$dist = Join-Path (Get-Location).Path ("tmp\ui-" + [guid]::NewGuid())
+npm --prefix servers/fracto-ui run build -- --manifest --outDir $dist
+if ($LASTEXITCODE) { throw 'UI build failed' }
+foreach ($agent in 'lab182','lab98') {
+    $before = & $ctl ui.verify $agent index.html | ConvertFrom-Json
+    if (!$before.ok) { throw "Unable to verify $agent" }
+    if ($before.current -eq (Get-FileHash (Join-Path $dist index.html)).Hash) { continue }
+    $after = & $ctl ui.apply $agent index.html $before.current $dist | ConvertFrom-Json
+    if (!$after.ok) { throw "Check ui.verify on $agent before retrying" }
+    $after
+}
+```
+
+Select a single agent to update just that host. The CLI checks Vite's
+manifest, direct imports, dynamic imports and worker references. It signs
+the compressed package digest, size, new entry hash and expected current
+entry hash for one agent session. Only that agent can fetch its queued
+package over the existing authenticated channel in 1 MiB chunks. The
+32 MiB compressed limit, 64 MiB browser payload limit, 4,096 file limit
+and 90-second dispatch lifetime bound the operation.
+
+The agent compares unchanged public resources and build configuration,
+stages immutable assets, stores a manifest keyed by the entry hash outside
+the web root and switches `index.html` by rename. Conflicting bytes at an
+existing asset URL stop the update. Old imports remain available until
+container replacement. Verify with `& $ctl ui.verify lab98 index.html`.
+Undo with `& $ctl ui.undo lab98 index.html $currentHash` using the current
+entry hash returned by verify. Verification checks the live entry over
+HTTP and the installed bundle files on disk. Refresh clients when convenient.
+Use a full application release for changed unversioned public files, server
+configuration, proxies or incompatible APIs.
 
 ## Windows task repair in 1.6.4
 
@@ -294,7 +335,7 @@ maintenance window below. Do not use it to convert held machines.
 
 ## What is versioned
 
-Bundle 1.18.6 includes the coordinator, outbound agent and CLI. Protocol 1
+Bundle 1.19.0 includes the coordinator, outbound agent and CLI. Protocol 1
 uses the existing signed catalog 1.2.0. Its operations, workflows, checked
 application commits, script hashes, runtime helper and stored schema stay
 pinned. The signed bundle names one adjacent predecessor. The same schema

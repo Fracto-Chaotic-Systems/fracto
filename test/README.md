@@ -1,5 +1,10 @@
 # Fracto tests
 
+`lab_incremental_deployment.test.js` exercises managed image reuse, timing
+redaction, deployment receipts and bundle integrity. `lab_listener.test.js`
+tests signed UI apply, verification and rollback. `docker_build_context.test.js`
+checks input filtering, named contexts and Dockerfile cache dependencies.
+
 telemetry_activities.test.js checks read authorization, credentialed CORS, bounded empty-page continuation, filtering, stable keyset pages and exact retained correlation/timestamps without new capture indexes.
 
 `telemetry_wal.test.js` verifies producer WAL/FULL eligibility/fallback, actual process-kill recovery, exact event/error context, disk-full bounds, pinned-reader backpressure, bounded expiry and safe empty-spool reclamation. WAL-specific tests require an eligible native engine/filesystem; run them in the development container.

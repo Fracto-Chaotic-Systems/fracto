@@ -2,6 +2,8 @@
 
 Project-level documentation that belongs to the root repository and is tracked in git.
 
+- [Lab deployment timing](lab-deployment-timing.md) covers the measured rollout, incremental build inputs, managed image handoff and UI-only releases.
+
 - [Server telemetry emitter plan](server-telemetry-plan.md): proposed emitter,
   collector, topology and transport contracts; visualization is a separate phase.
 - [Server telemetry runtime](server-telemetry.md): startup settings, lifecycle/error

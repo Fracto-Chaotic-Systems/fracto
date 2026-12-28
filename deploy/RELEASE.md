@@ -3,6 +3,8 @@
 Use `npm run push:repos -- <topic>` from the root for every internal lab release. A release
 publishes the tested Git revisions. Each lab host builds locally when updated.
 
+See [lab deployment timing](../docs/lab-deployment-timing.md) for the measured cost of the block production release and the incremental build path. Compatible browser-only changes can use [versioned UI bundles](lab-host/LISTENER.md#apply-a-complete-vite-build).
+
 ### Automatic listener updates
 
 On Fracto-4, a newly checked coordinated push updates the managed

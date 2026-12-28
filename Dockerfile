@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1.7
 ARG FRACTO_BUILD_BASE=node:22-bookworm
 ARG FRACTO_RUNTIME_BASE=node:22-bookworm-slim
+ARG FRACTO_MODEL_SOURCE=embedded-models
 FROM ${FRACTO_BUILD_BASE} AS dependencies
 ARG FRACTO_EXPECT_NODE
 RUN test -z "$FRACTO_EXPECT_NODE" || test "$(node -p process.versions.node)" = "$FRACTO_EXPECT_NODE"
@@ -73,14 +74,22 @@ EXPOSE 3001 3002 3003 3004 3005 3006 3007 3447 3547
 ENTRYPOINT ["/app/docker-entrypoint.sh"]
 CMD ["node", "--watch", "--max-old-space-size=16384", "index.js"]
 
-FROM dependencies AS build
+FROM dependencies AS ui-build
 ARG VITE_FRACTO_PROD_URL=https://fracto.mikehallstudio.com
 ENV VITE_FRACTO_PROD_URL=$VITE_FRACTO_PROD_URL
+COPY sdk/ sdk/
+COPY servers/fracto-ui/ servers/fracto-ui/
+# The prebuild reads all services. Run it in the full-source stage below.
+RUN npm --prefix servers/fracto-ui --ignore-scripts run build
+
+FROM dependencies AS checked
 COPY . .
 # Only the deployment helper sets this after matching the checked Git revisions.
 ARG FRACTO_PRECHECKED=0
 RUN if [ "$FRACTO_PRECHECKED" != 1 ]; then npm run check:push; fi
-RUN npm --prefix servers/fracto-ui run build
+RUN npm --prefix servers/fracto-ui run prebuild
+
+FROM dependencies AS production-dependencies
 RUN npm prune --omit=dev \
     && npm prune --omit=dev --prefix servers/fracto-admin-server \
     && npm prune --omit=dev --prefix servers/fracto-ai-server \
@@ -88,6 +97,12 @@ RUN npm prune --omit=dev \
     && npm prune --omit=dev --prefix servers/fracto-data-server \
     && npm prune --omit=dev --prefix servers/fracto-tiles-server \
     && npm prune --omit=dev --prefix servers/fracto-ui
+
+# Ordinary Compose builds include models in the main context. The checked
+# packager supplies a separate local BuildKit context for incremental transfer.
+FROM scratch AS embedded-models
+COPY servers/fracto-asset-server/package.json /servers/fracto-asset-server/package.json
+FROM ${FRACTO_MODEL_SOURCE} AS production-models
 
 FROM ${FRACTO_RUNTIME_BASE} AS runtime
 ARG FRACTO_EXPECT_NODE
@@ -109,7 +124,11 @@ ENV NODE_ENV=production \
     FRACTO_TILE_MIN_FREE_BYTES=1073741824
 
 WORKDIR /app
-COPY --from=build --chown=node:node /app /app
+COPY --from=production-dependencies --chown=node:node /app /app
+COPY --from=production-models --chown=node:node / /app/
+COPY --chown=node:node . .
+COPY --from=ui-build --chown=node:node /app/servers/fracto-ui/dist /app/servers/fracto-ui/dist
+COPY --from=checked --chown=node:node /app/servers/fracto-ai-server/generated/knowledge /app/servers/fracto-ai-server/generated/knowledge
 RUN mkdir -p /var/lib/fracto/configuration /var/lib/fracto/tiles /var/lib/fracto/index /var/lib/fracto/ai /var/lib/fracto/data-corrections /var/lib/fracto/instruments /app/assets /app/logs /app/videos \
     && chown -R node:node /var/lib/fracto /app/assets /app/logs /app/videos \
     && chmod +x /app/docker-entrypoint.sh

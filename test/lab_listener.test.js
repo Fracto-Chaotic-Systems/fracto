@@ -143,8 +143,8 @@ test("signed tool publication reuses application-only pushes and retries immutab
   fs.writeFileSync(path.join(dir, "listener.key"), pub.key);
   const first = prepareBundle(dir, archive, commits);
   assert.equal(first.publish(home), "available");
-  assert.equal(first.meta.version, "1.18.6");
-  assert.deepEqual(first.meta.predecessors, ["1.18.5"]);
+  assert.equal(first.meta.version, "1.19.0");
+  assert.deepEqual(first.meta.predecessors, ["1.18.6"]);
   assert.equal(first.meta.windowsNode, ">=22.16.0 <23 || >=24.12.0 <25");
   const changed = seal(
     { ...unseal(first.artifact.packet, pub.pub), windowsNode: ">=22" },
@@ -194,7 +194,7 @@ test("signed tool publication reuses application-only pushes and retries immutab
     );
   const info = {
     contract,
-    version: "1.18.5",
+    version: "1.18.6",
     session: randomUUID(),
     digest: hash("prior"),
   };
@@ -231,14 +231,14 @@ async function lab(t) {
   const oldArchive = {
     ...archive,
     "listener.mjs": archive["listener.mjs"]
-      .replace('predecessors = ["1.18.5"]', 'predecessors = ["1.6.4"]')
-      .replace('bundleVersion = "1.18.6"', 'bundleVersion = "1.18.5"'),
+      .replace('predecessors = ["1.18.6"]', 'predecessors = ["1.6.4"]')
+      .replace('bundleVersion = "1.19.0"', 'bundleVersion = "1.18.6"'),
   };
   const prior = buildArtifact(oldArchive, commits, pub.key);
   prior.packet = seal(
     {
       ...unseal(prior.packet, pub.pub),
-      version: "1.18.5",
+      version: "1.18.6",
       predecessors: ["1.6.4"],
     },
     pub.key,
@@ -889,8 +889,8 @@ test(
     const mock = {
       ...archive,
       "listener.mjs": archive["listener.mjs"]
-        .replace('predecessors = ["1.18.5"]', 'predecessors = ["1.6.3"]')
-        .replace('bundleVersion = "1.18.6"', 'bundleVersion = "1.6.4"'),
+        .replace('predecessors = ["1.18.6"]', 'predecessors = ["1.6.3"]')
+        .replace('bundleVersion = "1.19.0"', 'bundleVersion = "1.6.4"'),
       "listener-launch.mjs": archive["listener-launch.mjs"].replace(
         "await liveCheck(base, policy(base).catalog);",
         "check(process.env.FIXTURE_IDLE === 'yes', 'busy-fixture');",
@@ -1480,6 +1480,10 @@ test("ui.apply, verify and undo reach only the selected agent and survive lost r
           return overlayUI(root, request, require);
         },
         (url) => {
+          if (plan.file === "index.html") {
+            assert.equal(url,"http://10.0.0.98:3000/");
+            return new Response(fs.readFileSync(path.join(root,"dist","index.html")));
+          }
           assert.equal(url, "http://10.0.0.98:3000/assets/" + assetName);
           return new Response(fs.readFileSync(asset));
         },
@@ -1522,6 +1526,27 @@ test("ui.apply, verify and undo reach only the selected agent and survive lost r
   fs.writeFileSync(input, "function broken(");
   await assert.rejects(run("ui.apply", hash(original), input), /ui-invalid-asset/);
   assert.equal(fs.readFileSync(asset, "utf8"), original);
+  const index = path.join(root,"dist","index.html"), before = "old entry";
+  fs.writeFileSync(index,before);
+  const dist = child(root,"candidate"), js = "assets/app-12345678.js";
+  child(dist,"assets");
+  const html = '<script type="module" src="/'+js+'"></script>';
+  fs.writeFileSync(path.join(dist,"index.html"),html);
+  fs.writeFileSync(path.join(dist,js),next);
+  const manifest = path.join(child(dist,".vite"),"manifest.json");
+  fs.writeFileSync(manifest,JSON.stringify({"index.html":{isEntry:true,file:js,imports:["missing"]}}));
+  const bundle = (op,...flags)=>uiCommand(home,send,op,"lab98",["index.html",...flags]);
+  await assert.rejects(bundle("ui.apply",hash(before),dist),/ui-invalid-asset/);
+  fs.writeFileSync(manifest,JSON.stringify({"index.html":{isEntry:true,file:js}}));
+  journal.uiChunk = (p,offset,len)=>fs.readFileSync(path.join(home,"ui-"+p.id+".gz")).subarray(offset,offset+len).toString("base64");
+  assert.equal((await bundle("ui.apply",hash(before),dist)).current,hash(html));
+  assert.equal(fs.readFileSync(asset,"utf8"),original);
+  assert.equal((await bundle("ui.verify",hash(html))).backup,hash(before));
+  assert.equal((await bundle("ui.undo",hash(html))).current,hash(before));
+  assert.equal(fs.readFileSync(path.join(root,"dist",js),"utf8"),next);
+  fs.writeFileSync(path.join(dist,js),"conflicting content");
+  assert.equal((await bundle("ui.apply",hash(before),dist)).issue,"ui-base-mismatch");
+  assert.equal(fs.readFileSync(index,"utf8"),before);
   assert.equal(
     journal.db.prepare("SELECT count(*) n FROM ui_jobs WHERE request IS NOT NULL").get()
       .n,
@@ -1650,4 +1675,12 @@ test("UI Docker adapter pins the managed image, sends data on stdin and keeps th
   assert.equal(run(second).current, hash(first));
   assert.equal(fs.readFileSync(asset, "utf8"), first);
   assert.throws(() => run(first), /ui-no-backup/);
+  fs.renameSync(path.join(root,".fracto-production.json"),path.join(root,"old-registration.json"));
+  write(path.join(child(root,".git"),"fracto-build.json"),{image});
+  const compose = (cmd,args,options)=> {
+    if (args[0] !== "compose") return docker(cmd,args,options);
+    assert.deepEqual(args.slice(-4),["ps","-q","--no-trunc","fracto"]);
+    return id;
+  };
+  assert.equal(dockerUI(root,{operation:"ui.verify",file:assetName},compose).current,hash(first));
 });

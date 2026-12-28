@@ -1,5 +1,9 @@
 # Fracto Lab H0 through H5 · Windows pilot
 
+Listener 1.19.0 adds [atomic Vite updates](LISTENER.md#apply-a-complete-vite-build)
+and deployment [stage timings](../../docs/lab-deployment-timing.md). The managed
+upgrade predecessor is 1.18.6. No new enrollment or task refresh is needed.
+
 Use `& $ctl events $runId --after 0 --json` to read up to 100 audit
 events in order. Resume with the returned `after` number, including after
 a coordinator restart. Operators and observers can read this history.

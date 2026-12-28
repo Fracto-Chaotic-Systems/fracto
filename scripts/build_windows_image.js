@@ -92,15 +92,38 @@ export const build_windows_image = async ({
    retain_managed_image({root, run_sync, log})
    const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'fracto-build-context-'))
    const archive = path.join(temporary, 'context.tar.gz')
+   let models
    try {
       log('Packaging current source using .dockerignore exclusions...')
-      const context = await create_context_archive(root, archive, checked_files)
+      if (mode === 'prod' && checked_files) {
+         // Same drive as checkout for NTFS hard links. Git metadata is ignored
+         // by both Git status and the primary context walker.
+         const git = path.join(root, '.git')
+         const parent = fs.statSync(git, {throwIfNoEntry:false})?.isDirectory() ? git : temporary
+         // BuildKit keys incremental file transfer by local context path.
+         // Only clean up a directory we exclusively created for this invocation.
+         const stable = path.join(parent, 'fracto-models-context')
+         try {
+            fs.mkdirSync(stable)
+            models = stable
+         } catch (error) {
+            if (error.code !== 'EEXIST') throw error
+            models = fs.mkdtempSync(path.join(parent,'fracto-models-'))
+         }
+      }
+      const context = await create_context_archive(root, archive, checked_files, models)
+      if (context.modelFiles) {
+         plan[0].args.splice(-1, 0, '--build-context', 'checked-models='+models, '--build-arg', 'FRACTO_MODEL_SOURCE=checked-models')
+         log(`Separate BuildKit context: ${context.modelFiles} models and resources (${context.modelBytes} bytes).`)
+      }
       log(`Packaged ${context.files} files (${(context.bytes / 1024 ** 2).toFixed(1)} MiB compressed).`)
       for (const image of plan) {
          log(`Building ${image.name} from the source archive...`)
          await run_build(image.args, archive, root)
       }
    } finally {
+      if (models && path.dirname(models) === path.resolve(root,'.git') && path.basename(models).startsWith('fracto-models-'))
+         fs.rmSync(models, {recursive:true,force:true})
       // Delete only this invocation's verified, newly created temporary directory.
       if (path.dirname(temporary) !== path.resolve(os.tmpdir()) || !path.basename(temporary).startsWith('fracto-build-context-'))
          throw new Error('Unexpected build context temporary directory')

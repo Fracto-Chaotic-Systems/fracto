@@ -130,7 +130,62 @@ test('only a checked build skips Docker tests and limits the context to selected
       })
    }
    const source = fs.readFileSync(new URL('../Dockerfile', import.meta.url), 'utf8')
-   assert.match(source, /ARG FRACTO_PRECHECKED=0\s+RUN if .*FRACTO_PRECHECKED.*then npm run check:push; fi\s+RUN npm --prefix servers\/fracto-ui run build/)
+   assert.match(source, /ARG FRACTO_PRECHECKED=0\s+RUN if .*FRACTO_PRECHECKED.*then npm run check:push; fi\s+RUN npm --prefix servers\/fracto-ui run prebuild/)
+})
+
+test('model inputs bypass gzip, preserve original resources and exclude untracked or ignored data', async t => {
+   const {root,write}=fixture(t)
+   const base='servers/fracto-asset-server/models/duck/'
+   const kept=['asset.json','source/files/duck.zip','source/license.txt','runtime/a.glb']
+   for (const f of [...kept,'extra','.env']) write(base+f,f)
+   write('.git/HEAD','ref')
+   let models
+   await build_windows_image({root,checked_files:new Set(['Dockerfile', ...[...kept,'.env'].map(f=>base+f)]),
+      run_sync:()=>({status:0,stdout:JSON.stringify(configuration(root))}),log(){},
+      run_build:async(args,archive)=>{
+         assert.deepEqual([...unpack(archive).keys()],['Dockerfile'])
+         assert.ok(args.includes('FRACTO_MODEL_SOURCE=checked-models'))
+         models=args[args.indexOf('--build-context')+1].slice('checked-models='.length)
+         for (const f of kept) assert.equal(fs.readFileSync(path.join(models,base,f),'utf8'),f)
+         for (const f of ['extra','.env']) assert.ok(!fs.existsSync(path.join(models,base,f)))
+      }})
+   assert.ok(!fs.existsSync(models))
+})
+
+test('repeat builds keep a stable asset path and never adopt a stale working directory',async t=>{
+   const {root,write}=fixture(t)
+   const component='servers/fracto-asset-server/components/fixture/runtime.glb'
+   const stable=path.join(root,'.git','fracto-models-context')
+   write('.git/HEAD','ref')
+   const build=async (body,occupied=false)=>{
+      write(component,body)
+      await build_windows_image({
+         root,checked_files:new Set(['Dockerfile',component]),log(){},
+         run_sync:()=>({status:0,stdout:JSON.stringify(configuration(root))}),
+         run_build:async(args,archive)=>{
+            const context=args[args.indexOf('--build-context')+1].slice('checked-models='.length)
+            assert.equal(context===stable,!occupied)
+            assert.ok(!unpack(archive).has(component))
+            assert.equal(fs.readFileSync(path.join(context,component),'utf8'),body)
+            assert.ok(!fs.existsSync(path.join(context,'stale')))
+         }
+      })
+   }
+   await build('first')
+   await build('updated')
+   write('.git/fracto-models-context/stale','existing')
+   await build('third',true)
+   assert.equal(fs.readFileSync(path.join(stable,'stale'),'utf8'),'existing')
+})
+
+test('Docker cache inputs isolate UI, validation, models and dependency pruning',()=>{
+   const file=fs.readFileSync(new URL('../Dockerfile',import.meta.url),'utf8')
+   const stage=name=>file.split('FROM dependencies AS '+name)[1].split('\nFROM ')[0]
+   assert.deepEqual([...stage('ui-build').matchAll(/^COPY (\S+)/gm)].map(m=>m[1]),['sdk/','servers/fracto-ui/'])
+   assert.match(stage('ui-build'),/--ignore-scripts run build/)
+   assert.doesNotMatch(stage('production-dependencies'),/^COPY /m)
+   for(const name of ['checked','production-models','production-dependencies','ui-build'])
+      assert.ok(file.includes('COPY --from='+name+' '))
 })
 
 test('H3 local build forwards both immutable bases and checks the runtime in each stage', async t => {

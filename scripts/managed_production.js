@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { managed_policy } from "./inference_policy.js";
-import { adapt_inference_controller } from "./managed_controller_adapter.js";
+import {
+  adapt_inference_controller,
+  adapt_managed_controller,
+} from "./managed_controller_adapter.js";
+import { pathToFileURL } from "node:url";
+import { verify_tag } from "./production_release.js";
 import { MOUNT_CONTRACT } from "./managed_mounts.js";
 import fs from "node:fs";
 import path from "node:path";
@@ -49,6 +54,8 @@ export function managed_production_plan({
   };
 }
 export function run_managed_production({
+  prepared,
+  verify = verify_tag,
   root = ROOT,
   action = "status",
   run = spawnSync,
@@ -79,9 +86,21 @@ export function run_managed_production({
     if (Object.hasOwn(contract, "authentication_environment"))
       environment = contract.authentication_environment;
   }
-  const adapted = controlled
+  let adapted = controlled
     ? adapt_inference_controller(source, policy, environment)
     : null;
+  if (prepared !== undefined) {
+    const actual = verify(root);
+    if (
+      action !== "upgrade" ||
+      !/^sha256:[a-f0-9]{64}$/.test(actual) ||
+      (prepared !== true && prepared !== actual)
+    )
+      throw Error("Prepared production image changed");
+    prepared = actual;
+    adapted = adapt_managed_controller(adapted);
+    plan.options.env = { ...process.env, FRACTO_HANDOFF_IMAGE: prepared };
+  }
   if (["start", "upgrade"].includes(action)) {
     log("Managed inference policy: " + policy);
     if (policy === "required") {
@@ -108,14 +127,29 @@ export function run_managed_production({
     return 0;
   }
   const before = managed_log_snapshot(root, action);
+  const invoke = (controller) =>
+    run(
+      process.execPath,
+      [
+        ...(prepared
+          ? [
+              "--import",
+              pathToFileURL(path.join(root, "scripts", "managed_handoff.js"))
+                .href,
+            ]
+          : []),
+        controller,
+        action,
+      ],
+      plan.options,
+    );
   let result;
-  if (adapted === source)
-    result = run(process.execPath, plan.args, plan.options);
+  if (adapted === source) result = invoke(plan.args[0]);
   else {
     const temporary = plan.args[0] + "." + randomUUID() + ".mjs";
     fs.writeFileSync(temporary, adapted, { flag: "wx", mode: 0o600 });
     try {
-      result = run(process.execPath, [temporary, action], plan.options);
+      result = invoke(temporary);
     } finally {
       fs.unlinkSync(temporary);
     }
@@ -137,6 +171,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
       throw Error("Expected one managed production action");
     process.exitCode = run_managed_production({
       action: process.argv[2] || "status",
+      prepared:
+        process.argv[2] === "upgrade"
+          ? process.env.FRACTO_PREPARED_IMAGE || true
+          : undefined,
     });
   } catch (e) {
     console.error(e.message);

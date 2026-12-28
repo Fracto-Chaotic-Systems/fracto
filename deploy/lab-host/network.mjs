@@ -15,7 +15,7 @@ import { Reboots, signPermit, verifyReboot } from "./reboot.mjs";
 import { createInterface } from "node:readline/promises";
 import {
   ReleaseJournal,
-  uiAsset, uiOperations, uiLimit, uiTicket,
+  uiAsset, uiOperations, uiLimit, uiTicket, bundleLimit,
   eventFor,
   isNodePhase,
   activeApplication,
@@ -26,6 +26,7 @@ import {
 import https from "node:https";
 import { isIPv4 } from "node:net";
 import fs from "node:fs";
+import { gzipSync } from "node:zlib";
 import { bounded, digest, localPath, marker } from "./common.mjs";
 import { isDeepStrictEqual as same } from "node:util";
 import { flight } from "./common.mjs";
@@ -73,7 +74,7 @@ export function principal(registry, endpoint, ip, cert) {
 // One short line per listener exchange. Never print raw paths, request
 // bodies, ticket contents, credentials, worker output or error messages.
 const routes = new Set([
-  "uistart", "uistatus", "uiresult",
+  "uistart", "uistatus", "uiresult", "uichunk",
   "hosts", "status", "events", "results", "probe", "poll", "finish", "run",
   "plan", "cancel", "listenerplan", "listenerstart", "listenerfailure",
   "record", "workflow", "submit", "runtime", "runtimeplan", "runtimestart",
@@ -201,6 +202,14 @@ export function coordinator(home, log) {
     listenerOnly(home, catalog.release);
   if (scoped) {
     journal.uiKey = pinsAt(home).approver;
+    journal.uiChunk = (p,offset,length) => {
+      const fd = fs.openSync(localPath(home,"ui-"+p.id+".gz"),"r");
+      try {
+        const bytes = Buffer.alloc(length);
+        check(fs.readSync(fd,bytes,0,length,offset) === length);
+        return bytes.toString("base64");
+      } finally {fs.closeSync(fd)}
+    };
     journal.work.clean = () => cleanGate(home).clean;
     journal.work.gate = () => cleanGate(home);
   }
@@ -284,7 +293,7 @@ export function coordinator(home, log) {
               "listenerplan",
               "listenerstart",
               "listenerfailure",
-              "uistart", "uistatus", "uiresult",
+              "uistart", "uistatus", "uiresult", "uichunk",
               "record",
               "workflow",
               "submit",
@@ -765,6 +774,53 @@ export function automaticCeiling(flags) {
   return Number(flags[0]);
 }
 
+// Vite's manifest supplies the import graph. Hash the complete output, including
+// worker chunks not listed by Vite. Stable public files must match the container.
+export function packageUI(input) {
+  const root = fs.realpathSync.native(input);
+  const read = (file,limit) => {
+    const f = localPath(root,...file.split("/"));
+    const stat = fs.lstatSync(f);
+    check(stat.isFile() && stat.size <= limit,"ui-invalid-asset");
+    return fs.readFileSync(f);
+  };
+  const graph = JSON.parse(read(".vite/manifest.json",2**22));
+  const index = read("index.html",2**20);
+  const entry = graph["index.html"];
+  check(entry?.isEntry && index.includes('"/'+entry.file+'"'),"ui-invalid-asset");
+  const files = [];
+  let size = 0;
+  for (const name of fs.readdirSync(root,{recursive:true})) {
+    const file = name.replaceAll("\\","/");
+    const stat = fs.lstatSync(path.join(root,name));
+    check(!stat.isSymbolicLink(),"ui-invalid-asset");
+    if (stat.isDirectory() || file === ".vite/manifest.json") continue;
+    const asset = file.startsWith("assets/") || file === "index.html";
+    if (asset) size += stat.size;
+    check(size <= 64*1024*1024 && files.length < 4096,"ui-invalid-asset");
+    const bytes = read(file,64*1024*1024);
+    files.push({file,sha:hash(bytes),data:asset ? bytes.toString("base64") : null});
+  }
+  const paths = new Set(files.map(f=>f.file));
+  // Vite emits module workers outside the manifest's imports graph.
+  for (const item of files) {
+    if (!item.data || !item.file.endsWith(".js")) continue;
+    for (const [,worker] of Buffer.from(item.data,"base64").toString().matchAll(/\/(assets\/[\w.-]+\.worker-[\w-]{8}\.js)\b/g))
+      check(paths.has(worker),"ui-invalid-asset");
+  }
+  for (const item of Object.values(graph)) {
+    for (const id of [...(item.imports||[]),...(item.dynamicImports||[])])
+      check(Object.hasOwn(graph,id),"ui-invalid-asset");
+    for (const f of [item.file,...(item.css||[]),...(item.assets||[])])
+      check(paths.has(f),"ui-invalid-asset");
+  }
+  for (const [,f] of index.toString().matchAll(/(?:src|href)="\/(assets\/[^"]+)"/g))
+    check(paths.has(f),"ui-invalid-asset");
+  const data = gzipSync(JSON.stringify({version:1,files}),{level:2});
+  check(data.length <= bundleLimit,"ui-invalid-asset");
+  return {target:hash(index),data};
+}
+
 export async function uiCommand(home, send, operation, host, flags) {
   const [file, expected = null, input] = flags;
   check(
@@ -785,8 +841,10 @@ export async function uiCommand(home, send, operation, host, flags) {
   );
   const peer = (await send("hosts")).hosts.find((h) => h.id === host);
   check(peer?.online && !peer.busy && uuid(peer.session), "ui-unavailable");
-  let bytes;
-  if (input) {
+  let bytes, bundle;
+  if (input && file === "index.html") {
+    bundle = packageUI(input);
+  } else if (input) {
     check(
       path.extname(input) === path.extname(file) &&
         fs.lstatSync(input).isFile() &&
@@ -810,7 +868,8 @@ export async function uiCommand(home, send, operation, host, flags) {
     host,
     file,
     expected,
-    target: bytes ? hash(bytes) : null,
+    ...(bundle ? {archive:hash(bundle.data),size:bundle.data.length} : {}),
+    target: bundle ? bundle.target : bytes ? hash(bytes) : null,
     session: peer.session,
     release: catalog.release,
     issued: Date.now(),
@@ -820,13 +879,17 @@ export async function uiCommand(home, send, operation, host, flags) {
     content: bytes?.toString("base64") ?? null,
   };
   uiTicket(message, pinsAt(home).approver, catalog.release);
-  await send("uistart", message);
-  for (;;) {
-    const result = await send("uistatus", { id: plan.id });
-    if (result.state !== "queued")
-      return { ...result, ok: result.state === "succeeded" };
-    await wait(1000);
-  }
+  const spool = path.join(home,"ui-"+plan.id+".gz");
+  if (bundle) fs.writeFileSync(spool,bundle.data,{flag:"wx",mode:0o600});
+  try {
+    await send("uistart", message);
+    for (;;) {
+      const result = await send("uistatus", { id: plan.id });
+      if (result.state !== "queued")
+        return { ...result, ok: result.state === "succeeded" };
+      await wait(1000);
+    }
+  } finally {if (bundle) fs.unlinkSync(spool)}
 }
 export async function cli(home, args) {
   const observer = args.includes("--observer");

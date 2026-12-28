@@ -227,6 +227,12 @@ function readCheckedRefs(root, refs) {
 // Pin the reviewed 2c26f224 checkout, including the old host-side M3 script.
 // These pins are part of the signed listener. No inputs from a plan select code.
 export function cleanScripts(root, flightProduction = false) {
+  if (flightProduction === "v3" && fs.existsSync(path.join(root,"scripts","managed_handoff.js"))) {
+    const files = [...scripts,"managed_handoff.js"];
+    check(hash(JSON.stringify(files.map(n=>[n,codeHash(localPath(root,"scripts",n))]))) ===
+      "72a6b747e97a4d1bd6938146709cbd2e3874a271ebbb09583508d9bd53b2fac7","unreviewed-mesh-scripts");
+    return;
+  }
   const sum = hash(
     JSON.stringify(
       scripts.map((n) => [n, codeHash(localPath(root, "scripts", n))]),
@@ -1493,7 +1499,8 @@ export async function inspect(home, operation, standalone = false) {
     }
   }
   try {
-    verifyScripts(root, catalog, diagnostic);
+    if (fs.existsSync(path.join(root,"scripts","managed_handoff.js"))) cleanScripts(root,"v3");
+    else verifyScripts(root, catalog, diagnostic);
     if (diagnostic && marker(r.local) === cleanRelease) cleanScripts(root);
     const load = (name) =>
       import(pathToFileURL(localPath(root, "scripts", name)));

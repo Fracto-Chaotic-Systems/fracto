@@ -1,6 +1,6 @@
 import { validateListener } from "./listener-fleet.mjs";
 import { bundleVersion } from "./listener.mjs";
-import { uiTicket, uiFailures } from "./release.mjs";
+import { uiTicket, uiFailures, chunkSize } from "./release.mjs";
 import { DatabaseSync } from "node:sqlite";
 import {
   validateInventory,
@@ -536,7 +536,7 @@ export class Journal {
     const fleet = this.listener;
     const deploy = this.deploy;
     const reboot = this.reboot;
-    if (this.uiKey && ["uistart", "uiresult", "uistatus"].includes(action)) {
+    if (this.uiKey && ["uistart", "uiresult", "uistatus", "uichunk"].includes(action)) {
       if (action === "uistart") {
         check(
           actor === "operator" &&
@@ -578,6 +578,13 @@ export class Journal {
       }
       check(agent?.enabled && row.host === actor && row.cert === agent.cert && row.request);
       const p = uiTicket(JSON.parse(row.request), this.uiKey, release, now);
+      if (action === "uichunk") {
+        exact(b,["id","session","offset"]);
+        check(p.archive && b.session === p.session && host(actor).session === p.session &&
+          Number.isSafeInteger(b.offset) && b.offset >= 0 && b.offset < p.size &&
+          b.offset % chunkSize === 0);
+        return {part:this.uiChunk(p,b.offset,Math.min(chunkSize,p.size-b.offset))};
+      }
       exact(b, ["id", "session", "issue", "current", "backup"]);
       check(b.session === p.session && host(actor).session === p.session);
       check(b.issue === null || uiFailures.includes(b.issue));

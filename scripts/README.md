@@ -1004,10 +1004,14 @@ are running. Answering `N` leaves the other mode untouched and aborts the launch
 
 ### Archive image builds on Windows
 
-`build_windows_image.js` creates a new compressed source archive on every run,
-then gives Docker that archive as binary standard input. This avoids the live
-Windows-directory context synchronization that stalled on the ARM64 lab host.
-It does not reuse an old downloaded snapshot or skip rebuilding changed source.
+`build_windows_image.js` supplies compressed application source on binary
+standard input. Checked production builds separate the asset server's models
+and components into a BuildKit named context. It contains only selected
+tracked files allowed by the same ignore rules, with hard links on the
+checkout drive where supported. The stable temporary path under `.git`
+allows incremental transfer without exposing the live Windows checkout.
+An existing directory is left alone and a unique sibling is used instead.
+Development and unchecked builds keep their complete archive.
 The archive is outside the checkout in a newly created temporary directory and
 is removed after successful or failed builds. An interrupted process can leave
 its temporary archive for local inspection; no existing cache or volume is reset.
@@ -1017,7 +1021,11 @@ image names, Dockerfile, target and build arguments, including `.env` overrides.
 The local production build uses `fracto:local`. Development builds both the production image
 (used by the optional index refresh) and `fracto:dev` from the same snapshot.
 Cold boot starts the selected image with `--no-build`, preventing an implicit
-return to live-directory transfer.
+rebuild. For managed upgrades `managed_production.js` verifies the prepared
+image and preloads `managed_handoff.js` in the controller subprocess. It
+redirects recognized Docker, Compose and Node build commands to inspection
+of that ID. The mount adapter pins rehearsal and candidate payloads to
+the same ID. The installed controller keeps its capture and rollback flow.
 
 `docker_build_context.js` streams USTAR/gzip with bounded memory and detects source
 files changing during packaging. It applies the current `.dockerignore` exclusions

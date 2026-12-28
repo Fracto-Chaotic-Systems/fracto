@@ -51,6 +51,7 @@ import {
   planSteps,
   validateStep,
   fingerprint,
+  handoffStages,
 } from "./workflow.mjs";
 
 export function checkTicket(home, ticket) {
@@ -790,12 +791,13 @@ async function execute(home, ticket) {
       timeout: persistentProduction(plan) ? 86400000 : Math.max(1, plan.expires - Date.now()),
     }).trim();
   const docker = (...args) => run("docker", args);
-  if (managedMesh(plan.operation)) {
+    if (managedMesh(plan.operation)) {
+      const timings = {};
     try {
       if (plan.operation === candidate && c.scope.action === "activate")
         return await activateV3(home, ticket, step, root, docker);
       if (plan.operation === candidate && c.scope.action === "deploy")
-        return await deployV3(home, ticket, step, root, docker);
+          return await deployV3(home, ticket, step, root, docker, timings);
       return await runAutomatic(home, ticket, step, root, docker);
     } catch (error) {
       const transient =
@@ -810,7 +812,8 @@ async function execute(home, ticket) {
           : /^[a-z0-9-]{1,90}$/.test(error.message)
             ? error.message
             : "check-" + step.name,
-        retry: transient,
+          retry: transient,
+          ...(Object.keys(timings).length ? {timings} : {}),
       };
     }
   }
@@ -1952,7 +1955,14 @@ export function v3ReleaseSources(r, release, source) {
     "release-drift",
   );
 }
-async function deployV3(home, ticket, step, root, docker) {
+async function deployV3(home, ticket, step, root, docker, timings) {
+  const add = (stage, ms) => { timings[stage] = (timings[stage] || 0) + ms; };
+  function timed(stage, fn) {
+    const start = performance.now();
+    try { return fn(); } finally { add(stage,Math.round(performance.now()-start)); }
+  }
+  const engine = docker;
+  docker = (...args) => timed("engine",()=>engine(...args));
   const { plan, host } = ticket,
     { scope, images } = plan.context;
   const { commits } = verifyApplication(scope.applicationProof, cleanGate(home).publisher, plan.release);
@@ -1976,6 +1986,11 @@ async function deployV3(home, ticket, step, root, docker) {
     "launch-drift",
   );
   const live = async (addr, updated, verifyFiles = false) => {
+    const start = performance.now();
+    try {return await checkLive(addr,updated,verifyFiles)}
+    finally {add(addr === ip ? "local-readiness" : "peer-readiness",Math.round(performance.now()-start))}
+  };
+  const checkLive = async (addr, updated, verifyFiles) => {
     const origin = "http://" + addr + ":3000";
     async function get(route) {
       const r = await fetch(origin + "/api/" + route, {
@@ -2019,7 +2034,7 @@ async function deployV3(home, ticket, step, root, docker) {
     return release;
   };
   const record = () => bounded(localPath(root, ".git", "fracto-build.json"));
-  const sources = () => {
+  const sources = () => timed("source-check", () => {
     const r = empty("ok");
     repositories(r, root, {
       release: target,
@@ -2027,7 +2042,7 @@ async function deployV3(home, ticket, step, root, docker) {
     });
     v3ReleaseSources(r, target, commits.fracto);
     return r;
-  };
+  });
   const machine = jsonFile(home, "machine");
   check(
     docker("context", "show") === machine.context &&
@@ -2070,6 +2085,7 @@ async function deployV3(home, ticket, step, root, docker) {
     );
   };
   const receipt = (application, image) => ({
+    timings,
     application,
     image,
     namespace: scope.namespace,
@@ -2113,6 +2129,7 @@ async function deployV3(home, ticket, step, root, docker) {
   }
   function command(bin, args, issue, env = {}) {
     guard();
+    const start = performance.now();
     try {
       execFileSync(bin, args, {
         cwd: root,
@@ -2124,6 +2141,8 @@ async function deployV3(home, ticket, step, root, docker) {
       });
     } catch {
       throw Error(issue);
+    } finally {
+      add(issue.replace(/-failed$/, ""), Math.round(performance.now()-start));
     }
   }
   const node = (script, args, issue, env) =>
@@ -2235,8 +2254,25 @@ async function deployV3(home, ticket, step, root, docker) {
     "stop-unconfirmed",
   );
   node("windows_host_startup", ["--port", "3001"], "port-startup-failed");
-  if (managed)
-    node("managed_production", ["upgrade"], "managed-upgrade-failed");
+  if (managed) {
+    const log = path.join(home, "handoff-" + randomUUID() + ".jsonl");
+    try {
+      node("managed_production", ["upgrade"], "managed-upgrade-failed", {
+        FRACTO_PREPARED_IMAGE: saved.built, FRACTO_HANDOFF_LOG: log,
+      });
+    } finally {
+      try {
+        if (fs.statSync(log).size <= 262144) {
+          for (const line of fs.readFileSync(log,"utf8").trim().split("\n")) {
+            const [stage,ms] = JSON.parse(line);
+            if (handoffStages.includes(stage) && Number.isSafeInteger(ms) && ms >= 0 && ms <= 5400000)
+              add("child-"+stage,ms);
+          }
+        }
+      } catch { /* Optional counters never hold up a replacement. */ }
+      try { fs.unlinkSync(log); } catch { /* no child timings */ }
+    }
+  }
   else {
     guard();
     compose("up", "-d", "--no-deps", "--no-build", "--pull", "never", "fracto");
