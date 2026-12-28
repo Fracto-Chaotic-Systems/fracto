@@ -587,6 +587,13 @@ where the OS supports it. Snapshots publish before the journal is compacted;
 replay ignores events already covered by the snapshot. Mesh file publication
 uses the same durable replacement helper in `DurableFile.js`.
 
+For fresh operator v3 meshes, `stage_file` prepares the private file before
+queue admission. Wrap the operation in `store.stage` so shutdown waits for it.
+Call `install` under the inventory owner after journaling intent and pass a
+final destination guard. Always call `discard` in `finally` to clean up any
+uninstalled file. The returned stamp permits reuse of validated metadata only
+when the installed file still matches.
+
 The service loads the snapshot and journal before listening, reclassifying file
 identities against its current source/profile. Ordinary warm startup performs
 no mesh-tree scan or decompression; only pending publication intents are

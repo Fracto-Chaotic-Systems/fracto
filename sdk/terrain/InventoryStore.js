@@ -76,6 +76,7 @@ export class MeshInventoryStore extends EventEmitter {
         ? new InventoryJournal(this.root, source_identity)
         : null;
     this.chain = Promise.resolve();
+    this.staging = new Set();
   }
   get inventory() {
     return this.journal.inventory;
@@ -119,8 +120,20 @@ export class MeshInventoryStore extends EventEmitter {
     this.chain = result.catch(() => {});
     return result;
   }
+  async stage(operation) {
+    if (this.closing) throw Error("Inventory closing");
+    const result = Promise.resolve().then(operation);
+    this.staging.add(result);
+    try {
+      return await result;
+    } finally {
+      this.staging.delete(result);
+    }
+  }
   async close() {
+    this.closing = true;
     this.emit("closing");
+    await Promise.allSettled(this.staging);
     await this.chain;
     this.journal?.close?.();
   }
@@ -356,7 +369,7 @@ export class MeshInventoryStore extends EventEmitter {
           !(complete && this.journal.pending.has(short_code))
         )
           return;
-        // A validated replica was just atomically renamed by this owner.
+        // A validated v3 file was just atomically renamed by this owner.
         // Reuse the verified buffer only for the exact file we flushed.
         // A different or unavailable stamp takes the usual recovery path.
         if (

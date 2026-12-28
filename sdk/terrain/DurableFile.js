@@ -2,40 +2,55 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 
-export async function durable_replace(
-  file,
-  data,
-  beforeRename,
-  capture = false,
-) {
+// A staged file is private until the owner has recorded intent and checked
+// the destination. Always discard in finally, including rejected queue entries.
+export async function stage_file(file, data, capture = true) {
   const temporary = `${file}.${randomUUID()}.tmp`;
-  let handle;
+  const handle = await fs.open(temporary, "wx");
+  let written;
   try {
-    handle = await fs.open(temporary, "wx");
-    await handle.writeFile(data);
-    await handle.sync();
-    await handle.close();
-    handle = null;
-    const written = capture
-      ? await fs.lstat(temporary, { bigint: true })
-      : undefined;
-    if (beforeRename) await beforeRename();
-    await fs.rename(temporary, file);
-    let directory;
     try {
-      directory = await fs.open(path.dirname(file), "r");
-      await directory.sync();
-    } catch (error) {
-      if (
-        !["EINVAL", "ENOTSUP", "EISDIR", "EPERM", "EACCES"].includes(error.code)
-      )
-        throw error;
+      await handle.writeFile(data);
+      await handle.sync();
+      if (capture) written = await handle.stat({ bigint: true });
     } finally {
-      await directory?.close();
+      await handle.close();
     }
-    return written;
-  } finally {
-    await handle?.close();
+  } catch (error) {
     await fs.rm(temporary, { force: true });
+    throw error;
+  }
+  let installed = false;
+  return {
+    async discard() {
+      if (!installed) await fs.rm(temporary, { force: true });
+    },
+    async install(beforeRename) {
+      if (beforeRename) await beforeRename();
+      await fs.rename(temporary, file);
+      installed = true;
+      let directory;
+      try {
+        directory = await fs.open(path.dirname(file), "r");
+        await directory.sync();
+      } catch (error) {
+        if (
+          !["EINVAL", "ENOTSUP", "EISDIR", "EPERM", "EACCES"].includes(error.code)
+        )
+          throw error;
+      } finally {
+        await directory?.close();
+      }
+      return written;
+    },
+  };
+}
+
+export async function durable_replace(file, data, beforeRename, capture = false) {
+  const staged = await stage_file(file, data, capture);
+  try {
+    return await staged.install(beforeRename);
+  } finally {
+    await staged.discard();
   }
 }
