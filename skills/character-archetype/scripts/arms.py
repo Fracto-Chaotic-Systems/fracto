@@ -54,13 +54,13 @@ GESTURES = [
         "tilt": (10, 26, 62, 84, 4),  # the head leans toward the hand
     },
     {
-        "name": "greet", "over": "idle", "frames": 100, "side": "r", "pose": "shoulder", "hand": "a",
+        "name": "greet", "over": "idle", "frames": 92, "side": "r", "pose": "shoulder", "hand": "a",
         "meaning": "A salute: the fingers laid against the palm, the thumb up beside them, snapped forward a little from the shoulder and back.",
-        "times": {"clavicle": (3, 17, 66, 84), "upperarm": (3, 17, 66, 84), "lowerarm": (0, 16, 67, 86), "hand": (3, 17, 66, 84), "fingers": (2, 13, 68, 84)},
+        "times": {"clavicle": (3, 17, 58, 76), "upperarm": (3, 17, 58, 76), "lowerarm": (0, 16, 59, 78), "hand": (3, 17, 58, 76), "fingers": (2, 13, 60, 76)},
         "shoulder": 2,
-        "snap": ("tipped", 0.75, (24, 26)),  # toward another pose: how far, and from which frame to which; from there it springs back
-        "face": ("delight", 0.6, (6, 24, 72, 94)),
-        "nod": (20, 42, 6),
+        "snap": ("tipped", 0.75, (16, 18)),  # toward another pose: how far, and from which frame to which; from there it springs back. It goes off as the hand arrives, without a pause
+        "face": ("delight", 0.6, (4, 19, 64, 86)),
+        "nod": (12, 34, 6),
     },
 ]
 
