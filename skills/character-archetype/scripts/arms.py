@@ -23,9 +23,9 @@ FINGERS = ("index", "middle", "ring", "pinky")
 POSES = {
     # beside the face, the elbow low and near: friendly, not a signal across a field
     "raised": {"upper": (-0.50, -0.42, -0.72), "fore": (-0.22, -0.26, 0.94), "palm": (0.12, -0.98, 0.08), "fingers": (-0.08, -0.10, 0.99)},
-    # a fist beside the shoulder, the elbow a little behind it; and pushed forward from there
-    "shoulder": {"upper": (-0.32, 0.35, -0.88), "fore": (-0.10, -0.74, 0.66), "palm": (0.06, -0.98, -0.16), "fingers": (-0.04, -0.18, 0.98)},
-    "pushed": {"upper": (-0.32, -0.18, -0.93), "fore": (-0.08, -0.70, 0.71), "palm": (0.06, -0.98, -0.16), "fingers": (-0.04, -0.18, 0.98)},
+    # a fist close to the shoulder, the forearm steep; and tipped forward from there, only from the elbow and a little in the wrist
+    "shoulder": {"upper": (-0.34, 0.24, -0.91), "fore": (-0.06, -0.48, 0.875), "palm": (0.06, -0.98, -0.16), "fingers": (-0.04, -0.18, 0.98)},
+    "tipped": {"upper": (-0.34, 0.24, -0.91), "fore": (-0.06, -0.675, 0.735), "palm": (0.06, -0.95, -0.30), "fingers": (-0.04, -0.30, 0.95)},
 }
 # how far the fingers are bent, as a share of what they are when it hangs at rest, and by how many degrees they are spread
 # (the kit's own hand is spread wide, so less than nothing brings them together).
@@ -58,7 +58,7 @@ GESTURES = [
         "meaning": "A salute: the fingers laid against the palm, the thumb up beside them, snapped forward a little from the shoulder and back.",
         "times": {"clavicle": (3, 17, 66, 84), "upperarm": (3, 17, 66, 84), "lowerarm": (0, 16, 67, 86), "hand": (3, 17, 66, 84), "fingers": (2, 13, 68, 84)},
         "shoulder": 2,
-        "snap": ("pushed", 0.5, (24, 27)),  # toward another pose: how far, and from which frame to which; from there it springs back
+        "snap": ("tipped", 1, (24, 27)),  # toward another pose: how far, and from which frame to which; from there it springs back
         "face": ("delight", 0.6, (6, 24, 72, 94)),
         "nod": (20, 42, 6),
     },
@@ -179,7 +179,13 @@ def make(gesture, body, folder):
     if "snap" in gesture:
         pose, far, (a, b) = gesture["snap"]
         way = [far * (smooth(a, b, f) - sprung((f - b) / FPS)) for f in range(N)]
-        for part, to in arm(body, pose, side).items():
+        # the upper arm does not take part: the forearm swings from the elbow as it is, the shortest way, and the hand turns in the wrist
+        one, other = (np.array(POSES[p]["fore"]) * (x, 1, 1) for p in (gesture["pose"], pose))
+        one, other = one / np.linalg.norm(one), other / np.linalg.norm(other)
+        swing = np.append(np.cross(one, other), 1 + one @ other)
+        swing /= np.linalg.norm(swing)
+        ends = {part: to if part == "hand" else times(swing, change[part]) for part, to in arm(body, pose, side).items() if part != "upperarm"}
+        for part, to in ends.items():
             change[part] = np.array([times(partly(times(to, back(change[part])), t), change[part]) for t in way])
     lifted = about("y", x * gesture["shoulder"])
     above = {"clavicle": np.array([0, 0, 0, 1.0]), "upperarm": lifted, "lowerarm": change["upperarm"], "lowerarm_twist_01": change["lowerarm"], "hand": change["lowerarm"]}
