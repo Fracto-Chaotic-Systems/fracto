@@ -126,6 +126,7 @@ of their own."
 - **Cheeks are round in a smile** (user, 2026-12-28, of W4-N1b): they were "very flattened"; now they gather into a ball beside the nose, resting on the fold, on every docent more than at rest.
 - **The mouth follows the curve of the teeth** (user, 2026-12-28): the face under the nose is "more like a plane than a curvature"; when smiling "the corners of the mouth will recede towards the face, not spread apart side to side". A little of that curve is there at rest too, which the user confirmed.
 - **A mouth does not grow in a smile** (user, 2026-12-28): it enlarges "by some amount due to elasticity of the skin, but not by so much": the lips get about 11 % longer in a smile and 23 % in a broad one (it was 28 and 58), and the corners go back half as far.
+- **The teeth stand in an arch** (user, 2026-12-28): not "arrayed straight across" but "curved to the shape of the jaw", upper and lower, with their gums.
 - **More room under the nose** (user, 2026-12-28): "the minimum distance under the nose should be increased", "especially during smiles": at least 14.6 mm at rest and some 12 mm in a broad smile (it was 11.5 and 7).
 - **Smiles by name** (user, 2026-12-28): changes to them must "propagate through the future movements and scripts". There are `smile`, from which all are made, `happy` (delight, drop), `broad_smile` (greet), `lopsided_smile` (flirt), `shy_smile` and `faint_smile` (point), in
   `movements/expressions.json` of the asset server.
