@@ -124,6 +124,8 @@ of their own."
 - **The corners of a smiling mouth are round** (user, 2026-12-28): not a point, but "a rounded transition of cheek and lips", with the thickness of the cheek to be seen; the lower lip is "more rounded in the direction of the teeth". The mouth at rest stays as it is.
 - **The flesh at the corners of the mouth is pink** (user, 2026-12-28): "a pinkish color matching the lips, that turns darker towards the inside of the mouth"; each docent's own lip colour.
 - **Cheeks are round in a smile** (user, 2026-12-28, of W4-N1b): they were "very flattened"; now they gather into a ball beside the nose, resting on the fold, on every docent more than at rest.
+- **The mouth follows the curve of the teeth** (user, 2026-12-28): the face under the nose is "more like a plane than a curvature"; when smiling "the corners of the mouth will recede towards the face, not spread apart side to side". A little of that curve is there at rest too.
+- **More room under the nose** (user, 2026-12-28): "the minimum distance under the nose should be increased", "especially during smiles": at least 14.6 mm at rest and some 12 mm in a broad smile (it was 11.5 and 7).
 - **Smiles by name** (user, 2026-12-28): changes to them must "propagate through the future movements and scripts". There are `smile`, from which all are made, `happy` (delight, drop), `broad_smile` (greet), `lopsided_smile` (flirt), `shy_smile` and `faint_smile` (point), in
   `movements/expressions.json` of the asset server.
 - **Head and body** (user, 2026-12-27): "the head and body sizes generally track each other: smaller frame should receive a head at the smaller end of the head scale". Some difference between docents stays.
