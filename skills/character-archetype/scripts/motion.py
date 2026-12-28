@@ -19,7 +19,7 @@ import sys
 import numpy as np
 
 FPS = 30
-MAKERS = ("gaze", "gait", "torso", "arms")  # each has write(folder), which returns the names it made; the later may build on the earlier
+MAKERS = ("faces", "gaze", "gait", "torso", "arms")  # each has write(folder), which returns the names it made; the later may build on the earlier
 
 
 def smooth(a, b, x):
@@ -34,11 +34,12 @@ def load(folder, name):
 
 
 def fingerprint(doc):
-    """Of what a movement looks like: its turns, places and values, not its rules and words."""
+    """Of what a movement looks like: its turns, places, values and the expressions it wears (not what those look like), not its rules and words."""
     rows = [f"turns {n} {t}" for n, t in doc["turns"].items()]
     rows += [f"places {n} {p['data']}" for n, p in doc["places"].items()]
     rows += [f"values {n} {t}" for n, t in doc["values"].items()]
     rows += [f"much {n} {t}" for n, t in doc.get("much", {}).items()]
+    rows += [f"expressions {n} {t}" for n, t in doc.get("expressions", {}).items()]
     return hashlib.sha256("\n".join(sorted(rows)).encode()).hexdigest()[:12]
 
 

@@ -6,8 +6,8 @@ makes them with all the others. These are layers (ADR-0036): they hold only the 
 in the file, or any other that is asked for: a greeting while standing, walking or running. What lies beneath is not copied, so every change
 of it shows at once.
 
-A gesture is put together from what is there: a pose of the arm (POSES), an open or a closed hand (HANDS), a face borrowed from another
-movement (`face`), and the times at which each part of the arm goes and returns. Add a pose or a hand once, and use it in many gestures.
+A gesture is put together from what is there: a pose of the arm (POSES), an open or a closed hand (HANDS), an expression of the face
+(`wears`, from `expressions.json`), and the times at which each part of the arm goes and returns. Add a pose or a hand once, and use it in many gestures.
 """
 import math
 
@@ -49,7 +49,7 @@ GESTURES = [
         "times": {"clavicle": (3, 19, 64, 84), "upperarm": (3, 19, 64, 84), "lowerarm": (0, 17, 66, 86), "hand": (5, 22, 62, 82), "fingers": (6, 24, 62, 80)},
         "shoulder": 4,  # degrees by which it is lifted
         "sways": (24, 62, 4.5),  # the hand tilts once to either side: from, to, degrees
-        "face": ("delight", 0.75, (4, 20, 72, 94)),  # three quarters of its smile
+        "wears": ("happy", 0.75, (4, 20, 72, 94)),  # an expression, how much of it, and when
         "nod": (16, 40, 6),  # from, to, degrees
         "tilt": (10, 26, 62, 84, 4),  # the head leans toward the hand
     },
@@ -59,7 +59,7 @@ GESTURES = [
         "times": {"clavicle": (3, 17, 58, 76), "upperarm": (3, 17, 58, 76), "lowerarm": (0, 16, 59, 78), "hand": (3, 17, 58, 76), "fingers": (2, 13, 60, 76)},
         "shoulder": 2,
         "snap": ("tipped", 0.75, (16, 18)),  # toward another pose: how far, and from which frame to which; from there it springs back. It goes off as the hand arrives, without a pause
-        "face": ("delight", 0.6, (4, 19, 64, 86)),
+        "wears": ("broad_smile", 1, (4, 19, 64, 86)),
         "nod": (12, 34, 6),
     },
 ]
@@ -212,19 +212,16 @@ def make(gesture, body, folder):
     lean = np.array(there(*lean)) * far * -x
     for joint, share in (("neck_01", 0.4), ("head", 0.6)):
         turns[joint] = code(body.own(joint, times(about("y", lean * share), about("x", np.array(nod) * share)), (0, 0, 0, 1.0)))
-    of, share, times_ = gesture["face"]
-    face, on = load(folder, of), np.array(there(*times_))
-    values = {n: track(on * share * numbers(t, 1)[face["hold"][0] + 6, 0] * 3.2767) for n, t in face["values"].items()
-              if n.startswith(("mouth", "cheek", "brow", "eyeSquint", "jaw"))}
+    worn, share, times_ = gesture["wears"]
     return {"schema": "fracto-movement/1", "name": gesture["name"], "fps": FPS, "frames": N, "hold": [gesture["times"]["hand"][1], gesture["times"]["hand"][2]],
-            "meaning": gesture["meaning"], "over": gesture["over"], "rules": rules, "turns": turns, "much": much, "adds": ["neck_01", "head"], "places": {}, "values": values}
+            "meaning": gesture["meaning"], "over": gesture["over"], "rules": rules, "turns": turns, "much": much, "adds": ["neck_01", "head"], "places": {}, "values": {}, "expressions": {worn: track(np.array(there(*times_)) * share)}}
 
 
 def write(folder):
     """Writes them beside the others; returns their names."""
     body = Body(folder)
     for gesture in GESTURES:
-        save(folder, make(gesture, body, folder), uses=(gesture["over"], gesture["face"][0]))
+        save(folder, make(gesture, body, folder), uses=(gesture["over"],))
     for more in MORE:
         under = next(g for g in GESTURES if g["name"] == more["over"])
         save(folder, make_more(more, body, folder), uses=(more["over"], under["over"]))
