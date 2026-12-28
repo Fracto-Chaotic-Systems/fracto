@@ -264,6 +264,7 @@ function create_reader(
   }
   // The indexed receiver needs local digests for previously unseen sources.
   // Share the normal bounded loader and in-flight work with full validation.
+  read_window.sample = (code) => get(code);
   read_window.resolve = async (code) => {
     await get(code);
   };
@@ -295,6 +296,7 @@ export function create_window_reader_v3(options) {
     window.metadata.profile = TERRAIN_MESH_PROFILE_V3;
     return window;
   }
+  read_window_v3.sample = read.sample;
   read_window_v3.resolve = read.resolve;
   return read_window_v3;
 }

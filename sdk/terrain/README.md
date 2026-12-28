@@ -724,3 +724,11 @@ absolute lease deadline and observation ID. A queued job keeps that gate even if
 viewers disconnect before dispatch. The worker stops instrumentation when demand
 ends or expires; a later window cannot inherit old worker context as a complete
 trace. Business work and inventory messages continue independently of telemetry.
+
+## Operator mesh blocks
+
+BlockFrames.js defines the blocks/v1 binary envelope and signed window references. BlockSources retains compressed inputs within a byte budget. BrowserMesh.js inflates missing inputs and uses the same verified v3 reader and builder for both transports.
+
+## Operator mesh blocks
+
+BlockFrames.js defines the blocks/v1 binary envelope and signed window references. BlockSources retains compressed inputs within a byte budget. BrowserMesh.js inflates missing inputs and uses the same verified v3 reader and builder for both transports.

@@ -1,5 +1,11 @@
 # nginx examples
 
+The block transport under `/api/tiles/mesh-work/blocks/v1/` streams pages and
+uploads to the existing tiles worker routes. The 17 MiB proxy ceiling leaves
+room for one maximum-size mesh plus framing. Tiles-server enforces tighter
+group, control, frame and decoded limits. The prior tiles proxy also forwards
+these routes, but can spool large transfers to disk until the proxy is updated.
+
 The /api/main/ proxy examples forward WebSocket Upgrade/Connection headers for /api/main/ws/telemetry. Keep the existing administrator/session and Origin rules; no producer ingestion credentials are exposed. Deploy the updated proxy configuration when using same-origin TLS routing.
 
 Fracto services own CORS response headers through the shared SDK policy. Keep

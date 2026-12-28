@@ -39,6 +39,14 @@ server {
         proxy_pass http://127.0.0.1:3003/;
         include snippets/fracto-proxy-headers.conf;
     }
+    # Stream bounded block pages and grouped mesh results without proxy disk spooling.
+    location ^~ /api/tiles/mesh-work/blocks/v1/ {
+        client_max_body_size 17m;
+        proxy_http_version 1.1;
+        proxy_request_buffering off;
+        proxy_buffering off;
+        proxy_pass http://127.0.0.1:3004/mesh-work/blocks/v1/;
+    }
     location ^~ /api/tiles/ {
         proxy_pass http://127.0.0.1:3004/;
         include snippets/fracto-proxy-headers.conf;

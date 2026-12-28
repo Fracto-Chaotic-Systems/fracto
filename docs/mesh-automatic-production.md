@@ -1,5 +1,7 @@
 # Continuous v3 mesh production
 
+The [block production guide](mesh-block-production.md) covers transport, fallback and timing counters. The operator controls work with both individual and grouped submissions.
+
 ## Daily operation on the lab servers
 
 Use the browser on the server you want to do the work. Once that server has the local operator release, ordinary level changes need no coordinator, listener, release, AI session, or matching peer version.
@@ -11,11 +13,11 @@ Use the browser on the server you want to do the work. Once that server has the 
 
 ### Spatial production
 
-Automate groups eligible v3 tiles into 25 by 25 squares. Each active client prefers one square and walks alternating rows in six-column strips. The server shares remaining work when all squares are occupied. A release or source failure drops the preference, and an abandoned lease expires normally. Per-mesh leases, gap records and replication stay independent.
+Automate groups eligible v3 tiles into 25 by 25 squares. Compatible tabs claim a square and walk alternating rows in six-column strips. Arriving workers can take unstarted work when all squares are occupied. Each mesh retains its own completion, gap and replication records.
 
-Updated tabs negotiate `pipeline=1`. A worker retains up to 64 verified numerical tiles (48 MiB of samples) and requests only missing or changed inputs. It checks the full window identity before building. Older tabs continue receiving complete windows. One upload can overlap the next build. Pause drains both and counts only acknowledged results. Stop releases outstanding work while an already submitted mesh can still commit.
+With block transport, two uploads can overlap computation. A tab sends a group at 16 results, 8 MiB or two seconds after its first result. Pause flushes the current group and waits for local completion. Stop releases remaining work. Accepted results can still commit after Stop. **Accepted** counts queued items for this client. The completion count advances after local publication. The replication count covers the server, including other workers.
 
-The inventory owner can group up to four new meshes in one durable intent transaction and one observation and validation transaction. Each file retains its own write guards and recovery record. Repairs keep their original serial path.
+Add `?singleMesh` to the page URL before starting a tab to compare the individual pipeline. Older servers and clients continue using individual results. The owner can group up to 16 new block meshes for storage. Each file retains its own write guards and recovery record. Repairs keep their original serial path.
 
 ### Recovering source gaps
 

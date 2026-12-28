@@ -15,6 +15,31 @@ export async function build_browser_mesh(
   } = {},
 ) {
   if (metadata?.window_sha256 || tile?.work_version) {
+    if (tile.block) {
+      const tiles = {};
+      for (const [code, data] of tile.block) {
+        // Limit inflated JSON before parsing. read_work_window checks the
+        // canonical source digest before keeping any decoded samples.
+        const stream = new Blob([data])
+          .stream()
+          .pipeThrough(new DecompressionStream("gzip"));
+        const reader = stream.getReader();
+        const decoder = new TextDecoder("utf-8", { fatal: true });
+        let json = "",
+          size = 0;
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if ((size += value.length) > 8 * 1024 ** 2) {
+            await reader.cancel();
+            throw Error("Oversized block source");
+          }
+          json += decoder.decode(value, { stream: true });
+        }
+        tiles[code] = JSON.parse(json + decoder.decode());
+      }
+      tile = { work_version: 3, profile: metadata.profile, metadata, tiles };
+    }
     const window = await read_work_window(tile, metadata, digest, workCache);
     const codec = window_codec(window.metadata.profile);
     const mesh = codec.build(window);

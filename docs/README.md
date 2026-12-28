@@ -16,6 +16,7 @@ Project-level documentation that belongs to the root repository and is tracked i
   storage/sharing measurements and the local rollout decision.
 - [Durable spool acceptance](telemetry-spool-optimization.md): producer WAL/FULL,
   recovery checks, repeated representative gates and local enablement.
+- [Scalable v3 mesh production](mesh-block-production.md) covers 25×25 block scheduling, shared source delivery, batched uploads, recovery and fleet sizing.
 - [Mesh terrain flight plan](mesh-flight-plan.md): GPU flight over cached meshes on
   the Games feature tests page: altitude-scaled heights, horizon variable, level
   selection, edge findings and implementation steps.

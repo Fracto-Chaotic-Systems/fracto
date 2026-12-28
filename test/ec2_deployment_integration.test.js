@@ -6,6 +6,16 @@ import test from 'node:test'
 const ROOT = path.resolve(import.meta.dirname, '..')
 const read = filepath => fs.readFileSync(path.join(ROOT, filepath), 'utf8')
 
+test('both proxies stream bounded mesh block uploads to the worker policy', () => {
+   for (const filename of ['fracto.conf.example', 'fracto-lab.conf.example']) {
+      const text = read('deploy/nginx/' + filename)
+      const block = text.split('location ^~ /api/tiles/mesh-work/blocks/v1/ {')[1]?.split('}')[0]
+      for (const directive of ['client_max_body_size 17m;', 'proxy_request_buffering off;',
+         'proxy_buffering off;', 'proxy_pass http://127.0.0.1:3004/mesh-work/blocks/v1/;'])
+         assert.ok(block?.includes(directive), filename + ' ' + directive)
+   }
+})
+
 test('instrument proxy preserves its namespace and streams bounded uploads on both profiles', () => {
    for (const filename of ['fracto.conf.example', 'fracto-lab.conf.example']) {
       const proxy = read(`deploy/nginx/${filename}`)
