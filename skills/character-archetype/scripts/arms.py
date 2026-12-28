@@ -23,9 +23,9 @@ FINGERS = ("index", "middle", "ring", "pinky")
 POSES = {
     # beside the face, the elbow low and near: friendly, not a signal across a field
     "raised": {"upper": (-0.50, -0.42, -0.72), "fore": (-0.22, -0.26, 0.94), "palm": (0.12, -0.98, 0.08), "fingers": (-0.08, -0.10, 0.99)},
-    # a fist close to the shoulder, the forearm steep; and tipped forward from there, only from the elbow and a little in the wrist
-    "shoulder": {"upper": (-0.34, 0.24, -0.91), "fore": (-0.06, -0.48, 0.875), "palm": (0.06, -0.98, -0.16), "fingers": (-0.04, -0.18, 0.98)},
-    "tipped": {"upper": (-0.34, 0.24, -0.91), "fore": (-0.06, -0.675, 0.735), "palm": (0.06, -0.95, -0.30), "fingers": (-0.04, -0.30, 0.95)},
+    # a fist between shoulder and ear, the elbow out to the side, the forearm steep; and tipped forward from there, only from the elbow and a little in the wrist
+    "shoulder": {"upper": (-0.80, 0.02, -0.60), "fore": (0.22, -0.28, 0.93), "palm": (0.06, -0.98, -0.16), "fingers": (-0.04, -0.18, 0.98)},
+    "tipped": {"upper": (-0.80, 0.02, -0.60), "fore": (0.21, -0.50, 0.85), "palm": (0.06, -0.95, -0.30), "fingers": (-0.04, -0.30, 0.95)},
 }
 # how far the fingers are bent, as a share of what they are when it hangs at rest, and by how many degrees they are spread
 # (the kit's own hand is spread wide, so less than nothing brings them together).
@@ -58,7 +58,7 @@ GESTURES = [
         "meaning": "A salute: the fingers laid against the palm, the thumb up beside them, snapped forward a little from the shoulder and back.",
         "times": {"clavicle": (3, 17, 66, 84), "upperarm": (3, 17, 66, 84), "lowerarm": (0, 16, 67, 86), "hand": (3, 17, 66, 84), "fingers": (2, 13, 68, 84)},
         "shoulder": 2,
-        "snap": ("tipped", 1, (24, 27)),  # toward another pose: how far, and from which frame to which; from there it springs back
+        "snap": ("tipped", 0.75, (24, 26)),  # toward another pose: how far, and from which frame to which; from there it springs back
         "face": ("delight", 0.6, (6, 24, 72, 94)),
         "nod": (20, 42, 6),
     },
@@ -158,7 +158,7 @@ def make_more(more, body, folder):
             "waits": {"at": at, "frames": longer}, "rules": [], "turns": turns, "much": much, "adds": adds, "places": {}, "values": {}}
 
 
-SPRING = {"rate": 5.0, "damped": 0.38}  # swings a second; 0 would ring on for ever, 1 not at all
+SPRING = {"rate": 5.8, "damped": 0.38}  # swings a second; 0 would ring on for ever, 1 not at all
 
 
 def sprung(t):
