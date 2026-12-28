@@ -25,7 +25,11 @@ POSES = {
     "raised": {"upper": (-0.50, -0.42, -0.72), "fore": (-0.22, -0.26, 0.94), "palm": (0.12, -0.98, 0.08), "fingers": (-0.08, -0.10, 0.99)},
 }
 # how far the fingers are bent, as a share of what they are when it hangs at rest, and by how many degrees they are spread
-HANDS = {"open": {"bent": 0.25, "thumb": 0.5, "spread": 5}}
+# (the kit's own hand is spread wide, so less than nothing brings them together)
+HANDS = {
+    "open": {"bent": 0.25, "thumb": 0.5, "spread": -5},
+    "together": {"bent": 0.3, "thumb": 0.7, "spread": -12},
+}
 
 GESTURES = [
     {
@@ -38,6 +42,17 @@ GESTURES = [
         "face": ("delight", 0.75, (4, 20, 72, 94)),  # three quarters of its smile
         "nod": (16, 40, 6),  # from, to, degrees
         "tilt": (10, 26, 62, 84, 4),  # the head leans toward the hand
+    },
+]
+
+# Gestures that go on from another one, by laying more over it: `waits`, the frame at which that one is held, and for how many.
+MORE = [
+    {
+        "name": "wave", "over": "greet", "waits": (43, 41), "hand": "together",
+        "meaning": "A gentle wave of the raised hand, from the wrist, like a metronome.",
+        "fingers": (6, 22, 104, 121), "takes": (14, 22, 101, 109),  # as they come and go; and when the hand is this one's and no longer the greeting's
+        # from and to, how many times to and fro, and how far to either side, in degrees; what is nearer the shoulder is a little ahead, in frames
+        "rocks": {"times": (19, 102), "swings": 3, "far": {"hand": 17, "lowerarm": 4, "upperarm": 1.5}, "ahead": {"hand": 0, "lowerarm": 2, "upperarm": 3}},
     },
 ]
 
@@ -74,6 +89,56 @@ def arm(body, pose, side):
     return out
 
 
+def fingers(body, still, shape, side):
+    """The joints of a hand of HANDS; `still`: the movement in which it hangs at rest."""
+    hand, x, out = HANDS[shape], 1 if side == "r" else -1, {}
+    at = lambda name: body.head[f"{name}_{side}"]
+    axis = frame(at("middle_01") - at("hand"), at("middle_03") - at("middle_01"))[:, 1]  # the way the palm faces
+    for finger in ("thumb", *FINGERS):
+        for n in (1, 2, 3):
+            joint = f"{finger}_0{n}_{side}"
+            q = np.array([0, 0, 0, 1.0])
+            if joint in still["turns"]:
+                q = partly(numbers(still["turns"][joint], 4)[0], hand["thumb" if finger == "thumb" else "bent"])
+            if n == 1 and finger != "thumb":
+                half = -math.radians((1 - FINGERS.index(finger) * 2 / 3) * hand["spread"]) / 2 * x
+                q = times(body.own(joint, np.append(axis * math.sin(half), math.cos(half)), (0, 0, 0, 1.0)), q)
+            out[joint] = code(np.atleast_2d(q))
+    return out
+
+
+def make_more(more, body, folder):
+    """A gesture laid over another: only what is new in it."""
+    under = next(g for g in GESTURES if g["name"] == more["over"])
+    at, longer = more["waits"]
+    side, N = under["side"], under["frames"] + longer
+    there = lambda a, b, c, d: [smooth(a, b, f) - smooth(c, d, f) for f in range(N)]
+    change = arm(body, under["pose"], side)
+    rocks = more["rocks"]
+    a, b = rocks["times"]
+
+    def rock(part):
+        """Even, as a metronome; it grows from the middle and comes to rest there."""
+        out = []
+        for f in range(N):
+            t = min(1.0, max(0.0, (f + rocks["ahead"][part] - a) / (b - a)))
+            out.append(rocks["far"][part] * math.sin(2 * math.pi * rocks["swings"] * t) * (smooth(0, 0.1, t) - smooth(0.86, 1, t)))
+        return about("y", out)
+
+    turns = {f"hand_{side}": code(body.own(f"hand_{side}", times(rock("hand"), change["hand"]), change["lowerarm"]))}
+    much = {f"hand_{side}": track(there(*more["takes"]))}
+    adds = []
+    for part in ("upperarm", "lowerarm"):  # moved a little from where the other gesture has them
+        joint, raised = f"{part}_{side}", change[part]
+        adds.append(joint)
+        turns[joint] = code(body.own(joint, times(times(raised * (-1, -1, -1, 1), rock(part)), raised), (0, 0, 0, 1.0)))
+    bent = fingers(body, load(folder, under["over"]), more["hand"], side)
+    turns.update(bent)
+    much.update({joint: track(there(*more["fingers"])) for joint in bent})
+    return {"schema": "fracto-movement/1", "name": more["name"], "fps": FPS, "frames": N, "hold": list(rocks["times"]), "meaning": more["meaning"], "over": more["over"],
+            "waits": {"at": at, "frames": longer}, "rules": [], "turns": turns, "much": much, "adds": adds, "places": {}, "values": {}}
+
+
 def make(gesture, body, folder):
     N, side = gesture["frames"], gesture["side"]
     x = 1 if side == "r" else -1
@@ -92,21 +157,9 @@ def make(gesture, body, folder):
             now = times(about("y", tilted), now)
         turns[joint] = code(np.atleast_2d(body.own(joint, now, above[part])))
         much[joint] = track(there(*gesture["times"]["lowerarm" if "twist" in part else part]))
-    hand = HANDS[gesture["hand"]]
-    for finger in ("thumb", *FINGERS):
-        for n in (1, 2, 3):
-            joint = f"{finger}_0{n}_{side}"
-            if joint not in over["turns"]:
-                continue
-            q = partly(numbers(over["turns"][joint], 4)[0], hand["thumb" if finger == "thumb" else "bent"])
-            if n == 1 and finger != "thumb":  # apart, about the way the palm faces
-                out = (1 - FINGERS.index(finger) * 2 / 3) * hand["spread"]
-                at = lambda name: body.head[f"{name}_{side}"]
-                axis = frame(at("middle_01") - at("hand"), at("middle_03") - at("middle_01"))[:, 1]
-                half = math.radians(out) / 2 * x
-                q = times(body.own(joint, np.append(axis * math.sin(half), math.cos(half)), (0, 0, 0, 1.0)), q)
-            turns[joint] = code(np.atleast_2d(q))
-            much[joint] = track(there(*gesture["times"]["fingers"]))
+    bent = fingers(body, over, gesture["hand"], side)
+    turns.update(bent)
+    much.update({joint: track(there(*gesture["times"]["fingers"])) for joint in bent})
     # head and neck are not taken over but moved a little from where they are
     a, b, down = gesture["nod"]
     *lean, far = gesture["tilt"]
@@ -127,4 +180,7 @@ def write(folder):
     body = Body(folder)
     for gesture in GESTURES:
         save(folder, make(gesture, body, folder), uses=(gesture["over"], gesture["face"][0]))
-    return [gesture["name"] for gesture in GESTURES]
+    for more in MORE:
+        under = next(g for g in GESTURES if g["name"] == more["over"])
+        save(folder, make_more(more, body, folder), uses=(more["over"], under["over"]))
+    return [gesture["name"] for gesture in (*GESTURES, *MORE)]

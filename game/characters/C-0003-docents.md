@@ -350,7 +350,8 @@ From building the species (docent-characters, 2026-12-23), none decided:
 - `walk` and `run` (user, 2026-12-27: "walking and running", first "without traveling on the carpet"): on the spot, on the carpet and along it. The walk is upright and unhurried, one second for two steps; the run is light, three steps a second,
   leaning a little, the hair drawn back and the ears half folded. (How they carry themselves: Claude Opus 5.6, 2026-12-27; extends Pride and dignity)
 - **Built on what is there** (user, 2026-12-27; ADR-0036): "there should always be a way to systematically build on what has been done in the past".
-- `greet` (user, 2026-12-27): "a hand raised in a friendly greeting", the first of the arms: the right hand open beside the face, a nod, and three quarters of the smile of delight. Standing, walking or running. Waves and fist bumps are to follow.
+- `greet` (user, 2026-12-27): "a hand raised in a friendly greeting", the first of the arms: the right hand open beside the face, a nod, and three quarters of the smile of delight. Standing, walking or running. Fist bumps are to follow.
+- `wave` (user, 2026-12-27): on `greet`, "the fingers closer together", "the hand rock[s] gently side to side, like a metronome"; "the arm moves a little with the wave as well, but most of the motion is in the wrist".
 - `drop`: a free fall of about 2 m in 0.6 seconds, then 1.7 seconds in which the arms fold and sink and the delight fades. `hop`: 0.975 m ahead and 0.10 m down, to the middle of the carpet of the plans.
 - **Scripts** (user, 2026-12-25; ADR-0031): movements in a row, later with directions such as "walk the centerline of the carpet" and scripts within scripts,
   such as "promenade": off the podium and along the curved carpets to the centre disk. The first is `intro`: drop, hop, attend, which "might be a way to
