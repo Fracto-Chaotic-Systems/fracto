@@ -55,10 +55,10 @@ GESTURES = [
     },
     {
         "name": "greet", "over": "idle", "frames": 100, "side": "r", "pose": "shoulder", "hand": "a",
-        "meaning": "A salute: the fingers laid against the palm, the thumb up beside them, pushed forward a little from the shoulder.",
+        "meaning": "A salute: the fingers laid against the palm, the thumb up beside them, snapped forward a little from the shoulder.",
         "times": {"clavicle": (3, 17, 66, 84), "upperarm": (3, 17, 66, 84), "lowerarm": (0, 16, 67, 86), "hand": (3, 17, 66, 84), "fingers": (2, 13, 68, 84)},
         "shoulder": 2,
-        "push": ("pushed", (21, 28, 38, 54)),  # to another pose and back again: quick to go, slow to come back
+        "snap": ("pushed", 0.5, 24),  # toward another pose: how far, and the frame in which it goes off
         "face": ("delight", 0.6, (6, 24, 72, 94)),
         "nod": (20, 42, 6),
     },
@@ -158,6 +158,17 @@ def make_more(more, body, folder):
             "waits": {"at": at, "frames": longer}, "rules": [], "turns": turns, "much": much, "adds": adds, "places": {}, "values": {}}
 
 
+SPRING = {"rate": 5.0, "damped": 0.38}  # swings a second; 0 would ring on for ever, 1 not at all
+
+
+def sprung(t):
+    """From 0 to 1 as a spring goes that is let loose: there in a tenth of a second, a little too far, and a few ever smaller swings until it rests."""
+    if t <= 0:
+        return 0.0
+    w, d = 2 * math.pi * SPRING["rate"], SPRING["damped"]
+    return 1 - math.exp(-w * d / math.sqrt(1 - d * d) * t) * (math.cos(w * t) + d / math.sqrt(1 - d * d) * math.sin(w * t))
+
+
 def make(gesture, body, folder):
     N, side = gesture["frames"], gesture["side"]
     x = 1 if side == "r" else -1
@@ -165,9 +176,9 @@ def make(gesture, body, folder):
     there = lambda a, b, c, d: [smooth(a, b, f) - smooth(c, d, f) for f in range(N)]
     turns, much = {}, {}
     change = arm(body, gesture["pose"], side)
-    if "push" in gesture:
-        pose, (a, b, c, d) = gesture["push"]
-        way = [smooth(a, b, f) - smooth(c, d, f) for f in range(N)]
+    if "snap" in gesture:
+        pose, far, start = gesture["snap"]
+        way = [far * sprung((f - start) / FPS) for f in range(N)]
         for part, to in arm(body, pose, side).items():
             change[part] = np.array([times(partly(times(to, back(change[part])), t), change[part]) for t in way])
     lifted = about("y", x * gesture["shoulder"])
