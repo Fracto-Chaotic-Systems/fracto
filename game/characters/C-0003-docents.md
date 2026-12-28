@@ -119,6 +119,7 @@ of their own."
 - **Upper lip** (user, 2026-12-27): no "very small space between the nose and upper lip": there is a least room between them, in every docent (ui `KitNose.js`).
 - **Smile** (user, 2026-12-27): "the cheek muscles should play important part of the smile movement": the cheeks go along with the corners of the mouth, rise and bulge,
   and the skin folds in beside the mouth, across its line ("nasolabial folds"), in the form itself, not only as shading. "On older faces, these lines extend towards the top of the nostril"; in the oldest they show a little at rest (ui `KitSmile.js`).
+- **The inside of the mouth is dark** (user, 2026-12-28), beside and behind the teeth (ui `KitMouth.js`).
 - **Smiles by name** (user, 2026-12-28): changes to them must "propagate through the future movements and scripts". There are `smile`, from which all are made, `happy` (delight, drop), `broad_smile` (greet), `lopsided_smile` (flirt), `shy_smile` and `faint_smile` (point), in
   `movements/expressions.json` of the asset server.
 - **Head and body** (user, 2026-12-27): "the head and body sizes generally track each other: smaller frame should receive a head at the smaller end of the head scale". Some difference between docents stays.
