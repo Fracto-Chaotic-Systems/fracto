@@ -157,4 +157,4 @@ secret-masking, live-acknowledgment and mount checks. The default test command
 also includes the new configuration tests; `npm run check` enforces dependency
 boundaries, syntax and migration validation before the full suite.
 
-`FRACTO_MESH_BROWSER_LIMIT` is an in-flight work bound (default8), not a configured client count. Additional clients share a fair waiting queue. Existing explicit values and zero/server-only behavior are preserved; changing this capacity still requires an application restart.
+In operator-controlled v3, any positive `FRACTO_MESH_BROWSER_LIMIT` enables dynamic browser dispatch. Browsers can join or leave without reconfiguration or a restart. Zero keeps server-only production. Older modes retain their configured work limit.
