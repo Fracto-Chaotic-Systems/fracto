@@ -19,7 +19,7 @@ import sys
 import numpy as np
 
 FPS = 30
-MAKERS = ("gaze", "gait", "arms")  # each has write(folder), which returns the names it made; the later may build on the earlier
+MAKERS = ("gaze", "gait", "torso", "arms")  # each has write(folder), which returns the names it made; the later may build on the earlier
 
 
 def smooth(a, b, x):

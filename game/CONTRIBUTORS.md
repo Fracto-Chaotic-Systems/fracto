@@ -27,6 +27,7 @@ extend one, with the work itself. Creators of third-party assets are in the asse
 | Docents: walking and running | Claude Opus 5.6 (`claude-opus-5-6`) | Design and making. The idea: Mike Hall | 2026-12-27 | ui `d009c79`, asset server `e23a84f`, `gait.py` |
 | Docents: movements built from one another; a greeting | Claude Opus 5.6 (`claude-opus-5-6`) | Design and making. The principle and the gesture: Mike Hall | 2026-12-27 | ADR-0036, ui `7171556`, asset server `9ed97cd`, `motion.py`, `arms.py` |
 | Docents: a wave | Claude Opus 5.6 (`claude-opus-5-6`) | Making. The idea: Mike Hall | 2026-12-27 | ui `e23a067`, asset server `bdf569c`, `arms.py` |
+| Docents: the torso turned over the hips; postures | Claude Opus 5.6 (`claude-opus-5-6`) | Making. The idea: Mike Hall | 2026-12-27 | ui `d2f1268`, asset server `7a832ab`, `torso.py` |
 | Lore marked "Claude" ([LORE.md](LORE.md)) | Claude (Anthropic), model not recorded | Extensions of the user's story, adopted unless he objects | 2026-12-24, 25 | LORE.md, "Whose idea" |
 
 Not entered yet: worlds, torch rooms, layouts, Boxing Day chess, pedestals, components, music, the concierge, mesh flight. Whoever knows who
