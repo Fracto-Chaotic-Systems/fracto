@@ -122,6 +122,8 @@ of their own."
 - **The inside of the mouth is dark** (user, 2026-12-28), beside and behind the teeth (ui `KitMouth.js`). Teeth and gums have "a shadow next to the lips and darker tones further within the mouth"; tight, "since the lips are right against the teeth", not reaching their ends.
 - **The lips smile in a curve** (user, 2026-12-28): "The upper lip should follow a more curved shape during the smile, and not be distorted": in the middle it stays on the teeth, and bends up and back only toward the corners.
 - **The corners of a smiling mouth are round** (user, 2026-12-28): not a point, but "a rounded transition of cheek and lips", with the thickness of the cheek to be seen; the lower lip is "more rounded in the direction of the teeth". The mouth at rest stays as it is.
+- **The flesh at the corners of the mouth is pink** (user, 2026-12-28): "a pinkish color matching the lips, that turns darker towards the inside of the mouth"; each docent's own lip colour.
+- **Cheeks are round in a smile** (user, 2026-12-28, of W4-N1b): they were "very flattened"; now they gather into a ball beside the nose, resting on the fold, on every docent more than at rest.
 - **Smiles by name** (user, 2026-12-28): changes to them must "propagate through the future movements and scripts". There are `smile`, from which all are made, `happy` (delight, drop), `broad_smile` (greet), `lopsided_smile` (flirt), `shy_smile` and `faint_smile` (point), in
   `movements/expressions.json` of the asset server.
 - **Head and body** (user, 2026-12-27): "the head and body sizes generally track each other: smaller frame should receive a head at the smaller end of the head scale". Some difference between docents stays.
