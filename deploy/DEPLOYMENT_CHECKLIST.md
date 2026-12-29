@@ -63,8 +63,8 @@ when an asset record's item is missing here or ticked while still open.
 - [x] `stone-wall-block-medium` · license-decision — done 2026-12-09: Fracto creations are CC BY 4.0 (ADR-0012).
 - [x] `stone-wall-block-small` · license-decision — done 2026-12-09: Fracto creations are CC BY 4.0 (ADR-0012).
 - [ ] `ground-079s` · texture-source — confirm Ground079S's ambientCG page and CC0 license; record source_url.
-- [ ] `fire-torch` · attribution — creator, source and license of the imported pack are unresolved.
-- [ ] `fire-torch` · scale-metadata — confirm the recorded scale (centimetres, 0.01 m/unit) against the original product.
+- [x] `fire-torch` · attribution — done 2026-12-29: replaced by Fracto's own design, CC BY 4.0 (ADR-0040).
+- [x] `fire-torch` · scale-metadata — done 2026-12-29: the new model is made in meters.
 
 ### Characters
 
