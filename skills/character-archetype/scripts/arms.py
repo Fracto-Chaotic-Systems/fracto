@@ -36,9 +36,9 @@ HANDS = {
 # Hands whose fingers touch something: what they do is said here, and the game works it out on every docent's own hand (rule `hand`, KitHand.js, which also
 # explains the words). For fingerspelling and the like, add shapes here.
 SHAPES = {
-    # as an "a" is spelled: the fingers laid on the palm side by side, not clenched, the thumb beside them, a little bent
-    "a": {"bend": {"all": [78, "palm", 14]}, "together": ["index", "middle", "ring", "pinky"],
-          "thumb": {"points": [[0.55, 0.45, 0.70], [0.95, 0.26, 0.06], [0.88, 0.38, -0.24]], "beside": "index"}},
+    # known to the kit by name (`hands.shapes`), solved by touch: they close exactly on every docent (KitHandShape.js)
+    # "a": as it is spelled, the thumb up beside the folded fingers
+    "a": "a", "fist": "fist", "pinch": "pinch", "point": "point",
 }
 
 GESTURES = [
@@ -62,6 +62,14 @@ GESTURES = [
         "wears": ("broad_smile", 1, (4, 19, 64, 86)),
         "nod": (12, 34, 6),
     },
+    *({
+        "name": name, "over": "idle", "frames": 100, "side": "r", "pose": "raised", "hand": hand, "meaning": meaning,
+        "times": {"clavicle": (3, 19, 64, 84), "upperarm": (3, 19, 64, 84), "lowerarm": (0, 17, 66, 86), "hand": (5, 22, 62, 82), "fingers": (8, 24, 62, 80)},
+        "shoulder": 4, "wears": ("happy", 0.3, (4, 20, 72, 94)), "nod": (16, 40, 3),
+    } for name, hand, meaning in (
+        ("make_fist", "fist", "A raised hand closes to a fist, the thumb across the fingers."),
+        ("pinch", "pinch", "Thumb and index finger meet at their tips, as if they held something small."),
+        ("point_up", "point", "The index finger points up, the others are folded under the thumb."))),
 ]
 
 # Gestures that go on from another one, by laying more over it: `waits`, the frame at which that one is held, and for how many.
