@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { check, write, jsonFile, policy, localPath, pin } from "./common.mjs";
 import {
   pinsAt,
+  listenerOnly,
   verifyTicket,
   verifyTransition,
   loadArtifact,
@@ -14,7 +15,19 @@ import {
 import { localRecord, saveLocal } from "./listener-fleet.mjs";
 import { liveCheck } from "./listener-fleet.mjs";
 import { activeApplication } from "./release.mjs";
-export async function watchdog(home, task, live = liveCheck, now = Date.now()) {
+import { api } from "./inspect.mjs";
+import { runtimeHome } from "./runtime.mjs";
+
+// RefreshTasks keeps the original fixed listener-fleet module. It may predate
+// listenerUpdateCheck, so enforce the same policy here using bootstrap APIs.
+export async function watchdogCheck(home, catalog, get = api) {
+  if (!fs.existsSync(path.join(home, "machine.json"))) return;
+  if (!listenerOnly(home, catalog.release)) return liveCheck(home, catalog, get);
+  check(!fs.existsSync(path.join(runtimeHome(), "maintenance.json")), "maintenance");
+  const health = await get(3001, "readyz", jsonFile(home, "identity").ip);
+  check(health?.status === "ready", "application-unavailable");
+}
+export async function watchdog(home, task, live = watchdogCheck, now = Date.now()) {
   const r = localRecord(home);
   if (
     !r ||

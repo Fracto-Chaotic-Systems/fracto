@@ -561,6 +561,15 @@ export function heldIdle(p) {
     p.workers.waiting === 0
   );
 }
+// Browser workers run in the application, independently of a scoped listener
+// handoff. Keep the fixed watchdog's check in sync across bootstrap versions.
+export async function listenerUpdateCheck(home, catalog, get = api) {
+  if (!fs.existsSync(path.join(home, "machine.json"))) return;
+  if (!listenerOnly(home, catalog.release)) return liveCheck(home, catalog, get);
+  check(!fs.existsSync(path.join(runtimeHome(), "maintenance.json")), "maintenance");
+  const health = await get(3001, "readyz", jsonFile(home, "identity").ip);
+  check(health?.status === "ready", "application-unavailable");
+}
 export async function liveCheck(home, catalog, get = api) {
   if (!fs.existsSync(path.join(home, "machine.json"))) return;
   const { ip } = jsonFile(home, "identity");

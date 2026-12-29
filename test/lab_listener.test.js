@@ -60,6 +60,7 @@ import {
   localRecord,
   heldIdle,
   liveCheck,
+  listenerUpdateCheck,
   report,
 } from "../deploy/lab-host/listener-fleet.mjs";
 import {
@@ -67,7 +68,7 @@ import {
   coordinator,
   client,
 } from "../deploy/lab-host/network.mjs";
-import { watchdog } from "../deploy/lab-host/listener-watch.mjs";
+import { watchdog, watchdogCheck } from "../deploy/lab-host/listener-watch.mjs";
 import { Journal } from "../deploy/lab-host/jobs.mjs";
 import { prepareBundle } from "../scripts/listener_release.js";
 import {
@@ -143,8 +144,8 @@ test("signed tool publication reuses application-only pushes and retries immutab
   fs.writeFileSync(path.join(dir, "listener.key"), pub.key);
   const first = prepareBundle(dir, archive, commits);
   assert.equal(first.publish(home), "available");
-  assert.equal(first.meta.version, "1.19.0");
-  assert.deepEqual(first.meta.predecessors, ["1.18.6"]);
+  assert.equal(first.meta.version, "1.19.1");
+  assert.deepEqual(first.meta.predecessors, ["1.19.0"]);
   assert.equal(first.meta.windowsNode, ">=22.16.0 <23 || >=24.12.0 <25");
   const changed = seal(
     { ...unseal(first.artifact.packet, pub.pub), windowsNode: ">=22" },
@@ -194,7 +195,7 @@ test("signed tool publication reuses application-only pushes and retries immutab
     );
   const info = {
     contract,
-    version: "1.18.6",
+    version: "1.19.0",
     session: randomUUID(),
     digest: hash("prior"),
   };
@@ -208,7 +209,7 @@ test("signed tool publication reuses application-only pushes and retries immutab
     "integrity-failure",
   );
 });
-async function lab(t) {
+async function lab(t, get) {
   let journal;
   t.after(() => journal?.close());
   const root = temp(t),
@@ -231,14 +232,14 @@ async function lab(t) {
   const oldArchive = {
     ...archive,
     "listener.mjs": archive["listener.mjs"]
-      .replace('predecessors = ["1.18.6"]', 'predecessors = ["1.6.4"]')
-      .replace('bundleVersion = "1.19.0"', 'bundleVersion = "1.18.6"'),
+      .replace('predecessors = ["1.19.0"]', 'predecessors = ["1.6.4"]')
+      .replace('bundleVersion = "1.19.1"', 'bundleVersion = "1.19.0"'),
   };
   const prior = buildArtifact(oldArchive, commits, pub.key);
   prior.packet = seal(
     {
       ...unseal(prior.packet, pub.pub),
-      version: "1.18.6",
+      version: "1.19.0",
       predecessors: ["1.6.4"],
     },
     pub.key,
@@ -299,8 +300,10 @@ async function lab(t) {
       },
       id,
     );
-    if (answer.listener)
+    if (answer.listener) {
+      if (get) await client.listenerUpdateCheck(homes[id], catalog, get);
       client.localAction(homes[id], id, session, catalog, answer.listener);
+    }
     return answer;
   }
   const cycle = async () => {
@@ -311,7 +314,7 @@ async function lab(t) {
   const start = (plan = draft()) =>
     call("listenerstart", { ticket: seal(plan, app.key) });
   const changes = [];
-  async function step(live = async () => {}) {
+  async function step(live = async (dir, app) => { if (get) await watchdogCheck(dir, app, get); }) {
     await cycle();
     for (const [id, dir] of Object.entries(homes)) {
       if (localRecord(dir)?.state !== "pending") continue;
@@ -348,7 +351,11 @@ async function lab(t) {
   };
 }
 async function heldLab(t) {
-  const f = await lab(t);
+  const f = await lab(t, async (port, route) => {
+    assert.equal(port, 3001);
+    assert.equal(route, "readyz");
+    return { status: "ready" };
+  });
   for (const dir of Object.values(f.homes)) {
     fs.unlinkSync(path.join(dir, "listener-window.json"));
     fs.writeFileSync(path.join(dir, "HOLD"), "frozen");
@@ -604,7 +611,41 @@ test("U1/U3 central approval updates held listeners in order without opening pro
   }
   assert.equal(f.call("hosts").hold, "read-only");
 });
-test("U1 rejects work, stop switches, stale watchers and privileged bootstrap changes", async (t) => {
+test("listener-only agent and watchdog ignore live production but preserve maintenance and health checks", async (t) => {
+  const f = await heldLab(t), dir = f.homes.lab98;
+  const previous = process.env.ProgramData;
+  process.env.ProgramData = temp(t);
+  t.after(() => {
+    if (previous === undefined) delete process.env.ProgramData;
+    else process.env.ProgramData = previous;
+  });
+  const maintenance = path.join(child(process.env.ProgramData, "FractoRuntime"), "maintenance.json");
+  const production = {
+    enabled: true, job: { level: 11 }, assignment_pending: true,
+    workers: { active: 3, waiting: 1 },
+    queue: { paused: false, run: { finished: false }, scanning: 11, counting: true },
+  };
+  const calls = [];
+  const get = async (port, route, ip) => {
+    calls.push([port, route, ip]);
+    return route === "mesh-production" ? production : { status: "ready" };
+  };
+  for (const gate of [listenerUpdateCheck, watchdogCheck]) {
+    calls.length = 0;
+    await gate(f.home, catalog, get);
+    await gate(dir, catalog, get);
+    assert.deepEqual(calls, [[3001, "readyz", flight.lab98]]);
+    await assert.rejects(gate(dir, catalog, async () => ({ status: "starting" })));
+    write(maintenance, {});
+    await assert.rejects(gate(dir, catalog, get));
+    fs.unlinkSync(maintenance);
+  }
+  await assert.rejects(liveCheck(dir, catalog, get), /work-active/);
+  write(path.join(dir, "listener-keys.json"), pins);
+  for (const gate of [listenerUpdateCheck, watchdogCheck])
+    await assert.rejects(gate(dir, catalog, get), /work-active/);
+});
+test("U1 retains strict idle checks, stop switches, stale watchers and privileged bootstrap protections", async (t) => {
   const f = await heldLab(t),
     dir = f.homes.lab98;
   const p = {
@@ -889,8 +930,8 @@ test(
     const mock = {
       ...archive,
       "listener.mjs": archive["listener.mjs"]
-        .replace('predecessors = ["1.18.6"]', 'predecessors = ["1.6.3"]')
-        .replace('bundleVersion = "1.19.0"', 'bundleVersion = "1.6.4"'),
+        .replace('predecessors = ["1.19.0"]', 'predecessors = ["1.6.3"]')
+        .replace('bundleVersion = "1.19.1"', 'bundleVersion = "1.6.4"'),
       "listener-launch.mjs": archive["listener-launch.mjs"].replace(
         "await liveCheck(base, policy(base).catalog);",
         "check(process.env.FIXTURE_IDLE === 'yes', 'busy-fixture');",
@@ -1028,6 +1069,8 @@ test(
     );
     const prior = stage(agent, previous, pub.pub);
     write(path.join(agent, "active.json"), { digest: prior.digest });
+    const watcher = path.join(agent, "listener-watch.mjs");
+    fs.writeFileSync(watcher, "// legacy watchdog");
     const block = path.join(agent, "LISTENER-HOLD");
     fs.writeFileSync(block, "");
     assert.throws(() => convert(client, tools, "-Refresh"), /Check holds/);
@@ -1037,7 +1080,9 @@ test(
       /Rolled back/,
     );
     assert.equal(current(agent), prior.digest);
+    assert.equal(fs.readFileSync(watcher, "utf8"), "// legacy watchdog");
     assert.match(convert(client, tools, "-Refresh"), /PASS agent visible listener and hidden watchdog/);
+    assert.deepEqual(fs.readFileSync(watcher), fs.readFileSync(path.join(tools, "listener-watch.mjs")));
     assert.equal(current(agent), current(home));
     assert.deepEqual(preserve(), initial);
     assert.throws(() => convert(client, tools, "-Refresh"));

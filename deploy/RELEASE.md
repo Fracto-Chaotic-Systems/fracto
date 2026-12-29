@@ -1,5 +1,9 @@
 # Internal lab releases
 
+For listener 1.19.1 only, publish with `$env:FRACTO_LISTENER_AUTO_UPDATE = '0'`
+and follow the [watchdog refresh procedure](lab-host/LISTENER.md#live-production-during-listener-updates).
+The fixed watchdog changes in this release. Browser production can continue.
+
 Use `npm run push:repos -- <topic>` from the root for every internal lab release. A release
 publishes the tested Git revisions. Each lab host builds locally when updated.
 

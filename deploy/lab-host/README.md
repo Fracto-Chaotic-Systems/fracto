@@ -1,8 +1,8 @@
 # Fracto Lab H0 through H5 · Windows pilot
 
-Listener 1.19.0 adds [atomic Vite updates](LISTENER.md#apply-a-complete-vite-build)
-and deployment [stage timings](../../docs/lab-deployment-timing.md). The managed
-upgrade predecessor is 1.18.6. No new enrollment or task refresh is needed.
+Listener 1.19.1 allows managed listener-only updates while browsers produce
+meshes. Upgrading from 1.19.0 requires a [one-time watchdog refresh](LISTENER.md#live-production-during-listener-updates)
+on each host. Keep production running and reuse the existing enrollment.
 
 Use `& $ctl events $runId --after 0 --json` to read up to 100 audit
 events in order. Resume with the returned `after` number, including after

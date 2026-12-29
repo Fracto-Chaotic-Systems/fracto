@@ -3,6 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import {
   report as listenerReport,
   localAction,
+  listenerUpdateCheck,
   liveCheck,
 } from "./listener-fleet.mjs";
 import { pinsAt, listenerOnly } from "./listener.mjs";
@@ -377,7 +378,7 @@ export function agent(home, send = client(home, "agent"), execute = worker, prev
     }
     if (listener) {
       try {
-        await liveCheck(home, activeApplication(home, catalog));
+        await listenerUpdateCheck(home, activeApplication(home, catalog));
         localAction(home, id, session, catalog, listener);
       } catch {
         const plan = JSON.parse(Buffer.from(listener.ticket.body, "base64"));

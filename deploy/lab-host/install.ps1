@@ -159,7 +159,7 @@ if($Mode -eq 'RefreshTasks'){
  if($LASTEXITCODE){throw 'Listener package validation failed'}
  $launch=New-LabTaskAction $role
  $watch=New-LabTaskAction watch
- $replace=@('install.ps1','listener-task.ps1','listener-launch.mjs','active.json')
+ $replace=@('install.ps1','listener-task.ps1','listener-launch.mjs','listener-watch.mjs','active.json')
  if($RecoverRun){$replace+='listener-local.json'}
  foreach($file in $replace){
    if((Get-Item -LiteralPath "$base\$file").Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Unexpected installation link'}

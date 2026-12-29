@@ -227,6 +227,19 @@ the watchdog returns zero, the listener session stays stable and no window
 appears. Future signed releases with identical fixed tools can again use
 the routine managed update.
 
+## Live production during listener updates
+
+For the 1.19.0 to 1.19.1 transition, publish with
+`$env:FRACTO_LISTENER_AUTO_UPDATE = '0'` and remove that override after
+publication. The original watchdog runs outside the versioned listener.
+Use the verified signed 1.19.1 tools outside Git and run
+`.\install.ps1 RefreshTasks` as the enrolled user on Fracto-4, then on
+each agent in turn. Leave browser production running. Wait for other
+management operations to finish and the watchdog task to return to Ready.
+Check the new session and watchdog heartbeat on each host. The installer
+backs up the fixed watchdog along with the launcher and restores both on
+handled failure. Subsequent compatible updates use the managed path.
+
 ## Listener-only installations from 1.6.0
 
 The production HOLD stays in place. This mode permits inspection and
@@ -234,9 +247,11 @@ signed listener maintenance. It provides no authority to change Node,
 deploy an application or reboot a host. From 1.10.0 the signed bundle
 separately authorizes [five level-3 mesh steps](../../docs/mesh-m3-lab.md#mesh-only-clean-start-on-the-installed-images)
 under HOLD, each with explicit Fracto-4 approval. A listener update
-leaves Docker, nginx, the catalog and the M3 survey unchanged. A paused
-idle queue is acceptable. Active workers, discovery, assignment changes,
-an unavailable API or conflicting maintenance stop an update. Create
+leaves Docker, nginx, the catalog and the M3 survey unchanged. From 1.19.1,
+the agent and watchdog check application readiness without reading the mesh
+queue. Active workers, unfinished scans and pending assignments can continue.
+Failed readiness and conflicting maintenance still stop the switch. Application
+deployments, runtime changes and reboots retain their own idle checks. Create
 `LISTENER-HOLD` in the installation home to block even listener updates.
 Do not remove the production HOLD.
 
@@ -335,7 +350,7 @@ maintenance window below. Do not use it to convert held machines.
 
 ## What is versioned
 
-Bundle 1.19.0 includes the coordinator, outbound agent and CLI. Protocol 1
+Bundle 1.19.1 includes the coordinator, outbound agent and CLI. Protocol 1
 uses the existing signed catalog 1.2.0. Its operations, workflows, checked
 application commits, script hashes, runtime helper and stored schema stay
 pinned. The signed bundle names one adjacent predecessor. The same schema

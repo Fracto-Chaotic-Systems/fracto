@@ -1,5 +1,9 @@
 # Fracto tests
 
+`lab_listener.test.js` checks live mesh production during listener-only
+handoffs, strict idle checks for other operations and supervised watchdog
+replacement and rollback using simulated Windows tasks.
+
 `lab_incremental_deployment.test.js` exercises managed image reuse, timing
 redaction, deployment receipts and bundle integrity. `lab_listener.test.js`
 tests signed UI apply, verification and rollback. `docker_build_context.test.js`
