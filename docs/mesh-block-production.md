@@ -39,6 +39,49 @@ tiles service to disable new block claims, or `FRACTO_MESH_BLOCK_STRICT=1` to
 check every submission. Manual jobs, repairs and older clients retain the
 individual routes. No change to level policy or the production profile is needed.
 
+### T1–T4 operator lab mode
+
+Automate tabs offering `v3-blocks-2` use this path only when the owner returns
+`bulk: true` to a lab principal. It is specific to v3 block production. Manual
+work, repair, authenticated user accounts and strict comparisons stay separate.
+
+1. **Prepare strips.** Plan the union of indexed 5×5 dependencies for up to
+   24 centres and 120 distinct inputs. The previous compressed sizes guide
+   the strip width. Enforce a 16 MiB payload per response with continuation
+   offsets. Share up to 12 concurrent source loads across tabs, coalesce new
+   source pins and reuse compressed samples. A missing source still goes
+   through the ordered gap recorder for the affected client.
+2. **Keep the worker supplied.** Read up to two pages ahead, in cursor
+   order. Send groups at 32 results, 8 MiB, four seconds or drain, whichever
+   comes first. Two uploads can overlap. Each built tile still emits its
+   paired preview. The timer flushes partial groups and never delays a build.
+3. **Trust the browser.** Use the worker triangle count and gzip size along
+   with the reserved window and file digest. Skip numerical recomputation,
+   sampling and mesh decoding on the producer for these submissions.
+   A receipt here means the lab trusted those bytes. A bad mesh can be
+   published and copied. Inspect previews and use individual repair as needed.
+   Keep lease ownership, framing, retry identity and durable storage. Share
+   capacity and directory preparation, flush each affected parent once per
+   publication group and account for attempts on completion or retry.
+4. **Forward committed bytes.** Keep up to 512 recent meshes within 64 MiB.
+   Prefer recent copies while reserving oldest work in each backlog batch.
+   On eviction or restart the durable outbox reads files with up to eight
+   concurrent opens. Both endpoints must advertise binary support. Otherwise
+   the sender uses JSON. Acknowledgments retire deliveries independently of
+   browser progress. Peer downtime leaves work queued.
+
+Compare equal-duration runs on the same level using the change in local
+ready count and the peer backlog. Browser timings overlap. Do not add them
+to estimate wall time. Inspect these additional production metrics.
+
+| Stream | Counts | Timings in ms |
+|---|---|---|
+| Browser inputs | `bulk_dependencies`, `bulk_centres` | `bulk_prefetch_ms`, `bulk_pack_ms`, `browser_page_idle_ms` (wait seen by the tab once per nonempty page) |
+| Browser publication | `trusted_results`, `publish_groups`, `publish_files` | `destination_ms`, `group_directory_ms`, `group_commit_ms` |
+| Sender replica | `replica_hot`, `replica_disk`, `replica_binary` | `replica_offer_ms`, `replica_read_ms`, `replica_transfer_ms`, `replica_batch_ms` (after claim until finish request), `replica_finish_ms` |
+
+### Earlier block clients and comparison mode
+
 The owner pages up to six centres at once, ending the page early after
 40 distinct sources so the dictionary never exceeds 64 entries. The browser
 prefetches one page. It retains up to 48 MiB of compressed inputs per block

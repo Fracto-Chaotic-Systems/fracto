@@ -184,7 +184,7 @@ function create_reader(
         if (Object.is(samples.iterations[i], -0)) samples.iterations[i] = 0;
       const json = JSON.stringify(tile);
       const sha = await hash(json, digest);
-      if (expected_digest && expected_digest(code, sha) !== sha)
+      if (expected_digest && (await expected_digest(code, sha)) !== sha)
         throw problem(Error("Snapshot mismatch"), "source_changed");
       if (known.has(code) && known.get(code) !== sha) {
         // Keep the conflict quarantined even if the next read switches back.

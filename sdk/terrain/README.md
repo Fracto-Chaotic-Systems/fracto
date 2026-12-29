@@ -1,5 +1,15 @@
 # Cached terrain tiles
 
+## Operator lab block transfers
+
+`BlockFrames.js` defines the negotiated v3-blocks-2 strip limits and the
+compressed source cache. `ReplicaFrames.js` uses the length-prefixed format
+to carry opaque gzip files between compatible Node services. Both preserve
+the v3 mesh and window format. Window readers may await batched source pin
+writes. Grouped installers must flush every collected parent directory
+after rename and before committing observations. See
+[T1–T4](../../docs/mesh-block-production.md) for the trusted lab scope.
+
 ## Profile-aware readers and measurement (G4)
 
 Inventory summaries, heat maps and runtime plans expose the canonical profile.

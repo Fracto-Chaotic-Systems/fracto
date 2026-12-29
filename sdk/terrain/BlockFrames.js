@@ -2,6 +2,7 @@ import { tone_layout_v3 } from "./Window.js";
 
 // Transport version is independent of terrain profile. Views never copy payloads.
 export const BLOCK_PATH = "blocks/v1/";
+export const BULK_BUILD = "v3-blocks-2", BULK_CENTRES = 24, BULK_SOURCES = 120;
 export const HEADER = 256 * 1024,
   PAGE = 16 * 1024 ** 2,
   GROUP = PAGE / 2;
@@ -74,7 +75,7 @@ export function dictionary(windows) {
 export function expand({ centres, sources }) {
   if (
     !Array.isArray(centres) ||
-    centres.length > 6 ||
+    centres.length > BULK_CENTRES ||
     !Array.isArray(sources) ||
     sources.length > 150
   )
@@ -98,7 +99,7 @@ export class BlockSources {
   constructor(limit = 48 * 1024 ** 2) {
     this.limit = limit;
   }
-  hints(codes, decoded = []) {
+  hints(codes, decoded = [], limit = 64) {
     const known = new Map(decoded),
       hints = new Map();
     for (const code of codes) {
@@ -110,7 +111,7 @@ export class BlockSources {
         const c = slot.short_code;
         const sha = this.entries.get(c)?.sha ?? known.get(c);
         if (sha) hints.set(c, sha);
-        if (hints.size === 64) return [...hints];
+        if (hints.size === limit) return [...hints];
       }
     }
     return [...hints];

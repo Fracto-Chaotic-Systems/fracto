@@ -25,25 +25,29 @@ export async function stage_file(file, data, capture = true) {
     async discard() {
       if (!installed) await fs.rm(temporary, { force: true });
     },
-    async install(beforeRename) {
+    async install(beforeRename, directories) {
       if (beforeRename) await beforeRename();
       await fs.rename(temporary, file);
       installed = true;
-      let directory;
-      try {
-        directory = await fs.open(path.dirname(file), "r");
-        await directory.sync();
-      } catch (error) {
-        if (
-          !["EINVAL", "ENOTSUP", "EISDIR", "EPERM", "EACCES"].includes(error.code)
-        )
-          throw error;
-      } finally {
-        await directory?.close();
-      }
+      const parent = path.dirname(file);
+      if (directories) directories.set(parent, () => sync_directory(parent));
+      else await sync_directory(parent);
       return written;
     },
   };
+}
+
+async function sync_directory(parent) {
+  let directory;
+  try {
+    directory = await fs.open(parent, "r");
+    await directory.sync();
+  } catch (error) {
+    if (!["EINVAL", "ENOTSUP", "EISDIR", "EPERM", "EACCES"].includes(error.code))
+      throw error;
+  } finally {
+    await directory?.close();
+  }
 }
 
 export async function durable_replace(file, data, beforeRename, capture = false) {

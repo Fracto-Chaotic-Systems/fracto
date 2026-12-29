@@ -1,4 +1,6 @@
 import zlib from "zlib";
+import {promisify} from "node:util";
+const inflate = promisify(zlib.gunzip);
 import path from "path";
 import fs from "fs";
 import { telemetry_https as https } from "./utils/TelemetryNodeHttp.js";
@@ -100,14 +102,14 @@ const https_get = async (remote_filepath, localSavePath) => {
             return
          }
          response.pipe(fileStream);
-         fileStream.on('finish', () => {
+         fileStream.on('finish', async () => {
             fileStream.close();
             try {
-               const gzippedData = fs.readFileSync(temporaryPath)
-               zlib.gunzipSync(gzippedData)
-               fs.renameSync(temporaryPath, localSavePath)
+               const gzippedData = await fs.promises.readFile(temporaryPath)
+               const decompressedData = await inflate(gzippedData)
+               await fs.promises.rename(temporaryPath, localSavePath)
                cache_span.end("completed", {bytes: gzippedData.length})
-               resolve()
+               resolve({gzippedData, decompressedData})
             } catch (error) {
                cache_span.error(error)
                cache_span.end("failed")
@@ -158,18 +160,19 @@ const store_tile = async (short_code, coded_dir, measure) => trace_activity("til
       const level_dirname = `L${naught}${level}`
       const localSavePath = `${coded_dir}${SEPARATOR}${short_code}.gz`
       const remote_filepath = `${level_dirname}/${short_code}.gz`
-      let gzippedData
+      let gzippedData, decompressedData
       if (CACHE_READ_ONLY) {
          CACHE_STATS.readonly_downloads++
          gzippedData = await https_load(remote_filepath)
       } else {
          assert_cache_capacity()
-         await https_get(remote_filepath, localSavePath)
-         gzippedData = fs.readFileSync(localSavePath)
+         const loaded = await https_get(remote_filepath, localSavePath)
+         gzippedData = loaded.gzippedData
+         decompressedData = loaded.decompressedData
       }
       measure?.("fetch_ms", Date.now() - download_started)
       const decodeStarted = performance.now()
-      const decompressedData = zlib.gunzipSync(gzippedData);
+      decompressedData ??= await inflate(gzippedData)
       const jsonString = decompressedData.toString('utf8');
       CACHE_STATS.downloads++
       CACHE_STATS.download_bytes += gzippedData.length
@@ -191,15 +194,18 @@ const store_tile = async (short_code, coded_dir, measure) => trace_activity("til
 const load_tile = async (short_code, coded_dir, measure) => trace_activity("tile.disk", async span => {
    try {
       const localSavePath = `${coded_dir}${SEPARATOR}${short_code}.gz`
-      if (!fs.existsSync(localSavePath)) {
+      const readStarted = performance.now()
+      let gzippedData
+      try {
+         gzippedData = await fs.promises.readFile(localSavePath)
+      } catch (error) {
+         if (error.code !== "ENOENT") throw error
          span.end("skipped", {reason: "cache_miss"})
          return false
       }
-      const readStarted = performance.now()
-      const gzippedData = fs.readFileSync(localSavePath);
       const decodeStarted = performance.now()
       measure?.("disk_read_ms", decodeStarted - readStarted)
-      const decompressedData = zlib.gunzipSync(gzippedData);
+      const decompressedData = await inflate(gzippedData)
       const jsonString = decompressedData.toString('utf8');
       CACHE_STATS.disk_hits++
       console.log(`loaded: ${color_shortcode(short_code)}`);

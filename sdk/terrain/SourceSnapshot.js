@@ -32,11 +32,13 @@ export function indexed_snapshot(base, coverage) {
     get: code => base.digest(code) ?? coverage.digest(code),
     indexed: code => coverage.indexed(code),
     observe: (code, sha) => base.digest(code) ?? coverage.observe(code, sha),
+    ...(coverage.bulk && { bulk: (code, sha) => base.digest(code) ?? coverage.bulk(code, sha) }),
   });
 }
 
 function snapshotOf(generation, sources) {
   const snapshot = Object.freeze({
+    ...(sources.bulk && { bulk: sources.bulk }),
     ...(sources.observe && { observe: sources.observe, indexed: sources.indexed }),
     source_generation: generation,
     codes: () => sources.keys(),
