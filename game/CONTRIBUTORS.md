@@ -34,7 +34,7 @@ extend one, with the work itself. Creators of third-party assets are in the asse
 | Docents: the snap of the salute | Claude Opus 5.6 (`claude-opus-5-6`) | Making. The idea: Mike Hall | 2026-12-28 | asset server `775826e`, `arms.py` |
 | Docents: expressions of the face by name, the broad smile | Claude Opus 5.6 (`claude-opus-5-6`) | Making. The idea: Mike Hall | 2026-12-28 | ui `b86c74c`, asset server `941b3c5`, `KitExpressions.js`, `faces.py` |
 | Docents: the inside of the mouth | Claude Opus 5.6 (`claude-opus-5-6`) | Making. The idea: Mike Hall | 2026-12-28 | ui `a039d40`, `KitMouth.js` |
-| Docents: filming hands with a depth camera | Claude Opus 5.6 (`claude-opus-5-6`) | Making. The idea, and turning the hand instead of single pictures: Mike Hall | 2026-12-28 | `skills/character-archetype/scripts/capture_hands.py` |
+| Docents: filming hands with a depth camera | Claude Opus 5.6 (`claude-opus-5-6`) | Making; withdrawn the same day at the user's wish. The idea, and turning the hand instead of single pictures: Mike Hall | 2026-12-28 | git history only: root `2882cba`, `be9ee2a` |
 | Lore marked "Claude" ([LORE.md](LORE.md)) | Claude (Anthropic), model not recorded | Extensions of the user's story, adopted unless he objects | 2026-12-24, 25 | LORE.md, "Whose idea" |
 
 Not entered yet: worlds, torch rooms, layouts, Boxing Day chess, pedestals, components, music, the concierge, mesh flight. Whoever knows who
