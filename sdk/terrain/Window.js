@@ -227,7 +227,7 @@ function create_reader(
       );
     return pending.get(code);
   }
-  async function read_window(short_code) {
+  function outline(short_code) {
     const { slots, bounds } = layoutFor(short_code);
     if (has(short_code) !== true)
       throw Error("Centre missing from numerical index");
@@ -244,24 +244,52 @@ function create_reader(
         neighbor_mask |= 1 << i;
       }
     });
-    const tiles = new Map(
-      await Promise.all(
-        [...codes].map(async (code) => [code, await get(code)]),
-      ),
-    );
+    return { slots, bounds, codes, neighbor_mask };
+  }
+  async function identity_of(short_code, { slots, bounds, neighbor_mask }, sha) {
     for (const slot of slots)
-      if (slot) slot.source_sha256 = tiles.get(slot.short_code).source_sha256;
+      if (slot) slot.source_sha256 = sha(slot.short_code);
     const identity = {
       short_code,
       source_generation,
-      source_sha256: tiles.get(short_code).source_sha256,
+      source_sha256: sha(short_code),
       slots,
       neighbor_mask,
       bounds,
     };
     if (identify) Object.assign(identity, await identify(identity, digest));
-    return { tiles, metadata: identity };
+    return identity;
   }
+  async function read_window(short_code) {
+    const window = outline(short_code);
+    const { codes } = window;
+    const tiles = new Map(
+      await Promise.all(
+        [...codes].map(async (code) => [code, await get(code)]),
+      ),
+    );
+    return {
+      tiles,
+      metadata: await identity_of(
+        short_code,
+        window,
+        (code) => tiles.get(code).source_sha256,
+      ),
+    };
+  }
+  // The same identity from digests recorded earlier, without reading a tile.
+  // Null unless every source of the window has one. Whoever computes from the
+  // bytes must compare them with these digests, as read_work_window does.
+  read_window.describe = async (short_code, recorded) => {
+    const window = outline(short_code);
+    const known = new Map();
+    for (const code of window.codes) {
+      const sha = recorded(code);
+      if (!sha) return null;
+      known.set(code, sha);
+    }
+    return identity_of(short_code, window, (code) => known.get(code));
+  };
   // The indexed receiver needs local digests for previously unseen sources.
   // Share the normal bounded loader and in-flight work with full validation.
   read_window.sample = (code) => get(code);
@@ -298,5 +326,10 @@ export function create_window_reader_v3(options) {
   }
   read_window_v3.sample = read.sample;
   read_window_v3.resolve = read.resolve;
+  read_window_v3.describe = async (...args) => {
+    const metadata = await read.describe(...args);
+    if (metadata) metadata.profile = TERRAIN_MESH_PROFILE_V3;
+    return metadata;
+  };
   return read_window_v3;
 }

@@ -68,16 +68,20 @@ const assert_cache_capacity = () => {
    }
 }
 
-const dir_from_short_code = (short_code) => {
+const tile_directory = short_code => {
    const pieces = short_code.match(/.{1,4}/g);
    const last_piece = pieces[pieces.length - 1];
    if (last_piece.length < 4) {
       pieces.pop()
    }
    const joined_pieces = pieces.join(SEPARATOR)
-   const level_dir = joined_pieces.length
+   return joined_pieces.length
       ? `${TILES_DIR}${SEPARATOR}${joined_pieces}`
       : TILES_DIR
+}
+
+const dir_from_short_code = (short_code) => {
+   const level_dir = tile_directory(short_code)
    if (!CACHE_READ_ONLY && !fs.existsSync(level_dir)) {
       fs.mkdirSync(level_dir, {recursive: true})
    }
@@ -310,6 +314,34 @@ export class FractoTileCache {
       } finally {
          IN_FLIGHT_DOWNLOADS.delete(identity)
       }
+   }
+
+   /** The compressed file of a tile as it is stored, or null where there is none to
+    * pass on. Nothing is checked: the receiver must compare it with a known digest. */
+   static get_tile_bytes = async (short_code, measure) => {
+      if (TILE_SOURCE_MODE === 'local') return null
+      const file = `${tile_directory(short_code)}${SEPARATOR}${short_code}.gz`
+      const read = async () => {
+         const started = performance.now()
+         try {
+            const bytes = await fs.promises.readFile(file)
+            measure?.("disk_read_ms", performance.now() - started)
+            return bytes
+         } catch (error) {
+            if (error.code !== "ENOENT") throw error
+            return null
+         }
+      }
+      const stored = await read()
+      if (stored) {
+         CACHE_STATS.requests++
+         CACHE_STATS.disk_hits++
+         return stored
+      }
+      // Evicted from the disk: fetch and store it the ordinary way, once.
+      const loaded = await FractoTileCache.get_tile(short_code, measure)
+      FractoTileCache.release_tile(short_code)
+      return loaded ? read() : null
    }
 
    /** Release a decoded tile when a one-pass worker no longer needs it. */

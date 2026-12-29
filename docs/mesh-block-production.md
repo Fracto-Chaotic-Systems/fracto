@@ -51,6 +51,13 @@ work, repair, authenticated user accounts and strict comparisons stay separate.
    offsets. Share up to 12 concurrent source loads across tabs, coalesce new
    source pins and reuse compressed samples. A missing source still goes
    through the ordered gap recorder for the affected client.
+   A source that was read, checked and pinned before goes out as its stored
+   file (`StoredSources.js`): the server compares nothing and packs nothing, it
+   describes the window from the pinned digests. The browser recomputes each
+   digest and refuses other numbers. The sources of centres a client leaves
+   unfinished are in doubt and take the full path from then on, as do missing
+   files. `stored_sources` and `repacked_sources` count both ways. Set
+   `FRACTO_MESH_STORED_SOURCES=false` and restart to compare.
 2. **Keep the worker supplied.** Read up to two pages ahead, in cursor
    order. Send groups at 32 results, 8 MiB, four seconds or drain, whichever
    comes first. Two uploads can overlap. Each built tile still emits its
