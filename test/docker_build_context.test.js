@@ -37,6 +37,9 @@ test('actual Docker context excludes host knowledge artifacts but retains review
    assert.equal(included('test/test.json'), false)
    assert.equal(included('servers/fracto-data-server/config/mysql.json'), false)
    assert.equal(included('test/docker_build_context.test.js'), true)
+   assert.equal(included('tmp/release/servers/fracto-ui/index.html'), false)
+   assert.equal(included('Claude outputs/characters/docents/docents.blend'), false)
+   assert.equal(included('servers/fracto-asset-server/models/catalog.json'), true)
 })
 
 // Decode independently, checking each USTAR checksum and payload boundary.

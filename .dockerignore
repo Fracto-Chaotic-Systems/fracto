@@ -33,5 +33,8 @@ npm-debug.log*
 /.fracto-managed/
 /.fracto-production.json
 /runtime/configuration/
-/tmp/service-boundary-backup/
-/tmp/dependency-migration-backup/
+
+# Scratch checkouts, release copies and authoring files. Git ignores both; an
+# ordinary local build would otherwise copy them into the image.
+/tmp
+/Claude outputs

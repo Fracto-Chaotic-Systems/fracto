@@ -9,7 +9,6 @@ Working design data for [C-0003](../C-0003-docents.md).
 | `swatches.json` | The swatch, a thin ribbon of torch-coloured hair: where on the skull it can sit, how strong its colour, and what it does in each movement. |
 | `gestures.json` | What hair and ears do together in each state of mind: one definition for every docent, with timing. `hold` repeats for as long as the feeling lasts. |
 | `music/` | The clans' harmonic speech: numbers and sound (I-0027). |
-| `library.json` | What is in the app's asset library: name, folder, description and tags of the eight docents and twelve hairstyles, and where their built files come from. |
 
 ## The population
 
@@ -55,16 +54,8 @@ To settle something for a whole world, put its values under `worlds`, for exampl
 `"14": { "hair.v": 0.9, "cloth.v": 0.8 }`. Until then the cut of a world's clothes comes from its
 random seed and is a `placeholder`.
 
-The first eight docents and twelve hairstyles, made before the kit, are finished models. They are version controlled in the asset server, `models/characters/docent-world-NN/`
-and `docent-hair-<style>/` (GLB, provenance, and the `genome.json` or `hairstyle.json` that rebuilds it).
-In the app they are under games, characters, in the folders `docents` and `docents/hairstyles`.
-
-To publish rebuilt docents and hairstyles as new versions (model, recipe and provenance together), from the
-asset server: `node scripts/import_characters.js --update "what changed" ../../game/characters/docents/library.json
-"../../Claude outputs/characters/docents"`. Unchanged ones are left alone.
-To add new ones, export them, add entries to `library.json` and run
-`node scripts/import_characters.js ../../game/characters/docents/library.json "../../Claude outputs/characters/docents"`.
-Hairstyle busts are exported with `session.hair_bust(bc, A, "<style>", r"...\export_hair", textures=T)`.
+The first eight docents and twelve hairstyles were finished models, made before the kit (2026-12-23, 24). Nothing used them, so they were deleted on 2026-12-29 (user); git history keeps them (asset server
+before `3f1f2b6`, `models/characters/docent-*`, with the `genome.json` or `hairstyle.json` that rebuilds each; the list was `library.json` here).
 
 The Blender working files are not in git: `Claude outputs/characters/docents/` holds `docents.blend` (one docent per
 torch world, with animator controls), `export/`, `export_hair/` and `renders/`.

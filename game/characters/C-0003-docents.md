@@ -401,9 +401,9 @@ From building the species (docent-characters, 2026-12-23), none decided:
   `skills/character-archetype` (ADR-0026).
 - **First population (2026-12-23):** one docent for each of the eight torch worlds, rigged (103 bones,
   52 ARKit expressions, Rigify controls) with idle, hop, startle, attend, shy, flirt, withdraw, confront and delight clips, in
-  the asset library as `docent-world-01` to `docent-world-15` (folder `docents`). Not yet in the game.
-- **Hairstyle designs:** the twelve styles, each on the same elder's head and shoulders, in the asset library as
-  `docent-hair-<style>` (folder `docents/hairstyles`). See [docents/README.md](docents/README.md) for making
+  the asset library until 2026-12-29, then deleted: the docents in the app come from the shared kit.
+- **Hairstyle designs:** the twelve styles are in [docents/hairstyles.json](docents/hairstyles.json); the busts that showed them were
+  deleted with the first eight docents. See [docents/README.md](docents/README.md) for making
   new versions.
 
 ## History
