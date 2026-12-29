@@ -21,8 +21,10 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-COLOR = (1920, 1080, 30)  # width, height, frames a second
-DEPTH = (848, 480, 30)  # at 1280 x 720 the camera sees no depth nearer than some 45 cm; with this, some 30 cm
+# Best first; what the connection cannot carry is passed over (USB 2 carries much less than USB 3).
+COLORS = [(1920, 1080), (1280, 720), (960, 540), (848, 480), (640, 480)]
+DEPTHS = [(848, 480), (640, 480), (640, 360), (480, 270)]  # at 1280 x 720 the camera sees no depth nearer than some 45 cm; at 848, some 30 cm
+RATES = [30, 15]  # frames a second
 NEAR, FAR = 0.33, 0.50  # metres: where the hand should be
 COUNTDOWN = 3
 BLUR = 80  # longest exposure of the colour picture, in 0.1 ms: a turning hand stays sharp
@@ -54,18 +56,50 @@ def intrinsics(profile):
 class Camera:
     def __init__(self, rs):
         self.rs = rs
-        self.pipe, config = rs.pipeline(), rs.config()
-        config.enable_stream(rs.stream.color, *COLOR[:2], rs.format.bgr8, COLOR[2])
-        config.enable_stream(rs.stream.depth, *DEPTH[:2], rs.format.z16, DEPTH[2])
-        self.profile = self.pipe.start(config)
+        found = list(rs.context().query_devices())
+        if not found:
+            raise SystemExit("No RealSense camera was found. Is it plugged in?")
+        device = found[0]
+        self.name = device.get_info(rs.camera_info.name)
+        self.usb = device.get_info(rs.camera_info.usb_type_descriptor) if device.supports(rs.camera_info.usb_type_descriptor) else "?"
+        print(f"{self.name}, USB {self.usb}")
+        self.start()
         device = self.profile.get_device()
         self.depth_sensor, self.color_sensor = device.first_depth_sensor(), device.first_color_sensor()
         self.unit = self.depth_sensor.get_depth_scale()
-        self.name = device.get_info(rs.camera_info.name)
         try:  # the maker's own settings for hands
             self.depth_sensor.set_option(rs.option.visual_preset, int(rs.rs400_visual_preset.hand))
         except Exception as error:
             print("The setting for hands is not available:", error)
+
+    def start(self):
+        """Starts the best pictures that this camera sends over this connection."""
+        rs, said = self.rs, "the camera offers none of the picture sizes"
+        for color in COLORS:
+            for rate in RATES:
+                for depth in DEPTHS:
+                    pipe, config = rs.pipeline(), rs.config()
+                    config.enable_stream(rs.stream.color, *color, rs.format.bgr8, rate)
+                    config.enable_stream(rs.stream.depth, *depth, rs.format.z16, rate)
+                    if not config.can_resolve(rs.pipeline_wrapper(pipe)):
+                        continue
+                    try:
+                        self.profile = pipe.start(config)
+                        pipe.wait_for_frames(5000)  # some are promised, but never come
+                    except RuntimeError as error:
+                        said = str(error)
+                        try:
+                            pipe.stop()
+                        except RuntimeError:
+                            pass
+                        continue
+                    self.pipe, self.rate = pipe, rate
+                    self.size = f"{color[0]} x {color[1]}, depth {depth[0]} x {depth[1]}, {rate} a second"
+                    self.best = color == COLORS[0] and depth == DEPTHS[0] and rate == RATES[0]
+                    print("Pictures:", self.size)
+                    return
+        raise SystemExit(f"The camera does not start: {said}.\nClose other programs that use it (RealSense Viewer), "
+                         "plug it out and in again, and try another USB port.")
 
     def frames(self):
         got = self.pipe.wait_for_frames(5000)
@@ -74,7 +108,7 @@ class Camera:
             return None
         # copies: the camera uses its own memory again
         return (np.asanyarray(color.get_data()).copy(), np.asanyarray(depth.get_data()).copy(),
-                color.get_timestamp(), depth.get_timestamp())
+                color.get_timestamp(), depth.get_timestamp(), color.get_frame_number(), depth.get_frame_number())
 
     def hold_light(self):
         """Keeps exposure and white balance as they are, so that all sides of the hand have one colour."""
@@ -98,7 +132,8 @@ class Camera:
     def measures(self):
         color, depth = (self.profile.get_stream(s) for s in (self.rs.stream.color, self.rs.stream.depth))
         way = depth.get_extrinsics_to(color)
-        return {"camera": self.name, "depth_unit_m": self.unit, "color": intrinsics(color), "depth": intrinsics(depth),
+        return {"camera": self.name, "usb": self.usb, "rate": self.rate, "depth_unit_m": self.unit,
+                "color": intrinsics(color), "depth": intrinsics(depth),
                 "depth_to_color": {"rotation_by_columns": list(way.rotation), "translation_m": list(way.translation)}}
 
     def close(self):
@@ -181,26 +216,29 @@ def record(camera, root, take):
     for _ in range(5):  # until the light is as told
         camera.frames()
     folder = free_folder(root, name)
-    writer, times, fars = Writer(folder), [], []
+    writer, times, numbers, fars = Writer(folder), [], [], []
     begin = time.monotonic()
     while (gone := time.monotonic() - begin) < seconds:
         if not (got := camera.frames()):
             continue
-        color, depth, at_color, at_depth = got
+        color, depth, *at, at_color, at_depth = got
+        if numbers and at_color == numbers[-1][0]:
+            continue  # the same colour picture again, with another depth
         writer.add(len(times), color, depth)
-        times.append([at_color, at_depth])
+        times.append(at)
+        numbers.append([at_color, at_depth])
         far = distance(depth, camera.unit)
         fars.append(far)
         if len(times) % 3 == 0:  # the camera comes first
             show(color, [what, f"{seconds - gone:.0f} s"], far, red=True)
     camera.free_light()
     failed = writer.close()
-    steps = np.diff([t[0] for t in times])
-    usual = 1000 / COLOR[2]
+    # the clock can be that of the computer, on which pictures come in bursts: the camera's own count is right
+    steps = np.diff([n[0] for n in numbers])
     told = {
         "schema": "fracto-hand-take/1", "name": name, "kind": kind, "what": what, "frames": len(times),
-        "times_ms": times, "light": light, **camera.measures(),
-        "frames_missed": int(np.round(steps / usual - 1).clip(0).sum()) if len(steps) else 0,
+        "times_ms": times, "frame_numbers": numbers, "light": light, **camera.measures(),
+        "frames_missed": int((steps - 1).clip(0).sum()) if len(steps) else 0,
         "in_reach": round(float(np.mean([f is not None and NEAR <= f <= FAR for f in fars])), 2) if fars else 0,
         "failed": failed,
     }
@@ -208,7 +246,7 @@ def record(camera, root, take):
     notes = []
     if told["in_reach"] < 0.8:
         notes.append("the hand was too near or too far")
-    if told["frames_missed"] > 0.1 * len(times):
+    if told["frames_missed"] > len(times):
         notes.append("frames were missed (a USB 3 port?)")
     if light["too_dark_by"]:
         notes.append("more light, please")
@@ -224,16 +262,22 @@ def main(root, rs):
     if not ignore.exists():
         ignore.write_text("*\n", encoding="utf-8")
     camera, at, said = Camera(rs), 0, "space: start   n: next   b: back   q: end"
-    print(camera.name, "->", root)
+    print("Films go to", root)
+    if not camera.best:
+        print("These are not the best pictures of this camera."
+              + (" It is connected as USB 2: a USB 3 port (often blue) with a USB 3 cable gives finer ones." if camera.usb.startswith("2") else ""))
     try:
         while True:
             if not (got := camera.frames()):
                 continue
             take = TAKES[at]
-            key = show(got[0], [f"{at + 1}/{len(TAKES)}  {take[3]}", said], distance(got[1], camera.unit))
+            hint = "   (USB 2: coarse pictures)" if camera.usb.startswith("2") else ""
+            key = show(got[0], [f"{at + 1}/{len(TAKES)}  {take[3]}", said + hint], distance(got[1], camera.unit))
             if key == ord(" "):
                 said = record(camera, root, take)
             elif key == ord("n"):
+                if at == len(TAKES) - 1:
+                    said = "This was the last one.   q: end   space: again   b: back"
                 at = min(at + 1, len(TAKES) - 1)
             elif key == ord("b"):
                 at = max(at - 1, 0)
