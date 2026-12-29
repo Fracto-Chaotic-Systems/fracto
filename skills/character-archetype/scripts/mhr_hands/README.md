@@ -12,6 +12,8 @@ Run in this order, on a copy of a kit **without** `hands` (the one in git before
 | `rest.py` | Puts MHR's hand in the pose of the docents' hand at rest: joints, the way fingers point, the way nails face. |
 | `skin.py` | Lays the kit's own skin of the hand on it, nails kept, and takes over how MHR's skin follows the joints. The left hand mirrors the right. |
 | `poses.py` | Solves the shapes `fist`, `pinch`, `point`, `a` by touch. For another shape, add it here; movements then name it (`SHAPES` in `../arms.py`). |
+| `grip.py` | Solves a hand around a handle (`grip`) and finds how the handle lies in it. Thickness in mm as argument, 32 for the torch. |
+| `add_shape.py` | Adds shapes solved since to a kit that has the hands already, without touching them: `python add_shape.py grip`. |
 | `into_kit.py` | Writes all of it into the kit. |
 
     KIT=<kit folder> HANDS_WORK=<folder> python rest.py     (then skin.py, poses.py, into_kit.py)

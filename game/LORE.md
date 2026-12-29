@@ -59,6 +59,7 @@ model, and any other agent by its own name: ADR-0035), adopted under the rule in
 | A docent rises through the ranks of the torch room first represented, as elders retire. | user, 2026-12-25 | all docents | C-0003 |
 | An elder has kept every larger emblem of the ring before. When one retires, the whole ring moves up within the hour. | Claude, 2026-12-25 | all docents | C-0003 |
 | A swatch is earned by torch room service: "the hair that is won", not "the hair that was given" at birth. Docents who do not serve have none. | user, 2026-12-24 | all docents | C-0003 |
+| A torch carried by a docent burns in the colour of its torch, as the swatch does. It comes with the closing of the hand and goes with its opening: nobody lights it, and nobody puts it down. | Claude Opus 5.6, 2026-12-29 | all docents | C-0003, `carry_torch` |
 | **Hidden:** the player's final prize, after all the challenges, includes a swatch of their own: a medal of honour and a permanent part of their anatomy. | user, 2026-12-24 | not the player | I-0020 |
 | Docents of one torch room are not alike. A swatch of hair in the torch's colour, and the tunic, say whom they serve. | user, 2026-12-24 | all | C-0003 |
 | Docents speak in words inflected by their own music. The less two speakers' music agrees, the less coherent the words: some phrases, or all, are heard in another language. | user, 2026-12-24 | all docents | I-0027, I-0006 |
@@ -150,6 +151,7 @@ Unanswered questions about the background, kept for future sessions. Move an ans
 | Q45 | Does "presiding" go with the inline minibrots, or with the eldest of a ring? They differ in rings 5 (`W5-I1`) and 6, and rings 12, 13 and 15 have no inline. | C-0003 |
 | Q46 | Where do retired elders go: the outer lands, among those who never served? Do they keep the swatch (Q39)? | C-0003, I-0023 |
 | Q47 | Who keeps the home base, if anyone? | I-0020 |
+| Q48 | A docent's torch comes with the closing of its hand. Is it the light of its own torch room that it carries, and does the room grow darker meanwhile? May a docent who does not serve carry one? | C-0003, I-0023 |
 
 ## History
 

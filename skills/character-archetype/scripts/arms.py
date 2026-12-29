@@ -25,6 +25,9 @@ POSES = {
     "raised": {"upper": (-0.50, -0.42, -0.72), "fore": (-0.22, -0.26, 0.94), "palm": (0.12, -0.98, 0.08), "fingers": (-0.08, -0.10, 0.99)},
     # a fist between shoulder and ear, the elbow out to the side, the forearm steep; and tipped forward from there, only from the elbow and a little in the wrist
     "shoulder": {"upper": (-0.80, 0.02, -0.60), "fore": (0.22, -0.28, 0.93), "palm": (0.06, -0.98, -0.16), "fingers": (-0.04, -0.18, 0.98)},
+    # an upright handle held high, out to the side and ahead, clear of the hair. `holds`: instead of `palm` and `fingers`, where the upper end of what is
+    # held points; the hand turns so that it lies in the grip, and otherwise bends as little as it can from the line of the forearm
+    "aloft": {"upper": (-0.85, -0.40, 0.34), "fore": (-0.38, -0.52, 0.77), "holds": ("grip", (-0.10, -0.06, 0.99))},
     "tipped": {"upper": (-0.80, 0.02, -0.60), "fore": (0.21, -0.50, 0.85), "palm": (0.06, -0.95, -0.30), "fingers": (-0.04, -0.30, 0.95)},
 }
 # how far the fingers are bent, as a share of what they are when it hangs at rest, and by how many degrees they are spread
@@ -39,6 +42,7 @@ SHAPES = {
     # known to the kit by name (`hands.shapes`), solved by touch: they close exactly on every docent (KitHandShape.js)
     # "a": as it is spelled, the thumb up beside the folded fingers
     "a": "a", "fist": "fist", "pinch": "pinch", "point": "point",
+    "grip": "grip",  # around a handle (`hands.handles` of the kit says where it lies in the hand)
 }
 
 GESTURES = [
@@ -70,6 +74,17 @@ GESTURES = [
         ("make_fist", "fist", "A raised hand closes to a fist, the thumb across the fingers."),
         ("pinch", "pinch", "Thumb and index finger meet at their tips, as if they held something small."),
         ("point_up", "point", "The index finger points up, the others are folded under the thumb."))),
+    {
+        # in the left hand, so that the right one is free to greet; a posture too, to carry it while walking and waving
+        "name": "carry_torch", "over": "idle", "frames": 300, "side": "l", "pose": "aloft", "hand": "grip",
+        "meaning": "A burning torch held high, out to the side and clear of the hair.",
+        "times": {"clavicle": (3, 24, 266, 290), "upperarm": (3, 24, 266, 290), "lowerarm": (0, 22, 268, 293), "hand": (5, 26, 264, 288), "fingers": (15, 29, 254, 266)},
+        "shoulder": 7, "wears": ("happy", 0.3, (30, 52, 226, 250)), "nod": (26, 60, 3),
+        "tilt": (24, 46, 236, 262, -2),  # the head keeps a little away from the flame
+        # what is held, a thing of the game (`KitThings.js`): it is there as the hand closes, is lit when it is up, and is out and gone before the hand opens
+        "carries": {"what": "hand-torch", "handle": "grip", "there": (18, 28, 246, 256), "burns": (28, 46, 230, 246)},
+        "steady": 140,  # as a posture it stays as it is in this frame: held and burning all the while
+    },
 ]
 
 # Gestures that go on from another one, by laying more over it: `waits`, the frame at which that one is held, and for how many.
@@ -96,15 +111,18 @@ def frame(a, b):
 def arm(body, pose, side):
     """Change from rest of upper arm, forearm, its twist and the hand, that puts an arm into a pose."""
     x = 1 if side == "r" else -1
-    want = {n: np.array(v, float) * (x, 1, 1) for n, v in POSES[pose].items()}
+    want = {n: np.array(v, float) * (x, 1, 1) for n, v in POSES[pose].items() if n != "holds"}
     at = lambda n: body.head[f"{n}_{side}"]
     upper, fore = at("lowerarm") - at("upperarm"), at("hand") - at("lowerarm")
     hinge, bent = np.cross(upper, fore), np.cross(want["upper"], want["fore"])
     out = {"upperarm": turn_of(frame(want["upper"], bent) @ frame(upper, hinge).T), "lowerarm": turn_of(frame(want["fore"], bent) @ frame(fore, hinge).T)}
-    # fingers bend toward the palm
     long = at("middle_01") - at("hand")
-    palm = at("middle_03") - at("middle_01")
-    out["hand"] = turn_of(frame(want["fingers"], want["palm"]) @ frame(long, palm).T)
+    if "holds" in POSES[pose]:
+        handle, end = POSES[pose]["holds"]
+        out["hand"] = turn_of(frame(np.array(end, float) * (x, 1, 1), want["fore"]) @ frame(body.handles[handle][side]["way"], long).T)
+    else:  # fingers bend toward the palm
+        palm = at("middle_03") - at("middle_01")
+        out["hand"] = turn_of(frame(want["fingers"], want["palm"]) @ frame(long, palm).T)
     # what the hand is turned about the forearm goes through the forearm bit by bit
     way = want["fore"] / np.linalg.norm(want["fore"])
     x_, y_, z_, w = times(out["hand"], out["lowerarm"] * (-1, -1, -1, 1))
@@ -213,6 +231,10 @@ def make(gesture, body, folder):
         bent = fingers(body, over, gesture["hand"], side)
         turns.update(bent)
         much.update({joint: track(on) for joint in bent})
+    if "carries" in gesture:
+        held = gesture["carries"]
+        rules.append({"rule": "holds", "what": held["what"], "side": side, "handle": held["handle"],
+                      **{part: [round(t, 4) for t in there(*held[part])] for part in ("there", "burns")}})
     # head and neck are not taken over but moved a little from where they are
     a, b, down = gesture["nod"]
     *lean, far = gesture.get("tilt", (0, 1, 2, 3, 0))
@@ -222,7 +244,7 @@ def make(gesture, body, folder):
         turns[joint] = code(body.own(joint, times(about("y", lean * share), about("x", np.array(nod) * share)), (0, 0, 0, 1.0)))
     worn, share, times_ = gesture["wears"]
     return {"schema": "fracto-movement/1", "name": gesture["name"], "fps": FPS, "frames": N, "hold": [gesture["times"]["hand"][1], gesture["times"]["hand"][2]],
-            "meaning": gesture["meaning"], "over": gesture["over"], "rules": rules, "turns": turns, "much": much, "adds": ["neck_01", "head"], "places": {}, "values": {}, "expressions": {worn: track(np.array(there(*times_)) * share)}}
+            "meaning": gesture["meaning"], "over": gesture["over"], **({"steady": gesture["steady"]} if "steady" in gesture else {}), "rules": rules, "turns": turns, "much": much, "adds": ["neck_01", "head"], "places": {}, "values": {}, "expressions": {worn: track(np.array(there(*times_)) * share)}}
 
 
 def write(folder):

@@ -124,7 +124,9 @@ def partly(q, much):
 class Body:
     def __init__(self, folder):
         with open(os.path.join(folder, "..", "kit", "kit.json"), encoding="utf-8") as f:
-            joints = json.load(f)["skeleton"]
+            kit = json.load(f)
+        joints = kit["skeleton"]
+        self.handles = kit.get("hands", {}).get("handles", {})  # how things lie in the hand
         self.names = [j["name"] for j in joints]
         self.up = {j["name"]: self.names[j["parent"]] if j["parent"] >= 0 else None for j in joints}
         self.head = {j["name"]: np.array(j["head"], float) for j in joints}

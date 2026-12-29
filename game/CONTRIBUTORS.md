@@ -36,6 +36,7 @@ extend one, with the work itself. Creators of third-party assets are in the asse
 | Docents: the inside of the mouth | Claude Opus 5.6 (`claude-opus-5-6`) | Making. The idea: Mike Hall | 2026-12-28 | ui `a039d40`, `KitMouth.js` |
 | Docents: filming hands with a depth camera | Claude Opus 5.6 (`claude-opus-5-6`) | Making; withdrawn the same day at the user's wish. The idea, and turning the hand instead of single pictures: Mike Hall | 2026-12-28 | git history only: root `2882cba`, `be9ee2a` |
 | Docents: hands from a measured model, fist, pinch and point | Claude Opus 5.6 (`claude-opus-5-6`); the hand itself: Meta, MHR (Apache License 2.0) | Study, fitting and making. The wish for a ready-made hand with its own finger lengths: Mike Hall | 2026-12-28, 29 | ADR-0037, ui `a332259`, asset server `d021347`, `mhr_hands/`, `KitHandShape.js` |
+| Docents: carrying a torch | Claude Opus 5.6 (`claude-opus-5-6`); the torch: `fire_torch`, creator not known yet | Making. The idea, torch without mount, held high and away from the hair: Mike Hall | 2026-12-29 | ADR-0039, asset server `hand-torch`, `carry_torch.json`, ui `KitThings.js`, `arms.py`, `mhr_hands/grip.py` |
 | Lore marked "Claude" ([LORE.md](LORE.md)) | Claude (Anthropic), model not recorded | Extensions of the user's story, adopted unless he objects | 2026-12-24, 25 | LORE.md, "Whose idea" |
 
 Not entered yet: worlds, torch rooms, layouts, Boxing Day chess, pedestals, components, music, the concierge, mesh flight. Whoever knows who
