@@ -1914,6 +1914,11 @@ export function v3DeployIdle(p, namespace, updated, scope, host) {
   const rolling = operator && scope.populated.replicaFiles &&
     Number.isSafeInteger(scope.populated.readyFloor?.[host]);
   const job = p?.job;
+  // Between default batches the tab's discovery cursor is only in memory.
+  // A refreshed Automate tab reconstructs remaining work from inventory.
+  const idleCursor = rolling && !job && q?.run?.finished === false &&
+    q.scanning?.id === "default" && p.assigned_levels.includes(q.scanning.level) &&
+    !p.blocks?.active && !p.blocks?.queued && !p.blocks?.writing;
   const parked = rolling && job?.paused === true && job.status === "running" &&
     job.target_id === "default" && job.distributed === true && job.namespace === namespace &&
     uuid(job.id) && p.assigned_levels.includes(job.level) && job.leased === 0 && job.clients === 0 &&
@@ -1924,9 +1929,9 @@ export function v3DeployIdle(p, namespace, updated, scope, host) {
       p.fresh?.namespace === namespace &&
       p.fresh.last === level &&
       q?.paused === (operator ? deploymentPaused(scope, host) : true) &&
-      (!q.run || parked || (operator && q.run.finished === true && Number.isSafeInteger(q.run.total) &&
+      (!q.run || parked || idleCursor || (operator && q.run.finished === true && Number.isSafeInteger(q.run.total) &&
         q.run.total >= 0 && q.run.processed === q.run.total)) &&
-      (!q.scanning || (parked && q.scanning.id === job.target_id && q.scanning.level === job.level)) &&
+      (!q.scanning || idleCursor || (parked && q.scanning.id === job.target_id && q.scanning.level === job.level)) &&
       !q.counting &&
       (!job || parked) &&
       !p.assignment_pending &&

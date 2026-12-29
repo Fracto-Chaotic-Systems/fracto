@@ -500,7 +500,8 @@ automated fixtures simulate scheduled task control.
 ## Operator deployment with replication in progress (1.19.2)
 
 For paired v3 operator stores, pause browser clients and park the active
-default job with its job pause command. Leave assignments and queue settings
+default job with its job pause command. Between batches an idle discovery
+cursor can be rebuilt from the inventory. Leave assignments and queue settings
 alone. Wait for local leases and writers to drain. The coordinator pins
 job identity and progress, policy and the ready count on each server.
 Incoming copies can increase that count between reads. A decrease below

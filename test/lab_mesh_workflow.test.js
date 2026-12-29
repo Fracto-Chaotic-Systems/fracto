@@ -2926,6 +2926,12 @@ test("operator cutover preserves a parked batch while replication advances", asy
   p.blocks = {writing:1};
   assert.throws(verify);
   p.blocks.writing = 0;
+  delete p.job;
+  verify();
+  p.workers.active = 1;
+  assert.throws(verify);
+  p.workers.active = 0;
+  p.job = job;
   p.replication.stats.conflicts = 1;
   assert.throws(verify);
   p.replication.stats.conflicts = 0;
