@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import test from "node:test";
 import { configure_tiles_io_threads } from "../scripts/tiles_io_threads.js";
 import {
+  CONFIGURATION_DEFINITIONS,
   configuration_descriptor,
   validate_configuration_value,
 } from "@fracto/sdk/utils/ServerConfiguration.js";
@@ -14,6 +15,10 @@ const launch = (environment, name = "fracto-tiles-server") => {
 
 test("the tiles server gets more I/O threads than Node's 4", () => {
   assert.equal(launch({}), "32");
+  assert.equal(
+    launch({}),
+    CONFIGURATION_DEFINITIONS.FRACTO_TILES_IO_THREADS.default,
+  );
 });
 
 test("the setting wins over an inherited value, which wins over the default", () => {
