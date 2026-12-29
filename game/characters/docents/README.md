@@ -58,7 +58,7 @@ The first eight docents and twelve hairstyles were finished models, made before 
 before `3f1f2b6`, `models/characters/docent-*`, with the `genome.json` or `hairstyle.json` that rebuilds each; the list was `library.json` here).
 
 The Blender working files are not in git: `Claude outputs/characters/docents/` holds `docents.blend` (one docent per
-torch world, with animator controls), `export/`, `export_hair/` and `renders/`.
+torch world, with animator controls), `textures/`, `music/` and `renders/`.
 
 ## Working on the hairstyles
 
