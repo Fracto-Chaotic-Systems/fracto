@@ -16,6 +16,7 @@ export const CONFIGURATION_DEFINITIONS = {
   FRACTO_MESH_BROWSER_LIMIT: { type: "integer", min: 0, max: 8, default: "8", owners: tiles, description: "Any positive value enables dynamic browser dispatch in operator-controlled v3. Older modes limit browser tiles in flight. Zero reserves work for the server worker." },
   FRACTO_MESH_BROWSER_PREFIX: { type: "string", pattern: "^(?:[0-3]{2,34})?$", default: "", owners: tiles, description: "Optional prefix restriction for browser claims." },
   FRACTO_MESH_STORED_SOURCES: { type: "boolean", default: "true", owners: tiles, description: "Send browsers in the lab the stored file of a source tile that was checked before, instead of unpacking and packing it again. The browser checks its digest. Restart required." },
+  FRACTO_MESH_TRUST_PEER: { type: "boolean", default: "true", owners: tiles, description: "Store meshes from the paired tiles server when their SHA-256 and window identity match, without decoding them or reading source tiles. Restart required." },
   FRACTO_TILES_IO_THREADS: { type: "integer", min: 4, max: 128, default: "32", owners: tiles, description: "Threads the tiles server shares between file reads, disk flushes, compression and name lookups. Node alone would use 4. Restart required." },
   FRACTO_AUTH_MODE: { type: "enum", choices: ["none", "oidc"], default: "oidc", description: "Authentication mode used at startup." },
   FRACTO_AUTH_REQUIRED: { type: "boolean", default: "false", description: "Require authenticated enabled users." },

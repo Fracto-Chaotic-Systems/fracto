@@ -7,6 +7,7 @@ export const {
   pack: pack_terrain_mesh_v3,
   packGeometry: pack_geometry_v3,
   decode: decode_terrain_bytes_v3,
+  header: read_mesh_header_v3,
   decodeGzip: decode_terrain_gzip_v3,
   validateSource: validate_mesh_source_v3,
 } = compact_codec(

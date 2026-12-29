@@ -55,20 +55,22 @@ function snapshotOf(generation, sources) {
         if (!previous.has(code)) changed.add(code);
       return changed;
     },
-    matches(short_code, record) {
-      if (!record || !sources.has(short_code) || !sources.get(short_code)) return false;
+    // Digests in `offered` stand in for sources that have none yet.
+    matches(short_code, record, offered) {
+      const digest = (code) => sources.get(code) ?? offered?.get(code);
+      if (!record || !sources.has(short_code) || !digest(short_code)) return false;
       let mask = 0;
       let complete = true;
       const slots = tone_layout_v3(short_code).slots.map((slot, i) => {
         if (!slot || !sources.has(slot.short_code)) return null;
         mask |= 1 << i;
-        const source_sha256 = sources.get(slot.short_code);
+        const source_sha256 = digest(slot.short_code);
         if (!source_sha256) complete = false;
         return { ...slot, source_sha256 };
       });
       const identity = {
         short_code,
-        source_sha256: sources.get(short_code),
+        source_sha256: digest(short_code),
         slots,
       };
       return (

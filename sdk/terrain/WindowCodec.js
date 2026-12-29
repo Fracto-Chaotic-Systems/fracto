@@ -20,6 +20,7 @@ import {
 import {
   pack_geometry_v3,
   decode_terrain_bytes_v3,
+  read_mesh_header_v3,
   decode_terrain_gzip_v3,
   validate_mesh_source_v3,
 } from "./MeshV3.js";
@@ -46,6 +47,7 @@ const codecs = new Map([
       build: build_terrain_geometry_v3,
       pack: pack_geometry_v3,
       decode: decode_terrain_bytes_v3,
+      header: read_mesh_header_v3,
       inflate: decode_terrain_gzip_v3,
       validate: validate_mesh_source_v3,
       work: 3,

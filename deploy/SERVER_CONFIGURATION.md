@@ -164,5 +164,9 @@ compression and name lookups. Node alone would use 4, so a few slow flushes held
 application; the tiles server prints the number when it is launched. Set 4 to compare with the former behaviour.
 
 `FRACTO_MESH_STORED_SOURCES` (default true) lets the tiles server send lab browsers the stored file of a source tile it has
-checked before, instead of unpacking and packing it again. The browser checks the digest. It takes effect at a restart. Set false
-to compare with the former behaviour.
+checked before, instead of unpacking and packing it again. The browser checks the digest, and takes the first look at tiles nobody
+has read. It takes effect at a restart. Set false to compare with the former behaviour.
+
+`FRACTO_MESH_TRUST_PEER` (default true) lets a tiles server store meshes from its paired server when the SHA-256 and the window
+identity match, without decoding them or reading source tiles (ADR-0038). It takes effect at a restart. Set false on the receiver
+to restore the full check.

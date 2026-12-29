@@ -118,6 +118,24 @@ export function compact_codec(profile, layout, hashes, build) {
     );
   }
 
+  /** The metadata at the start of a mesh, for bytes whose checksum a trusted
+   * peer vouches for. Accepts any beginning of the unpacked bytes; null when it
+   * ends within the header. Checks identity and placements, not the geometry. */
+  async function header(raw, digest) {
+    if (raw.length < 16) return null;
+    const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+    const length = view.getUint32(8, true);
+    check(new TextDecoder().decode(raw.subarray(0, 8)) === "FTMESH01");
+    check(length >= 2 && length <= MAX_HEADER);
+    if (raw.length < 16 + length) return null;
+    const m = JSON.parse(new TextDecoder().decode(raw.subarray(16, 16 + length)));
+    check(
+      stable_json(m.profile) === stable_json(profile) && exactKeys(m, headerKeys),
+    );
+    await validate_header(m, digest);
+    return { metadata: m, raw_bytes: 16 + Math.ceil(length / 8) * 8 + m.byte_length };
+  }
+
   /** Structural checks and self-consistency only. Supply a trusted window to validate content. */
   async function decode(raw, digest) {
     if (profile.version === 3) {
@@ -217,5 +235,5 @@ export function compact_codec(profile, layout, hashes, build) {
     return decoded;
   }
 
-  return { pack, packGeometry, decode, decodeGzip, validateSource };
+  return { pack, packGeometry, header, decode, decodeGzip, validateSource };
 }

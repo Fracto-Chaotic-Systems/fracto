@@ -58,6 +58,13 @@ work, repair, authenticated user accounts and strict comparisons stay separate.
    unfinished are in doubt and take the full path from then on, as do missing
    files. `stored_sources` and `repacked_sources` count both ways. Set
    `FRACTO_MESH_STORED_SOURCES=false` and restart to compare.
+
+   A source nobody has read before goes out first, before its strip: a second
+   worker in the tab unpacks it, checks its numbers and answers with the digest,
+   which the owner records (`learned_sources`). The owner reads a source itself
+   only if the tab could not, if it has no file, or if it is in doubt, and then
+   records the gap. Tabs of an earlier build do not offer this (`digests` in the
+   source request) and leave the first look to the owner.
 2. **Keep the worker supplied.** Read up to two pages ahead, in cursor
    order. Send groups at 32 results, 8 MiB, four seconds or drain, whichever
    comes first. Two uploads can overlap. Each built tile still emits its
@@ -76,6 +83,11 @@ work, repair, authenticated user accounts and strict comparisons stay separate.
    concurrent opens. Both endpoints must advertise binary support. Otherwise
    the sender uses JSON. Acknowledgments retire deliveries independently of
    browser progress. Peer downtime leaves work queued.
+5. **Trust the paired server (ADR-0038).** The receiver compares the SHA-256 of
+   the bytes, the receipt and the window identity in the mesh header, with its
+   own coverage and recorded digests. It learns unseen digests from the header.
+   It does not unpack the geometry or read a source tile. Set
+   `FRACTO_MESH_TRUST_PEER=false` on the receiver and restart to compare.
 
 Compare equal-duration runs on the same level using the change in local
 ready count and the peer backlog. Browser timings overlap. Do not add them

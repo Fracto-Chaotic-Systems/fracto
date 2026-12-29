@@ -1,5 +1,5 @@
 import { inventory_profile } from "./Profile.js";
-import { gunzipSync } from "node:zlib";
+import { constants, gunzipSync } from "node:zlib";
 import { window_codec } from "./WindowCodec.js";
 import { MAX_COMPACT_BYTES } from "./CompactMesh.js";
 import { same_window, current_window } from "./Dependencies.js";
@@ -141,6 +141,54 @@ export function validate_mesh_source(
 
 // Only online v3 receives opt in. An independent audit always reads fresh samples.
 const receivingReaders = new WeakMap();
+/** Accept a mesh on the word of a trusted peer (ADR-0038). The caller has
+ * compared the bytes with the SHA-256 the peer sent and authenticated its
+ * receipt. Only the header is unpacked. Its window must agree with the local
+ * coverage and every digest recorded here; digests not seen before are learned
+ * from it, without reading a numerical tile or the geometry.
+ */
+export async function accept_peer_mesh(bytes, code, store, record) {
+  const index = store.window_index;
+  const codec = window_codec(store.inventory.profile);
+  let header = null;
+  try {
+    for (let n = 16384; !header; n *= 4) {
+      header = await codec.header(
+        gunzipSync(bytes.subarray(0, n), {
+          finishFlush: constants.Z_SYNC_FLUSH,
+          maxOutputLength: MAX_COMPACT_BYTES,
+        }),
+      );
+      if (!header && n >= bytes.length) throw Error();
+    }
+    if (bytes.readUInt32LE(bytes.length - 4) !== header.raw_bytes) throw Error();
+  } catch {
+    throw fail("invalid_mesh_file");
+  }
+  const { metadata } = header;
+  if (
+    metadata.short_code !== code ||
+    metadata.namespace !== store.inventory.namespace ||
+    metadata.source_generation !== store.source_identity.source_generation ||
+    !same_window(record, metadata)
+  )
+    throw fail("mesh_source_mismatch");
+  const offered = new Map(
+    [metadata, ...metadata.slots.filter(Boolean)].map((s) => [
+      s.short_code,
+      s.source_sha256,
+    ]),
+  );
+  if (!index.matches(code, metadata, offered)) throw fail("mesh_window_mismatch");
+  const learn = index.bulk ?? index.observe;
+  await Promise.all(
+    [...offered]
+      .filter(([c]) => !index.digest(c))
+      .map(async ([c, sha]) => learn?.(c, sha)),
+  );
+  store.assert_window(code, metadata);
+  return { bytes, metadata, recovered: false };
+}
 // The caller verifies the transport SHA-256 and authenticates peer receipts.
 // Even trusted transfers must agree with the actual header and active coverage.
 export async function validate_window_mesh(
