@@ -26,4 +26,4 @@
 
 - A lantern, a staff or a book needs a model with its grip at the origin, a shape of the hand if none fits, and an entry in `arms.py`.
 - Two things in two hands work; passing something from docent to docent needs a rule of its own.
-- `hand-torch` is made from `fire_torch`, whose creator and licence are not known yet. That must be settled before it is published.
+- `hand-torch` is made from `fire_torch`, bought from TurboSquid ("Fire Torch" by michael_egy; origin given by the user, 2026-12-29). Its licence limits WebGL games and passing on the files. That must be settled before it is published.
