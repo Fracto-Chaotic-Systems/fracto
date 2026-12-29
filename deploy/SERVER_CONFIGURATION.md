@@ -158,3 +158,7 @@ also includes the new configuration tests; `npm run check` enforces dependency
 boundaries, syntax and migration validation before the full suite.
 
 In operator-controlled v3, any positive `FRACTO_MESH_BROWSER_LIMIT` enables dynamic browser dispatch. Browsers can join or leave without reconfiguration or a restart. Zero keeps server-only production. Older modes retain their configured work limit.
+
+`FRACTO_TILES_IO_THREADS` (4 to 128, default 32) sets how many threads the tiles server shares between file reads, disk flushes,
+compression and name lookups. Node alone would use 4, so a few slow flushes held up every source read. It takes effect at a restart of the
+application; the tiles server prints the number when it is launched. Set 4 to compare with the former behaviour.

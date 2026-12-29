@@ -643,6 +643,9 @@ node scripts/launch_service.js fracto-admin-server
 node scripts/launch_service.js fracto-ui
 ```
 
+The tiles server is launched with `FRACTO_TILES_IO_THREADS` threads (default 32) for files, compression and name lookups
+(`tiles_io_threads.js`; see [server configuration](../deploy/SERVER_CONFIGURATION.md)).
+
 Backends run directly through Node; the UI is launched through Vite. The
 launcher does not update repositories, install packages, copy data, or retry.
 `servers/fracto-ui/scripts/serve_ui.js` is the UI-owned static server selected in

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { configure_mesh_launch } from "./mesh_m3_launch.js";
+import { configure_tiles_io_threads } from "./tiles_io_threads.js";
 
 import {
   ALL_SERVICES,
@@ -69,6 +70,7 @@ const managed_configuration = !!process.env.FRACTO_CONFIG_RUNTIME_TOKEN &&
   process.env.FRACTO_CONFIG_SERVICE_ID === service.name;
 const child_environment = { ...process.env };
 configure_mesh_launch(service.name, child_environment, args);
+configure_tiles_io_threads(service.name, child_environment);
 if (!managed_configuration) {
   delete child_environment.FRACTO_CONFIG_RUNTIME_TOKEN;
   delete child_environment.FRACTO_CONFIG_SERVICE_ID;

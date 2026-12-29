@@ -15,6 +15,7 @@ export const CONFIGURATION_DEFINITIONS = {
   FRACTO_ADMIN_SYNC_LAB_BYPASS: { type: "boolean", default: "false", owners: ["main", ...operators], apply: "live", description: "Enable anonymous lab sync, operator and local configuration access when authentication is disabled." },
   FRACTO_MESH_BROWSER_LIMIT: { type: "integer", min: 0, max: 8, default: "8", owners: tiles, description: "Any positive value enables dynamic browser dispatch in operator-controlled v3. Older modes limit browser tiles in flight. Zero reserves work for the server worker." },
   FRACTO_MESH_BROWSER_PREFIX: { type: "string", pattern: "^(?:[0-3]{2,34})?$", default: "", owners: tiles, description: "Optional prefix restriction for browser claims." },
+  FRACTO_TILES_IO_THREADS: { type: "integer", min: 4, max: 128, default: "32", owners: tiles, description: "Threads the tiles server shares between file reads, disk flushes, compression and name lookups. Node alone would use 4. Restart required." },
   FRACTO_AUTH_MODE: { type: "enum", choices: ["none", "oidc"], default: "oidc", description: "Authentication mode used at startup." },
   FRACTO_AUTH_REQUIRED: { type: "boolean", default: "false", description: "Require authenticated enabled users." },
   FRACTO_UI_ORIGIN: { type: "origin", default_kind: "ui_origin", description: "Trusted browser origin. Changing this can require reconnecting through another URL." },
