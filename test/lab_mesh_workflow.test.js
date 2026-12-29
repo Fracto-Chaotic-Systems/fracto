@@ -2903,3 +2903,44 @@ test("idle operator deployment preserves sparse and partial work per host", asyn
   inventory.invalid = 1;
   await assert.rejects(read());
 });
+
+test("operator cutover preserves a parked batch while replication advances", async () => {
+  const {populatedFiles} = await import("../deploy/lab-host/workflow.mjs");
+  const fresh = {schema:3, namespace:"n", run:"r", proof:"p", last:11, counts:{11:200}};
+  const scope = {run:"r",populated:{operatorPaused:false,replicaPaused:false,
+    readyFloor:{lab98:24,lab182:20},replicaFiles:"a".repeat(64),proof:"p"}};
+  const job = {id:randomUUID(),namespace:"n",paused:true,status:"running",target_id:"default",
+    distributed:true,level:11,leased:0,clients:0,total:100,processed:24};
+  const p = {enabled:true, fresh, ready:24, workers:{active:0,waiting:0}, assigned_levels:[11], v3_operator:true,
+    job, queue:{paused:false,targets:[{id:"default",first:3,last:34,region:null}],
+      scanning:{id:"default",level:11},run:{finished:false,processed:24,total:200}},
+    replication:{settings:{maxLevel:11},stats:{pending:40000,active:32,retrying:40,conflicts:0}}};
+  const verify = () => v3DeployIdle(p,"n",true,scope,"lab98");
+  verify();
+  for (const [key,value] of Object.entries({paused:false,leased:1,clients:1,level:10,target_id:"repair"})) {
+    const original = job[key];
+    job[key] = value;
+    assert.throws(verify);
+    job[key] = original;
+  }
+  p.blocks = {writing:1};
+  assert.throws(verify);
+  p.blocks.writing = 0;
+  p.replication.stats.conflicts = 1;
+  assert.throws(verify);
+  p.replication.stats.conflicts = 0;
+  const inventory = {namespace:"n",profile:{version:3},ready:24,total:24,
+    levels:[{level:11,ready:24,compressed_bytes:1000}]};
+  const read = () => populatedFiles("10.0.0.98",fresh,async()=>({ok:true,json:async()=>inventory}),true,p,24);
+  const before = await read();
+  inventory.ready = inventory.total = inventory.levels[0].ready = 28;
+  assert.equal(await read(),before);
+  p.ready = 28;
+  assert.equal(await read(),before);
+  job.processed++;
+  assert.notEqual(await read(),before);
+  inventory.ready = inventory.total = inventory.levels[0].ready = 23;
+  await assert.rejects(read());
+  delete scope.populated.readyFloor;
+  assert.throws(verify);
+});

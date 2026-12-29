@@ -1000,7 +1000,10 @@ export async function cli(home, args) {
       if (peer.v3_operator === true) {
         check(typeof peer.queue?.paused === "boolean", "unexpected-operator-mode");
         receiver.replicaPaused = peer.queue.paused;
-        receiver.replicaFiles = await populatedFiles(flight.lab182, peer.fresh, fetch, true, peer);
+        // Each outbox may deliver while the other host builds or restarts.
+        receiver.readyFloor = {lab98: baseline.ready, lab182: peer.ready};
+        receiver.replicaFiles = await populatedFiles(flight.lab182, peer.fresh, fetch, true, peer,
+          receiver.readyFloor.lab182);
       }
     }
     const scope = {
@@ -1013,7 +1016,7 @@ export async function cli(home, args) {
         ...receiver,
         ...(baseline.v3_operator === true && {operatorPaused: baseline.queue.paused}),
         files: await populatedFiles(flight.lab98, baseline.fresh, fetch, baseline.v3_operator === true,
-          receiver.replicaFiles ? baseline : undefined),
+          receiver.replicaFiles ? baseline : undefined, receiver.readyFloor?.lab98),
       }} : {}),
       namespace: baseline.fresh.namespace,
       owner: "lab98",

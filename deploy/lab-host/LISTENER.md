@@ -496,3 +496,15 @@ application policy are outside the automatic replacement set.
 Before H4 rehearse a real Windows task handoff, loss of the coordinator,
 failed canary, rollback and an unavailable user session on spares. The
 automated fixtures simulate scheduled task control.
+
+## Operator deployment with replication in progress (1.19.2)
+
+For paired v3 operator stores, pause browser clients and park the active
+default job with its job pause command. Leave assignments and queue settings
+alone. Wait for local leases and writers to drain. The coordinator pins
+job identity and progress, policy and the ready count on each server.
+Incoming copies can increase that count between reads. A decrease below
+the initial count, a conflict, an active worker or a changed job blocks
+cutover. The count cannot detect one missing file offset by an incoming copy.
+The durable outbox continues through the replica-first restart. Verify
+the running revisions and resume the same parked job after deployment.

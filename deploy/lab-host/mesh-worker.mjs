@@ -1911,24 +1911,33 @@ export function v3DeployIdle(p, namespace, updated, scope, host) {
   if (completed) check((host === "lab98" || host === "lab182") &&
     (p?.v3_operator === true) === operator && !q?.waiting, "unexpected-operator-mode");
   const level=scope?.populated?p?.fresh?.last:5;
+  const rolling = operator && scope.populated.replicaFiles &&
+    Number.isSafeInteger(scope.populated.readyFloor?.[host]);
+  const job = p?.job;
+  const parked = rolling && job?.paused === true && job.status === "running" &&
+    job.target_id === "default" && job.distributed === true && job.namespace === namespace &&
+    uuid(job.id) && p.assigned_levels.includes(job.level) && job.leased === 0 && job.clients === 0 &&
+    !job.cancelling && !p.blocks?.active && !p.blocks?.queued && !p.blocks?.writing;
   check(Number.isInteger(level)&&level>=3&&level<=34,"wrong-running-v3-store");
   check(
     p?.enabled === true &&
       p.fresh?.namespace === namespace &&
       p.fresh.last === level &&
       q?.paused === (operator ? deploymentPaused(scope, host) : true) &&
-      (!q.run || (operator && q.run.finished === true && Number.isSafeInteger(q.run.total) &&
+      (!q.run || parked || (operator && q.run.finished === true && Number.isSafeInteger(q.run.total) &&
         q.run.total >= 0 && q.run.processed === q.run.total)) &&
-      !q.scanning &&
+      (!q.scanning || (parked && q.scanning.id === job.target_id && q.scanning.level === job.level)) &&
       !q.counting &&
-      !p.job &&
+      (!job || parked) &&
       !p.assignment_pending &&
       p.workers?.active === 0 &&
       p.workers.waiting === 0 &&
       p.replication?.settings.maxLevel === level &&
-      ["pending", "active", "retrying", "conflicts"].every(
-        (k) => p.replication.stats[k] === 0,
-      ),
+      ["pending", "active", "retrying", "conflicts"].every(k => {
+        const count = p.replication.stats[k];
+        return count === 0 || (rolling && k !== "conflicts" &&
+          Number.isSafeInteger(count) && count > 0);
+      }),
     "mesh-not-quiescent",
   );
   if (scope?.populated) {
@@ -2023,7 +2032,8 @@ async function deployV3(home, ticket, step, root, docker, timings) {
         (scope.populated.replicaFiles || same(p.assigned_levels, addr === flight.lab98 ? Object.keys(p.fresh.counts).map(Number) : [])), "unexpected-level-grant");
       if (scope.populated.replicaFiles) {
         const expected = addr === flight.lab98 ? scope.populated.files : scope.populated.replicaFiles;
-        check(await populatedFiles(addr, p.fresh, fetch, true, p) === expected, "changed-mesh-inventory");
+        const floor = scope.populated.readyFloor?.[addr === flight.lab98 ? "lab98" : "lab182"];
+        check(await populatedFiles(addr, p.fresh, fetch, true, p, floor) === expected, "changed-mesh-inventory");
         return release;
       }
       // Hash the local store once during preflight and once after restart.
