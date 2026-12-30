@@ -10,9 +10,14 @@ export const WINDOW_SYNC_VERSION_V3 = 5;
 export const MESH_PAGE_SIZE = 1024;
 export const MESH_PAGE_BYTES = 2 * 1024 * 1024;
 export const MESH_BATCH_FILES = 8;
-// V3 operator delivery leases can feed two independent eight-file writes.
-// Manual sync, legacy peers and the compressed byte ceiling stay unchanged.
-export const OPERATOR_REPLICATION_FILES = 2 * MESH_BATCH_FILES;
+// Operator leases and concurrent batches are independent of manual sync.
+export const OPERATOR_REPLICATION_FILES = 64;
+export const OPERATOR_REPLICATION_LANES = 8;
+export const OPERATOR_REPLICATION_DEFAULTS = Object.freeze({
+  batch: 32,
+  parallel: 4,
+});
+export const OPERATOR_RECEIVE_FILES = 32;
 export const MESH_BATCH_BYTES = 16 * 1024 * 1024;
 export const mesh_sync_error = (code, status = 409) =>
   Object.assign(Error(code), { code, status });
