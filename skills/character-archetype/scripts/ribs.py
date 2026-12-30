@@ -22,30 +22,45 @@ import refit_skin as rs
 from shape_fields import smooth
 
 MIDDLE = -0.025  # y of the axis the trunk is measured from; all in meters of the kit at rest
-# by height: how far the cage with its tunic reaches forward and to the side
-HEIGHT = (0.700, 0.725, 0.750, 0.775, 0.800, 0.825, 0.850, 0.875, 0.900, 0.925, 0.950, 0.980)
-FRONT = (0.1080, 0.1125, 0.1170, 0.1205, 0.1230, 0.1235, 0.1180, 0.1100, 0.1015, 0.0930, 0.0860, 0.0790)
-SIDE = (0.1300, 0.1300, 0.1370, 0.1470, 0.1520, 0.1520, 0.1490, 0.1440, 0.1370, 0.1290, 0.1220, 0.1170)
-ROUND = 2.12  # 2 is an ellipse; more is fuller between front and side, and the breastbone has to lead
-TIP, FOOT = 0.832, 0.756  # height of the lower edge at the breastbone and at the sides
-EDGE, HOLLOW = 0.0032, 0.0022  # how far the edge stands out, and the soft part below it goes in
+# The lower edge of the ribs lies in one plane, tilted back (user, 2026-12-29: a ring, not level but "tilted back by about 30deg"): it starts
+# at the tip of the breastbone, and on either side it is just above the sash. Everything is told by the height above or below that plane:
+# how far the cage with its tunic reaches forward and to the side. Above it the cone; below it the lean belly between the ribs.
+TIP, TILT = 0.832, 32.0
+ARCH = 0.6  # so much of the way down goes evenly with the distance from the middle, as the two edges of the ribs part like a V upside down;
+# the front of a trunk is flat, and a level cut through a tilted ring would run straight across it
+FRONT = ((-0.130, 0.1090), (-0.080, 0.1060), (-0.055, 0.1025), (-0.036, 0.1045), (-0.018, 0.1145), (-0.005, 0.1240), (0.005, 0.1260), (0.020, 0.1215),
+         (0.045, 0.1110), (0.070, 0.1015), (0.095, 0.0930), (0.120, 0.0860), (0.150, 0.0790))
+SIDE = ((-0.130, 0.1290), (-0.030, 0.1290), (-0.020, 0.1360), (-0.008, 0.1490), (0.004, 0.1550), (0.030, 0.1540), (0.060, 0.1505), (0.090, 0.1455),
+        (0.115, 0.1400), (0.140, 0.1340), (0.170, 0.1270), (0.200, 0.1200), (0.240, 0.1140))
+ROUND = 1.94  # 2 is an ellipse; more is fuller between front and side, but the breastbone has to lead
 CHEST_GENE = "t:torso-muscle-pectoral"  # what it adds sits high beside the shoulders: this much of it stays
 CHEST_STAYS = 0.4
 
 
+def round_(turn, front, side):
+    return (np.abs(np.cos(turn) / front) ** ROUND + np.abs(np.sin(turn) / side) ** ROUND) ** (-1 / ROUND)
+
+
+def along(table, over):
+    """A table read softly: cloth has no corners."""
+    at, value = np.transpose(table)
+    return sum(k * np.interp(over + d, at, value) for d, k in zip((-0.018, -0.009, 0, 0.009, 0.018), (0.12, 0.24, 0.28, 0.24, 0.12)))
+
+
 def margin(turn):
     """Height of the lower edge of the ribs, by the direction from straight ahead."""
-    side = np.abs(np.sin(turn))
-    return TIP - (TIP - FOOT) * np.clip(side, 0, 1) ** 1.15
+    front, side = np.interp(0, *np.transpose(FRONT)), np.interp(0, *np.transpose(SIDE))
+    r = round_(turn, front, side)
+    slope = np.tan(np.radians(TILT))
+    ring = slope * (front - r * np.cos(turn))  # by how far behind the tip of the breastbone
+    arch = np.where(np.cos(turn) > 0, slope * front * np.abs(r * np.sin(turn)) / side, ring)
+    return TIP - (ring + ARCH * (arch - ring))
 
 
 def cage(turn, z):
     """How far the tunic over the cage is from the middle, by direction and height."""
-    f, s = np.interp(z, HEIGHT, FRONT), np.interp(z, HEIGHT, SIDE)
-    r = (np.abs(np.cos(turn) / f) ** ROUND + np.abs(np.sin(turn) / s) ** ROUND) ** (-1 / ROUND)
     over = z - margin(turn)
-    seen = smooth(-0.35, 0.35, np.cos(turn)) * smooth(0.722, 0.745, z)
-    return r + seen * (EDGE * np.exp(-(((over - 0.006) / 0.022) ** 2)) - HOLLOW * np.exp(-(((over + 0.034) / 0.022) ** 2)))
+    return round_(turn, along(FRONT, over), np.interp(over, *np.transpose(SIDE)))
 
 
 def polar(P):
@@ -104,7 +119,7 @@ def main(folder):
         turn, r = polar(P)
         z = P[:, 2]
         go = cage(turn, z) - before(turn, z)
-        go *= smooth(-0.45, 0.15, np.cos(turn)) * smooth(0.712, 0.745, z) * (1 - smooth(*top, z)) * (1 - smooth(0.25, 0.8, arm))
+        go *= smooth(-0.45, 0.15, np.cos(turn)) * smooth(0.722, 0.744, z) * (1 - smooth(*top, z)) * (1 - smooth(0.25, 0.8, arm))
         go *= smooth(0.0, 0.05, r)
         out = np.stack([np.sin(turn), -np.cos(turn), 0 * z], 1) * go[:, None]
         print(f"  moves from {go.min() * 1000:.1f} to {go.max() * 1000:.1f} mm")
