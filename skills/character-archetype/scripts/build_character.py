@@ -22,6 +22,7 @@ import controls as ctl
 import hairdo as hd
 import mh_assets as mh
 import shape_fields as sf
+import skin_maps
 import strands as st
 from bl_ext.blender_org.mpfb.services.humanservice import HumanService
 
@@ -326,9 +327,9 @@ def cloth_textures(folder, size=512, threads=64):
 
 # ---------------------------------------------------------------- garments
 
-def relief(texture, folder, size=1024, strength=5.0):
-    """Normal map from the fine light and dark of a skin photograph."""
-    out = os.path.join(folder, os.path.basename(texture).rsplit(".", 1)[0] + "_relief.png")
+def relief(texture, folder, size=1024):
+    """Normal map from the lines and edges of a skin photograph (skin_maps.py)."""
+    out = os.path.join(folder, os.path.basename(texture).rsplit(".", 1)[0] + "_relief_smooth.png")
     if os.path.exists(out):
         return out
     src = image(texture)
@@ -338,16 +339,8 @@ def relief(texture, folder, size=1024, strength=5.0):
     lum = px.reshape(h, w, 4)[..., :3].mean(2)
     f = max(1, w // size)
     lum = lum[:h // f * f, :w // f * f].reshape(h // f, f, w // f, f).mean((1, 3))
-    fy, fx = np.fft.fftfreq(lum.shape[0])[:, None], np.fft.rfftfreq(lum.shape[1])[None]
-    r2 = fx**2 + fy**2
-    pores = np.random.default_rng(5).normal(size=lum.shape)
-    keep = lambda a, lo, hi: np.fft.irfft2(np.fft.rfft2(a) * (np.exp(-r2 / (2 * hi**2)) - np.exp(-r2 / (2 * lo**2))), s=a.shape)
-    hgt = keep(lum, 0.012, 0.2)
-    pore = keep(pores, 0.09, 0.2)
-    hgt = np.clip(hgt, -0.06, 0.06) + pore / pore.std() * 0.0022
-    gx = (np.roll(hgt, -1, 1) - np.roll(hgt, 1, 1)) * strength * 2
-    gy = (np.roll(hgt, -1, 0) - np.roll(hgt, 1, 0)) * strength * 2
-    n = np.stack([-gx, -gy, np.ones_like(hgt)], 2)
+    gx, gy = skin_maps.relief(lum, skin_maps.years_of(texture))  # rows run up here
+    n = np.stack([-gx, -gy, np.ones_like(gx)], 2)
     n = n / np.linalg.norm(n, axis=2, keepdims=True) * 0.5 + 0.5
     im = bpy.data.images.new("tmp", lum.shape[1], lum.shape[0])
     im.pixels.foreach_set(np.dstack([n, np.ones(lum.shape)]).astype(np.float32).reshape(-1))
@@ -1064,7 +1057,7 @@ def even_skin(s, path, folder):
     """The skin photograph with its broad light and dark taken out: face, neck,
     limbs, ears and shaved scalp all get the face's tone; pores, lines and the
     colour of the lips stay. Made once per photograph."""
-    out = os.path.join(folder, os.path.basename(path).rsplit(".", 1)[0] + "_even.png")
+    out = os.path.join(folder, os.path.basename(path).rsplit(".", 1)[0] + "_even_smooth.png")
     if os.path.exists(out):
         return out
     im = image(path)
@@ -1141,7 +1134,7 @@ def even_skin(s, path, folder):
     big = np.repeat(np.repeat(gain, f, 0), f, 1)
     even = np.clip(lin[:n * f, :n * f] * big, 0, 1)
     even[np.repeat(np.repeat(island < 0, f, 0), f, 1)] = want  # no pale line along the seams
-    even = even ** (1 / 2.2)
+    even = skin_maps.color(even ** (1 / 2.2), skin_maps.years_of(path))
     new = bpy.data.images.new("tmp", n * f, n * f)
     new.pixels.foreach_set(np.dstack([even, np.ones(even.shape[:2])]).astype(np.float32).reshape(-1))
     new.filepath_raw, new.file_format = out, "PNG"

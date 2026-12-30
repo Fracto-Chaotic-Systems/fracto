@@ -19,6 +19,7 @@ Regions (where a sleeve ends, where hair grows) are chosen on an undeformed aver
 | `anatomy.py`, `anatomy.json` | Muscles, bones, tendons and hollows as lines under the skin: shape, shade, and finer faces where they need them. |
 | `refit_skin.py` | Puts changed or new forms under the skin of a finished kit in seconds, without Blender. |
 | `forearms.py` | Sets how wide the forearms and wrists of a finished kit are (`forearm.width`) and takes the hair off its arms, without Blender. |
+| `skin_maps.py` | Takes the blotches out of the skin photographs and makes their relief from lines and edges only; the builder uses it, or run it once on a finished kit. |
 | `mhr_hands/` | Gives a finished kit the docents' hands, from Meta's MHR, and solves the shapes of the hand by touch (ADR-0037). Run it again after a new build of the kit; its README says how. |
 | `brows.py` | Finds the line along the brow ridge, where the app grows the eyebrows; also adds it to a finished kit. |
 | `lashes.py` | Finds the edges of the lids, where the app grows the eyelashes; also adds them to a finished kit. |
