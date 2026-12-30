@@ -160,7 +160,7 @@ in the README for that feature or service.
 - After UI-only changes, refresh the active Vite development server and verify
   that it serves the updated UI. Keep unrelated services running.
   For the `fracto-dev` container, trigger its watcher with
-  `docker compose -f compose.yaml -f compose.dev.yaml exec -T fracto-dev touch /app/servers/fracto-ui/vite.config.js`.
+  `docker exec --user 0 fracto-fracto-dev-1 touch -m /app/servers/fracto-ui/vite.config.js`.
   Touching the file from Windows may not notify the container's watcher.
 - When a change also touches a server (root or any `servers/*` service other
   than the UI), restart the affected services if the session can reach them.
