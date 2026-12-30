@@ -1,9 +1,9 @@
-"""Makes the forearms of a finished kit wider and takes the hair off its arms and hands, in seconds instead of a rebuild.
+"""Makes the forearms and wrists of a finished kit wider and takes the hair off its arms and hands, in seconds instead of a rebuild.
 
     python forearms.py <kit folder> <width>
 
 `width`: how wide a forearm is, to what it was when the kit was built (gene `forearm.width`, a constant of the species). It can be run
-again with another width. The form is `forearm` in shape_fields.py, which the builder uses too. Needs numpy, not Blender.
+again with another width; after a change of the form (`FOREARM`), start from the kit as it was before. The form is `forearm` in shape_fields.py, which the builder uses too. Needs numpy, not Blender.
 
 By Claude Opus 5.6 (claude-opus-5-6).
 """
@@ -30,14 +30,20 @@ def main(folder, width):
     for side in "lr":
         on = np.nonzero(W[:, [i for i, x in enumerate(names) if x.startswith(ARM) and x.endswith("_" + side)]].sum(1) > 0.5)[0]
         elbow, wrist = head["lowerarm_" + side], head["hand_" + side]
-        # the form widens across the arm only, so an earlier width is undone by its own inverse
-        step = lambda k: sf.forearm(at[on], elbow, wrist, k) - at[on]
-        plain = at[on]
-        if before != 1:
-            full = step(2.0)  # across, times how much
-            t = np.linalg.norm(full, axis=1) / np.maximum(np.linalg.norm(across(at[on], elbow, wrist), axis=1), 1e-12)
-            plain = at[on] - across(at[on], elbow, wrist) * (1 - 1 / (1 + (before - 1) * t))[:, None]
-        now[on] = sf.forearm(plain, elbow, wrist, width)
+        def wider(P):
+            """The form goes straight out from the middle of the arm, so an earlier width is taken off exactly."""
+            axis = (wrist - elbow) / np.linalg.norm(wrist - elbow)
+            out = P - elbow - ((P - elbow) @ axis)[:, None] * axis
+            much = np.sum((sf.forearm(P, elbow, wrist, 2.0) - P) * out, 1) / np.maximum(np.sum(out * out, 1), 1e-12)
+            return P + out * ((1 + (width - 1) * much) / (1 + (before - 1) * much) - 1)[:, None]
+
+        now[on] = wider(at[on])
+        # the measured hand, which the game sets on the wrist, begins there: its skin goes along
+        if "hands" in kit:
+            hand = kit["hands"]["sides"][side]
+            place, step = rs.numbers(hand["place"]).reshape(-1, 3), hand["place"][1]
+            place = wider(place + wrist) - wrist
+            hand["place"] = (np.round(place / step).astype(np.int16).reshape(-1), step)
     far = np.linalg.norm(now - at, axis=1)
     print(f"skin: {(far > 1e-6).sum()} points moved, at most {far.max() * 1000:.1f} mm")
     body["position"] = (now.astype(np.float32).reshape(-1), None)
@@ -61,11 +67,6 @@ def main(folder, width):
     hair["index"] = (index.astype(np.uint16).reshape(-1), None)
     hair["masks"] = {m: (a[keep] if a.size == len(keep) else a.reshape(len(keep), -1)[keep].reshape(-1), scale) for m, (a, scale) in hair["masks"].items()}
     rs.save(folder, kit)
-
-
-def across(P, elbow, wrist):
-    axis = (wrist - elbow) / np.linalg.norm(wrist - elbow)
-    return P - elbow - ((P - elbow) @ axis)[:, None] * axis
 
 
 if __name__ == "__main__":

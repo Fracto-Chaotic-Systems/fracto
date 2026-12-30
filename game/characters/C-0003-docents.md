@@ -140,7 +140,7 @@ of their own."
   pupils stay distinct and the eyes do not "look like black dots"; pupils large, "because they work in a darkened room". No two docents have the same streaks, nor quite the same pupils.
   The eye is "a little darker right under the eyelids", and "while blinking" the shade goes with the lid (user, 2026-12-26).
 - **Forehead:** upright, not sloped back.
-- **Body:** muscular but lean, with the upper body slightly broad, and forearms a little wider than ordinary (user, 2026-12-29); "sometimes lots of body hair", but none on arms and hands (user, 2026-12-29).
+- **Body:** muscular but lean, with the upper body slightly broad, and forearms and wrists a little wider than ordinary (user, 2026-12-29); "sometimes lots of body hair", but none on arms and hands (user, 2026-12-29).
 - **Trunk** (user, 2026-12-26): no "female gender specific attributes", and the ribcage "more prominent": "a slightly more barrel chest", so that docents look "more capable of
   physical work", none "too frail looking and skinny". Breastbone and ribs are part of the form under the tunic, the abdomen is "filled out to fit the ribs", and the garment
   fits "comfortably around it". This replaces the narrow waist of the first description. The slighter the build, the more the chest makes up for it.
