@@ -22,6 +22,7 @@ Regions (where a sleeve ends, where hair grows) are chosen on an undeformed aver
 | `skin_maps.py` | Takes the blotches out of the skin photographs and makes their relief from lines and edges only; the builder uses it, or run it once on a finished kit. |
 | `ribs.py` | Lays the tunic of a finished kit over the form of a rib cage. The builder does not do this: run it once on every newly built kit, after `mhr_hands`. |
 | `armpits.py` | Lets the tunic of a finished kit meet the sleeve in one curve in the armpit, and give evenly when an arm is raised. The builder does not do this: run it once on every newly built kit, after `ribs.py`. |
+| `strays.py` | Puts back points of the skirt that a shape change drags aside, away from their neighbours. The builder does not do this: run it once on every newly built kit. |
 | `waist.py` | Draws the clothes of a finished kit in at the waist and lets them out at the hips. The builder does not do this: run it once on every newly built kit, after `ribs.py`. |
 | `rosy.py` | Adds the flush of the cheeks to the skin of a finished kit: the mask `rosy` and its colour layer. The builder does not do this: run it on every newly built kit. |
 | `noses.py` | Gives a finished kit rounded, hollow nostrils that genes and expressions move as a whole, and tips of the nose without hooks. The builder does not do this: run it once on every newly built kit. |
