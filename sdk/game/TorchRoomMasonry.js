@@ -151,15 +151,16 @@ export function add_block(
                   chip +
                   (bed - hollow) * max(round_off(near_u), round_off(near_v)),
               ),
-        back = (e) => clamp(1 - e / 0.12),
+        // Wear at one edge ends before the middle, or it would push the other out.
+        back = (e, size) => clamp(1 - e / min(0.12, size / 2)),
         s =
           u +
-          back(u) * wear(straight.start || square.start, v, 1) -
-          back(length - u) * wear(straight.end || square.end, v, 2),
+          back(u, length) * wear(straight.start || square.start, v, 1) -
+          back(length - u, length) * wear(straight.end || square.end, v, 2),
         t =
           v +
-          back(v) * wear(straight.low || square.low, u, 3) -
-          back(height - v) * wear(straight.high || square.high, u, 4),
+          back(v, height) * wear(straight.low || square.low, u, 3) -
+          back(height - v, height) * wear(straight.high || square.high, u, 4),
         point = place(s / length, t / height, depth);
       points.push(point);
       part.positions.push(...point);
@@ -378,4 +379,135 @@ export function lay_side(
       square: { start: first, high: true, low: standing },
     }),
   );
+}
+
+/**
+ * One dressed stone, a straight beam or column. `from` and `to`: the ends [across, up] of its middle line;
+ * `place(across, up, depth)` puts it in the room, depth from its face to `deep`, where it is open. Its edges
+ * and ends are rounded and worn.
+ */
+export function add_beam(part, { from, to, width, place, deep, seed }) {
+  const random = random_of(seed),
+    salt = floor(random() * 1e6),
+    length = hypot(to[0] - from[0], to[1] - from[1]),
+    ahead = [(to[0] - from[0]) / length, (to[1] - from[1]) / length],
+    count = ceil(length / 0.08),
+    shade = mix(0.92, 1, random()),
+    shift = [random() * 8, random() * 8],
+    edge = 0.022;
+  // Rings along it: how far, and how much drawn in, for the rounding of the ends.
+  const bend = [
+      [0, edge],
+      [0.293 * edge, 0.293 * edge],
+      [edge, 0],
+    ],
+    rings = [
+      ...bend,
+      ...Array.from({ length: count - 1 }, (_, i) => [
+        mix(edge, length - edge, (i + 1) / count),
+        0,
+      ]),
+      ...bend.map(([far, less]) => [length - far, less]).reverse(),
+    ];
+  const across = 4, // pieces of the face from side to side
+    inside = 3; // pieces of a side from front to back
+  const section = (half, less) => {
+    const h = half - less,
+      r = min(edge, h / 2),
+      side = Array.from({ length: inside }, (_, k) => mix(deep, r, k / inside));
+    // From the back on one side round the face to the back on the other: [offset, depth, edge or not].
+    const one = [
+      ...side.map((d) => [-h, d, 0]),
+      [-h, r, 0.5],
+      [-h + r * 0.293, r * 0.293, 1],
+      [-h + r, 0, 0.5],
+    ];
+    return [
+      ...one,
+      ...Array.from({ length: across - 1 }, (_, k) => [
+        mix(-h + r, h - r, (k + 1) / across),
+        0,
+        0,
+      ]),
+      ...one.toReversed().map(([o, d, e]) => [-o, d, e]),
+    ].map(([o, d, e]) => [o, min(deep, d + less), e]);
+  };
+  const flat = [], // before wear: { at, edge }
+    faces = [],
+    first = part.positions.length / 3,
+    wide = section(1, 0).length;
+  rings.forEach(([far, less], k) => {
+    const middle = from.map((value, n) => value + ahead[n] * far);
+    let along = 0,
+      last = null;
+    for (const [o, d, e] of section(width / 2, less)) {
+      if (last) along += hypot(o - last[0], d - last[1]);
+      last = [o, d];
+      flat.push({
+        at: [middle[0] + ahead[1] * o, middle[1] - ahead[0] * o, d],
+        edge: e,
+        middle,
+      });
+      part.uvs.push(shift[0] + along, shift[1] + far);
+    }
+    for (let n = 1; k && n < wide; n++) {
+      const a = (k - 1) * wide + n - 1,
+        [b, c, f] = [a + 1, a + wide + 1, a + wide];
+      faces.push([a, b, c], [a, c, f]);
+    }
+  });
+  // The ends: a fan over each.
+  for (const [ring, turned] of [
+    [0, false],
+    [rings.length - 1, true],
+  ]) {
+    const middle = flat.length,
+      { middle: at } = flat[ring * wide];
+    flat.push({ at: [...at, deep / 2], edge: 0, middle: at });
+    part.uvs.push(shift[0], shift[1] + ring);
+    for (let n = 1; n < wide; n++) {
+      const [a, b] = [ring * wide + n - 1, ring * wide + n];
+      faces.push(turned ? [middle, a, b] : [middle, b, a]);
+    }
+  }
+  const measure = (points) => {
+    const sums = points.map(() => [0, 0, 0]);
+    for (const [a, b, c] of faces) {
+      const [p, q, r] = [points[a], points[b], points[c]],
+        e = q.map((value, n) => value - p[n]),
+        f = r.map((value, n) => value - p[n]),
+        way = [
+          e[1] * f[2] - e[2] * f[1],
+          e[2] * f[0] - e[0] * f[2],
+          e[0] * f[1] - e[1] * f[0],
+        ];
+      for (const k of [a, b, c])
+        for (let n = 0; n < 3; n++) sums[k][n] += way[n];
+    }
+    return sums.map((sum) => {
+      const far = hypot(...sum) || 1;
+      return sum.map((value) => value / far);
+    });
+  };
+  let points = flat.map(({ at }) => place(...at));
+  const facing = measure(points),
+    uneven = ([x, y, z], scale, k) =>
+      (rough(x * scale, y * scale, salt + k) +
+        rough(y * scale, z * scale, salt + k + 1) +
+        rough(z * scale, x * scale, salt + k + 2)) /
+      3;
+  points = points.map((point, k) => {
+    const worn =
+      0.004 * uneven(point, 5, 31) +
+      0.4 * edge * clamp(uneven(point, 11, 41) * 2.6 - 1.05) * flat[k].edge;
+    return point.map((value, n) => value - facing[k][n] * worn);
+  });
+  const normals = measure(points);
+  points.forEach((point, k) => {
+    const light = shade * (1 - 0.3 * clamp(uneven(point, 2.2, 51) * 3 - 1.3));
+    part.positions.push(...point);
+    part.normals.push(...normals[k]);
+    part.colors.push(light, light * 0.985, light * 0.955);
+  });
+  for (const face of faces) part.indices.push(...face.map((k) => first + k));
 }

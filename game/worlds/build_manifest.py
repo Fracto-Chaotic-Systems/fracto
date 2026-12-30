@@ -155,19 +155,50 @@ PERSONAL_M = 0.60       # clear radius kept round every pedestal: to its neighbo
 WALKWAY_M = 0.75        # width of the carpeted walking path of an outer ring; it runs to the edge of its tier
 AISLE_M = 1.20          # width of the east aisle, from the doorway to the centre floor
 WEST_AISLE_M = 0.90     # width of the west aisle, from the centre floor to the back
-DOOR_WIDTH_M = 1.00     # clear width of the challenge doorway
-DOOR_HEIGHT_M = 2.10    # height of the doorway to its straight lintel
+# The doorway is a lowercase pi, two upright columns under a wide straight lintel, made for docents, 1.22 to 1.37 m
+# tall, and for nobody else (user, 2026-12-30). Over the tallest there is as much room as a 2.10 m door leaves a
+# person. The opening is a golden rectangle (user), and the rest goes on from it by the same ratio:
+# width, height and lintel are as 1 to PHI to PHI squared; a column is as wide as the opening divided by PHI
+# squared, the lintel as high as a column is wide divided by PHI.
+PHI = (1 + math.sqrt(5)) / 2
+DOOR_HEIGHT_M = 1.65    # height of the opening, to the underside of the lintel
+DOOR_WIDTH_M = DOOR_HEIGHT_M / PHI
+COLUMN_WIDTH_M = DOOR_WIDTH_M / PHI ** 2
 DOOR_ELEVATION_M = 0.0  # the threshold is level with the centre floor (user, 2026-12-30): the east aisle is cut through the tiers
 DISK_M = 1.20           # diameter of the transport disk
 FLOOR_M = 1.80          # least radius of the centre floor: the disk and standing room round it
-RISER_M = 0.17          # each octave's tier is one step above the tier inside it; the tier's edge is the step. The innermost ring is on the floor
-TORCH_SPACING_M = 0.25  # distance along the wall between neighbouring torches of the arc
+RISER_M = 0.10          # as high as a pedestal, the best step for docents (user, 2026-12-30); each octave's tier is one step above the tier inside it; the tier's edge is the step. The innermost ring is on the floor
+# The fan of torches over the lintel is that of the component torch_wall (torch-wall.construction.json, in its
+# metres), as many times smaller as this lintel is shorter than that one: the arrangement stays "as proportional
+# to the current design as possible". The torches themselves have "the same dimension as created for the docents to
+# carry" (user, 2026-12-30).
+LINTEL_LENGTH_M, LINTEL_HEIGHT_M = DOOR_HEIGHT_M * PHI, COLUMN_WIDTH_M / PHI
+FAN_SCALE = 5.2 / LINTEL_LENGTH_M
+FAN_POINT, FAN_ANGLE, FAN_BOW, FAN_LINTEL_TOP = -5.37, 30.0, (5.0, 1.25, 0.3), 3.0594
 
 PERSONAL, WALKWAY, AISLE, WEST_AISLE = units(PERSONAL_M), units(WALKWAY_M), units(AISLE_M), units(WEST_AISLE_M)
 INLINE_GAP = units(WEST_AISLE_M + PEDESTAL_M)  # two inline pedestals as a pair, the west aisle passing between
 FLOOR, DOOR_HALF, DISK = units(FLOOR_M), units(DOOR_WIDTH_M / 2), units(DISK_M / 2)
-TORCH_SPACING = units(TORCH_SPACING_M)
 TORCHES = (1, 3, 5, 7, 9, 11, 13, 15)
+
+
+def torch_fan():
+    """Where the torches are fixed: (number, metres from the middle along the wall, metres above the lintel, tilt).
+
+    Every torch points away from one point far below the floor, by equal angles; each is mounted where its line
+    meets an elliptical bow over the lintel.
+    """
+    half, rise, clear = FAN_BOW
+    middle = FAN_LINTEL_TOP + clear - rise - FAN_POINT  # of the bow, above the common point
+    fan = []
+    for i, number in enumerate(TORCHES):
+        tilt = FAN_ANGLE - i * 2 * FAN_ANGLE / (len(TORCHES) - 1)
+        s, c = math.sin(math.radians(tilt)), math.cos(math.radians(tilt))
+        # (s t / half)^2 + ((c t - middle) / rise)^2 = 1, the farther of the two places
+        a, b, d = (s / half) ** 2 + (c / rise) ** 2, -2 * c * middle / rise ** 2, (middle / rise) ** 2 - 1
+        t = (-b + math.sqrt(b * b - 4 * a * d)) / (2 * a)
+        fan.append((number, s * t / FAN_SCALE, (c * t + FAN_POINT - FAN_LINTEL_TOP) / FAN_SCALE, tilt))
+    return fan
 
 
 def room_plan(tiers):
@@ -231,7 +262,6 @@ def room_plan(tiers):
         below = radius + PERSONAL
     wall = below
     half = math.degrees(math.asin(DOOR_HALF / wall))
-    spread = math.degrees(TORCH_SPACING / wall)
     # The west aisle runs from the centre floor back to the outermost walking path.
     west = rings[-1]["radius"] - PERSONAL if len(rings) > 1 else None
     extent = round(wall + 34)
@@ -241,10 +271,15 @@ def room_plan(tiers):
             # Markers and lettering are enlarged in the big rooms so they stay readable; at 1 they are true to scale.
             "marker_scale": round(min(2.0, max(1.0, extent / 420)), 2),
             "riser_m": RISER_M,
-            "door": {"half_width": round(DOOR_HALF, 2), "half_angle": round(half, 2), "width_m": DOOR_WIDTH_M, "height_m": DOOR_HEIGHT_M, "elevation_m": DOOR_ELEVATION_M},
+            "door": {"half_width": round(DOOR_HALF, 2), "half_angle": round(half, 2), "width_m": round(DOOR_WIDTH_M, 4), "height_m": DOOR_HEIGHT_M, "elevation_m": DOOR_ELEVATION_M,
+                     "lintel_length_m": round(LINTEL_LENGTH_M, 3), "lintel_height_m": round(LINTEL_HEIGHT_M, 3),
+                     "column_width_m": round(COLUMN_WIDTH_M, 3)},
             # The east aisle where it is cut through the tiers: from the first riser to the wall.
             "passage": {"from": rings[1]["riser"], "half_width": round(AISLE / 2, 2)} if len(rings) > 1 else None,
-            "torches": [{"number": t, "angle": round((3.5 - i) * spread, 2)} for i, t in enumerate(TORCHES)]}
+            # Each torch: its angle on the wall, its height above the centre floor, its tilt to the side.
+            "torches": [{"number": number, "angle": round(math.degrees(units(along) / wall), 2),
+                         "height_m": round(DOOR_ELEVATION_M + DOOR_HEIGHT_M + LINTEL_HEIGHT_M + up, 3), "tilt": round(tilt, 2)}
+                        for number, along, up, tilt in torch_fan()]}
 
 
 def hue(n):
@@ -408,7 +443,7 @@ def world_files(base, tiers, today, key):
           "to stand with the same personal space all round, clear of the aisle, and with room in "
           "front for its step and walking path. The measures are at the top of `room_plan` in `build_manifest.py`.",
           "- **Wall and doorway:** the wall stands one personal space behind the outermost ring. The doorway is in "
-          "the wall, its threshold level with the centre floor; its lintel is straight, while the arc of eight torches is fixed to the curved wall above it.",
+          "the wall, its threshold level with the centre floor; it has the shape of a lowercase pi, for docents to walk through and not larger, and its opening is a golden rectangle; its lintel is straight, while the arc of eight torches is fixed to the curved wall above it.",
           "- **The way to the door** is level: the east aisle is cut through the tiers, from the centre floor to the threshold. "
           "Its sides are as high as the tier beside them, one step more at each riser.",
           "- **Walking paths:** a docent steps off the pedestal towards the centre. From an outer ring the docent "
@@ -445,10 +480,12 @@ def world_files(base, tiers, today, key):
           f"| Threshold of the door above the centre floor | {DOOR_ELEVATION_M:.2f} m |",
           f"| West aisle width | {WEST_AISLE_M:.2f} m |",
           f"| Walking path width | {WALKWAY_M:.2f} m |",
-          f"| Doorway, clear width × height to the lintel | {DOOR_WIDTH_M:.2f} m × {DOOR_HEIGHT_M:.2f} m |",
+          f"| Doorway, a lowercase pi: clear width × height, a golden rectangle | {DOOR_WIDTH_M:.2f} m × {DOOR_HEIGHT_M:.2f} m |",
           f"| Step up to each tier after the first (the tier's edge) | {RISER_M:.2f} m |",
           f"| Transport disk diameter | {DISK_M:.2f} m |",
-          f"| Torches of the arc, apart along the wall | {TORCH_SPACING_M:.2f} m |",
+          f"| Its lintel, long × high | {LINTEL_LENGTH_M:.2f} m × {LINTEL_HEIGHT_M:.2f} m |",
+          f"| Its columns, wide | {COLUMN_WIDTH_M:.2f} m |",
+          "| Torches of the arc, apart along the wall | {:.2f} to {:.2f} m |".format(*(sorted(a[1] - b[1] for a, b in zip(torch_fan(), torch_fan()[1:]))[k] for k in (0, -1))),
           f"| Drawing scale | {METRES_PER_UNIT * 1000:.1f} mm per plan unit |\n",
           "| Ring | Number | Tier | Height above the centre floor | Diameter | Emblems (torch rooms) | Designs | Mirrored pairs | On the axis | Spacing |",
           "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]

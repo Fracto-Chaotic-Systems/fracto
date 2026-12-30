@@ -290,6 +290,8 @@ They are bound by honor to follow an exact set of rules when traversing one side
 to another, never choosing to 'cut' between the emblems as that would be an affront to the
 sanctity of the space."
 
+- **Made by docents for docents (user, 2026-12-30).** "The doorway should resemble the symbol for lowercase pi, and the proportions should be best for the docents, not average humans. The torch rooms were made by docents for docents, and not for the convenience or comfort of any other species." Their door is 1.65 m high: a taller visitor must stoop.
+  "Never apologizing for the need for humans to stoop through the door is their type of micro-aggression" (user, 2026-12-30). Steps are 0.10 m, as high as a pedestal: "best for docents" (user).
 - **The long way round (user, 2026-12-30).** The way to the door lies lower than the outer rings (I-0015), so their docents come to the centre by the west aisle:
   "Worst case is the docents would have extra carpet to walk down, but they wouldn't mind that, because correctness matters above all else, even if it requires going out of your way." They take no step or hop down into it, however near they stand.
 - **The longest walk is the youngest's** (Claude Opus 5.6, 2026-12-30; extends the long way round): the largest emblems stand nearest the door, and the youngest keep them.

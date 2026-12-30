@@ -3,19 +3,19 @@
 <text x="20" y="28" font-size="18" fill="#111111">World 9: proposed torch room (plan view)</text>
 <circle cx="257" cy="301" r="222.7" fill="#f5f5f5"/>
 <circle cx="257" cy="301" r="133.9" fill="#e7e9a5"/>
-<rect x="390.9" y="256.6" width="85.7" height="88.9" fill="#e7e9a5"/>
+<rect x="390.9" y="256.6" width="85.6" height="88.9" fill="#e7e9a5"/>
 <line x1="6" y1="301" x2="508" y2="301" stroke="#999999" stroke-dasharray="6 5"/>
-<path d="M476.6,264.0 A222.7,222.7 0 1 0 476.6,338.0" fill="none" stroke="#444444" stroke-width="5"/>
-<line x1="476.6" y1="264.0" x2="476.6" y2="338.0" stroke="#444444" stroke-width="2" stroke-dasharray="7 3"/>
+<path d="M476.5,263.2 A222.7,222.7 0 1 0 476.5,338.8" fill="none" stroke="#444444" stroke-width="5"/>
+<line x1="476.5" y1="263.2" x2="476.5" y2="338.8" stroke="#444444" stroke-width="2" stroke-dasharray="7 3"/>
 <text x="487.7" y="295.0" fill="#333333" font-size="12">door</text>
-<circle cx="462.7" cy="239.4" r="4.5" fill="#e61919" stroke="#222222" stroke-width="0.6"><title>torch 1</title></circle>
-<circle cx="467.1" cy="256.7" r="4.5" fill="#197fe6" stroke="#222222" stroke-width="0.6"><title>torch 3</title></circle>
-<circle cx="470.0" cy="274.3" r="4.5" fill="#2be619" stroke="#222222" stroke-width="0.6"><title>torch 5</title></circle>
-<circle cx="471.5" cy="292.1" r="4.5" fill="#c319e6" stroke="#222222" stroke-width="0.6"><title>torch 7</title></circle>
-<circle cx="471.5" cy="309.9" r="4.5" fill="#e2e619" stroke="#222222" stroke-width="0.6"><title>torch 9</title></circle>
-<circle cx="470.0" cy="327.7" r="4.5" fill="#19e6b3" stroke="#222222" stroke-width="0.6"><title>torch 11</title></circle>
-<circle cx="467.1" cy="345.3" r="4.5" fill="#4219e6" stroke="#222222" stroke-width="0.6"><title>torch 13</title></circle>
-<circle cx="462.7" cy="362.6" r="4.5" fill="#e6198d" stroke="#222222" stroke-width="0.6"><title>torch 15</title></circle>
+<circle cx="408.8" cy="149.2" r="4.5" fill="#e61919" stroke="#222222" stroke-width="0.6"><title>torch 1</title></circle>
+<circle cx="438.4" cy="186.2" r="4.5" fill="#197fe6" stroke="#222222" stroke-width="0.6"><title>torch 3</title></circle>
+<circle cx="459.7" cy="230.1" r="4.5" fill="#2be619" stroke="#222222" stroke-width="0.6"><title>torch 5</title></circle>
+<circle cx="470.4" cy="277.1" r="4.5" fill="#c319e6" stroke="#222222" stroke-width="0.6"><title>torch 7</title></circle>
+<circle cx="470.4" cy="324.9" r="4.5" fill="#e2e619" stroke="#222222" stroke-width="0.6"><title>torch 9</title></circle>
+<circle cx="459.7" cy="371.9" r="4.5" fill="#19e6b3" stroke="#222222" stroke-width="0.6"><title>torch 11</title></circle>
+<circle cx="438.4" cy="415.8" r="4.5" fill="#4219e6" stroke="#222222" stroke-width="0.6"><title>torch 13</title></circle>
+<circle cx="408.8" cy="452.8" r="4.5" fill="#e6198d" stroke="#222222" stroke-width="0.6"><title>torch 15</title></circle>
 <circle cx="257" cy="301" r="178.3" fill="none" stroke="#b0b234" stroke-width="1.2" stroke-dasharray="2 4"/>
 <text x="429.2" y="258.9" text-anchor="middle" font-weight="bold" font-size="13" fill="#222222" stroke="#ffffff" stroke-width="3" paint-order="stroke">9</text>
 <line x1="400.2" y1="218.4" x2="373.0" y2="234.1" stroke="#a4a630" stroke-dasharray="2 3"/>

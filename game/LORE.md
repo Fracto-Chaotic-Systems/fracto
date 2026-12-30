@@ -64,6 +64,14 @@ model, and any other agent by its own name: ADR-0035), adopted under the rule in
 | Docents of one torch room are not alike. A swatch of hair in the torch's colour, and the tunic, say whom they serve. | user, 2026-12-24 | all | C-0003 |
 | Docents speak in words inflected by their own music. The less two speakers' music agrees, the less coherent the words: some phrases, or all, are heard in another language. | user, 2026-12-24 | all docents | I-0027, I-0006 |
 | Docents have the rational numbers in their very existence; it is why the game is called Fracto. Notes are fractions, and close ones are not the same. | user, 2026-12-24 | all docents | I-0027, VISION |
+| **The torch rooms were made by docents for docents**, and not for the convenience or comfort of any other species. | user, 2026-12-30 | all | C-0003, I-0015 |
+| The door to every challenge has the shape of a lowercase pi, in a docent's proportions. | user, 2026-12-30 | all | I-0015 |
+| A taller visitor must bow, or stoop, to go through that door. | Claude Opus 5.6, 2026-12-30 (extends the two above) | all | C-0003 |
+| Docents never apologize for it. That humans must stoop, and hear nothing said about it, is **the docents' type of micro-aggression**. | user, 2026-12-30 | outsiders notice; docents would not say so | C-0003 |
+| Pi is irrational, and the docents' whole domain is the rational numbers: to them it is **an unachievable, godlike entity**. | user, 2026-12-30 | docents | I-0015, I-0027 |
+| Pi is the one number docents cannot say. Every one of their rooms is round, and no fraction ever measures it. So it stands over the door to what cannot be known beforehand. | Claude Opus 5.6, 2026-12-30 (extends the row above) | docents | I-0015, I-0027 |
+| **Phi, the golden ratio, is a magical number** to docents. The opening of the door has its proportion. | user, 2026-12-30 | docents | I-0015, I-0027 |
+| Pi is worshipped, phi is followed. Phi is no fraction either, but fractions walk toward it, each step made of the two before: 1/2, 2/3, 3/5, 5/8, 8/13. No docent arrives, and every one can take the next step. The same numbers count the bulbs on the way to the golden point of the great cardioid (1/2, 1/3, 2/5, 3/8, 5/13), and 1, 2, 3, 5, 8 and 13 are worlds. | Claude Opus 5.6, 2026-12-30 (extends the row above) | docents | I-0027 |
 | To docents **correctness matters above all else, even if it means going out of their way.** Those of the outer rings walk the whole carpet round to the west aisle, though the way to the door lies one step below them, and do not mind. | user, 2026-12-30 | all docents | C-0003, I-0015 |
 | The longest walk falls to the youngest, whose emblems, the largest, stand nearest the door. It grows shorter with every rank, and no elder has ever called it a hardship. | Claude Opus 5.6, 2026-12-30 (follows from the order of the rings, ADR-0033) | all docents | C-0003 |
 | Dropping onto the pedestal is coming home: arriving at their place of true need and purpose. | user, 2026-12-24 | all docents | C-0003 |
@@ -154,7 +162,9 @@ Unanswered questions about the background, kept for future sessions. Move an ans
 | Q46 | Where do retired elders go: the outer lands, among those who never served? Do they keep the swatch (Q39)? | C-0003, I-0023 |
 | Q47 | Who keeps the home base, if anyone? | I-0020 |
 | Q48 | A docent's torch comes with the closing of its hand. Is it the light of its own torch room that it carries, and does the room grow darker meanwhile? May a docent who does not serve carry one? | C-0003, I-0023 |
-| Q49 | From what height does the player see in a torch room: a human's, above the docents, or a docent's own? The second would be a clue to who the player is. (Claude Opus 5.6, 2026-12-30) | I-0020, X-0003 |
+| Q49 | From what height does the player see in a torch room: a human's, above the docents, or a docent's own? The second would be a clue to who the player is. (Claude Opus 5.6, 2026-12-30) Since the door is made for docents, 1.65 m high, whoever sees from a human's height would have to stoop there. | I-0020, X-0003 |
+| Q50 | Who may say the number over the door aloud, and what do docents call it? (Claude Opus 5.6, 2026-12-30) | I-0027, C-0003 |
+| Q51 | Do worlds 1, 2, 3, 5, 8 and 13 hold something the others do not, being the steps toward phi? (Claude Opus 5.6, 2026-12-30) | I-0027 |
 
 ## History
 

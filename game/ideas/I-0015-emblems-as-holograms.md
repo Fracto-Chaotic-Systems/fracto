@@ -186,6 +186,9 @@ It is the material `torch-room-pedestal` in the asset library. The docents page 
 **Torches, height and stone (user, 2026-12-30).** The torches over the door are "the same dimension as created for the docents to carry", arranged above the
 lintel "as proportional to the current design as possible". "Vertical space should be unending, turning too dark to see after about 10m (the docents arrive via
 drops from this darkness)." Stone floors and walls are the same in every torch room. Each riser is one step.
+**The doorway is a pi (user, 2026-12-30):** "The doorway should resemble the symbol for lowercase pi, and the proportions should be best for the docents, not average humans. The torch rooms were made by docents for docents, and not for the convenience or comfort of any other species." So it is 1.65 m high, over the tallest docent (1.37 m) the same
+room as a door of 2.10 m leaves a person. Then: "There is no need to add curls to the tips of the letter, the rectangular columns supporting the lintel as before was good, but the lintel just needed to be wider. Show the opening as a golden ratio also." Two straight columns, a wide straight lintel, and an opening of 1.02 × 1.65 m. This replaces the doorway of 2026-12-22, 1.00 × 2.10 m, at human scale.
+**Steps (user, 2026-12-30):** "The riser height should be best for docents, about the same as the height of the pedestals." So 0.10 m, not 0.17 m. "The pedestals and carpet width used in the docents page seemed the right proportion": those stay.
 **Stone blocks (user, 2026-12-30):** "The floors and walls should consist of the same kinds of rough stone blocks as seen in the 'torch_wall' component. The blocks should have an arc to their shape, to conform to the diameter of the room, and each should appear have a unique texture, so that the eye doesn't catch similarities between them. The floor blocks should be even more curved to follow the concentric circles around the central landing pad." Numbers: [area plan](../experiences/torch-room/AREA-PLAN.md).
 
 **The door at floor level (user, 2026-12-30).** "The door should be at base floor level. That means a path should be carved out of the risers that leads to the door from the central disk." So the east aisle no longer climbs the tiers. It is cut through them, 1.20 m wide and carpeted, between
@@ -202,12 +205,12 @@ set in metres at the top of `game/worlds/build_manifest.py`; plans are drawn at 
 | East aisle (doorway to centre) | 1.20 m |
 | West aisle (centre to the back) | 0.90 m |
 | Walking path of an outer ring | 0.75 m |
-| Doorway, clear width × height to the lintel | 1.00 m × 2.10 m |
-| Step up to each tier after the first | 0.17 m |
+| Doorway, a pi: clear width × height, a golden rectangle | 1.02 m × 1.65 m (user, 2026-12-30; was 1.00 × 2.10 m) |
+| Step up to each tier after the first | 0.10 m (user, 2026-12-30; was 0.17 m) |
 | Transport disk diameter | 1.20 m |
 | Centre floor, least radius | 1.80 m |
 | Inline pair, centre to centre | 1.40 m |
-| Torches of the arc, apart along the wall | 0.25 m; to become 0.47 to 0.50 m (2026-12-30) |
+| Torches of the arc, apart along the wall | 0.67 m (2026-12-30; was 0.25 m) |
 
 Room diameters, wall to wall: Torch 1 17.7 m, 3 13.8 m, 5 12.0 m, 7 9.9 m, 9 6.0 m, 11 7.5 m,
 13 8.2 m, 15 6.7 m. (Torch 5 is 12.4 m since the pedestals are 0.50 m.) The outermost ring of Torch 1 stands 0.68 m above the centre floor.
@@ -240,7 +243,7 @@ Still open:
 - During the torch ceremony, where the large central hologram goes while the candles meet
   above the plate.
 - The existing 3D torch wall is flat; it needs rebuilding as a curved wall with a straight
-  lintel (user, 2026-12-22). Planned: package 4 of the [area plan](../experiences/torch-room/AREA-PLAN.md).
+  lintel (user, 2026-12-22). Built 2026-12-30: package 4 of the [area plan](../experiences/torch-room/AREA-PLAN.md).
 - What "materials" are, and whether storage has limits.
 
 ## History

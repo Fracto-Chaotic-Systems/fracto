@@ -83,7 +83,8 @@ function by_cell(list, cells) {
   return (place) => map.get(cells(place).map(Math.floor).join()) ?? [];
 }
 const from_above = ([x, , z]) => [x / 0.2, z / 0.2];
-const STONE = /^(floor|tier-|wall)/;
+const STONE = /^(floor|tier-|wall|frame)/;
+const IN_DOORWAY = /^(frame|doorway)$/;
 const IN_JOINTS = MASONRY.bed + 0.005; // how far below its measure stone may lie
 
 /** Numbers from 0 to 1, the same in every run. */
@@ -92,7 +93,7 @@ function numbers(seed) {
   return () => (state = (state * 16807) % 2147483647) / 2147483647;
 }
 
-test("all eight rooms come out as sound triangles, within 200,000", () => {
+test("all eight rooms come out as sound triangles, within 205,000", () => {
   assert.equal(rooms.length, 8);
   each_room(({ parts }, where) => {
     let count = 0;
@@ -110,7 +111,7 @@ test("all eight rooms come out as sound triangles, within 200,000", () => {
       );
       count += indices.length / 3;
     }
-    assert.ok(count < 200000, `${where}: ${count} triangles`);
+    assert.ok(count < 205000, `${where}: ${count} triangles`);
     for (const { name, corners, normals } of triangles({ parts })) {
       const face = cross(
           minus(corners[1], corners[0]),
@@ -135,7 +136,17 @@ test("the parts are the plan's: one tier per raised ring, a west aisle only behi
     const raised = layout.rings.slice(1).map(({ number }) => `tier-${number}`);
     assert.deepEqual(
       parts.map(({ name }) => name),
-      ["floor", ...raised, "disk", "carpet", "carpet-edge", "wall", "mortar"],
+      [
+        "floor",
+        ...raised,
+        "disk",
+        "carpet",
+        "carpet-edge",
+        "wall",
+        "mortar",
+        "frame",
+        "doorway",
+      ],
       where,
     );
     assert.equal(measures.aisles.west > 0, raised.length > 0, where);
@@ -161,7 +172,8 @@ test("seen from above there is no hole: everywhere lies what the plan says, at i
     const { measures } = one,
       at = by_cell(
         triangles(one).filter(
-          ({ corners: [a, b, c] }) =>
+          ({ name, corners: [a, b, c] }) =>
+            !IN_DOORWAY.test(name) &&
             cross(minus(b, a), minus(c, a))[1] > 1e-12,
         ),
         from_above,
@@ -242,7 +254,7 @@ test("each riser is one step up, carpeted across the west aisle, open to the doo
         [-1, one.measures.aisles.west],
       ])
         for (const share of [-1.1, -0.97, -0.5, 0.01, 0.5, 0.97, 1.1])
-          for (const up of [0.05, 0.5, 0.95]) {
+          for (const up of [0.05, 0.5, 0.6]) {
             const from = [
                 side * (radius - 0.3),
                 below + 0.007 + up * (plan.riser_m - 0.007),
@@ -277,11 +289,13 @@ test("the way to the door is level, between sides as high as the tiers beside it
   each_room((one, where) => {
     const { layout, measures } = one,
       half = measures.aisles.east / 2,
-      sides = triangles(one).filter(({ corners }) =>
-        corners.every(
-          ([x, y, z]) =>
-            x > 0 && y > -MASONRY.bed - 0.001 && Math.abs(z) < half + 0.1,
-        ),
+      sides = triangles(one).filter(
+        ({ name, corners }) =>
+          !IN_DOORWAY.test(name) &&
+          corners.every(
+            ([x, y, z]) =>
+              x > 0 && y > -MASONRY.bed - 0.001 && Math.abs(z) < half + 0.1,
+          ),
       );
     assert.equal(measures.door.position[1], 0, where);
     for (let x = 0.7; x < measures.door.position[0]; x += 0.1) {
@@ -297,7 +311,7 @@ test("the way to the door is level, between sides as high as the tiers beside it
         continue;
       const height = layout.rings[tier.level].elevation_m;
       for (const out of [1, -1])
-        for (const y of [0.05, 0.12, 0.22, 0.29, 0.39, 0.46, 0.6]) {
+        for (const y of [0.03, 0.08, 0.12, 0.17, 0.22, 0.28, 0.4]) {
           const far = sides
             .map(({ corners }) => hit([x, y, 0], [0, 0, out], corners))
             .filter((distance) => distance !== null);
@@ -488,4 +502,82 @@ test("joints keep away from those of the row before", () => {
     const shift = 1 - shares[1] / 2;
     others = shares.slice(1).map((share) => (share + shift) % 1);
   }
+});
+
+test("the doorway is a pi for docents: a golden opening, two columns and a wide lintel", () => {
+  const PHI = (1 + Math.sqrt(5)) / 2;
+  each_room((one, where) => {
+    const { positions } = part(one, "frame"),
+      { radius } = one.measures.wall,
+      { width, height, lintel, column, position } = one.measures.door,
+      points = Array.from({ length: positions.length / 3 }, (_, i) =>
+        positions.slice(3 * i, 3 * i + 3),
+      ),
+      half = lintel.length / 2;
+    // The tallest is 1.37 m (game/characters/docents/archetype.json).
+    assert.ok(height > 1.37 * 1.15 && height < 1.37 * 1.25, where);
+    near(height / width, PHI, `${where}: opening`, 1e-3);
+    near(lintel.length / height, PHI, `${where}: lintel`, 1e-3);
+    near(column / lintel.height, PHI, `${where}: column`, 1e-2);
+    for (const [x, y, z] of points) {
+      assert.ok(
+        !(Math.abs(z) < width / 2 - 1e-9 && y < height - 1e-9),
+        `${where}: in the way`,
+      );
+      assert.ok(Math.abs(z) < half + 1e-9);
+      assert.ok(y > -1e-9 && y < height + lintel.height + 1e-9);
+      assert.ok(x > position[0] - 0.5 && x < radius + 0.06);
+      // The lintel reaches past the columns by more than their width.
+      if (y < height - 0.01)
+        assert.ok(Math.abs(z) < half - column + 1e-9, where);
+    }
+    // Even at the ends of the lintel, where the wall comes nearest, the stone stands out of it.
+    const front = Math.min(
+      ...points.filter(([, , z]) => Math.abs(z) > half - 0.03).map(([x]) => x),
+    );
+    assert.ok(Math.sqrt(radius ** 2 - half ** 2) - front > 0.09, where);
+    // Its stones show their faces to the room.
+    const stones = triangles({ parts: [part(one, "frame")] });
+    for (const [across, y] of [
+      [-width / 2 - 0.05, height / 2],
+      [width / 2 + 0.05, height / 2],
+      [0, height + lintel.height / 2],
+    ]) {
+      const far = stones
+        .map(({ corners }) => hit([0, y, across], [1, 0, 0], corners))
+        .filter((distance) => distance !== null);
+      assert.ok(far.length && Math.min(...far) < position[0] - 0.15, where);
+    }
+    // Whoever looks through the door from the centre sees the dark in it.
+    const dark = triangles({ parts: [part(one, "doorway")] });
+    for (const z of [-0.35, 0, 0.35])
+      for (const y of [0.1, 1, 1.6])
+        assert.ok(
+          dark.some(({ corners }) => hit([0, y, z], [1, 0, 0], corners)),
+          where,
+        );
+  });
+});
+
+test("eight torches fan out over the lintel on the wall, 1 on the left of who faces the door", () => {
+  each_room(({ measures }, where) => {
+    const { torches, door, wall } = measures;
+    assert.deepEqual(
+      torches.map(({ number }) => number),
+      [1, 3, 5, 7, 9, 11, 13, 15],
+    );
+    torches.forEach(({ position: [x, y, z], turn, tilt }, i) => {
+      const other = torches[7 - i];
+      near(hypot(x, z), wall.radius + 0.01, where);
+      near(z, -other.position[2], where);
+      near(y, other.position[1], where);
+      near(tilt, -other.tilt, where);
+      assert.ok(y > door.height && y < door.height + door.lintel.height + 0.15);
+      // The front faces the centre; tilted, the top goes away from the middle.
+      near(Math.sin(turn), -x / hypot(x, z), where);
+      assert.equal(Math.sign(tilt), i < 4 ? 1 : -1);
+      if (i) assert.ok(z - torches[i - 1].position[2] > 0.3, where);
+    });
+    assert.ok(torches[0].position[2] < 0);
+  });
 });

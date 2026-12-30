@@ -17,6 +17,7 @@
 
 import {
   MASONRY,
+  add_beam,
   lay_course,
   lay_floor,
   lay_side,
@@ -29,9 +30,14 @@ export const TORCH_ROOM_SHELL = Object.freeze({
   segment: 0.15, // longest straight piece of a curve, seen from above
   row: 2, // greatest height of a row of the wall
   pile: 0.006, // the carpet above the stone
+  // How far the lintel stands out of the wall over the opening, and at the least at its ends, where
+  // the wall comes nearer; and how far the columns stand back under it.
+  lintel_proud: 0.245,
+  lintel_end_proud: 0.1,
+  column_back: 0.045,
 });
 
-const { PI, abs, asin, ceil, cos, hypot, max, sin, sqrt } = Math;
+const { PI, abs, asin, ceil, cos, hypot, max, min, sin, sqrt } = Math;
 const TURN = 2 * PI;
 const START = PI / 2; // where every circle begins and ends: away from door and aisles
 const EAST = TURN;
@@ -53,7 +59,15 @@ function plan_of(layout) {
   return {
     wall,
     disk: m(plan.disk),
-    door: { width: plan.door.width_m, height: plan.door.height_m },
+    door: {
+      width: plan.door.width_m,
+      height: plan.door.height_m,
+      lintel: {
+        length: plan.door.lintel_length_m,
+        height: plan.door.lintel_height_m,
+      },
+      column: plan.door.column_width_m,
+    },
     east: m(plan.aisle) / 2,
     west: plan.west_aisle ? m(plan.west_aisle_width) / 2 : 0,
     levels: rings.map((ring, i) => ({
@@ -163,7 +177,10 @@ function create_part(name) {
  * { parts, measures } of one of WORLD_LAYOUTS. A part is { name, positions, normals, uvs, indices };
  * uvs are in metres. Stone parts have `colors` too: how light each point is, red, green and blue.
  * Parts: "floor", "tier-<number>" for each ring above it, "disk", "carpet", "carpet-edge" (its cut
- * edges), "wall", which has the doorway cut out and is open at the top, and "mortar". Stone stands
+ * edges), "wall", which has the doorway cut out and is open at the top, "mortar", "frame", the two
+ * columns and the wide lintel that make the doorway a pi, and "doorway", the dark in it. `measures.torches` says where
+ * the eight torches of the arc are fixed: position, `turn` about Y and then `tilt` about their own Z
+ * (radians), for a torch whose wall is z = 0 and whose front is +Z. Stone stands
  * nowhere above the measures of the plan: a block's face lies up to some millimetres behind them.
  */
 export function torch_room_shell(layout, options = {}) {
@@ -346,7 +363,7 @@ export function torch_room_shell(layout, options = {}) {
             [along(level.inner + bed, back), 0, back],
           ];
         if (out < 0) ends.reverse();
-        mortar.side(...ends, levels[0].y - bed, y - 0.8 * bed);
+        mortar.side(...ends, levels[0].y - bed, y - 0.004);
         lay_side(stone[i].part, {
           x0: along(level.inner, z),
           x1: along(wall, z),
@@ -433,8 +450,8 @@ export function torch_room_shell(layout, options = {}) {
   // Courses up to where nothing is seen any more. Those beside the door end at it; the first above
   // it begins with a long block that spans it.
   face.part.colors = [];
-  const beside_door = Math.round(door.height / MASONRY.course),
-    course = door.height / beside_door,
+  const { course } = MASONRY,
+    beside_door = ceil(door.height / course - 1e-6),
     span = door.width + 0.8,
     random = random_of(seed());
   let before = [];
@@ -469,6 +486,77 @@ export function torch_room_shell(layout, options = {}) {
     });
   }
 
+  // The door is lower than the last course beside it: a stone cut to fit fills the rest.
+  const rest = foot + beside_door * course;
+  if (rest - lintel > 0.02)
+    lay_course(face.part, {
+      radius: wall,
+      from: EAST - opening(wall),
+      to: EAST + opening(wall),
+      y0: lintel,
+      y1: rest,
+      lengths: [2 * half],
+      seed: seed(),
+      relief: 0.02,
+      straight: { low: true },
+    });
+
+  // The doorway stands before the wall and reaches into it, since the wall curves away behind it.
+  const frame = create_part("frame"),
+    doorway = create_part("doorway"),
+    at_door = sqrt(wall * wall - half * half),
+    back = wall + 0.05,
+    { lintel: beam, column } = door,
+    lintel_face = min(
+      at_door - settings.lintel_proud,
+      sqrt(wall * wall - (beam.length / 2) ** 2) - settings.lintel_end_proud,
+    );
+  frame.part.colors = [];
+  const stone_of = (from, to, width, face_at) =>
+    add_beam(frame.part, {
+      from,
+      to,
+      width,
+      place: (across, y, depth) => [face_at + depth, foot + y, across],
+      deep: back - face_at,
+      seed: seed(),
+    });
+  for (const side of [-1, 1]) {
+    const across = side * (half + column / 2);
+    stone_of(
+      [across, 0],
+      [across, door.height + 0.03],
+      column,
+      lintel_face + settings.column_back,
+    );
+  }
+  stone_of(
+    [-beam.length / 2, door.height + beam.height / 2],
+    [beam.length / 2, door.height + beam.height / 2],
+    beam.height,
+    lintel_face,
+  );
+  doorway.side(
+    [back - 0.01, 0, -half - 0.02],
+    [back - 0.01, 0, half + 0.02],
+    foot,
+    lintel + 0.02,
+  );
+
+  const torches = layout.plan.torches.map(
+    ({ number, angle, height_m, tilt }) => {
+      const theta = (angle * PI) / 180,
+        // Blocks lie some millimetres behind the wall's measure: the plate goes in a little.
+        position = at(wall + 0.01, theta, height_m);
+      return {
+        number,
+        position,
+        turn: Math.atan2(-position[0], -position[2]),
+        tilt: (tilt * PI) / 180,
+      };
+    },
+  );
+
   const emblems = layout.rings.flatMap((ring, i) =>
     ring.emblems.map(({ code, angle }) => {
       const [x, , z] = at(levels[i].radius, (angle * PI) / 180, 0),
@@ -478,16 +566,19 @@ export function torch_room_shell(layout, options = {}) {
     }),
   );
   return {
-    parts: [...stone, plate, carpet, edge, face, mortar].map(
+    parts: [...stone, plate, carpet, edge, face, mortar, frame, doorway].map(
       ({ part }) => part,
     ),
     measures: {
       emblems,
+      torches,
       door: {
         width: door.width,
         height: door.height,
         // The middle of the threshold, on the straight line between the edges of the opening.
-        position: [sqrt(wall * wall - half * half), foot, 0],
+        position: [at_door, foot, 0],
+        lintel: door.lintel,
+        column: door.column,
       },
       wall: {
         radius: wall,
