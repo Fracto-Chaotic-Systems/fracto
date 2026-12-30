@@ -23,9 +23,10 @@ import refit_skin as rs
 from shape_fields import smooth
 
 MIDDLE = -0.025  # y of the axis the trunk is measured from; all in meters of the kit at rest
-# The lower edge of the ribs lies in one plane, tilted back (user, 2026-12-29: a ring, not level but "tilted back by about 30deg"): later steeper, the ribs "much higher" in
-# front): it starts on the breastbone, and on either side it is just above the sash. Everything is told by the height above or below that plane:
-# how far the cage with its tunic reaches forward and to the side. Above it the cone; below it the lean belly between the ribs.
+# The lower edge of the ribs lies in one plane, tilted back. The user (2026-12-29) asked first for "about 30deg", then for ribs that meet
+# "much higher" in front; as the low point stays just above the sash on either side, the plane is steeper now. Everything is told by the
+# height above or below that plane: how far the cage with its tunic reaches forward and to the side. Above it the cone; below it the lean
+# belly between the ribs.
 TIP, TILT = 0.882, 46.0
 ARCH = 0.6  # so much of the way down goes evenly with the distance from the middle, as the two edges of the ribs part like a V upside down;
 # the front of a trunk is flat, and a level cut through a tilted ring would run straight across it
