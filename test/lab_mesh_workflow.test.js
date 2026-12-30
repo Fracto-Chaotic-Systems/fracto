@@ -1,6 +1,7 @@
 import { pathToFileURL } from "node:url";
 import { test } from "node:test";
 import { DatabaseSync } from "node:sqlite";
+import { withdrawPreflight } from "../scripts/withdraw_v3_preflight.mjs";
 import { gzipSync } from "node:zlib";
 import assert from "node:assert/strict";
 import { randomUUID, generateKeyPairSync, sign } from "node:crypto";
@@ -2158,7 +2159,7 @@ import {
   v3DeployIdle,
   v3ReleaseSources,
 } from "../deploy/lab-host/mesh-worker.mjs";
-test("v3 deployment checks both checkouts and requires a confirmed replica before dispatching the owner", (t) => {
+test("v3 deployment confirms the replica before the owner and allows withdrawal only during paused preflight", (t) => {
   const f = setup(t, true),
     operation = "mesh.v3",
     previous = hash("old-app");
@@ -2244,7 +2245,69 @@ test("v3 deployment checks both checkouts and requires a confirmed replica befor
   assert.equal(c.stage, 3);
   record(c, built(owner));
   assert.equal(f.details(plan.id).context.outcome, "deployed-paused");
+
+  verifyPreflightWithdrawal(f, plan, draft, built);
 });
+
+function verifyPreflightWithdrawal(f, prior, draft, built) {
+  const propose = () => draft({
+    previous: prior.release, application: marker(f.remote),
+    applicationProof: applicationProof(f.remote), run: randomUUID(),
+  });
+  const next = propose();
+  f.submit(f.ticket(next));
+  const db = new DatabaseSync(path.join(f.home, "runs.db"));
+  try {
+    const withdraw = () => withdrawPreflight(db, next.id, true);
+    assert.throws(withdraw, /expected-paused-preflight/);
+    const record = (w, result) => f.call(w.host, "record", {
+      id: next.id, stage: w.stage, lease: w.lease, result,
+    });
+    const a = f.poll(owner), b = f.poll(witness);
+    record(a, { issue: "mesh-not-quiescent", retry: false });
+    assert.throws(withdraw, /preflight-active-or-complete/);
+    record(b, { ...built(witness), namespace: next.context.scope.namespace, paused: true });
+    f.remote.fracto = hash("next-release").slice(0, 40);
+    assert.throws(propose, /unresolved-operation/);
+    assert.equal(withdrawPreflight(db, next.id).prior, prior.id);
+    assert.throws(() => withdrawPreflight(db, prior.id, true), /head-changed/);
+    const raw = () => db.prepare("SELECT body FROM workflows WHERE id=?").get(next.id).body;
+    const saved = raw();
+    for (const alter of [
+      r => { r.stage = 1; },
+      r => { r.plan.context.scope.action = "activate"; },
+      r => { r.plan.previous = hash("wrong"); },
+      r => { r.steps[1][0].lease = randomUUID(); },
+      r => { r.steps[2][0].state = "succeeded"; },
+      r => { r.steps[0][0].state = "succeeded"; },
+    ]) {
+      const changed = JSON.parse(saved);
+      alter(changed);
+      const save = db.prepare("UPDATE workflows SET body=? WHERE id=?");
+      save.run(JSON.stringify(changed), next.id);
+      assert.throws(withdraw);
+      save.run(saved, next.id);
+    }
+    db.exec("CREATE TRIGGER deny_event BEFORE INSERT ON events BEGIN SELECT RAISE(ABORT,'audit-failure'); END");
+    assert.throws(withdraw, /audit-failure/);
+    assert.equal(raw(), saved);
+    db.exec("DROP TRIGGER deny_event");
+    assert.equal(withdraw().prior, prior.id);
+    assert.throws(withdraw, /head-changed/);
+    assert.equal(JSON.parse(raw()).state, "withdrawn");
+    assert.deepEqual(JSON.parse(raw()).steps, JSON.parse(saved).steps);
+    assert.equal(db.prepare("SELECT action FROM events WHERE run=? ORDER BY seq DESC LIMIT 1")
+      .get(next.id).action, "mesh.v3/withdrawn/preflight");
+    f.restart();
+    assert.equal(f.poll(owner), undefined);
+    const replacement = propose();
+    assert.equal(replacement.previous, next.previous);
+    f.submit(f.ticket(replacement));
+    assert.equal(f.poll(owner).stage, 0);
+  } finally {
+    db.close();
+  }
+}
 test("signed v3 deployment rejects a wrong tag, dirty checkout, active production or an old application after restart", () => {
   const remote = Object.fromEntries(
     repos.map((n) => [n, hash(n).slice(0, 40)]),

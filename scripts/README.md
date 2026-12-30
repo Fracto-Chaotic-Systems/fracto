@@ -1,5 +1,21 @@
 # Fracto scripts
 
+### Withdraw a paused v3 deployment before any build
+
+On Fracto-4, as the coordinator operator, use the **workflow ID** from
+`v3 status` (top-level `id`, distinct from the shared mesh store run ID).
+Run `node scripts/withdraw_v3_preflight.mjs check WORKFLOW-ID` and review the
+release, issue and prior workflow. To retire that attempt, run
+`node scripts/withdraw_v3_preflight.mjs withdraw WORKFLOW-ID`.
+
+The local helper rechecks both coordinator pointers under the SQLite write
+lock. Only a paused, incomplete stage-zero deploy with no outstanding preflight
+and untouched build and deploy steps qualifies. It retains the signed plan,
+receipts and retry history, records the withdrawal and restores the prior
+successful workflow by its exact fingerprint (or clears both pointers for a
+first plan). No listener restart is required. The withdrawn attempt cannot
+resume. Use the normal v3 deployment command when ready to start a new one.
+
 `benchmark_telemetry_fetch.js` is an isolated native-stream transport diagnostic:
 five rotated enabled/disabled comparisons read exact 64 MiB totals, verify observed
 byte counts and separate lifecycle records, and report CPU/time. Its fake spool
