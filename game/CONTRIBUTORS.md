@@ -39,6 +39,7 @@ extend one, with the work itself. Creators of third-party assets are in the asse
 | Docents: carrying a torch | Claude Opus 5.6 (`claude-opus-5-6`); the torch itself, on the wall and in the hand: Claude Opus 5.6 (`claude-opus-5-6`), `generate_torch.py` | Making. The idea, torch without mount, held high and away from the hair: Mike Hall | 2026-12-29 | ADR-0039, asset server `hand-torch`, `carry_torch.json`, ui `KitThings.js`, `arms.py`, `mhr_hands/grip.py` |
 | Docents: wider forearms and wrists, arms without hair | Claude Opus 5.6 (`claude-opus-5-6`) | Making. The idea: Mike Hall | 2026-12-29 | `forearms.py`, `shape_fields.py`, asset server `populations/docent/kit` |
 | Docents: smooth skin | Claude Opus 5.6 (`claude-opus-5-6`); photographs: MakeHuman (CC0) | Making. The remark: Mike Hall | 2026-12-29 | `skin_maps.py`, asset server `populations/docent/kit/skin_*`, `relief_*` |
+| Docents: form of the rib cage | Claude Opus 5.6 (`claude-opus-5-6`); proportions after Robinson et al. 2024 (rib cages of 1,719 adults) | Making. The form: Mike Hall | 2026-12-29 | `ribs.py`, asset server `populations/docent/kit` |
 | Lore marked "Claude" ([LORE.md](LORE.md)) | Claude (Anthropic), model not recorded | Extensions of the user's story, adopted unless he objects | 2026-12-24, 25 | LORE.md, "Whose idea" |
 
 Not entered yet: worlds, torch rooms, layouts, Boxing Day chess, pedestals, components, music, the concierge, mesh flight. Whoever knows who
