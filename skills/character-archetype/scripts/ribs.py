@@ -24,16 +24,16 @@ from shape_fields import smooth
 
 MIDDLE = -0.025  # y of the axis the trunk is measured from; all in meters of the kit at rest
 # The lower edge of the ribs lies in one plane, tilted back. The user (2026-12-29) asked first for "about 30deg", then for ribs that meet
-# "much higher" in front; as the low point stays just above the sash on either side, the plane is steeper now. Everything is told by the
-# height above or below that plane: how far the cage with its tunic reaches forward and to the side. Above it the cone; below it the lean
-# belly between the ribs.
-TIP, TILT = 0.882, 46.0
-ARCH = 0.6  # so much of the way down goes evenly with the distance from the middle, as the two edges of the ribs part like a V upside down;
+# "much higher" in front, then for a line down "to almost at the sash": seen from the front, "sternum to side waist is about 45deg".
+# Everything is told by the height above or below that plane: how far the cage with its tunic reaches forward and to the side. Above it the
+# cone; below it the lean belly between the ribs.
+TIP, TILT = 0.882, 51.5  # the plane falls 0.14 on its way to the side, which is 0.14 from the middle
+ARCH = 0.85  # so much of the way down goes evenly with the distance from the middle, as the two edges of the ribs part like a V upside down;
 # the front of a trunk is flat, and a level cut through a tilted ring would run straight across it
-FRONT = ((-0.160, 0.1090), (-0.120, 0.1065), (-0.085, 0.1050), (-0.055, 0.1055), (-0.028, 0.1085), (-0.006, 0.1115), (0.006, 0.1115), (0.020, 0.1085),
+FRONT = ((-0.160, 0.1060), (-0.120, 0.1035), (-0.085, 0.1025), (-0.055, 0.1035), (-0.028, 0.1070), (-0.006, 0.1115), (0.006, 0.1115), (0.020, 0.1085),
          (0.045, 0.1005), (0.070, 0.0930), (0.095, 0.0850), (0.120, 0.0790))
-SIDE = ((-0.160, 0.1290), (-0.028, 0.1290), (-0.018, 0.1325), (-0.006, 0.1375), (0.006, 0.1400), (0.030, 0.1405), (0.060, 0.1390), (0.090, 0.1360),
-        (0.120, 0.1325), (0.150, 0.1285), (0.180, 0.1235), (0.210, 0.1180), (0.240, 0.1140))
+SIDE = ((-0.160, 0.1290), (-0.028, 0.1290), (-0.018, 0.1325), (-0.006, 0.1380), (0.006, 0.1405), (0.053, 0.1405), (0.083, 0.1390), (0.113, 0.1360),
+        (0.143, 0.1325), (0.173, 0.1285), (0.203, 0.1235), (0.233, 0.1180), (0.263, 0.1140))
 ROUND, UNDER_COLLAR = 1.94, 2.65  # 2 is an ellipse; more is fuller between front and side: the breastbone has to lead, but the collar lies on shoulders
 CHEST_GENE = "t:torso-muscle-pectoral"  # what it adds sits high beside the shoulders: this much of it stays
 CHEST_STAYS = 0.4
@@ -50,20 +50,22 @@ def along(table, over):
     return sum(k * np.interp(over + d, at, value) for d, k in zip((-0.018, -0.009, 0, 0.009, 0.018), (0.12, 0.24, 0.28, 0.24, 0.12)))
 
 
-def margin(turn):
+def margin(turn, tilt=TILT, bend=ARCH):
     """Height of the lower edge of the ribs, by the direction from straight ahead."""
     front, side = np.interp(0, *np.transpose(FRONT)), np.interp(0, *np.transpose(SIDE))
     r = round_(turn, front, side)
-    slope = np.tan(np.radians(TILT))
+    slope = np.tan(np.radians(tilt))
     ring = slope * (front - r * np.cos(turn))  # by how far behind the tip of the breastbone
     arch = np.where(np.cos(turn) > 0, slope * front * np.abs(r * np.sin(turn)) / side, ring)
-    return TIP - (ring + ARCH * (arch - ring))
+    return TIP - (ring + bend * (arch - ring))
 
 
 def cage(turn, z):
     """How far the tunic over the cage is from the middle, by direction and height."""
     over = z - margin(turn)
-    return round_(turn, along(FRONT, over), np.interp(over, *np.transpose(SIDE)), z)
+    # "the overall size of the chest is good now" (user): above the edge the cone stays where it was with the edge less steep
+    higher = np.clip(margin(turn, 46.0, 0.6) - margin(turn), 0, 0.035)
+    return round_(turn, along(FRONT, over - higher * smooth(0, 0.06, over)), np.interp(over, *np.transpose(SIDE)), z)
 
 
 def polar(P):
