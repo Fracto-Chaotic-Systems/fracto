@@ -57,6 +57,14 @@ when an asset record's item is missing here or ticked while still open.
 - [ ] `stone-wall-block-large` · authentic-texture — generated placeholder stone texture; replace with an authentic, attributed texture.
 - [ ] `stone-wall-block-medium` · authentic-texture — as above.
 - [ ] `stone-wall-block-small` · authentic-texture — as above.
+- [ ] `torch-room-01` · authentic-texture — approve or replace the generated granite and regenerate the room.
+- [ ] `torch-room-03` · authentic-texture — approve or replace the generated granite and regenerate the room.
+- [ ] `torch-room-05` · authentic-texture — approve or replace the generated granite and regenerate the room.
+- [ ] `torch-room-07` · authentic-texture — approve or replace the generated granite and regenerate the room.
+- [ ] `torch-room-09` · authentic-texture — approve or replace the generated granite and regenerate the room.
+- [ ] `torch-room-11` · authentic-texture — approve or replace the generated granite and regenerate the room.
+- [ ] `torch-room-13` · authentic-texture — approve or replace the generated granite and regenerate the room.
+- [ ] `torch-room-15` · authentic-texture — approve or replace the generated granite and regenerate the room.
 - [x] `stone-pillar` · license-decision — done 2026-12-09: Fracto creations are CC BY 4.0 (ADR-0012).
 - [x] `stone-lintel` · license-decision — done 2026-12-09: Fracto creations are CC BY 4.0 (ADR-0012).
 - [x] `stone-wall-block-large` · license-decision — done 2026-12-09: Fracto creations are CC BY 4.0 (ADR-0012).
