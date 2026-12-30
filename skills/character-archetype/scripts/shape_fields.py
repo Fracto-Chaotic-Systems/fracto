@@ -322,6 +322,31 @@ def strength(g):
     return 1 + 0.6 * (g["muscle"] - 0.8)
 
 
+# Forearms wider all round (user, 2026-12-29): most of it at the belly of the muscles, less toward the wrist, none in elbow and hand.
+FOREARM = ((-0.12, 0.0), (0.08, 0.45), (0.32, 1.0), (0.62, 0.72), (0.86, 0.3), (1.0, 0.0))  # along it from elbow to wrist; how much
+
+
+def forearm(P, elbow, wrist, k):
+    """The points P with one forearm k times as wide. Points of nothing else may be so near to it."""
+    long = np.linalg.norm(wrist - elbow)
+    axis = (wrist - elbow) / long
+    t = (P - elbow) @ axis
+    across = P - elbow - t[:, None] * axis
+    at, much = np.array(FOREARM).T
+    u = np.clip(t / long, at[0], at[-1])
+    i = np.clip(np.searchsorted(at, u, side="right") - 1, 0, len(at) - 2)
+    w = much[i] + (much[i + 1] - much[i]) * smooth(0, 1, (u - at[i]) / (at[i + 1] - at[i]))
+    return P + across * ((k - 1) * w * (np.linalg.norm(across, axis=1) < 0.45 * long))[:, None]
+
+
+def forearms(P, D, groups, k):
+    for side, sign in (("l", 1), ("r", -1)):
+        elbow, wrist = joint(P, groups, side + "-elbow"), joint(P, groups, side + "-hand")
+        on = np.nonzero(P[:, 0] * sign > 0.2)[0]
+        on = on[(on < 18002) | (on >= 18722)]
+        P[on] = forearm(P[on], elbow, wrist, k)
+
+
 def hands(P, D, groups, k):
     out = np.zeros(len(P))
     for side, sign in (("l", 1), ("r", -1)):

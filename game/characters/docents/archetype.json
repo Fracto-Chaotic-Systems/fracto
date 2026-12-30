@@ -31,6 +31,7 @@
     "ear.lobe": { "base": 0.029, "even": 0.008, "individual": 0.004, "min": 0.016, "max": 0.044 },
     "ear.lobe_taper": 0.85,
     "hand.scale": { "base": 1.5, "even": 0.08, "individual": 0.05, "min": 1.36, "max": 1.66 },
+    "forearm.width": 1.14,
     "foot.scale": { "base": 1.5, "even": 0.08, "individual": 0.05, "min": 1.36, "max": 1.66 },
     "foot.width": { "base": 1.1, "even": 0.04, "individual": 0.03 },
 

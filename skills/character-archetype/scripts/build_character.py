@@ -73,6 +73,7 @@ def shape(arch, g, k=None):
     sf.forehead(P, T, g["skull.forehead"], g["skull.height"], g["skull.breadth"])
     headw = sf.head(P, D, groups, g["head.scale"], g["head.forward"])
     sf.nape(P, T, sf.strength(g))
+    sf.forearms(P, D, groups, g["forearm.width"])
     handw = sf.hands(P, D, groups, g["hand.scale"])
     footw = sf.feet(P, D, groups, g["foot.scale"], g["foot.width"])
     body = P[mh.BODY]
@@ -1305,8 +1306,7 @@ def hair(s, rig, W, V, N, F, hidden, cloth):
     if amount > 0:
         zone = np.zeros(len(tri))
         for side in "lr":
-            zone += 1.0 * wt([f"lowerarm_{side}", f"lowerarm_twist_01_{side}"]) + 1.1 * wt([f"calf_{side}"])
-            zone += 0.45 * wt([f"hand_{side}"]) * (N[tri].mean(1)[:, 2] > 0.1) + 0.3 * wt([f"upperarm_{side}"])
+            zone += 1.1 * wt([f"calf_{side}"])  # none on arms and hands (user, 2026-12-29)
             zone += 0.6 * wt([f"foot_{side}"]) * (N[tri].mean(1)[:, 2] > 0.35)
         chest = np.exp(-((tc[:, 0] / 0.09) ** 2)) * np.exp(-(((tc[:, 2] - 1.3) / 0.09) ** 2)) * (tc[:, 1] < -0.03)
         zone += 1.6 * chest
