@@ -148,7 +148,7 @@ of their own."
 - **Noses** (user, 2026-12-30): "Nostrils should be rounded in appearance", never "pulled straight", and there is no "hook at the end of their nose". Noses still differ in length, width, bridge and in how far the tip points up or down, all with a soft tip.
 - **Trunk** (user, 2026-12-26): no "female gender specific attributes", and the ribcage "more prominent": "a slightly more barrel chest", so that docents look "more capable of
   physical work", none "too frail looking and skinny". Breastbone and ribs are part of the form under the tunic, the abdomen is "filled out to fit the ribs", and the garment
-  fits "comfortably around it". This replaces the narrow waist of the first description. The slighter the build, the more the chest makes up for it.
+  fits "comfortably around it". This replaces the narrow waist of the first description. Since 2026-12-30 "the waists should be a bit narrower, and the hips a bit wider" (user): 8% and 6%, the same for all docents. The slighter the build, the more the chest makes up for it.
 - **Neck** (user, 2026-12-25): strong from behind, "built out more on their backs, and more muscular ... even showing some ridges of spine"; the front
   of the neck stays as it was. Seen from the side it carries the large head. The collar stands clear of it.
 - **Collar bones** (user, 2026-12-25), after ordinary anatomy: from the breastbone to the tip of the shoulder in an S, the inner two thirds bowed forward and the
