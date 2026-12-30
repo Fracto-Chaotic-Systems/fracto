@@ -79,7 +79,7 @@ GESTURES = [
         "name": "carry_torch", "over": "idle", "frames": 300, "side": "l", "pose": "aloft", "hand": "grip",
         "meaning": "A burning torch held high, out to the side and clear of the hair.",
         "times": {"clavicle": (3, 24, 266, 290), "upperarm": (3, 24, 266, 290), "lowerarm": (0, 22, 268, 293), "hand": (5, 26, 264, 288), "fingers": (15, 29, 254, 266)},
-        "shoulder": 7, "wears": ("happy", 0.3, (30, 52, 226, 250)), "nod": (26, 60, 3),
+        "shoulder": 7, "wears": ("at_ease", 1, (30, 52, 226, 250)), "nod": (26, 60, 3),
         "tilt": (24, 46, 236, 262, -2),  # the head keeps a little away from the flame
         # what is held, a thing of the game (`KitThings.js`): it is there as the hand closes, is lit when it is up, and is out and gone before the hand opens
         "carries": {"what": "hand-torch", "handle": "grip", "there": (18, 28, 246, 256), "burns": (28, 46, 230, 246)},

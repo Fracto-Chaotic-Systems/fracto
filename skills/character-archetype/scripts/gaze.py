@@ -164,6 +164,8 @@ def movement(name, rule, still):
     doc["turns"] = {j: first(t, 4) for j, t in still["turns"].items()}
     doc["places"] = {j: dict(p, data=first(p["data"], 3)) for j, p in still["places"].items()}
     doc["values"] = {}
+    if name != "eye_roll":  # who rolls the eyes does not smile
+        doc["expressions"] = {n: track([numbers(t, 1)[0, 0] * 3.2767] * doc["frames"]) for n, t in still.get("expressions", {}).items()}
     if name == "eye_roll":
         a, b, c, d = BLINK
         shut = track([smooth(a, b, f) - smooth(c, d, f) for f in range(doc["frames"])])

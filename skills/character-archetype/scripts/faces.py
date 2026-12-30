@@ -14,6 +14,7 @@ import numpy as np
 from motion import load, numbers, save, track
 
 GROUP = "Face"
+ALWAYS = {"idle": "at_ease"}  # movements that wear an expression from the first frame to the last
 WEARS = {"delight": "happy", "drop": "happy", "flirt": "lopsided_smile", "shy": "shy_smile", "point": "faint_smile"}
 
 
@@ -55,4 +56,8 @@ def write(folder):
         doc = load(folder, name)
         if put_on(doc, worn, known[worn]):
             save(folder, doc)
+    for name, worn in ALWAYS.items():
+        doc = load(folder, name)
+        doc["expressions"] = {worn: track([1] * doc["frames"])}
+        save(folder, doc)
     return []

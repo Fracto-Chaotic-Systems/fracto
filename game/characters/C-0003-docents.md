@@ -133,6 +133,7 @@ of their own."
 - **More room under the nose** (user, 2026-12-28): "the minimum distance under the nose should be increased", "especially during smiles": at least 14.6 mm at rest and some 12 mm in a broad smile (it was 11.5 and 7).
 - **Smiles by name** (user, 2026-12-28): changes to them must "propagate through the future movements and scripts". There are `smile`, from which all are made, `happy` (delight, drop), `broad_smile` (greet), `lopsided_smile` (flirt), `shy_smile` and `faint_smile` (point), in
   `movements/expressions.json` of the asset server.
+- **The face at rest smiles a little** (user, 2026-12-30): "The smile that appears while carrying the torch should be used for the idle expression". It is `at_ease`, worn by `idle`, `carry_torch`, and the looks and crossed eyes, that stand as idle does.
 - **Head and body** (user, 2026-12-27): "the head and body sizes generally track each other: smaller frame should receive a head at the smaller end of the head scale". Some difference between docents stays.
 - **Neck** (user, 2026-12-27): "the longer necks work better", so "the minimum neck length should be longer". W16-N1b "has nice overall proportions between head, neck and body".
 - **Head:** large eyes, bushy eyebrows, **pointed earlobes with rounded tops of the ears**.
