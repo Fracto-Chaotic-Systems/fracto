@@ -22,6 +22,7 @@ Regions (where a sleeve ends, where hair grows) are chosen on an undeformed aver
 | `skin_maps.py` | Takes the blotches out of the skin photographs and makes their relief from lines and edges only; the builder uses it, or run it once on a finished kit. |
 | `ribs.py` | Lays the tunic of a finished kit over the form of a rib cage. The builder does not do this: run it once on every newly built kit, after `mhr_hands`. |
 | `rosy.py` | Adds the flush of the cheeks to the skin of a finished kit: the mask `rosy` and its colour layer. The builder does not do this: run it on every newly built kit. |
+| `noses.py` | Gives a finished kit rounded, hollow nostrils that genes and expressions move as a whole, and tips of the nose without hooks. The builder does not do this: run it once on every newly built kit. |
 | `mhr_hands/` | Gives a finished kit the docents' hands, from Meta's MHR, and solves the shapes of the hand by touch (ADR-0037). Run it again after a new build of the kit; its README says how. |
 | `brows.py` | Finds the line along the brow ridge, where the app grows the eyebrows; also adds it to a finished kit. |
 | `lashes.py` | Finds the edges of the lids, where the app grows the eyelashes; also adds them to a finished kit. |
