@@ -224,7 +224,6 @@ async function survey(directory, {flight = false} = {}) {
          const q = read(path.join('tmp',latest))
          if (qualified(q,info)) report.qualification = q
       }
-      if (!report.qualification) console.warn('Keep the matching qualification JSON in tmp or rerun qualify-mesh.mjs.')
    }
    report.issues = auditIssues(report, snapshot)
    const assignedCount = state.levels.reduce((n,l)=>n+(state.indexed[l] || 0),0)

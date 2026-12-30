@@ -15,8 +15,7 @@ after rename and before committing observations. See
 Inventory summaries, heat maps and runtime plans expose the canonical profile.
 Use `plan_profile(plan)` to check the boundary policy, `mesh_scope(plan)` for
 decoded and GPU cache identity and `mesh_query(plan)` for generation-bound
-file requests. The shared height policy alone cannot distinguish v2 from v3.
-Both compact profiles render the stored tone bytes directly.
+file requests. The v3 reader renders stored tone bytes directly.
 
 V3 readers default to 64 numerical tiles within a 64 MiB budget. Online
 receive validation uses 128 entries and a 128 MiB limit per active snapshot. Supply
@@ -53,7 +52,7 @@ namespace and complete local 5x5 window identity. An indexed receiver learns
 missing source digests only from its own numerical tiles. A missing or
 contradictory input prevents publication. This path relies on the producer
 for numerical correctness. Independent audits and new files from ordinary
-sync still reconstruct the terrain. V2 keeps work version 2 and sync version 4.
+sync still reconstruct the terrain.
 Browser generation is testable offline. The v3 pilot accepts local workers
 only. For a portability check, save the result of `window_source_json` from a
 reader with `retain_json: true` outside any store, then run
@@ -68,7 +67,7 @@ Use `create_window_reader_v3({source_generation, has, read_tile})` in
 centre code to numerical tiles and metadata. Keep the profile namespace
 and window SHA-256 together. A row-major 24-bit mask covers offsets
 −2 through +2 on each axis, skipping the centre. The eight immediate
-placements supply the v2 height halo. All placements contribute to tones.
+placements supply the height halo. All placements contribute to tones.
 
 `MeshV3.js` provides `pack_terrain_mesh_v3(window)`, `decode_terrain_bytes_v3(raw)`
 and `decode_terrain_gzip_v3(compressed)`. Node callers can use
@@ -77,7 +76,7 @@ from `MeshV3Node.js` for canonical gzip and bounded inflation. Decoding
 checks structure and internal identity. Use `validate_mesh_source_v3(raw, window)`
 with a trusted window to verify source coverage and every payload byte.
 V3 reserves up to 64 KiB for the header and keeps the 1,124,432-byte
-aligned v2 payload. V3 requires the explicit store configuration above.
+aligned payload. V3 requires the explicit store configuration above.
 
 ## Staged v3 tone calculation (G1)
 
@@ -88,199 +87,27 @@ reader and a `create_tone_builder_v3()` from `TonesV3.js` across the same
 snapshot. `build(await read(short_code))` returns 65,536 row-major tone bytes.
 Treat the cached input arrays as immutable. Replace the reader when the
 snapshot changes. The staged window has no profile namespace or window
-digest and cannot be published as a mesh. Existing v2 builders still use
-their original eight-neighbor layout and palette.
+digest and cannot be published as a mesh.
 
-## Staged v2 meshes
+## Mesh version and storage
 
-The default legacy profile is v1. The lab uses explicitly activated v2 stores.
-Windowed stores reject v1 sharing and recovery. During migration, observation
-can still classify old files as stale. After explicit [local retirement](../../docs/mesh-production-operations.md#staged-v2-acceptance),
-old files are invalid and the SQLite inventory requires a windowed identity
-on reopen. The compiled index exposes `codes()` for full acceptance scans.
-Ordinary reads and repairs continue to require current window dependencies.
+Only the canonical v3 profile is accepted. Producers require a pinned numerical
+source snapshot. The standalone tiles service uses a separate v3 root from
+coordinated operator deployments. It never upgrades a legacy mesh in place.
+See the tiles service README for local fixture import and measurement.
 
-The following C1/C2 example builds and verifies a compact mesh in memory.
-Use a complete immutable index snapshot and a reader for the same source
-generation. Create a new window reader when either changes.
+### Inventory, production and readers
 
-```js
-import { create_window_reader } from "@fracto/sdk/terrain/Window.js";
-import {
-  pack_terrain_mesh_v2,
-  validate_mesh_source_v2,
-} from "@fracto/sdk/terrain/MeshV2.js";
-import { derive_terrain_geometry_v2 } from "@fracto/sdk/terrain/GeometryV2.js";
+Use the v3 snapshot and SQLite setup above. Producer claims use work version 3.
+Servers use the **Mesh v3 protocol** to compare inventories and exchange
+terrain meshes. They check the build profile, namespace and exact source
+window for each mesh. In a peer identity response, `version: 5` identifies
+this exchange format and `profile.version: 3` identifies the mesh format.
+These values are independent of browser requests for individual meshes. The local sample is served through the normal tiles server on
+port 3104. See the [service instructions](../../servers/fracto-tiles-server/README.md)
+for the import and benchmark commands.
 
-const readWindow = create_window_reader({
-  source_generation,
-  has: (code) => indexedCodes.has(code),
-  read_tile: (code, generation) => readNumericalTile(code, generation),
-});
-const sources = await readWindow(short_code);
-const raw = pack_terrain_mesh_v2(sources);
-const mesh = await validate_mesh_source_v2(raw, sources);
-const { positions, uvs, indices } = derive_terrain_geometry_v2(mesh);
-```
-
-The reader accepts canonical northern codes at levels 2–34. It coalesces
-concurrent reads, defaults to three active reads and caches 16 full tiles
-in row-major typed arrays. Treat returned tiles as read-only. A digest per
-code remains for the reader's lifetime to detect changed content on reread.
-Only an explicit false from the synchronous membership lookup means absent.
-Transient read errors reject the window and can be retried. A contradictory
-digest quarantines that code for the lifetime of the reader.
-
-`decode_terrain_bytes_v2` and `decode_terrain_gzip_v2` check structure and
-internal consistency. Use `validate_mesh_source_v2` with raw bytes and a
-trusted window for full verification. Hashing defaults to Web Crypto.
-An optional `digest(bytes)` callback returning SHA-256 bytes can be passed
-in reader options and as the final decoder or validator argument.
-Run `node --test test/mesh_v2.test.js` from the workspace root.
-
-### Staged inventory and sync
-
-Use a separate test root. Providing `window_index` to `MeshInventoryStore`
-selects the v2 namespace and upgrades that root's SQLite inventory to
-schema 2. With no opt-in, production stays on v1 and existing schema 1
-databases keep their schema. Numerical source generation must be immutable.
-
-```js
-const store = await new MeshInventoryStore({
-  root: testRoot,
-  backend: "sqlite",
-  source_identity: { source_generation },
-  window_index: indexedCodes,
-}).initialize();
-// Supply every added and removed code, or omit the second argument for a full scan.
-const affected = await store.activate_index(nextCodes, changedCodes);
-```
-
-Supply a complete, immutable snapshot with synchronous `has(code)`.
-`index_from_levels` in `Dependencies.js` adapts the compiled index after
-all packets have loaded. Startup always checks every persisted v2 window.
-Activation uses the owner queue, commits changed readiness and receipt
-invalidation together, then exposes the new snapshot. Await activation
-before using new coverage. The result lists changed inventory codes.
-The owner records trusted centre and neighbour hashes by namespace in
-the journal and SQLite. A contradictory hash quarantines the affected windows
-and invalidates their receipts. A new pass ID, restart or coverage reset does
-not clear a source conflict. Investigate the numerical input and use a new
-generation for a source replacement. For a staged store built before source
-tracking, rerun C6 before acceptance to populate the evidence.
-
-For a pending v2 write pass the verified window fields and compressed
-`sha256` to `store.begin(code, record)`. Recovery checks the exact target
-digest. If a repair stopped before rename and the previous stale file is
-intact, it returns to the repair queue. Publication must recheck `store.assert_window`
-inside the same owner operation as replacement. A direct SDK read needs
-`inventory: store.inventory` and `source_identity: store.source_identity`.
-
-V2 sync uses protocol 4 and validator 2. A configured peer's receipt must
-match the transferred bytes, window, namespace, generation and profile.
-Untrusted transfers require reconstruction from the local numerical reader.
-The production v1 writer cannot publish staged files. Run
-`node --test servers/fracto-tiles-server/test/mesh_window_inventory.test.js` for both backends, recovery,
-direct reads, activation races, sync and replication.
-
-### Staged producers
-
-For a standalone v2 build, pass the staged store's `source_identity`, a
-`window_index` covering all available numerical tiles, and a `read_tile`
-function to `cache_terrain_plan` with a separate cache root. Managed workers
-ask the inventory owner for coverage and return their output to the owner
-for a final coverage check and publication.
-
-Browser generators advertise `work_version=2` on claim and automate requests.
-A staged owner requires this capability. The worker checks the full profile,
-reconstructs the slots from unique numerical tiles and verifies the leased
-window hash. The owner rebuilds the raw mesh, compares it with the inflated
-upload and applies the same gzip settings as local builds, including OS byte
-255. Retry the original upload unchanged. Receipts identify it by
-`submitted_sha256` and the replicated file by `sha256`.
-
-Run `node --test servers/fracto-tiles-server/test/mesh_window_production.test.js` for the producer tests
-and eight-lease diagnostics. Run `node scripts/check_mesh_window_bytes.mjs`
-on each build host to check two in-memory fixtures against reference gzip
-hashes. It reports Node and zlib versions and exits nonzero on drift.
-
-### Staged repairs
-
-The SQLite inventory tracks stale windows in `mesh_repairs` by namespace and
-short code. Changes to the inventory and queue commit together. Restoring
-the original coverage can make a file current again without a rewrite.
-An index activation also discards cached target counts and scan cursors.
-
-With staged v2 production enabled, the tiles service checks for work every
-five seconds, even when no browser is connected. It selects up to 32 due
-repairs at one assigned level, independent of region targets. The local
-worker can start immediately. Interrupted jobs resume through the production
-journal. Queue pause stops dispatch, and outstanding intents or sync ownership
-block repair publication. A changed original must pass a fresh inventory
-check before replacement.
-
-Blocked repairs retry after 30 seconds, doubling up to one hour. The
-`/mesh-production` response includes `repairs` with totals, assignments,
-blocking state and up to 25 deferred codes with reasons and retry times.
-The production panel shows these in Details. Older profiles and invalid
-files remain visible in inventory for the migration audit. The producer
-test suite covers repairs, restarts, stale leases and cache invalidation.
-
-For an explicit maintenance pass, the staged service exposes
-`production.migration.run({id, level, codes, audit})` internally.
-`codes(after)` must yield a frozen set of assigned codes in ascending order
-strictly after the cursor. Use a new pass ID for a new input set.
-`audit(code, guard)` runs under the inventory owner and must be idempotent.
-Pass the guard into publication and avoid nesting another owner operation.
-The runner advances only after checking the validation receipt, window and
-on-disk digest. Resume an interrupted pass with the same ID. This cursor
-tracks scheduling progress. No pass starts automatically.
-
-### Staged correction passes
-
-Use the following internal API on isolated v2 stores with complete numerical
-index snapshots, immutable source generation and idle inventory owners.
-It writes files. Keep production on its existing store until cutover.
-
-```js
-const report = await production.migration.correct({ id: "pilot-01" });
-const checkpoint = production.migration.checkpoint("pilot-01", "02");
-```
-
-The default owner is the calling staged `Production` instance. For a local
-multi-store rehearsal, supply `owners` containing all participating instances
-in the same namespace. The runner merges inventory rows, canonical disk
-paths, earlier checkpoints and optional iterable `candidates` in SQLite.
-It checks for exactly one assigned owner per level before writing. A code
-found only on a replica is rebuilt on its owner and the replica is preserved.
-The API does not connect to remote hosts.
-
-Every pass rebuilds from numerical windows. The migration-only reader limits
-inflated originals to 4 MiB and headers to 64 KiB. It compares raw samples,
-including missing pairs, and the centre JSON digest separately. Per-level
-totals in `report.levels` distinguish these outcomes.
-
-- **Corrected** files had matching samples and source digest and needed new bytes.
-- **Regenerated** files were absent, undecodable or mismatched.
-- **Verified** files already matched the canonical owner encoding byte for byte.
-- **Held** files need source data, a safe read or conflict resolution.
-- **Failed** files encountered build or publication errors. Capacity failures
-  stop the pass and expose partial counts on `error.report`.
-
-Reuse the pass ID after journal replay. Checkpoints retain the original
-digest (null for absence), source and window identity, intended digest,
-outcome and published digest. Each retry checks current files and dependencies
-again. Replacement requires a verified digest-named backup for an existing
-file and a final original check before rename. A second pass with a new ID
-should report only verified files once all issues are resolved.
-
-Run `node --test servers/fracto-tiles-server/test/mesh_correction.test.js` from the workspace root.
-
-### Staged readers
-
-Simulator plans and stored preview jobs select v2 with
-`boundary_policy: "neighbor-halo-v1"`. The decoder checks the full profile.
-The v2 simulator derives positions, UVs and triangles from stored heights
+The decoder checks the full profile. The simulator derives positions, UVs and triangles from stored heights
 and validity. It skips the legacy escape multiplier and equal-level welding.
 Mixed levels still use 2:1 transition overlays. Simulator textures, saved
 previews, browser build previews and flight use `terrain_pixels_v2` to
@@ -323,8 +150,8 @@ time spent waiting for the parent event loop does not shift their observed stage
 timing. Correlation and owner instance sequence assignment remain in the service.
 
 `Plan.js` selects a native tile level for a display region and lists indexed
-short codes, mirrored instances and missing coverage. `Mesh.js` builds a
-normalized 257×257 mesh from a 256×256 numerical source tile. `Cache.js` stores
+short codes, mirrored instances and missing coverage. `GeometryV3.js` builds a
+normalized 257×257 mesh from a 256×256 numerical source tile and its neighbors. `Cache.js` stores
 versioned gzip-compressed binary attributes and a region assembly manifest.
 `Worker.js` runs a cache job separately from the HTTP server.
 `Paths.js` owns mesh path conventions and storage initialization. `Storage.js`
@@ -395,15 +222,12 @@ bounds for later assembly. Source contents are hashed in every built tile;
 remote source replacement requires a new numerical-source generation and
 rebuilding affected meshes. Refreshing only index coverage does not invalidate them.
 
-`Validation.js` validates each mesh against the current numerical tile: shortcode,
-optional bounds/coordinate conventions, generation, immutable profile, source
-SHA-256, and all rebuilt typed attributes/maximum height. A self-declared source
-checksum alone is insufficient. Sharing calls this on both endpoints; ordinary
-mesh reads remain source-free. Legacy files without a portable generation/header
-can be retagged only after full validation; a declared different generation or
-profile is never silently relabeled. Durable preservation/publication belongs to
-the tiles service. Unavailable or differing source data leaves files excluded
-until source access is restored or an explicit rebuild supplies correct geometry.
+Manual sync validates v3 files against the selected generation, profile,
+shortcode, bounds, window coverage and pinned numerical source digests.
+A receipt can be reused only for matching bytes and dependencies. Ordinary
+mesh reads remain source-free. A stale or foreign mesh cannot be retagged.
+Rebuild it or supply a validated replacement. A conflicting ready file
+cannot be overwritten by a sync request.
 
 ## Initialization and access
 
@@ -531,8 +355,8 @@ scan membership; warm startup loads no whole-record arrays. The journal backend
 remains the SDK constructor default for compatibility tests and small callers.
 Only the owning tiles service opens the persistent inventory; SQLite is local
 mesh metadata storage and does not replace the application data service's SQL engine.
-Protocol `SyncProtocol.js` supplies version 3 page/record validation and safe
-integer counts. Its shared batch bounds are eight records and 16 MiB compressed
+`SyncProtocol.js` checks Mesh v3 protocol identities, inventory pages, individual
+records and integer counts. Its shared batch bounds are eight records and 16 MiB compressed
 bytes; services advertise the optional `batch-v1` transfer capability. Metadata-only previews are O(stored meshes) indexed reads with
 no file access or source reconstruction. Receipts eliminate repeated numerical
 validation during transfer preparation; signatures and checksums detect file
@@ -569,7 +393,7 @@ owner confirms matching stored bytes and persists proof immediately. Reusing an
 older unverified file does not manufacture proof. Known-invalid inventory entries
 force reconstruction on the next selected build instead of reusing their header.
 Imported bytes earn local proof after full validation or the authenticated
-`validated-peer-v1` path, followed by durable publication. That optional capability
+`validated-peer-v3` path, followed by durable publication. That optional capability
 uses `PeerValidation.js`: the sender emits `{version,short_code,sha256,bytes,
 namespace,source_generation,profile}` only after checking actual file bytes against
 its durable validation receipt. The receiver matches every field (validator

@@ -1257,14 +1257,15 @@ export async function flightSnapshot(
   mode,
   base = "/var/lib/fracto/tiles",
   request = fetch,
-  version = 2,
+  version = 3,
 ) {
   const { DatabaseSync } = await import("node:sqlite");
   const { statfsSync } = await import("node:fs");
   const { createHash } = await import("node:crypto");
   const v3 = version === 3;
   const receiptsOnly = v3 && mode === "receipts";
-  const directory = base + (v3 ? "/meshes-v3" : "/meshes-v2");
+  if (!v3) throw Error("Expected v3 flight");
+  const directory = base + "/meshes-v3";
   const db = new DatabaseSync(directory + "/inventory.sqlite", {
     readOnly: true,
   });
@@ -1286,10 +1287,9 @@ export async function flightSnapshot(
     };
     if (!receiptsOnly && mode !== "manifest" && mode !== "v3") return result;
     const { gunzipSync } = await import("node:zlib");
-    const decode = receiptsOnly ? null : v3
-      ? (await import("@fracto/sdk/terrain/MeshV3.js")).decode_terrain_bytes_v3
-      : (await import("@fracto/sdk/terrain/MeshV2.js")).decode_terrain_bytes_v2;
-    const stamp = meta(v3 ? "fresh-v3" : "fresh-v2"),
+    const decode = receiptsOnly ? null :
+      (await import("@fracto/sdk/terrain/MeshV3.js")).decode_terrain_bytes_v3;
+    const stamp = meta("fresh-v3"),
       page = db.prepare(
         `SELECT m.*,v.value FROM meshes m LEFT JOIN inventory_values v
     ON v.collection='validations' AND v.key=m.code WHERE m.level=? AND m.code>? ORDER BY m.code LIMIT 512`,
@@ -1465,7 +1465,7 @@ export async function automaticStep({
         "wrong-v3-flight",
       );
     check(i.profile?.version === 3 && plan.level <= 34, "invalid-v3-flight");
-  } else check(s?.schema !== 3 && plan.level <= 5, "expected-v2-flight");
+  } else throw Error("Expected v3 flight");
   const role = owner ? "send" : "receive";
   const settings = p.replication?.settings;
   check(

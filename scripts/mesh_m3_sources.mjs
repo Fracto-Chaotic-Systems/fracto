@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { create_window_reader } from "@fracto/sdk/terrain/Window.js";
+import { create_window_reader_v3 } from "@fracto/sdk/terrain/Window.js";
 import { validate_tile_data } from "@fracto/sdk/FractoTileGeometry.js";
 
 import { ensure, roots } from "./mesh_m3_launch.js";
@@ -18,7 +18,7 @@ export async function sourceCheck(get, warm) {
     missing: roots.filter((c) => !index.availability[c]),
   };
   if (!warm) return result;
-  const reader = create_window_reader({
+  const reader = create_window_reader_v3({
     source_generation: "remote-default",
     capacity: 32,
     has: (c) => codes.includes(c),

@@ -647,23 +647,23 @@ export async function cachedLevel3(
     if (!codes.length) issue("empty-coverage");
     const stamps = new Map();
     try {
-      const { create_window_reader } =
+      const { create_window_reader_v3 } =
         await import("@fracto/sdk/terrain/Window.js");
       const { validate_tile_data } =
         await import("@fracto/sdk/FractoTileGeometry.js");
       const { encode_window_mesh } =
         await import("@fracto/sdk/terrain/Cache.js");
-      const { TERRAIN_MESH_PROFILE_V2: profile } =
+      const { TERRAIN_MESH_PROFILE_V3: profile } =
         await import("@fracto/sdk/terrain/Profile.js");
       if (
-        profile.version !== 2 ||
+        profile.version !== 3 ||
         profile.boundary_policy !== "neighbor-halo-v1" ||
-        profile.palette !== "nine-tile-tone-v1" ||
+        profile.palette !== "corner-blend-5x5-v1" ||
         typeof encode_window_mesh !== "function"
       )
         throw Error();
       const tiles = new Map();
-      const reader = create_window_reader({
+      const reader = create_window_reader_v3({
         source_generation: "remote-default",
         capacity: 32,
         has: (c) => codes.includes(c),
@@ -711,7 +711,7 @@ export async function cachedLevel3(
         if (!result.invalid.length) result.windows = windows.digest("hex");
       }
     } catch {
-      issue("v2-generator-unavailable");
+      issue("v3-generator-unavailable");
     }
     if (
       result.source !== (await snapshot()).source ||

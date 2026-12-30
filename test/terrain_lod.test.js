@@ -14,6 +14,9 @@ function fixture() {
     inventory.upsert({
       short_code: code,
       namespace: inventory.namespace,
+      neighbor_mask: 0,
+      window_sha256: "b".repeat(64),
+      dependency_current: true,
       compressed_bytes: 10,
       sha256: "a".repeat(64),
     });
@@ -86,6 +89,9 @@ test("missing or stale children prevent refinement, and failed downloads retain 
     short_code: "003",
     namespace: "b".repeat(32),
     sha256: "a".repeat(64),
+    neighbor_mask: 0,
+    window_sha256: "b".repeat(64),
+    dependency_current: true,
     compressed_bytes: 10,
   });
   assert.equal(

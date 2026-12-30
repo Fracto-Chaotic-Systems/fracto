@@ -57,7 +57,7 @@ export function compact_codec(profile, layout, hashes, build) {
   }
 
   function packGeometry(mesh, metadata) {
-    if (profile.version === 3) {
+    {
       check(exactKeys(metadata, windowKeys));
       for (const [key, length] of Object.entries(lengths))
         check(mesh[key]?.length === length);
@@ -138,7 +138,7 @@ export function compact_codec(profile, layout, hashes, build) {
 
   /** Structural checks and self-consistency only. Supply a trusted window to validate content. */
   async function decode(raw, digest) {
-    if (profile.version === 3) {
+    {
       check(
         raw instanceof Uint8Array &&
           raw.length >= 16 &&
@@ -160,7 +160,7 @@ export function compact_codec(profile, layout, hashes, build) {
       iterations,
       tones,
     } = mesh;
-    if (profile.version === 3) {
+    {
       check(exactKeys(m, headerKeys));
       const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
       const end = 16 + view.getUint32(8, true);
@@ -218,7 +218,7 @@ export function compact_codec(profile, layout, hashes, build) {
     return decode(
       await decompress_terrain_gzip(
         bytes,
-        profile.version === 3 ? MAX_COMPACT_BYTES : undefined,
+        MAX_COMPACT_BYTES,
       ),
       digest,
     );

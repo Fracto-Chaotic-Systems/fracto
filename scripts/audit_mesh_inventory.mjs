@@ -4,14 +4,11 @@ import { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 import { MESH_DIRECTORY, mesh_relative_path } from "@fracto/sdk/terrain/Paths.js";
-import {
-  decode_terrain_mesh,
-  terrain_namespace,
-} from "@fracto/sdk/terrain/Cache.js";
-import {
-  validate_mesh_envelope,
-  validate_mesh_source,
-} from "@fracto/sdk/terrain/Validation.js";
+import { terrain_namespace } from "@fracto/sdk/terrain/Cache.js";
+import { decode_terrain_mesh_v3 } from "@fracto/sdk/terrain/MeshV3Node.js";
+import { create_window_reader_v3 } from "@fracto/sdk/terrain/Window.js";
+import { validate_mesh_source_v3 } from "@fracto/sdk/terrain/MeshV3.js";
+import { MAX_COMPACT_BYTES } from "@fracto/sdk/terrain/CompactMesh.js";
 import { MESH_VALIDATION_VERSION } from "@fracto/sdk/terrain/InventoryJournal.js";
 
 // stdout is the complete JSON snapshot. Never start the writable inventory owner.
@@ -37,7 +34,7 @@ const meta = Object.fromEntries(
     .map((r) => [r.key, JSON.parse(r.value)]),
 );
 if (!meta.initialized || meta.schema !== 1)
-  throw Error("Expected initialized v1 inventory");
+  throw Error("Expected initialized mesh inventory");
 const pending = db
   .prepare("SELECT key FROM inventory_values WHERE collection='pending'")
   .all()
@@ -126,28 +123,22 @@ for (const group of groups.values()) {
       )
         throw Error("checksum mismatch");
       result.checksum = true;
-      const { metadata } = decode_terrain_mesh(data, false);
-      result.generation = metadata.source_generation ?? null;
-      if (r.status === "ready") validate_mesh_envelope(data, r.code, identity);
-      else if (
-        metadata.short_code !== r.code ||
-        metadata.namespace !== r.namespace
-      )
+      const { metadata } = await decode_terrain_mesh_v3(data);
+      result.generation = metadata.source_generation;
+      if (metadata.short_code !== r.code || metadata.namespace !== r.namespace ||
+          metadata.namespace !== namespace || metadata.source_generation !== identity.source_generation)
         throw Error("inventory mismatch");
       result.envelope = true;
       if (r.source_present) {
-        const source = JSON.parse(
-          gunzipSync(fs.readFileSync(path.join(root, "..", rel)), {
-            maxOutputLength: 16777216,
-          }),
-        );
-        result.recovered = validate_mesh_source(
-          data,
-          r.code,
-          source,
-          identity,
-          { allow_legacy: true },
-        ).recovered;
+        const codes = new Set([r.code, ...metadata.slots.filter(Boolean).map(slot => slot.short_code)]);
+        const read = create_window_reader_v3({
+          ...identity, has: code => codes.has(code),
+          read_tile: code => JSON.parse(gunzipSync(
+            fs.readFileSync(path.join(root, "..", mesh_relative_path(code, layout))),
+            {maxOutputLength: 16777216}
+          )),
+        });
+        await validate_mesh_source_v3(gunzipSync(data, {maxOutputLength: MAX_COMPACT_BYTES}), await read(r.code));
         result.numerical = true;
       }
     } catch (e) {

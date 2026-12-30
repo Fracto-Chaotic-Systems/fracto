@@ -1,4 +1,4 @@
-import { window_layout, tone_layout_v3 } from "./Window.js";
+import { tone_layout_v3 } from "./Window.js";
 
 export function window_fields(record, profile = record.profile) {
   const { neighbor_mask, window_sha256 } = record;
@@ -6,7 +6,7 @@ export function window_fields(record, profile = record.profile) {
   if (
     !Number.isInteger(neighbor_mask) ||
     neighbor_mask < 0 ||
-    neighbor_mask > (profile?.version === 3 ? 0xffffff : 255) ||
+    neighbor_mask > 0xffffff ||
     typeof window_sha256 !== "string" ||
     !/^[a-f0-9]{64}$/.test(window_sha256)
   )
@@ -40,7 +40,7 @@ export function current_window(index, code, record) {
   };
   if (!present(code)) return false;
   let mask = 0;
-  window_layout(code).slots.forEach((slot, i) => {
+  tone_layout_v3(code).slots.forEach((slot, i) => {
     if (slot && present(slot.short_code)) mask |= 1 << i;
   });
   return mask === record.neighbor_mask;
@@ -86,9 +86,7 @@ export function coverage_changes(inventory, index, delta) {
   else {
     const codes = new Set(delta);
     for (const code of [...codes])
-      for (const slot of (inventory.profile.version === 3
-        ? tone_layout_v3
-        : window_layout)(code).slots)
+      for (const slot of tone_layout_v3(code).slots)
         if (slot) codes.add(slot.short_code);
     rows = Array.from(codes, (code) => inventory.get(code));
   }

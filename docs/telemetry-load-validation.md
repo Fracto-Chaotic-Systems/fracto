@@ -132,7 +132,7 @@ Each mode uses a fresh isolated directory and the same 32 indexed level-12 tiles
 - Release decoded tiles, reload 32 from disk, and exercise 64 memory hits.
 - Generate meshes using the actual Production queue, reusable Compute worker,
   numerical validation, durable publication and SQLite inventory.
-- Transfer 32 meshes (23,909,240 bytes) through the actual protocol-3 paged sharing
+- Transfer 32 meshes (23,909,240 bytes) through the actual Mesh v1 paged synchronization (historical wire version 3)
   implementation to an isolated loopback peer; verify validated inventory records
   and identical SHA256 hashes for every received mesh.
 - Inject a handled ENOENT beneath a server request; retrieve its persisted error,

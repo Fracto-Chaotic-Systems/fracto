@@ -43,7 +43,9 @@ development container with its configured remote tile source and compiled index.
 It launches the admin/tiles services' explicit load-fixture executables, stores
 generated data under a unique `logs/telemetry/representative/` directory, and
 exercises cold downloads, disk/memory hits, actual Production workers, durable
-inventory/publication and protocol-3 sharing to an isolated local peer. Disabled,
+inventory publication and paged mesh transfers to an isolated local peer.
+The tiles telemetry fixture still needs a pinned numerical source snapshot
+for the Mesh v3 protocol. Historical measurements used Mesh v1. Disabled,
 enabled and collector-down modes rotate. Reports include CPU/RSS, throughput,
 pair latency, hashes and durable error-to-origin recovery after transport resumes.
 No live mesh/cache directories or peer settings are edited. The command reports

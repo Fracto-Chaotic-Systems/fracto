@@ -1,9 +1,7 @@
+import { TERRAIN_MESH_PROFILE_V3 } from "./Profile.js";
 import { read_work_window } from "./WindowWork.js";
 import { derive_terrain_geometry_v2 } from "./GeometryV2.js";
 import { window_codec } from "./WindowCodec.js";
-import { TERRAIN_MESH_PROFILE_V3 } from "./Profile.js";
-import { build_terrain_geometry } from "./Geometry.js";
-import { pack_terrain_mesh } from "./Pack.js";
 
 /** Run in a module worker. HTTP hosts supply a browser-compatible digest. */
 export async function build_browser_mesh(
@@ -49,22 +47,7 @@ export async function build_browser_mesh(
       };
     return result;
   }
-  const geometry = build_terrain_geometry(tile);
-  const hash = await digest(new TextEncoder().encode(JSON.stringify(tile)));
-  const source_sha256 = hex(hash);
-  const raw = pack_terrain_mesh({ ...geometry, source_sha256 }, metadata);
-  const compressed = await compress(raw);
-  const result = { compressed, raw_bytes: raw.length, source_sha256 };
-  if (preview) {
-    const { positions, uvs, indices, maximum_height } = geometry;
-    result.geometry = {
-      positions,
-      uvs,
-      indices,
-      metadata: { ...metadata, maximum_height },
-    };
-  }
-  return result;
+  throw Error("Expected v3 mesh work");
 }
 
 // Limit inflated JSON before parsing.

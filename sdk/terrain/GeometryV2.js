@@ -1,47 +1,11 @@
-import FractoColors, { GREY_BASE, GREY_RANGE } from "../FractoColors.js";
-import { window_layout } from "./Window.js";
 
 const missing = -2147483648,
   kernel = [1, 4, 6, 4, 1],
   edge = 257,
   extended = 261;
-const category = (p) => (p === 0 ? 0 : p < 0 ? 1 : 2);
 export const valid_sample = (p, n) => p !== missing && p !== -1 && n >= 0;
 export const valid_vertex = (mask, i) => Boolean(mask[i >> 3] & (1 << (i % 8)));
 
-function tones_for(grid) {
-  const bins = [{}, {}, {}],
-    counts = [0, 0, 0];
-  // The reflected row contributes a second placement, even when the tile is shared.
-  for (const tile of grid) {
-    if (!tile) continue;
-    for (let i = 0; i < 65536; i++) {
-      const p = tile.patterns[i];
-      if (p === missing) continue;
-      const c = category(p),
-        key = "_" + Math.abs(tile.iterations[i]);
-      counts[c]++;
-      bins[c][key] = (bins[c][key] || 0) + 1;
-    }
-  }
-  const maps = bins.map((bin, c) =>
-    FractoColors.get_greys_map(
-      { length: counts[c] },
-      bin,
-      c ? 15 : GREY_BASE,
-      c ? 40 : GREY_RANGE,
-    ),
-  );
-  const tones = new Uint8Array(65536);
-  const { patterns, iterations } = grid[4];
-  for (let i = 0; i < tones.length; i++)
-    if (patterns[i] !== missing)
-      tones[i] = maps[category(patterns[i])]["_" + Math.abs(iterations[i])];
-  return tones;
-}
-
-// Resolve by owner, then by row/column among the other closed footprints.
-// Relative coordinates preserve the same ordering for every incident tile.
 function tap(grid, x, y) {
   const col = Math.floor(x / 256),
     row = Math.floor(y / 256);
@@ -65,18 +29,6 @@ function tap(grid, x, y) {
   return valid_sample(tile.patterns[i], n)
     ? Math.min(1, Math.log1p(n) / Math.log1p(1000000))
     : -1;
-}
-
-export function build_terrain_geometry_v2({ tiles, metadata }, timing) {
-  const { axis } = window_layout(metadata.short_code);
-  const grid = metadata.slots.map((slot) => slot && tiles.get(slot.short_code));
-  grid.splice(4, 0, tiles.get(metadata.short_code));
-  if (grid.length !== 9) throw Error("Invalid v2 terrain window");
-  const surface = build_terrain_surface(grid, axis);
-  const start = timing && performance.now();
-  const tones = tones_for(grid);
-  if (timing) timing.tone_ms = performance.now() - start;
-  return { ...surface, tones };
 }
 
 // Shared 3x3 height halo, independent of the tone policy.

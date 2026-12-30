@@ -4,19 +4,11 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { gzipSync, gunzipSync } from "node:zlib";
 import {
   initialize_mesh_storage,
   mesh_relative_path,
 } from "@fracto/sdk/terrain/Paths.js";
-import { read_mesh_file } from "@fracto/sdk/terrain/Storage.js";
-import { build_terrain_tile } from "@fracto/sdk/terrain/Mesh.js";
-import {
-  encode_terrain_mesh,
-  terrain_namespace,
-} from "@fracto/sdk/terrain/Cache.js";
 
-const identity = { generation: "mesh-test" };
 const with_store = async (run) => {
   const temporary = await fs.mkdtemp(
     path.join(os.tmpdir(), "fracto-mesh-storage-"),
@@ -32,26 +24,6 @@ const with_store = async (run) => {
     await fs.rm(temporary, { recursive: true, force: true });
   }
 };
-const response = () => ({
-  code: 200,
-  headers: {},
-  status(code) {
-    this.code = code;
-    return this;
-  },
-  json(body) {
-    this.body = body;
-    return this;
-  },
-  setHeader(key, value) {
-    this.headers[key] = value;
-  },
-  send(body) {
-    this.body = body;
-    return this;
-  },
-});
-
 test("default mesh root is on the active tile volume, without import-time writes", async () =>
   with_store(async (directory) => {
     for (const mode of ["remote-cache", "local"]) {
@@ -153,27 +125,4 @@ test("initialization rejects denied writes and mesh capacity enforces the volume
       },
     );
     assert.equal(result.status, 0, result.stderr);
-  }));
-
-test("C8 keeps v2 snapshots out of the v1 recovery CLI", async () =>
-  with_store(async (root) => {
-    const file = path.join(root, "snapshot.json");
-    await fs.writeFile(
-      file,
-      JSON.stringify({
-        summary: {
-          namespace: "v2",
-          meta: { epoch: "audit", schema: 2 },
-          total: 0,
-        },
-        records: [],
-      }),
-    );
-    const run = spawnSync(
-      process.execPath,
-      ["scripts/recover_mesh_inventory.mjs", file, "plan", file + ".out"],
-      { encoding: "utf8" },
-    );
-    assert.notEqual(run.status, 0);
-    assert.match(run.stderr, /requires a v1 audit/);
   }));

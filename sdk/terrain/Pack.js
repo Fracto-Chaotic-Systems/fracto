@@ -1,19 +1,8 @@
 import { stable_json } from "./Identity.js";
-import { TERRAIN_MESH_PROFILE, inventory_profile } from "./Profile.js";
+import { inventory_profile } from "./Profile.js";
 const encoder = new TextEncoder();
 const MAGIC = "FTMESH01";
-const TYPES = {
-  positions: Float32Array,
-  uvs: Float32Array,
-  indices: Uint32Array,
-  patterns: Int32Array,
-  iterations: Float64Array,
-};
 const align = (length) => Math.ceil(length / 8) * 8;
-export function pack_terrain_mesh(mesh, metadata) {
-  return pack_mesh_attributes(mesh, metadata, TERRAIN_MESH_PROFILE, TYPES);
-}
-
 export function pack_mesh_attributes(mesh, metadata, profile, types) {
   if (
     metadata &&

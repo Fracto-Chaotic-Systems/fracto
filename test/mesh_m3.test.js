@@ -3,8 +3,8 @@ import { DatabaseSync } from "node:sqlite";
 import { hash } from "../deploy/lab-host/common.mjs";
 import { verifyReplicas } from "../scripts/verify_mesh_replicas.mjs";
 import { gzipSync } from "node:zlib";
-import { create_window_reader } from "@fracto/sdk/terrain/Window.js";
-import { pack_terrain_mesh_v2 } from "@fracto/sdk/terrain/MeshV2.js";
+import { create_window_reader_v3 } from "@fracto/sdk/terrain/Window.js";
+import { pack_terrain_mesh_v3 } from "@fracto/sdk/terrain/MeshV3.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -23,7 +23,6 @@ import {
 import {
   parse,
   checkInstall,
-  initArgs,
   backupEvidence,
   launchGate,
   pair,
@@ -85,12 +84,9 @@ test("M3 commands require an explicit phase and matching opt-in", () => {
     assert.throws(() => parse(args));
   assert.equal(parse(["check"]).action, "check");
   assert.equal(parse(["begin", "--level-3"]).action, "begin");
-  assert.equal(
-    parse(["initialize", "d", "b", "--create-empty"]).action,
-    "initialize",
-  );
+  assert.throws(() => parse(["initialize","d","b","--create-empty"]));
 });
-test("normal launch is unchanged, incomplete directives fail closed and only the tiles process receives v2 arguments", (t) => {
+test("normal launch is unchanged and obsolete launch directives fail closed", (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "m3-launch-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const e = { ...env },
@@ -111,53 +107,7 @@ test("normal launch is unchanged, incomplete directives fail closed and only the
     JSON.stringify({ mode: "fresh-level-3", release, host: owner, windows }),
   );
   fs.writeFileSync(path.join(dir, "roster.json"), JSON.stringify(roster));
-  configure_mesh_launch("fracto-admin-server", e, args, dir);
-  assert.equal(e.FRACTO_MESH_LEVEL_PEERS, JSON.stringify([peer]));
-  assert.equal(e.FRACTO_MESH_REPLICATION_PEERS, JSON.stringify([peer]));
-  assert.equal(e.FRACTO_MESH_FLIGHT_MEMBER, roster[0].server);
-  assert.equal(e.FRACTO_MESH_REPLICA_MAX_LEVEL, "3");
-  assert.equal(e.FRACTO_DATABASE_SYNC_PEERS, env.FRACTO_DATABASE_SYNC_PEERS);
-  const second = {
-    ...env,
-    FRACTO_UI_ORIGIN: peer,
-    FRACTO_DATABASE_SYNC_PEERS: JSON.stringify({
-      [web(owner)]: {
-        token: "y".repeat(32),
-        endpoint: web(owner) + "/api/admin",
-      },
-    }),
-  };
-  const launch = path.join(dir, "launch.json");
-  const original = fs.readFileSync(launch);
-  const config = { ...JSON.parse(original), host: labs[1] };
-  fs.writeFileSync(launch, JSON.stringify({ ...config, replicaMaxLevel: 2 }));
-  assert.throws(
-    () => configure_mesh_launch("fracto-admin-server", second, [], dir),
-    /level limit/,
-  );
-  fs.writeFileSync(launch, JSON.stringify(config));
-  configure_mesh_launch("fracto-admin-server", second, [], dir);
-  assert.equal(second.FRACTO_MESH_FLIGHT_MEMBER, roster[1].server);
-  assert.equal(
-    second.FRACTO_MESH_REPLICATION_PEERS,
-    JSON.stringify([web(owner)]),
-  );
-  fs.writeFileSync(launch, original);
-  assert.deepEqual(args, ["index.js"]);
-  configure_mesh_launch("fracto-tiles-server", e, args, dir);
-  assert.deepEqual(args, [
-    "index.js",
-    "--mesh-v2=" + release + ":3:3",
-    "--mesh-roster=" + path.join(dir, "roster.json"),
-  ]);
-  assert.throws(() =>
-    configure_mesh_launch(
-      "fracto-tiles-server",
-      { ...env, FRACTO_DATABASE_SYNC_PEERS: "{}" },
-      [],
-      dir,
-    ),
-  );
+  assert.throws(() => configure_mesh_launch("fracto-admin-server", e, args, dir), /Invalid M3 launch mode/);
 });
 test("peer evidence requires distinct local identities and the same bounded index, numerical inputs and release", () => {
   assert.deepEqual(verifyRoster(roster, release), stamp);
@@ -177,7 +127,7 @@ test("peer evidence requires distinct local identities and the same bounded inde
       pair([evidence[0], { ...evidence[1], ...bad }], release),
     );
 });
-test("offline initialization pins the installed image and mounts only the two needed volumes", () => {
+test("installed image and frozen evidence require matching state", () => {
   const info = {
     host: owner,
     image: "test",
@@ -194,15 +144,6 @@ test("offline initialization pins the installed image and mounts only the two ne
   checkInstall(info, c);
   assert.throws(() => checkInstall({ ...info, host: "10.0.0.194" }, c));
   assert.throws(() => checkInstall(info, { ...c, Image: "other" }));
-  const args = initArgs(info, release, "generation");
-  assert.ok(args.includes("--network=none") && args.includes("--pull=never"));
-  assert.ok(args.includes("FRACTO_MESH_GROUP_ID=flight-" + release));
-  assert.match(
-    args.find((v) => v.includes("src=index")),
-    /readonly/,
-  );
-  assert.ok(!args.some((v) => v.includes("secrets")));
-  assert.equal(args.at(-1), "--init-mesh-v2=" + release + ":3:3");
   const state = {
     epoch: "e",
     revision: 1,
@@ -553,16 +494,17 @@ test("M3 accepts bounded partial replicas only under a receive-only policy and a
 
 test("workstation verification checks both served assets, namespace and queue without writes", async () => {
   const code = "030";
-  const window = await create_window_reader({
+  const window = await create_window_reader_v3({
     source_generation: "test",
     has: (c) => c === code,
     read_tile: () =>
       Array.from({ length: 256 }, () => Array(256).fill([0, 300])),
   })(code);
-  const bytes = gzipSync(pack_terrain_mesh_v2(window));
+  const bytes = gzipSync(pack_terrain_mesh_v3(window));
   let copy = bytes;
   const fresh = {
     ...stamp,
+    schema: 3,
     source: "test",
     namespace: window.metadata.namespace,
     missing_roots: roots.filter((c) => c !== code),
@@ -586,7 +528,7 @@ test("workstation verification checks both served assets, namespace and queue wi
           stats,
         },
       });
-    assert.ok(url.endsWith("/meshes/" + code));
+    assert.ok(url.endsWith("/meshes/" + code + "?profile=3&namespace=" + fresh.namespace));
     return new Response(receiving ? copy : bytes);
   };
   assert.equal((await verifyReplicas(request)).bytes, bytes.length);
@@ -605,7 +547,7 @@ test("automatic production continues beyond the level-10 milestone by default", 
     assert.throws(() => automaticCeiling(args));
 });
 
-for (const ceiling of [5, 34])
+for (const ceiling of [34])
   test(
     "automatic paired production carries a paused level 3 through " +
       ceiling +
@@ -913,7 +855,7 @@ for (const ceiling of [5, 34])
     },
   );
 
-for (const [version, level] of [[2, 4], [3, 10], [3, 34]])
+for (const [version, level] of [[3, 10], [3, 34]])
   test(
     "v" + version + " level " + level +
       " manifests check SQLite receipts, served gzip and exact admitted numerical windows",
@@ -935,7 +877,7 @@ for (const [version, level] of [[2, 4], [3, 10], [3, 34]])
       const { encode_window_mesh } =
         await import("@fracto/sdk/terrain/Cache.js");
       const window = await (
-        v3 ? create_window_reader_v3 : create_window_reader
+        create_window_reader_v3
       )({
         source_generation: "remote-default",
         has: (c) => c === code,
@@ -945,7 +887,7 @@ for (const [version, level] of [[2, 4], [3, 10], [3, 34]])
       const m = window.metadata,
         data = v3
           ? encode_window_mesh(window).compressed
-          : gzipSync(pack_terrain_mesh_v2(window)),
+          : gzipSync(pack_terrain_mesh_v3(window)),
         sha = hash(data);
       const coverage = hash(code + "\n"),
         windows = hash(code + " " + m.window_sha256 + "\n");
@@ -1117,10 +1059,7 @@ test("G6 activation requires explicit paired v3 configuration and admits only le
     configure_mesh_launch("fracto-tiles-server", { ...env }, args, dir);
     return args;
   };
-  assert.match(
-    start({ mode: "fresh-level-3", host: owner, release })[0],
-    /^--mesh-v2=/,
-  );
+  assert.throws(() => start({ mode: "fresh-level-3", host: owner, release }), /Invalid M3 launch mode/);
   const launch = {
     mode: "fresh-v3",
     host: owner,

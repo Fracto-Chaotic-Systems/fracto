@@ -1,9 +1,9 @@
-// Capture only numerical GETs, the complete index and the two existing v2 manifests.
+// Capture only numerical GETs, the complete index and the two existing v3 manifests.
 import fs from "node:fs/promises";
 import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
-import { decode_terrain_gzip_v2 } from "@fracto/sdk/terrain/MeshV2.js";
+import { decode_terrain_gzip_v3 } from "@fracto/sdk/terrain/MeshV3.js";
 const hash = (b) => createHash("sha256").update(b).digest("hex");
 import { checked_ref } from "./push_check.js";
 import { execFileSync } from "node:child_process";
@@ -111,8 +111,8 @@ for (const level of [3, 4, 5]) {
     );
   for (const code of codes) {
     const [a, b] = await both((h) => get(h, "meshes/" + code));
-    assert.ok(a.equals(b), "v2 replicas differ " + code);
-    const { metadata: m } = await decode_terrain_gzip_v2(a);
+    assert.ok(a.equals(b), "v3 replicas differ " + code);
+    const { metadata: m } = await decode_terrain_gzip_v3(a);
     assert.equal(m.short_code, code);
     assert.equal(m.namespace, pair[0].fresh.namespace);
     const [x, y] = await both(async (h) => {

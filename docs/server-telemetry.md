@@ -360,7 +360,7 @@ requests; batching alone has not established acceptable overall overhead.
 
 Earlier [representative load validation](telemetry-load-validation.md)
 used real EC2 tiles, disk/memory caching, Production workers, durable storage and
-protocol-3 sharing. Before grouped batching, five rotated rounds
+Mesh v1 synchronization (historical wire version 3). Before grouped batching, five rotated rounds
 still failed acceptance: 7.92% throughput loss, +31.57 ms p95 and +22.07% aggregate
 CPU. **Telemetry remains disabled on the local development installation.** The
 synthetic results below do not override this rollout decision.

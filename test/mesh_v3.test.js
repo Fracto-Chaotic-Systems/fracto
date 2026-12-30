@@ -2,8 +2,6 @@ import { create_tone_builder_v3 } from "@fracto/sdk/terrain/TonesV3.js";
 import { terrain_namespace } from "@fracto/sdk/terrain/Cache.js";
 import {
   check_mesh_identity,
-  MESH_SYNC_VERSION,
-  WINDOW_SYNC_VERSION,
 } from "@fracto/sdk/terrain/SyncProtocol.js";
 import {
   matches_peer_validation,
@@ -16,24 +14,15 @@ import { gzipSync, gunzipSync } from "node:zlib";
 import {
   inventory_profile,
   store_profile,
-  TERRAIN_MESH_PROFILE as v1,
-  TERRAIN_MESH_PROFILE_V2 as v2,
   TERRAIN_MESH_PROFILE_V3 as v3,
 } from "@fracto/sdk/terrain/Profile.js";
 import { stable_json } from "@fracto/sdk/terrain/Identity.js";
 import {
-  create_window_reader,
   create_window_reader_v3,
   window_hashes_v3,
   tone_layout_v3,
 } from "@fracto/sdk/terrain/Window.js";
-import { pack_terrain_mesh } from "@fracto/sdk/terrain/Pack.js";
-import { build_terrain_tile } from "@fracto/sdk/terrain/Mesh.js";
 import { derive_terrain_geometry_v2 } from "@fracto/sdk/terrain/GeometryV2.js";
-import {
-  pack_terrain_mesh_v2,
-  decode_terrain_bytes_v2,
-} from "@fracto/sdk/terrain/MeshV2.js";
 import {
   pack_terrain_mesh_v3,
   decode_terrain_bytes_v3,
@@ -75,55 +64,26 @@ function sameSurface(a, b) {
   );
 }
 
-test("explicit profiles must be exact and v3 requires explicit selection", () => {
-  assert.equal(inventory_profile({}), v1);
+const v2 = { version: 2 };
+test("only the exact v3 profile is accepted", () => {
+  assert.equal(inventory_profile({}), v3);
   assert.ok(Object.isFrozen(v3));
-  assert.equal(v3.boundary_policy, v2.boundary_policy);
-  for (const profile of [v1, v2, v3])
-    assert.equal(
-      inventory_profile({ profile: { ...profile }, terrain_profile: profile }),
-      profile,
-    );
-  for (const profile of [
-    undefined,
-    null,
-    { version: 2 },
-    { ...v3, version: 4 },
-    { ...v3, tone_radius: 1 },
-    { ...v2, palette: v3.palette },
-    { ...v1, extra: true },
-  ])
-    assert.throws(() => inventory_profile({ profile }));
-  assert.throws(() => inventory_profile({ profile: v3, terrain_profile: v2 }));
+  assert.equal(inventory_profile({profile:{...v3}}), v3);
+  for(const profile of [null,undefined,{version:1},v2,{...v3,version:4},
+    {...v3,tone_radius:1},{...v3,extra:true}])
+    assert.throws(()=>inventory_profile({profile}));
+  assert.throws(()=>inventory_profile({profile:v3,terrain_profile:v2}));
   assert.equal(store_profile({terrain_profile:v3}),v3);
-  assert.throws(() => create_window_reader({ ...options, profile: v3 }));
-  assert.throws(() =>
-    create_window_reader_v3({ ...options, terrain_profile: v2 }),
-  );
+  assert.throws(()=>create_window_reader_v3({...options,terrain_profile:v2}));
 });
 
-test("legacy golden files and canonical v3 Node and Web Streams round trips", async () => {
-  const old = await create_window_reader(options)("022"),
-    w = await fixture();
+test("canonical v3 Node and Web Streams round trips", async () => {
+  const w = await fixture();
   assert.equal(
     terrain_namespace({ source_generation: "g2", profile: v3 }),
     w.metadata.namespace,
   );
-  const before = pack_terrain_mesh_v2(old),
-    raw = pack_terrain_mesh_v3(w);
-  assert.equal(
-    sha(pack_terrain_mesh(build_terrain_tile(tile), {})),
-    "872ad4cd162ce494e7215c56a6799f382d154687095e407306223d4748fdc192",
-  );
-  assert.equal(old.metadata.namespace, "6d822eec440d1ead708f9cd055881f2c");
-  assert.equal(
-    old.metadata.window_sha256,
-    "800cca83c065700197f2f5186c7880d584594cb14bf7d05d2c58185940ea553d",
-  );
-  assert.equal(
-    sha(before),
-    "144a15d6015d3bf903a3da79265199533083936b433495566bb861604f5891d5",
-  );
+  const raw = pack_terrain_mesh_v3(w);
   assert.equal(w.metadata.namespace, "0a5f0469e3532f8e3c27f910a9475287");
   assert.equal(
     w.metadata.window_sha256,
@@ -147,33 +107,24 @@ test("legacy golden files and canonical v3 Node and Web Streams round trips", as
   assert.deepEqual(web.metadata, node.metadata);
   sameSurface(node, web);
   assert.equal(sha(web.tones), sha(node.tones));
-  sameSurface(await decode_terrain_bytes_v2(before), node);
   await validate_mesh_source_v3(raw, w);
-  await assert.rejects(decode_terrain_bytes_v3(before));
-  await assert.rejects(decode_terrain_bytes_v2(raw));
 });
 
-test("maximal level-34 header and offset-selected halo reproduce the v2 surface", async () => {
+test("maximal level-34 header and offset-selected halo reproduce the same surface in both runtimes", async () => {
   const code = "0".repeat(32) + "30";
   const input = {
     source_generation: "x".repeat(128),
     has: () => true,
     read_tile: (c) => (c === code ? tile : solid(parseInt(c.slice(-3), 4) + 1)),
   };
-  const w = await create_window_reader_v3(input)(code),
-    old = await create_window_reader(input)(code);
+  const w = await create_window_reader_v3(input)(code);
   assert.equal(w.metadata.neighbor_mask, 0xffffff);
-  assert.equal(old.metadata.neighbor_mask, 255);
-  assert.deepEqual(
-    [6, 7, 8, 11, 12, 15, 16, 17].map((i) => w.metadata.slots[i]),
-    old.metadata.slots,
-  );
+  assert.equal(w.metadata.slots.length, 24);
   assert.throws(() => tone_layout_v3(code + "0"));
   const { compressed } = encode_terrain_mesh_v3(w);
   const mesh = await decode_terrain_gzip_v3(compressed);
   assert.equal(mesh.metadata.byte_length, 1124432);
   assert.equal(sha(mesh.tones), sha(create_tone_builder_v3()(w)));
-  sameSurface(mesh, await decode_terrain_bytes_v2(pack_terrain_mesh_v2(old)));
   sameSurface(mesh, await decode_terrain_mesh_v3(compressed));
 });
 
@@ -306,7 +257,7 @@ test("bounded decoders reject truncation, corrupt attributes and oversized paylo
 
 test("staged v3 is ineligible for existing sync protocols and peer validation", async () => {
   const { metadata } = await fixture();
-  for (const version of [MESH_SYNC_VERSION, WINDOW_SYNC_VERSION]) {
+  for (const version of [3, 4]) {
     assert.throws(
       () => check_mesh_identity({ ...metadata, version }),
       /mesh_catalog_incompatible/,
@@ -318,5 +269,5 @@ test("staged v3 is ineligible for existing sync protocols and peer validation", 
     matches_peer_validation(receipt, "022", record, metadata),
     false,
   );
-  assert.throws(() => pack_terrain_mesh({}, metadata), /profile/);
+  assert.throws(() => pack_terrain_mesh_v3({metadata: {...metadata, profile: v2}, tiles: new Map()}));
 });

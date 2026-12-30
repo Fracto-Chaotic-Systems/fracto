@@ -1,5 +1,5 @@
 import { stable_json } from "./Identity.js";
-import { TERRAIN_MESH_PROFILE_V2, TERRAIN_MESH_PROFILE_V3 } from "./Profile.js";
+import { TERRAIN_MESH_PROFILE_V3 } from "./Profile.js";
 import { window_codec } from "./WindowCodec.js";
 
 export const WINDOW_WORK_VERSION = window_codec().work;
@@ -17,7 +17,7 @@ export function window_source_json({ metadata, tiles }, omit) {
   // Reuse the exact JSON hashed by the source reader. Aliases occur only in slots.
   const header = JSON.stringify({
     work_version: window_codec(metadata.profile).work,
-    profile: metadata.profile ?? TERRAIN_MESH_PROFILE_V2,
+    profile: metadata.profile,
     metadata,
   });
   return header.slice(0, -1) + ',"tiles":{' + sources.join(",") + "}}";
@@ -47,7 +47,7 @@ export async function read_work_window(source, metadata, digest, cache) {
   if (
     source?.work_version !== window_codec(metadata.profile).work ||
     stable_json(source.profile) !==
-      stable_json(metadata.profile ?? TERRAIN_MESH_PROFILE_V2) ||
+      stable_json(metadata.profile) ||
     stable_json(source.metadata) !== stable_json(metadata) ||
     !source.tiles ||
     Array.isArray(source.tiles)

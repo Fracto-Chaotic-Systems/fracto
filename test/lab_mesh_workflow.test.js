@@ -57,12 +57,12 @@ import {
   pair,
 } from "../scripts/mesh_m3.mjs";
 import { terrain_namespace } from "@fracto/sdk/terrain/Cache.js";
-import { TERRAIN_MESH_PROFILE_V2 } from "@fracto/sdk/terrain/Profile.js";
+import { TERRAIN_MESH_PROFILE_V3 } from "@fracto/sdk/terrain/Profile.js";
 const operator = generateKeyPairSync("rsa", { modulusLength: 3072 });
 const release = hash("checked"),
   namespace = terrain_namespace({
     source_generation: "remote-default",
-    terrain_profile: TERRAIN_MESH_PROFILE_V2,
+    terrain_profile: TERRAIN_MESH_PROFILE_V3,
   }),
   codes = ["010", "011"],
   coverage = hash("010\n011\n");

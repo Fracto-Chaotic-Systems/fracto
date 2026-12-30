@@ -2,7 +2,6 @@ import { createHash, randomUUID } from "node:crypto";
 import { isDeepStrictEqual as same } from "node:util";
 import { gunzipSync } from "node:zlib";
 import { decode_terrain_bytes_v3 } from "@fracto/sdk/terrain/MeshV3.js";
-import { decode_terrain_bytes_v2 } from "@fracto/sdk/terrain/MeshV2.js";
 import { ensure, labs, roots, web, digest } from "./mesh_m3_launch.js";
 
 // Operator check from any lab workstation. GETs only, no Docker or checkout
@@ -29,9 +28,9 @@ export async function verifyReplicas(request = fetch, level = 3) {
   const s = a.fresh,
     v3 = s?.schema === 3;
   ensure(
-    s?.first === 3 &&
+    v3 && s.first === 3 &&
       s.last >= level &&
-      s.last <= (v3 ? 34 : 5) &&
+      s.last <= 34 &&
       digest(s.release) &&
       same(s, b.fresh) &&
       same(
@@ -154,16 +153,14 @@ export async function verifyReplicas(request = fetch, level = 3) {
               host,
               "meshes/" +
                 code +
-                (v3 ? "?profile=3&namespace=" + s.namespace : ""),
+                ("?profile=3&namespace=" + s.namespace),
             )
           ).arrayBuffer(),
         ),
       ),
     );
     ensure(left.equals(right), "Replica differs at " + code);
-    const { metadata } = await (
-      v3 ? decode_terrain_bytes_v3 : decode_terrain_bytes_v2
-    )(gunzipSync(left, { maxOutputLength: 16 * 1024 * 1024 }));
+    const { metadata } = await decode_terrain_bytes_v3(gunzipSync(left, { maxOutputLength: 16 * 1024 * 1024 }));
     ensure(
       metadata.short_code === code &&
         metadata.namespace === s.namespace &&

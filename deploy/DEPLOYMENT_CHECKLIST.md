@@ -16,14 +16,14 @@ when an asset record's item is missing here or ticked while still open.
   requests fail; configure HTTPS and explicit peer credentials/read opt-in.
   Lab server identities and level assignments continue to prevent duplicated work.
 
-## Mesh sharing protocol 3 rollout
+## Mesh v3 rollout
 
-- [ ] Deploy the matching root SDK, tiles, admin and UI revisions together on
-  every mesh-sharing peer. Protocol 1/2 peers are intentionally rejected. Confirm
-  numerical-source generation labels describe the same immutable release; index
-  coverage and storage modes may differ. Run a mesh preview with source access
-  available to validate/recover old meshes. Check recovery/exclusion counts and
-  retain `.gz.pre-portable-<sha256>` originals until recovery has been verified.
+- [ ] Verify the coordinated v3 launch configuration and pinned numerical
+  snapshots on every operator.
+  Deploy matching SDK, tiles, admin and UI revisions together. Test the
+  Mesh v3 protocol by synchronizing files between the two servers. Verify the
+  mesh inventory and validation receipts before enabling production. Preserve shared settings and existing production
+  volumes. The development flight sample is local only.
 - [ ] Verify mesh-volume free space and SQLite-compatible local locking/fsync
   before first startup migration. Retain legacy inventory metadata. Provide enough
   admin temporary-plan space (`FRACTO_MESH_SYNC_PLAN_DIR`) for the expected transfer

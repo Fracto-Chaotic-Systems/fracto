@@ -1,6 +1,5 @@
 import { stable_json, valid_source_generation } from "./Identity.js";
 import {
-  TERRAIN_MESH_PROFILE_V2,
   TERRAIN_MESH_PROFILE_V3,
   inventory_profile,
 } from "./Profile.js";
@@ -87,11 +86,6 @@ function require_profile(options, expected) {
     inventory_profile(options) !== expected
   )
     throw Error("Wrong terrain window profile");
-}
-
-export function window_hashes(identity, digest) {
-  require_profile(identity, TERRAIN_MESH_PROFILE_V2);
-  return hashes(TERRAIN_MESH_PROFILE_V2, identity, digest);
 }
 
 export function window_hashes_v3(identity, digest) {
@@ -299,12 +293,7 @@ function create_reader(
   return read_window;
 }
 
-export function create_window_reader(options) {
-  require_profile(options, TERRAIN_MESH_PROFILE_V2);
-  return create_reader(window_layout, window_hashes, options);
-}
-
-// Numerical inputs only. Do not attach v2 namespace or window hashes.
+// Numerical inputs only.
 export function create_tone_window_reader_v3(options) {
   require_profile(options, TERRAIN_MESH_PROFILE_V3);
   return create_reader(tone_layout_v3, null, {

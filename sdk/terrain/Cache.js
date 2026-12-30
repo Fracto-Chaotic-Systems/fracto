@@ -2,16 +2,13 @@ import { window_codec } from "./WindowCodec.js";
 import { capture_snapshot } from "./SourceSnapshot.js";
 import { window_fields, same_window } from "./Dependencies.js";
 import { inventory_profile, store_profile } from "./Profile.js";
-import { decode_terrain_bytes } from "./Decode.js";
 import { mesh_source_identity, stable_json } from "./Identity.js";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { pack_terrain_mesh } from "./Pack.js";
 import { trace_activity } from "../utils/TelemetryContext.js";
 import { createHash } from "node:crypto";
 import { durable_replace } from "./DurableFile.js";
 import { gzipSync, gunzipSync } from "node:zlib";
-import { build_terrain_tile } from "./Mesh.js";
 import {
   MESH_DIRECTORY,
   MESH_LAYOUT,
@@ -28,11 +25,6 @@ export const terrain_namespace = (source_identity) =>
       profile: inventory_profile(source_identity),
     }),
   ).slice(0, 32);
-
-export function encode_terrain_mesh(mesh, metadata) {
-  const raw = pack_terrain_mesh(mesh, metadata);
-  return { compressed: gzipSync(raw, { level: 6 }), raw_bytes: raw.length };
-}
 
 // Only the owner encoding is durable. Browser gzip is a transport wrapper.
 export function encode_window_mesh(window, submitted, timing) {
@@ -72,13 +64,6 @@ export function encode_window_mesh(window, submitted, timing) {
   };
 }
 
-export function decode_terrain_mesh(compressed, include_attributes = true) {
-  return decode_terrain_bytes(
-    gunzipSync(compressed, { maxOutputLength: 16 * 1024 * 1024 }),
-    include_attributes,
-  );
-}
-
 async function atomic_write(filename, contents) {
   await fs.mkdir(path.dirname(filename), { recursive: true });
   await durable_replace(filename, contents);
@@ -99,23 +84,18 @@ export async function cache_terrain_plan({
   after_tile = async () => {},
 }) {
   const profile = store_profile(source_identity);
-  const windowed = profile.version >= 2;
-  if (windowed && !window_index && !(window_context && commit_window))
+  if (!window_index && !(window_context && commit_window))
     throw Error("Windowed cache requires a numerical index");
-  if (!windowed && (window_index || window_context || commit_window))
-    throw Error("Windowed cache requires the staged profile");
   let coverage =
     profile.version === 3 && !window_context
       ? capture_snapshot(source_identity.source_generation, window_index)
       : window_index;
-  const codec = windowed && window_codec(profile);
-  const readWindow =
-    windowed &&
-    codec.reader({
-      source_generation: source_identity.source_generation,
-      read_tile,
-      has: (code) => coverage.has(code),
-    });
+  const codec = window_codec(profile);
+  const readWindow = codec.reader({
+    source_generation: source_identity.source_generation,
+    read_tile,
+    has: (code) => coverage.has(code),
+  });
   if (
     plan.kind !== "region" &&
     (!Number.isSafeInteger(plan.bailiwick_id) || plan.bailiwick_id <= 0)
@@ -141,12 +121,11 @@ export async function cache_terrain_plan({
     let validated_sha256 = null;
     try {
       let decoded, compressed;
-      const context =
-        windowed && window_context ? await window_context(short_code) : null;
+      const context = window_context ? await window_context(short_code) : null;
       if (context) coverage = new Set(context.codes);
       // Managed hits require the exact ready file. Standalone builds compare
       // the complete input identity before reusing an existing file.
-      const window = windowed && !context ? await readWindow(short_code) : null;
+      const window = !context ? await readWindow(short_code) : null;
       if (
         window &&
         profile.version === 3 &&
@@ -160,7 +139,7 @@ export async function cache_terrain_plan({
         )
           throw new Error("Inventory rejected the existing mesh");
         compressed = await fs.readFile(filename);
-        if (windowed) {
+        {
           const expected = context?.record ?? window?.metadata;
           if (
             !expected ||
@@ -179,7 +158,7 @@ export async function cache_terrain_plan({
             : await codec.validate(raw, window);
           if (!same_window(expected, decoded.metadata))
             throw Error("Cache window changed");
-        } else decoded = decode_terrain_mesh(compressed, false);
+        }
         if (
           decoded.metadata.short_code !== short_code ||
           decoded.metadata.namespace !== namespace
@@ -189,14 +168,14 @@ export async function cache_terrain_plan({
         decoded = null;
       }
       if (decoded) {
-        if (windowed && commit_window)
+        if (commit_window)
           await commit_window(short_code, {
             reuse: true,
             sha256: hash(compressed),
             ...window_fields(decoded.metadata),
           });
         reused++;
-      } else if (windowed) {
+      } else {
         const sources = window ?? (await readWindow(short_code));
         if (sources.metadata.namespace !== namespace)
           throw Error("Cache namespace changed");
@@ -205,6 +184,7 @@ export async function cache_terrain_plan({
         );
         compressed = encoded.compressed;
         decoded = { metadata: encoded, raw_bytes: encoded.raw_bytes };
+        const target_sha256 = hash(compressed);
         await assert_mesh_capacity(cache_root, compressed.length);
         if (commit_window)
           await commit_window(short_code, {
@@ -214,37 +194,10 @@ export async function cache_terrain_plan({
             ...window_fields(encoded, profile),
           });
         else {
-          await before_write(short_code, sources.metadata);
+          await before_write(short_code, { ...sources.metadata, sha256: target_sha256 });
           await atomic_write(filename, compressed);
         }
-        validated_sha256 = hash(compressed);
-        created++;
-      } else {
-        const source = await read_tile(short_code);
-        if (!source) throw new Error("Source tile unavailable");
-        const mesh = trace_activity("mesh.build", () =>
-          build_terrain_tile(source),
-        );
-        const encoded = encode_terrain_mesh(mesh, {
-          short_code,
-          namespace,
-          ...(source_identity?.source_generation
-            ? mesh_source_identity(source_identity)
-            : {}),
-          bounds: tile.bounds,
-          coordinate_system: "tile-local-xz-0-to-1",
-          runtime_height_scale: "navigator_scope/25",
-        });
-        compressed = encoded.compressed;
-        decoded = { metadata: mesh, raw_bytes: encoded.raw_bytes };
-        await assert_mesh_capacity(cache_root);
-        await before_write(short_code);
-        await trace_activity(
-          "mesh.publish",
-          () => atomic_write(filename, compressed),
-          { bytes: compressed.length },
-        );
-        validated_sha256 = hash(compressed);
+        validated_sha256 = target_sha256;
         created++;
       }
       completed.push({
@@ -255,7 +208,7 @@ export async function cache_terrain_plan({
         vertex_count: decoded.metadata.vertex_count,
         triangle_count: decoded.metadata.triangle_count,
         source_sha256: decoded.metadata.source_sha256,
-        ...(windowed ? window_fields(decoded.metadata, profile) : {}),
+        ...window_fields(decoded.metadata, profile),
         sha256: validated_sha256 || hash(compressed),
       });
     } catch (error) {
@@ -272,10 +225,9 @@ export async function cache_terrain_plan({
       failed: failed_tiles.length,
       short_code,
       mesh_ready: completed.at(-1)?.short_code === short_code,
-      ...(windowed &&
-        completed.at(-1)?.short_code === short_code && {
-          sha256: completed.at(-1).sha256,
-        }),
+      ...(completed.at(-1)?.short_code === short_code && {
+        sha256: completed.at(-1).sha256,
+      }),
     });
   }
   return write_terrain_manifest({
@@ -319,9 +271,7 @@ export async function write_terrain_manifest({
     namespace,
     mesh_layout,
     profile,
-    ...(profile.version >= 2
-      ? { boundary_policy: profile.boundary_policy }
-      : {}),
+    boundary_policy: profile.boundary_policy,
     created_at: new Date().toISOString(),
     status,
     tiles: completed,

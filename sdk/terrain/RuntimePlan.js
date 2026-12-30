@@ -59,7 +59,6 @@ export function plan_runtime_terrain(inventory, query, count_tiles) {
   let selected;
   let budget_limited = false;
   for (const level of levels) {
-    const expected = count_tiles(level, focal_point, scope, aspect_ratio);
     let records;
     try {
       records = inventory.tiles_in_scope(
@@ -76,6 +75,8 @@ export function plan_runtime_terrain(inventory, query, count_tiles) {
       }
       throw error;
     }
+    // A standalone store knows only the coverage of its local snapshot.
+    const expected = count_tiles?.(level, focal_point, scope, aspect_ratio) ?? records.length;
     if (!records.length || expected > MAX_RUNTIME_MESHES) continue;
     const candidate = {
       level,

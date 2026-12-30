@@ -1,36 +1,6 @@
-import { TERRAIN_MESH_PROFILE } from "./Profile.js";
 import { stable_json } from "./Identity.js";
 const MAGIC = "FTMESH01";
-const TYPES = {
-  positions: Float32Array,
-  uvs: Float32Array,
-  indices: Uint32Array,
-  patterns: Int32Array,
-  iterations: Float64Array,
-};
 const align = (length) => Math.ceil(length / 8) * 8;
-/** Decode decompressed FTMESH01 bytes in Node or the browser. */
-export function decode_terrain_bytes(raw, include_attributes = true) {
-  const result = decode_mesh_attributes(
-    raw,
-    TERRAIN_MESH_PROFILE,
-    TYPES,
-    include_attributes,
-  );
-  const { metadata } = result;
-  if (
-    metadata.attributes.positions.length !== 257 * 257 * 3 ||
-    metadata.attributes.uvs.length !== 257 * 257 * 2 ||
-    metadata.attributes.patterns.length !== 256 * 256 ||
-    metadata.attributes.iterations.length !== 256 * 256 ||
-    metadata.attributes.indices.length % 3 !== 0 ||
-    metadata.vertex_count !== 257 * 257 ||
-    metadata.triangle_count !== metadata.attributes.indices.length / 3
-  )
-    throw new Error("Invalid terrain mesh dimensions");
-  return result;
-}
-
 export function decode_mesh_attributes(
   raw,
   profile,
@@ -84,10 +54,6 @@ export function decode_mesh_attributes(
 }
 
 /** Bound decompression before parsing the shared, validated mesh format. */
-export async function decode_terrain_gzip(compressed) {
-  return decode_terrain_bytes(await decompress_terrain_gzip(compressed));
-}
-
 export async function decompress_terrain_gzip(
   compressed,
   limit = 16 * 1024 * 1024,

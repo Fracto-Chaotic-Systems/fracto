@@ -105,7 +105,7 @@ is saved alongside the run log.
 The representative harness uses three separate-process protocol viewers consuming
 real WebSocket frames and bounded periodic activity reads in fan-out/outage modes,
 plus disabled, armed-idle and one-viewer controls. It exercises fetching, cold/disk/
-memory cache reads, mesh generation, file storage and protocol-3 mesh sharing, with
+memory cache reads, mesh generation, file storage and Mesh v1 synchronization (historical wire version 3), with
 payload hash and complete causal error recovery checks. It does not measure three
 React Flow browser renderers; normal UI/server telemetry remains disabled. No
 profiler, builds or tests overlap clean acceptance. The gate remains at most 2%

@@ -7,7 +7,8 @@ import { start_service_telemetry } from "@fracto/sdk/utils/TelemetryRuntime.js";
 import { telemetry_middleware } from "@fracto/sdk/utils/TelemetryHttp.js";
 import { trace_activity } from "@fracto/sdk/utils/TelemetryContext.js";
 import { uuid } from "@fracto/sdk/utils/TelemetryContract.js";
-import { build_terrain_tile } from "@fracto/sdk/terrain/Mesh.js";
+import { create_window_reader_v3 } from "@fracto/sdk/terrain/Window.js";
+import { build_terrain_geometry_v3 } from "@fracto/sdk/terrain/GeometryV3.js";
 const workload = process.argv[3] || "light";
 if (!["light", "mesh"].includes(workload))
   throw Error("Workload must be light or mesh");
@@ -19,6 +20,9 @@ const tile =
         ),
       )
     : null;
+const window = tile && await create_window_reader_v3({
+  source_generation: "benchmark", has: code => code === "010", read_tile: () => tile,
+})("010");
 const directory = path.resolve("logs/telemetry/benchmark", uuid());
 await fs.mkdir(directory, { recursive: true });
 const env = {
@@ -66,7 +70,7 @@ for (let round = 0; round < rounds; round++) {
           () => new Promise((r) => setTimeout(r, 5)),
         );
         trace_activity("mesh.build", () => {
-          if (tile) return build_terrain_tile(tile);
+          if (tile) return build_terrain_geometry_v3(window);
           const end = performance.now() + 5;
           while (performance.now() < end) {
             Math.sqrt(12345);

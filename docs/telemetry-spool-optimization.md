@@ -46,7 +46,7 @@ The representative aged case reclaimed about 206 MiB of acknowledged free pages.
 
 Unprofiled runs rotated disabled, enabled and collector-down modes. Each round
 used 32 real EC2 tiles, cold/disk/memory cache paths, actual mesh workers, durable
-publication/inventory and protocol-3 sharing to an isolated opaque peer. All seven
+publication/inventory and Mesh v1 synchronization (historical wire version 3) to an isolated opaque peer. All seven
 normal services remained running. Live mesh/cache directories and peer settings
 were untouched. Gates are at most 2% throughput loss and p95 increase at most
 max(1 ms, 2% baseline), including collector outage.

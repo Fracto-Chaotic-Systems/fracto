@@ -81,7 +81,7 @@ test("G1 hand-counted grey and signed pattern bins include non-surface samples, 
   assert(build(empty).every((v) => v === 0));
 });
 
-test("G1 resolves two reflected rows and world limits at levels 2 through 34; v2 stays radius one", () => {
+test("G1 resolves two reflected rows and world limits at levels 2 through 34", () => {
   const grid = (code) => {
     const slots = tone_layout_v3(code).slots;
     assert.equal(slots.length, 24);

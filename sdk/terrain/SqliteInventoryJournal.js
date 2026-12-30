@@ -1,4 +1,4 @@
-import { store_profile, TERRAIN_MESH_PROFILE_V2 } from "./Profile.js";
+import { store_profile } from "./Profile.js";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -24,11 +24,10 @@ export class SqliteInventoryJournal {
         PRIMARY KEY(level,namespace,status)) WITHOUT ROWID;`);
     this.meta = new SqliteCollection(this.db, "meta");
     if (
-      this.meta.get("mesh_retirement") &&
-      profile !== TERRAIN_MESH_PROFILE_V2
+      this.meta.get("mesh_retirement") || profile.version !== 3
     ) {
       this.db.close();
-      throw Error("Accepted mesh store requires the windowed profile");
+      throw Error("Expected a dedicated v3 store");
     }
     if (this.meta.get("schema") === undefined) {
       this.db.exec("BEGIN IMMEDIATE");

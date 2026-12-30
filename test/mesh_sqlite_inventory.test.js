@@ -11,10 +11,11 @@ import { MeshInventoryStore } from "@fracto/sdk/terrain/InventoryStore.js";
 
 const identity = { source_generation: "sqlite-test" },
   namespace = terrain_namespace(identity);
+const windowFields = {neighbor_mask:0,window_sha256:"b".repeat(64)};
 const entry = (short_code) => ({
   short_code,
   namespace,
-  compressed_bytes: 100,
+  compressed_bytes: 100, ...windowFields, dependency_current:true,
   sha256: "a".repeat(64),
 });
 
@@ -26,7 +27,7 @@ test("a grouped SQLite journal commit rolls back every event on failure", async 
       revision = journal.inventory.revision;
     await assert.rejects(
       journal.append_many([
-        { type: "begin", short_code: "00" },
+        { type: "begin", short_code: "00", ...windowFields },
         { type: "unknown", short_code: "01" },
       ]),
       /Invalid mesh inventory event/,
@@ -35,7 +36,7 @@ test("a grouped SQLite journal commit rolls back every event on failure", async 
     assert.equal(journal.inventory.revision, revision);
     assert.equal(journal.pending.size, 0);
     await assert.rejects(
-      journal.append({ type: "begin", short_code: "00" }),
+      journal.append({ type: "begin", short_code: "00", ...windowFields }),
       /Invalid mesh inventory event/,
     );
   } finally {
@@ -47,7 +48,7 @@ test("queued read observations and reconciles cannot slip behind a paged reserva
   const f = await fixture(t),
     store = await new MeshInventoryStore({
       root: f.root,
-      source_identity: identity,
+      source_identity: identity, window_index:new Map([["00","c".repeat(64)]]),
       backend: "sqlite",
     }).initialize();
   try {
@@ -132,7 +133,7 @@ test("SQLite inventory matches membership, summary, pages and spatial queries ac
   assert.equal(restored.inventory.summary().total, 256);
 });
 
-test("SQLite migration retains legacy files, revisions and validation receipts, and replays the journal", async (t) => {
+test("SQLite migration retains v3 journal files, revisions and validation receipts, and replays the journal", async (t) => {
   const f = await fixture(t),
     old = new InventoryJournal(f.root, identity);
   await old.append({
@@ -144,7 +145,7 @@ test("SQLite migration retains legacy files, revisions and validation receipts, 
   await old.append({
     type: "validated",
     short_code: "00",
-    version: 1,
+    version: 3, ...windowFields,
     namespace,
     sha256: "a".repeat(64),
   });
@@ -160,12 +161,12 @@ test("SQLite migration retains legacy files, revisions and validation receipts, 
   assert.equal(j.matches_validation("00", j.validations.get("00")), true);
   assert.deepEqual(await fs.readFile(old.snapshot_file), original);
   assert.deepEqual(await fs.readFile(old.journal_file), log);
-  await j.append({ type: "begin", short_code: "00" });
+  await j.append({ type: "begin", short_code: "00", ...windowFields });
   assert.equal(j.validations.has("00"), false);
   assert.equal(j.pending.has("00"), true);
 });
 
-test("failed legacy migration rolls back all rows and receipts", async (t) => {
+test("failed v3 journal migration rolls back all rows and receipts", async (t) => {
   const f = await fixture(t),
     old = new InventoryJournal(f.root, identity);
   await old.append({ type: "observe", short_code: "00", record: entry("00") });

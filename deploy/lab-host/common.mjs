@@ -48,7 +48,6 @@ export const repos = [
   ].map((x) => "fracto-" + x),
 ];
 export const scripts = [
-  "qualify-mesh.mjs",
   "managed_production.js",
   "managed_inference.js",
   "managed_recovery.js",

@@ -317,7 +317,7 @@ representative domain fixtures do not edit live caches, meshes or peer settings.
 
 The representative command exercises real configured EC2 tile downloads,
 disk/memory cache hits, mesh workers, validation, durable publication/inventory and
-protocol-3 sharing. It checks hashes, no capture loss and error-to-origin recovery
+Mesh v1 synchronization (historical wire version 3). It checks hashes, no capture loss and error-to-origin recovery
 after collector outage. Gates remain at most 2% throughput loss and p95 increase
 at most max(1 ms, 2% baseline). Earlier emitter acceptance is not automatic proof
 that a new viewer workload meets these gates.

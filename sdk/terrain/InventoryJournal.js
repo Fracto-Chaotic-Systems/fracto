@@ -4,14 +4,8 @@ import path from "node:path";
 import { durable_replace } from "./DurableFile.js";
 import { MeshInventory } from "./Inventory.js";
 
-export const MESH_VALIDATION_VERSION = 1;
-export const WINDOW_VALIDATION_VERSION = 2;
-export const validation_version = (record, profile) =>
-  profile?.version === 3
-    ? 3
-    : record?.window_sha256
-      ? WINDOW_VALIDATION_VERSION
-      : MESH_VALIDATION_VERSION;
+export const MESH_VALIDATION_VERSION = 3;
+export const validation_version = () => MESH_VALIDATION_VERSION;
 
 /** One service-owned writer. A failed append poisons further writes until reopen. */
 export class InventoryJournal {

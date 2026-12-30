@@ -203,8 +203,8 @@ index load. Fetch uncached numerical tiles through the configured reader.
 ### C3. Make readiness depend on the window
 
 The staged store opts in with `window_index`. It uses SQLite schema 2,
-validator 2 and sync protocol 4. V1 keeps its existing schema, receipts
-and peer protocol. The simulator already keys caches by namespace, code
+validator 2 and the Mesh v2 protocol (historical wire version 4). Mesh v1
+keeps its existing schema, receipts and peer protocol. The simulator already keys caches by namespace, code
 and file digest. Its revision checks run for windowed plans only. Actual
 v2 rendering and the transition changes remain in C7.
 

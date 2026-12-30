@@ -1,7 +1,6 @@
 import { capture_snapshot } from "./SourceSnapshot.js";
 import { window_codec } from "./WindowCodec.js";
 import {
-  TERRAIN_MESH_PROFILE_V2,
   store_profile,
   resolve_terrain_profile,
 } from "./Profile.js";
@@ -16,7 +15,7 @@ import { EventEmitter } from "node:events";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { decode_terrain_mesh, terrain_namespace } from "./Cache.js";
+import { terrain_namespace } from "./Cache.js";
 import {
   initialize_mesh_storage,
   MESH_DIRECTORY,
@@ -46,20 +45,7 @@ export class MeshInventoryStore extends EventEmitter {
       throw Error("Invalid inventory backend");
     this.backend = backend;
     const profile = store_profile(source_identity);
-    if (
-      window_index &&
-      profile.version === 1 &&
-      source_identity &&
-      (Object.hasOwn(source_identity, "terrain_profile") ||
-        Object.hasOwn(source_identity, "profile"))
-    )
-      throw Error("Window index conflicts with terrain profile");
-    if (window_index)
-      source_identity = {
-        ...source_identity,
-        terrain_profile:
-          profile.version === 1 ? TERRAIN_MESH_PROFILE_V2 : profile,
-      };
+    if (profile.version !== 3) throw Error("Expected v3 mesh store");
     this.v3 = profile.version === 3;
     this.window_index = this.v3
       ? capture_snapshot(source_identity.source_generation, window_index)
@@ -182,72 +168,12 @@ export class MeshInventoryStore extends EventEmitter {
       return changes.map(([code]) => code);
     });
   }
-  // V3 checks the snapshot. V2 pins trusted window sources. A v2 coverage change
-  // can change membership, never the digest of a tile in this namespace.
-  // Caller holds the inventory queue.
   async pin_sources(metadata) {
-    const ns = this.inventory.namespace;
-    if (metadata.namespace !== ns) throw Error("Mesh namespace changed");
-    if (this.v3) {
-      this.assert_window(metadata.short_code, metadata);
-      return;
-    }
-    const entries = new Map(),
-      affected = new Set();
-    for (const { short_code, source_sha256 } of [
-      metadata,
-      ...metadata.slots.filter(Boolean),
-    ]) {
-      const key = ns + "/" + short_code,
-        known = this.journal.sources.get(key);
-      if (known === source_sha256) continue;
-      if (known === undefined) entries.set(key, source_sha256);
-      else {
-        entries.set(key, null);
-        affected.add(short_code);
-        for (const slot of window_codec(this.inventory.profile).layout(
-          short_code,
-        ).slots)
-          if (slot) affected.add(slot.short_code);
-      }
-    }
-    if (entries.size) {
-      const events = [{ type: "sources", entries: [...entries] }];
-      for (const code of affected) {
-        const row = this.inventory.get(code);
-        if (
-          row?.namespace === ns &&
-          row.window_sha256 &&
-          row.status !== "invalid"
-        )
-          events.push({
-            type: "observe",
-            short_code: code,
-            record: { ...row, status: "invalid" },
-          });
-      }
-      await this.journal.append_many(events);
-    }
-    if (affected.size)
-      throw Object.assign(Error("mesh_source_changed"), {
-        code: "mesh_source_changed",
-        status: 409,
-      });
+    this.assert_window(metadata.short_code, metadata);
   }
   sources_match(metadata) {
-    if (this.v3)
-      return (
-        metadata.namespace === this.inventory.namespace &&
-        metadata.source_generation === this.source_identity.source_generation
-      );
-    return [metadata, ...metadata.slots.filter(Boolean)].every(
-      ({ short_code, source_sha256 }) => {
-        const known = this.journal.sources.get(
-          metadata.namespace + "/" + short_code,
-        );
-        return known === undefined || known === source_sha256;
-      },
-    );
+    return metadata.namespace === this.inventory.namespace &&
+      metadata.source_generation === this.source_identity.source_generation;
   }
   assert_window(code, record) {
     if (
@@ -412,25 +338,7 @@ export class MeshInventoryStore extends EventEmitter {
           status: "invalid",
         };
         try {
-          let metadata;
-          if (this.inventory.windowed) {
-            try {
-              ({ metadata } = await window_codec(
-                this.inventory.profile,
-              ).inflate(compressed));
-            } catch (error) {
-              if (
-                error.code !== "MESH_STALE" ||
-                this.v3 ||
-                this.migration_retired
-              )
-                throw error;
-              // Keep structurally valid older files as stale observations.
-              ({ metadata } = decode_terrain_mesh(compressed, false));
-              if (metadata.namespace === this.inventory.namespace)
-                throw Error("Invalid legacy namespace");
-            }
-          } else ({ metadata } = decode_terrain_mesh(compressed, false));
+          const { metadata } = await window_codec(this.inventory.profile).inflate(compressed);
           if (
             this.inventory.windowed &&
             metadata.profile.version === this.inventory.profile.version &&

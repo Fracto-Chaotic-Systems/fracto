@@ -101,18 +101,17 @@ export function configure_mesh_launch(
   const { host, release, mode, replicaMaxLevel = 3 } = launch;
   const v3 = mode === "fresh-v3";
   ensure(
-    (mode === "fresh-level-3" || v3) && env.FRACTO_MESH_PRODUCTION === "true",
+    v3 && env.FRACTO_MESH_PRODUCTION === "true",
     "Invalid M3 launch mode",
   );
-  const config = v3 ? path.join(dir, "v3") : dir;
-  if (v3)
-    ensure(fs.lstatSync(config).isDirectory(), "Invalid v3 configuration");
+  const config = path.join(dir, "v3");
+  ensure(fs.lstatSync(config).isDirectory(), "Invalid v3 configuration");
   const file = path.join(config, "roster.json");
-  if (v3) ensure(fs.lstatSync(file).isFile(), "Invalid v3 roster");
+  ensure(fs.lstatSync(file).isFile(), "Invalid v3 roster");
   const roster = read(file);
   const stamp = verifyRoster(roster, release);
-  let flag = "--mesh-v2=" + release + ":3:3";
-  if (v3) {
+  let flag;
+  {
     const { run, binding, proof } = stamp;
     ensure(
       stamp.schema === 3 &&
@@ -134,7 +133,7 @@ export function configure_mesh_launch(
       "Unbound v3 launch",
     );
     flag = "--mesh-v3=" + [release, run, binding, proof, 3, 5].join(":");
-  } else ensure(!stamp.schema && !stamp.profile, "Expected v2 roster");
+  }
 
   ensure(
     Number.isInteger(replicaMaxLevel) &&

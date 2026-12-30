@@ -45,8 +45,7 @@ the producer spool for replay.
 Same workload and gate as the previous report: five rotated disabled/enabled/
 collector-down rounds, 32 real indexed level-12 tiles per case. Cold EC2 fetching
 is timed separately; processing includes real disk/memory cache access, mesh
-workers, numerical validation, durable inventory/publication and protocol-3
-sharing. No profiling, builds or tests ran concurrently with acceptance.
+workers, numerical validation, durable inventory/publication and Mesh v1 synchronization (historical wire version 3). No profiling, builds or tests ran concurrently with acceptance.
 
 | Measurement (median of five runs)          | Disabled | Enabled | Collector down |
 | ------------------------------------------ | -------: | ------: | -------------: |

@@ -178,44 +178,6 @@ export function pair(evidence, release) {
   return roster;
 }
 
-export function initArgs(info, release, generation) {
-  ensure(
-    digest(release) && /^[a-zA-Z0-9_-][\w.-]*$/.test(generation),
-    "Invalid initialization inputs",
-  );
-  return [
-    "run",
-    "--rm",
-    "--read-only",
-    "--network=none",
-    "--no-healthcheck",
-    "--pull=never",
-    "--tmpfs",
-    "/tmp",
-    "--mount",
-    "type=volume,src=" +
-      info.volumes.tiles +
-      ",dst=/var/lib/fracto/tiles,volume-nocopy",
-    "--mount",
-    "type=volume,src=" +
-      info.volumes.index +
-      ",dst=/var/lib/fracto/index,readonly,volume-nocopy",
-    "-e",
-    "FRACTO_TILE_MIN_FREE_BYTES=" + info.minimum,
-    "-e",
-    "FRACTO_MESH_GROUP_ID=flight-" + release,
-    "-e",
-    "FRACTO_TILE_INDEX_GENERATION_DIR=/var/lib/fracto/index/generations/" +
-      generation,
-    "--entrypoint",
-    "node",
-    info.image,
-    "--max-old-space-size=16384",
-    "servers/fracto-tiles-server/index.js",
-    "--init-mesh-v2=" + release + ":3:3",
-  ];
-}
-
 function idle(p, stamp) {
   return (
     same(p.fresh, stamp) &&
@@ -450,98 +412,6 @@ async function verifyRouting(info, commits) {
   }
 }
 const reportName = (dir, name) => path.join(dir, name + ".json");
-async function initialize(dir, backup, info, commits, release) {
-  const set = await loadSurvey(dir);
-  frozenEvidence(set, info, commits);
-  const r = set.report;
-  const evidence = read(reportName(dir, "sources"));
-  ensure(
-    same(evidence.frozen, r.before) &&
-      digest(evidence.windows) &&
-      same(evidence.codes, [...r.state.roots].sort()),
-    "Stale source probe",
-  );
-  const b = read(reportName(backup, "backup"));
-  const rehearsal = read(reportName(backup, "rehearsal"));
-  backupEvidence(r, b, rehearsal);
-  ensure(
-    (await hashFile(path.join(backup, "rollback.tar"))) === b.sha256,
-    "Rollback archive changed",
-  );
-  docker("volume", "inspect", rehearsal.volume);
-  offline(info);
-  ensure(
-    !fs.existsSync(reportName(dir, "receipt")) && !fs.existsSync(config),
-    "Already prepared",
-  );
-  // A stopped installation may still have been restarted since rehearsal.
-  ensure(
-    !path.resolve(backup).includes(","),
-    "Use a private backup path without commas",
-  );
-  docker(
-    "run",
-    "--rm",
-    "--network=none",
-    "--read-only",
-    "--pull=never",
-    "--no-healthcheck",
-    "--user",
-    "0:0",
-    ...Object.entries(info.volumes).flatMap(([name, volume]) => [
-      "--mount",
-      "type=volume,src=" +
-        volume +
-        ",dst=/source/" +
-        name +
-        ",readonly,volume-nocopy",
-    ]),
-    "--mount",
-    "type=bind,src=" + path.resolve(backup) + ",dst=/backup,readonly",
-    "--entrypoint",
-    "tar",
-    info.image,
-    "-C",
-    "/source",
-    "-df",
-    "/backup/rollback.tar",
-  );
-  offline(info);
-  const output = docker(...initArgs(info, release, r.state.generation));
-  const receipt = JSON.parse(output.split("\n").at(-1));
-  const proof = {
-    host: info.host,
-    image: info.image,
-    audit: r.audit_sha256,
-    windows: evidence.windows,
-    roots: evidence.codes,
-    receipt,
-  };
-  save(reportName(dir, "receipt"), proof);
-  offline(info);
-  console.log(
-    "Created a separate paused store. Exchange only",
-    reportName(dir, "receipt"),
-  );
-}
-
-function arm(dir, peer, info, release) {
-  const localProof = read(reportName(dir, "receipt"));
-  const r = read(reportName(dir, "survey"));
-  ensure(
-    same(r.info, info) &&
-      localProof.host === info.host &&
-      localProof.image === info.image &&
-      localProof.audit === r.audit_sha256,
-    "Receipt does not match local installation",
-  );
-  armPair(localProof, read(peer), info, release);
-  console.log(
-    "M3 is armed for the next service start. Keep both hosts stopped until both are armed.",
-  );
-}
-
-// Both paths validate their own evidence before publishing the same directive.
 export function armPair(localProof, peer, info, release) {
   ensure(
     localProof.host === info.host && localProof.image === info.image,
@@ -741,8 +611,7 @@ function space(p, count) {
   );
 }
 
-const usage =
-  "node scripts/mesh_m3.mjs check | verify | freeze NEW_DIR --pause-v1 | initialize DIR BACKUP --create-empty | arm DIR PEER_RECEIPT --next-start-v2 | assign|begin|audit|probe|admit --level-N | disarm --next-start-v1";
+const usage = "node scripts/mesh_m3.mjs check | verify | assign|begin|audit|probe|admit --level-N";
 export function parse(args) {
   const [action, ...rest] = args;
   if (["assign", "begin", "audit", "probe", "admit"].includes(action)) {
@@ -761,10 +630,6 @@ export function parse(args) {
   const modes = {
     check: [],
     verify: [],
-    freeze: [1, "--pause-v1"],
-    initialize: [2, "--create-empty"],
-    arm: [2, "--next-start-v2"],
-    disarm: [0, "--next-start-v1"],
   };
   ensure(Object.hasOwn(modes, action), usage);
   const [n = 0, flag] = modes[action];
@@ -784,83 +649,15 @@ async function main() {
     files: [dir, other],
   } = parse(process.argv.slice(2));
   ensure(process.cwd() === root, "Run from the checkout root");
-  const stopped = ["initialize", "arm", "disarm"].includes(action);
-  const info = installation(stopped);
+  const info = installation(false);
   const { host } = info;
   ensure(labs.includes(host), "Only .98 and .182 may participate");
-  if (action === "disarm") {
-    offline(info);
-    ensure(read(reportName(config, "launch")).host === host, "Wrong M3 host");
-    const backup = config + "-disabled-" + randomUUID();
-    fs.renameSync(config, backup);
-    console.log(
-      "Removed the M3 launch directive for next start. Retained at",
-      backup,
-    );
-    return;
-  }
   inspect(info);
   const commits = verify_main(root),
     release = checked_ref(commits).split("/").at(-1);
-  if (action === "initialize")
-    return initialize(dir, other, info, commits, release);
-  if (action === "arm") return arm(dir, other, info, release);
   await compare_hosts(commits, labs.map(web));
   await verifyRouting(info, commits);
-  if (action !== "check" && action !== "freeze")
-    return operate(action, info, level);
-  ensure(!fs.existsSync(config), "M3 already armed");
-  const before = await live(host);
-  const p = await status(host);
-  ensure(
-    p.allowed && !p.rollout.browserPrefix && !before.hold,
-    "Check worker access, prefix and membership",
-  );
-  const coverage = sources(info);
-  console.log(
-    JSON.stringify(
-      {
-        host,
-        release,
-        profile: 1,
-        levels: before.levels,
-        job: before.job,
-        paused: before.paused,
-        workers: before.workers,
-        ...coverage,
-      },
-      null,
-      2,
-    ),
-  );
-  if (action === "check") return;
-  ensure(
-    !fs.existsSync(dir) &&
-      !before.job &&
-      !before.workers.active &&
-      !before.workers.waiting &&
-      !before.discovery,
-    "Close automation, drain work, and supply a new directory",
-  );
-  execFileSync(process.execPath, ["scripts/qualify-mesh.mjs"], {
-    stdio: "inherit",
-  });
-  if (!p.queue.paused)
-    ensure((await targets(host, p, "pause")).paused, "Pause failed");
-  const proof = sources(info, true);
-  await survey(dir, { flight: true });
-  const set = await loadSurvey(dir);
-  frozenEvidence(set, info, commits);
-  ensure(
-    same(proof.codes, [...set.report.state.roots].sort()) &&
-      same(proof.codes, coverage.codes),
-    "Disk and API root coverage differ",
-  );
-  save(reportName(dir, "sources"), { ...proof, frozen: set.report.before });
-  console.log(
-    "Frozen v1 and verified all indexed level-3 windows",
-    proof.windows,
-  );
+  if (action !== "check") return operate(action, info, level);
 }
 
 if (import.meta.filename === process.argv[1]) {
