@@ -56,14 +56,11 @@ import {
   submitLevel,
   pair,
 } from "../scripts/mesh_m3.mjs";
-import { terrain_namespace } from "@fracto/sdk/terrain/Cache.js";
 import { TERRAIN_MESH_PROFILE_V3 } from "@fracto/sdk/terrain/Profile.js";
 const operator = generateKeyPairSync("rsa", { modulusLength: 3072 });
 const release = hash("checked"),
-  namespace = terrain_namespace({
-    source_generation: "remote-default",
-    terrain_profile: TERRAIN_MESH_PROFILE_V3,
-  }),
+  // Historical signed receipts must retain the namespace pinned by the H2 catalog.
+  namespace = "a8645ea48db7bb52ba247545a98d2c35",
   codes = ["010", "011"],
   coverage = hash("010\n011\n");
 const hosts = Object.keys(flight),
@@ -1956,7 +1953,6 @@ test("automatic flight stops at an accepted level and prevents a second run", (t
 });
 
 import { v3Step } from "../deploy/lab-host/mesh-worker.mjs";
-import { TERRAIN_MESH_PROFILE_V3 } from "@fracto/sdk/terrain/Profile.js";
 const v3Profile = hash(JSON.stringify(TERRAIN_MESH_PROFILE_V3));
 test("v3 pairs the signed release and pauses on disagreement before preparing, confirming and withdrawing", (t) => {
   const f = setup(t, true),

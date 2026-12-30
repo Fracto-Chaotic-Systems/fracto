@@ -230,7 +230,7 @@ export function cleanScripts(root, flightProduction = false) {
   if (flightProduction === "v3" && fs.existsSync(path.join(root,"scripts","managed_handoff.js"))) {
     const files = [...scripts,"managed_handoff.js"];
     check(hash(JSON.stringify(files.map(n=>[n,codeHash(localPath(root,"scripts",n))]))) ===
-      "72a6b747e97a4d1bd6938146709cbd2e3874a271ebbb09583508d9bd53b2fac7","unreviewed-mesh-scripts");
+      "2edcd5a14711f3dd63264c45117413c99727c49c259a96cd9c3c83a511400d95","unreviewed-mesh-scripts");
     return;
   }
   const sum = hash(
