@@ -350,7 +350,7 @@ maintenance window below. Do not use it to convert held machines.
 
 ## What is versioned
 
-Bundle 1.19.1 includes the coordinator, outbound agent and CLI. Protocol 1
+Bundle 1.19.3 includes the coordinator, outbound agent and CLI. Protocol 1
 uses the existing signed catalog 1.2.0. Its operations, workflows, checked
 application commits, script hashes, runtime helper and stored schema stay
 pinned. The signed bundle names one adjacent predecessor. The same schema
@@ -509,3 +509,23 @@ the initial count, a conflict, an active worker or a changed job blocks
 cutover. The count cannot detect one missing file offset by an incoming copy.
 The durable outbox continues through the replica-first restart. Verify
 the running revisions and resume the same parked job after deployment.
+
+### Receiver indexes during deployment (1.19.3)
+
+The coordinator signs each host's initial indexed levels. Both agents still
+verify the original local counts, assignment, queue, parked job and minimum
+ready total. A first incoming copy can open an additional index if the other
+host had that level at planning time. Its local source count can differ from
+the sender's. The receiver validates the live inventory against its own
+counts, including a first delivery between the two status reads. Losing an
+original index or adding an unrelated level still blocks the handoff.
+
+For a legacy 1.19.2 final .98 inventory hold after both applications changed,
+run `node scripts/reconcile_v3_deployment.mjs check WORKFLOW-ID` on Fracto-4.
+Review both build identities, the release and added levels. Use `reconcile`
+in place of `check` to recheck and record local completion. This narrow path
+requires a previously jobless baseline and at most one new peer-assigned level
+per host. Current jobs may run. The tool verifies signed revisions and both
+agent build reports, preserves the failed attempt and signed plan, and writes
+an audit event in the same transaction. It sends no deployment commands.
+It cannot withdraw a partial deployment or reconcile a changed assignment.

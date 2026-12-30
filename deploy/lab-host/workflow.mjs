@@ -118,7 +118,7 @@ export function preparationOrigin(clean) {
   };
 }
 function preparationRecovery(p, clean) {
-  return bundleVersion === "1.19.2" && p.operation === candidate &&
+  return bundleVersion === "1.19.3" && p.operation === candidate &&
     p.context.scope.action === "prepare" &&
     p.release === preparedApplication &&
     p.context.authority === fingerprint(preparationOrigin(clean));
@@ -131,7 +131,7 @@ function candidateApplication(scope, clean, publisher) {
     return true;
   }
   return scope.application === clean.tools.tools ||
-    (bundleVersion === "1.19.2" &&
+    (bundleVersion === "1.19.3" &&
       scope.application === preparedApplication);
 }
 function recoverActivation(prev, id, registryMembers, clean, key) {
@@ -1615,9 +1615,19 @@ export function priorRelease(scope, id) {
     : (scope.previous ?? scope.application);
 }
 
-// Level 3 has only twenty files. Bind the signed plan to the owner's
-// bytes and repeat the comparison before handing over to the next host.
-export async function populatedFiles(ip, stamp, request = fetch, completed = false, operator, floor) {
+// Pin the original local counts. A peer's level can open here with a different
+// numerical source count, even before its first mesh arrives.
+export function deploymentStamp(stamp, indexes, host) {
+  const local = indexes[host], peer = indexes[host === owner ? witness : owner];
+  const levels = Object.keys(stamp.counts).map(Number);
+  check(stamp.last === Math.max(...levels) && local.every(n => levels.includes(n)) &&
+    levels.every(n => (local.includes(n) || peer.includes(n)) &&
+      count(stamp.counts[n]) && stamp.counts[n] > 0), "changed-mesh-inventory");
+  return { ...stamp, last: Math.max(...local),
+    counts: Object.fromEntries(local.map(n => [n, stamp.counts[n]])) };
+}
+
+export async function populatedFiles(ip, stamp, request = fetch, completed = false, operator, floor, indexes) {
   const origin = "http://" + ip + ":3000";
   async function read(route) {
     const r = await request(origin + "/api/tiles/" + route, {
@@ -1631,6 +1641,17 @@ export async function populatedFiles(ip, stamp, request = fetch, completed = fal
   const i = await inventory();
   // Independent operator queues can be between batches on different levels.
   if (operator) {
+    // A first delivery can land between mesh-production and mesh_inventory.
+    // Refresh only the counts used to validate that newer inventory. Keep
+    // the original policy, job and stamp bound to the deployment snapshot.
+    let counts = stamp.counts;
+    if (indexes && i.levels.some(row => !Object.hasOwn(counts, row.level))) {
+      const latest = (await (await read("mesh-production")).json()).fresh;
+      const host = both.find(id => flight[id] === ip);
+      check(same(deploymentStamp(latest, indexes, host), deploymentStamp(stamp, indexes, host)) &&
+        Object.keys(counts).every(n => counts[n] === latest.counts[n]), "changed-mesh-inventory");
+      counts = latest.counts;
+    }
     const levels = i.levels.map(({level, ready, compressed_bytes}) =>
       [level, ready, compressed_bytes]).sort((a,b) => a[0]-b[0]);
     check(operator.v3_operator === true && stamp.schema === 3 &&
@@ -1640,7 +1661,7 @@ export async function populatedFiles(ip, stamp, request = fetch, completed = fal
         Number.isSafeInteger(floor) && floor >= 0 && operator.ready >= floor && i.ready >= floor) &&
       levels.every(([n,count,bytes],k) => Number.isInteger(n) && n >= 3 && n <= 34 &&
         (!k || levels[k-1][0] < n) && Number.isSafeInteger(count) && count >= 0 &&
-        count <= stamp.counts[n] && Number.isSafeInteger(bytes) && bytes >= 0) &&
+        count <= counts[n] && Number.isSafeInteger(bytes) && bytes >= 0) &&
       levels.reduce((sum,row) => sum+row[1],0) === i.ready &&
       operator.assigned_levels.every(n => Number.isInteger(n) && stamp.counts[n] > 0),
       "invalid-operator-inventory");
@@ -1648,7 +1669,9 @@ export async function populatedFiles(ip, stamp, request = fetch, completed = fal
     // local job and policy but allow the durable outbox to make progress.
     if (floor !== undefined) {
       const j = operator.job;
-      return fingerprint({stamp, floor, assigned:operator.assigned_levels,
+      const host = both.find(id => flight[id] === ip);
+      const baseline = indexes ? deploymentStamp(stamp, indexes, host) : stamp;
+      return fingerprint({stamp:baseline, floor, assigned:operator.assigned_levels,
         targets:operator.queue.targets, paused:operator.queue.paused,
         job:j ? [j.id,j.namespace,j.level,j.total,j.processed,j.paused] : null});
     }
@@ -1730,7 +1753,15 @@ function candidateScope(s) {
       check(digest(s.populated.replicaFiles) && [owner,witness].every(host =>
         Number.isSafeInteger(floor[host]) && floor[host] >= 0), "invalid-populated-deployment");
     }
-    exact(s.populated, ["replica", "proof", "files", ...(floor === undefined ? [] : ["readyFloor"]),
+    const indexes = s.populated.indexes;
+    if (indexes !== undefined) {
+      exact(indexes, both);
+      check(floor && both.every(id => Array.isArray(indexes[id]) &&
+        indexes[id][0] === 3 && indexes[id].every((n,i,a) =>
+          Number.isInteger(n) && n <= 34 && (!i || a[i-1] < n))), "invalid-populated-deployment");
+    }
+    exact(s.populated, ["replica", "proof", "files", ...(indexes ? ["indexes"] : []),
+      ...(floor === undefined ? [] : ["readyFloor"]),
       ...(typeof s.populated.operatorPaused === "boolean" ? ["operatorPaused",
         ...(typeof s.populated.replicaPaused === "boolean" ? ["replicaPaused",
           ...(digest(s.populated.replicaFiles) ? ["replicaFiles"] : [])] : [])] : [])]);
@@ -1789,7 +1820,7 @@ function candidatePlan(p, g, publisher) {
       candidateApplication(c.scope, g, publisher) &&
       same(g.policy, meshAuthority) &&
       (c.authority === fingerprint(g) || preparationRecovery(p, g) ||
-        (activation && bundleVersion === "1.19.2" && p.release === preparedApplication &&
+        (activation && bundleVersion === "1.19.3" && p.release === preparedApplication &&
           c.authority === fingerprint(preparationOrigin(g)))) &&
       both.every((h) => /^sha256:[a-f0-9]{64}$/.test(c.images[h])),
     "invalid-v3-authority",

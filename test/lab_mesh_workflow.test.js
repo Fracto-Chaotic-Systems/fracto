@@ -2,6 +2,7 @@ import { pathToFileURL } from "node:url";
 import { test } from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import { withdrawPreflight } from "../scripts/withdraw_v3_preflight.mjs";
+import { reconcile } from "../scripts/reconcile_v3_deployment.mjs";
 import { gzipSync } from "node:zlib";
 import assert from "node:assert/strict";
 import { randomUUID, generateKeyPairSync, sign } from "node:crypto";
@@ -2581,6 +2582,13 @@ for (const recover of [false, true])
       assert.throws(() => deploy({populated: {...populated, replica: application}}));
       assert.throws(() => deploy({populated: {...populated, proof: hash("other")}}));
       assert.throws(() => deploy({namespace: scope.namespace}));
+      const rolling = {...populated,operatorPaused:false,replicaPaused:false,
+        readyFloor:{lab98:20,lab182:20},replicaFiles:hash("peer"),
+        indexes:{lab98:[3,11,13],lab182:[3,12]}};
+      assert.deepEqual(deploy({populated:rolling}).context.scope.populated.indexes,rolling.indexes);
+      for (const levels of [[],[3,3],[3,35],[3,12,4]]) {
+        assert.throws(()=>deploy({populated:{...rolling,indexes:{...rolling.indexes,lab98:levels}}}));
+      }
       const update = deploy();
       assert.ok(Number.isSafeInteger(update.expires));
       assert.throws(() => f.submit(f.ticket({...update, expires: null})));
@@ -3012,4 +3020,105 @@ test("operator cutover preserves a parked batch while replication advances", asy
   await assert.rejects(read());
   delete scope.populated.readyFloor;
   assert.throws(verify);
+});
+
+test("paired cutover allows only additive peer indexes, including a delivery between reads", async () => {
+  const {populatedFiles} = await import("../deploy/lab-host/workflow.mjs");
+  const stamp = {schema:3,namespace:"n",last:12,counts:{3:20,12:100}};
+  const p = {ready:20,assigned_levels:[12],queue:{paused:false,targets:[]},v3_operator:true};
+  const indexes = {lab98:[3,13],lab182:[3,12]};
+  const i = {namespace:"n",profile:{version:3},ready:20,total:20,
+    levels:[{level:3,ready:20,compressed_bytes:120}]};
+  const newer = {...stamp,last:13,counts:{...stamp.counts,13:200}};
+  const read = (s, pin=indexes) => populatedFiles(flight.lab182,s,async url => ({
+    ok:true,json:async()=>url.endsWith("mesh-production")?{fresh:newer}:i
+  }),true,p,20,pin);
+  const expected = await read(stamp);
+  assert.equal(await read(newer), expected);
+  i.levels.push({level:13,ready:1,compressed_bytes:30});
+  i.ready = i.total = 21;
+  assert.equal(await read(stamp),expected);
+  assert.equal(await read(newer),expected);
+  assert.notEqual(await read(newer,null),expected);
+  assert.notEqual(await read({...newer,counts:{...newer.counts,12:101}}),expected);
+  await assert.rejects(read({...newer,counts:{3:20,13:200}}));
+  await assert.rejects(read({...newer,last:14,counts:{...newer.counts,14:100}}));
+  await assert.rejects(read({...newer,last:12}));
+  i.levels[1].ready = 201;
+  i.total = i.ready = 221;
+  await assert.rejects(read(newer));
+});
+
+test("supervised final hold reconciliation verifies the running release and preserves live jobs and evidence", async t => {
+  const {candidateSteps,populatedFiles} = await import("../deploy/lab-host/workflow.mjs");
+  const db = new DatabaseSync(":memory:");
+  t.after(()=>db.close());
+  db.exec(`CREATE TABLE workflows(id TEXT PRIMARY KEY,body TEXT);
+    CREATE TABLE workflow_head(slot INTEGER PRIMARY KEY,id TEXT);
+    CREATE TABLE events(at INTEGER,actor TEXT,run TEXT,action TEXT)`);
+  const id = randomUUID(), commits = Object.fromEntries(repos.map(n=>[n,hash(n).slice(0,40)]));
+  const release = marker(commits), run = randomUUID(), namespace = "b".repeat(32);
+  const built = {lab98:"sha256:"+hash("98"),lab182:"sha256:"+hash("182")};
+  const hosts = Object.keys(flight).map(id=>({id,online:true,meshTrust:{application:release,image:built[id]}}));
+  const populated = {readyFloor:{lab98:20,lab182:20},proof:hash("proof"),operatorPaused:false,replicaPaused:false};
+  const scope = {action:"deploy",application:release,applicationProof:applicationProof(commits),run,namespace,populated};
+  const live = {};
+  const health = {status:"ready",build_info:{repositories:Object.fromEntries(
+    Object.entries(commits).map(([name,revision])=>[name,{revision,dirty:false}]))}};
+  const request = async url => {
+    const {hostname,pathname} = new URL(url);
+    return {ok:true,json:async()=>pathname.endsWith("healthz")?health:
+      pathname.endsWith("mesh-production")?live[hostname]:{
+        namespace,profile:{version:3},ready:20,total:20,levels:[{level:3,ready:20,compressed_bytes:20}]}};
+  };
+  for (const [host,ip] of Object.entries(flight)) {
+    const level = host==="lab98"?13:12;
+    const fresh = {schema:3,namespace,run,proof:populated.proof,last:level,counts:{3:20,[level]:100}};
+    const p = live[ip] = {fresh,enabled:true,v3_operator:true,assigned_levels:[level],ready:20,
+      queue:{paused:false,targets:[]},replication:{settings:{direction:"both"},stats:{conflicts:0}}};
+    populated[host==="lab98"?"files":"replicaFiles"] = await populatedFiles(ip,fresh,request,true,p,20);
+    fresh.last = 13;
+    fresh.counts[25-level] = 101;
+    p.job = {namespace,level,id:randomUUID()};
+  }
+  const issue = "lab98-v3-deploy-changed-mesh-inventory";
+  const steps = candidateSteps("deploy").map((group,i)=>group.map(s=>({...s,...(i===3?
+    {state:"queued",attempts:[{issue:"changed-mesh-inventory"}]}:
+    {state:"succeeded",result:{image:built[s.host]}})})));
+  const r = {plan:{id,release,operation:"mesh.v3",context:{scope}},state:"running",stage:3,
+    context:{scope,built,paused:true,deployed:{lab182:built.lab182}},issue,steps};
+  const original = JSON.stringify(r);
+  db.prepare("INSERT INTO workflows VALUES(?,?)").run(id,original);
+  db.prepare("INSERT INTO workflow_head VALUES(1,?),(2,?)").run(id,id);
+  const body = ()=>db.prepare("SELECT body FROM workflows").get().body;
+  const checkRun = (apply=true,read=request)=>reconcile(db,id,{
+    publisher:publisher.publicKey.export({format:"jwk"}),hosts,request:read,apply});
+  await checkRun(false);
+  assert.equal(body(),original);
+  hosts[0].online = false;
+  await assert.rejects(checkRun(),/unexpected-build/);
+  hosts[0].online = true;
+  health.status = "starting";
+  await assert.rejects(checkRun(),/not ready/);
+  health.status = "ready";
+  live[flight.lab98].fresh.counts[13]++;
+  await assert.rejects(checkRun(),/unexplained-inventory-change/);
+  live[flight.lab98].fresh.counts[13]--;
+  db.exec("CREATE TRIGGER rejectEvent BEFORE INSERT ON events BEGIN SELECT RAISE(ABORT,'event failed'); END");
+  await assert.rejects(checkRun(),/event failed/);
+  assert.equal(body(),original);
+  db.exec("DROP TRIGGER rejectEvent");
+  await assert.rejects(checkRun(true,async url=>{
+    db.exec("UPDATE workflows SET body=body||' '");
+    return request(url);
+  }),/workflow-changed/);
+  await checkRun();
+  const after = JSON.parse(body());
+  assert.deepEqual(after.plan,r.plan);
+  assert.equal(after.state,"succeeded");
+  assert.deepEqual(after.context.deployed,built);
+  assert.equal(after.reconciliation.evidence.lab98.job,live[flight.lab98].job.id);
+  assert.deepEqual(after.steps[3][0].attempts,steps[3][0].attempts);
+  assert.equal(db.prepare("SELECT count(*) n FROM events").get().n,1);
+  await assert.rejects(checkRun(),/expected-final-inventory-hold/);
 });

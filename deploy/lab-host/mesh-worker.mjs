@@ -2038,7 +2038,8 @@ async function deployV3(home, ticket, step, root, docker, timings) {
       if (scope.populated.replicaFiles) {
         const expected = addr === flight.lab98 ? scope.populated.files : scope.populated.replicaFiles;
         const floor = scope.populated.readyFloor?.[addr === flight.lab98 ? "lab98" : "lab182"];
-        check(await populatedFiles(addr, p.fresh, fetch, true, p, floor) === expected, "changed-mesh-inventory");
+        check(await populatedFiles(addr, p.fresh, fetch, true, p, floor, scope.populated.indexes) === expected,
+          "changed-mesh-inventory");
         return release;
       }
       // Hash the local store once during preflight and once after restart.

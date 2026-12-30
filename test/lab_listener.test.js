@@ -144,8 +144,8 @@ test("signed tool publication reuses application-only pushes and retries immutab
   fs.writeFileSync(path.join(dir, "listener.key"), pub.key);
   const first = prepareBundle(dir, archive, commits);
   assert.equal(first.publish(home), "available");
-  assert.equal(first.meta.version, "1.19.2");
-  assert.deepEqual(first.meta.predecessors, ["1.19.1"]);
+  assert.equal(first.meta.version, "1.19.3");
+  assert.deepEqual(first.meta.predecessors, ["1.19.2"]);
   assert.equal(first.meta.windowsNode, ">=22.16.0 <23 || >=24.12.0 <25");
   const changed = seal(
     { ...unseal(first.artifact.packet, pub.pub), windowsNode: ">=22" },
@@ -195,7 +195,7 @@ test("signed tool publication reuses application-only pushes and retries immutab
     );
   const info = {
     contract,
-    version: "1.19.1",
+    version: "1.19.2",
     session: randomUUID(),
     digest: hash("prior"),
   };
@@ -232,14 +232,14 @@ async function lab(t, get) {
   const oldArchive = {
     ...archive,
     "listener.mjs": archive["listener.mjs"]
-      .replace('predecessors = ["1.19.1"]', 'predecessors = ["1.6.4"]')
-      .replace('bundleVersion = "1.19.2"', 'bundleVersion = "1.19.1"'),
+      .replace('predecessors = ["1.19.2"]', 'predecessors = ["1.6.4"]')
+      .replace('bundleVersion = "1.19.3"', 'bundleVersion = "1.19.2"'),
   };
   const prior = buildArtifact(oldArchive, commits, pub.key);
   prior.packet = seal(
     {
       ...unseal(prior.packet, pub.pub),
-      version: "1.19.1",
+      version: "1.19.2",
       predecessors: ["1.6.4"],
     },
     pub.key,
@@ -930,8 +930,8 @@ test(
     const mock = {
       ...archive,
       "listener.mjs": archive["listener.mjs"]
-        .replace('predecessors = ["1.19.1"]', 'predecessors = ["1.6.3"]')
-        .replace('bundleVersion = "1.19.2"', 'bundleVersion = "1.6.4"'),
+        .replace('predecessors = ["1.19.2"]', 'predecessors = ["1.6.3"]')
+        .replace('bundleVersion = "1.19.3"', 'bundleVersion = "1.6.4"'),
       "listener-launch.mjs": archive["listener-launch.mjs"].replace(
         "await liveCheck(base, policy(base).catalog);",
         "check(process.env.FIXTURE_IDLE === 'yes', 'busy-fixture');",

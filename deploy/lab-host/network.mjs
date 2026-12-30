@@ -1002,8 +1002,10 @@ export async function cli(home, args) {
         receiver.replicaPaused = peer.queue.paused;
         // Each outbox may deliver while the other host builds or restarts.
         receiver.readyFloor = {lab98: baseline.ready, lab182: peer.ready};
+        receiver.indexes = {lab98: Object.keys(baseline.fresh.counts).map(Number),
+          lab182: Object.keys(peer.fresh.counts).map(Number)};
         receiver.replicaFiles = await populatedFiles(flight.lab182, peer.fresh, fetch, true, peer,
-          receiver.readyFloor.lab182);
+          receiver.readyFloor.lab182, receiver.indexes);
       }
     }
     const scope = {
@@ -1016,7 +1018,7 @@ export async function cli(home, args) {
         ...receiver,
         ...(baseline.v3_operator === true && {operatorPaused: baseline.queue.paused}),
         files: await populatedFiles(flight.lab98, baseline.fresh, fetch, baseline.v3_operator === true,
-          receiver.replicaFiles ? baseline : undefined, receiver.readyFloor?.lab98),
+          receiver.replicaFiles ? baseline : undefined, receiver.readyFloor?.lab98, receiver.indexes),
       }} : {}),
       namespace: baseline.fresh.namespace,
       owner: "lab98",
