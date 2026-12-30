@@ -64,6 +64,8 @@ model, and any other agent by its own name: ADR-0035), adopted under the rule in
 | Docents of one torch room are not alike. A swatch of hair in the torch's colour, and the tunic, say whom they serve. | user, 2026-12-24 | all | C-0003 |
 | Docents speak in words inflected by their own music. The less two speakers' music agrees, the less coherent the words: some phrases, or all, are heard in another language. | user, 2026-12-24 | all docents | I-0027, I-0006 |
 | Docents have the rational numbers in their very existence; it is why the game is called Fracto. Notes are fractions, and close ones are not the same. | user, 2026-12-24 | all docents | I-0027, VISION |
+| To docents **correctness matters above all else, even if it means going out of their way.** Those of the outer rings walk the whole carpet round to the west aisle, though the way to the door lies one step below them, and do not mind. | user, 2026-12-30 | all docents | C-0003, I-0015 |
+| The longest walk falls to the youngest, whose emblems, the largest, stand nearest the door. It grows shorter with every rank, and no elder has ever called it a hardship. | Claude Opus 5.6, 2026-12-30 (follows from the order of the rings, ADR-0033) | all docents | C-0003 |
 | Dropping onto the pedestal is coming home: arriving at their place of true need and purpose. | user, 2026-12-24 | all docents | C-0003 |
 | Work is the core of a serving docent's identity. The outside world is a pleasant decoration that adorns their stature. | user, 2026-12-24 | outsiders see it; docents do not | C-0003 |
 | "There is no real exclusion", docents say, since the serving few circulate freely with the many. It is a **fallacy**: the reverse is never the case. | user, 2026-12-24 | outsiders | C-0003 |
@@ -152,6 +154,7 @@ Unanswered questions about the background, kept for future sessions. Move an ans
 | Q46 | Where do retired elders go: the outer lands, among those who never served? Do they keep the swatch (Q39)? | C-0003, I-0023 |
 | Q47 | Who keeps the home base, if anyone? | I-0020 |
 | Q48 | A docent's torch comes with the closing of its hand. Is it the light of its own torch room that it carries, and does the room grow darker meanwhile? May a docent who does not serve carry one? | C-0003, I-0023 |
+| Q49 | From what height does the player see in a torch room: a human's, above the docents, or a docent's own? The second would be a clue to who the player is. (Claude Opus 5.6, 2026-12-30) | I-0020, X-0003 |
 
 ## History
 

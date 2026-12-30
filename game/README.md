@@ -55,7 +55,7 @@ Executable rules go in `sdk/game/` and are tested from `test/game/` (`npm run te
 ---
 id: I-0001            # I idea, X experience, C character, S spec, B brief, P playtest. Never reused.
 title: Short name
-type: idea            # idea | experience | flow | character | spec | brief | playtest
+type: idea            # idea | experience | flow | character | spec | brief | playtest | plan
 state: seed           # see States
 experiences: [pre-play]   # experience keys this belongs to; may be several or none
 layers: [design]      # design | rules | content | state | direction | presentation

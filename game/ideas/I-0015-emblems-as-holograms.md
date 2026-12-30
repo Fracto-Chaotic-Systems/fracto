@@ -6,7 +6,7 @@ state: concept
 experiences: [torch-room]
 layers: [design, presentation, content]
 links: [X-0003, C-0003, I-0011, I-0012, WORLDS-MANIFEST]
-updated: 2026-12-22
+updated: 2026-12-30
 ---
 
 # Emblems as floor-standing holograms in amphitheatre rings
@@ -183,6 +183,14 @@ be the W# designation, in clearly readable text**. The generic pedestal should b
 emanating from it while the docent drops into position, which uses the torch color** when it happens."
 It is the material `torch-room-pedestal` in the asset library. The docents page shows it in use, with the landing. A brass nameplate in front, only as wide as its text and half way up the side, carries the room code (ADR-0030). On the white deck the bare metal stands out: edge, rings, landing marks and rivets (user, 2026-12-24). (A fall of 2 m in 0.6 seconds, in a shaft of light that fades in 1.2: made in building.)
 
+**Torches, height and stone (user, 2026-12-30).** The torches over the door are "the same dimension as created for the docents to carry", arranged above the
+lintel "as proportional to the current design as possible". "Vertical space should be unending, turning too dark to see after about 10m (the docents arrive via
+drops from this darkness)." Stone floors and walls are the same in every torch room. Each riser is one step.
+**Stone blocks (user, 2026-12-30):** "The floors and walls should consist of the same kinds of rough stone blocks as seen in the 'torch_wall' component. The blocks should have an arc to their shape, to conform to the diameter of the room, and each should appear have a unique texture, so that the eye doesn't catch similarities between them. The floor blocks should be even more curved to follow the concentric circles around the central landing pad." Numbers: [area plan](../experiences/torch-room/AREA-PLAN.md).
+
+**The door at floor level (user, 2026-12-30).** "The door should be at base floor level. That means a path should be carved out of the risers that leads to the door from the central disk." So the east aisle no longer climbs the tiers. It is cut through them, 1.20 m wide and carpeted, between
+sides of stone as high as the tier beside them. The west aisle still climbs, a step at each tier. This replaces the east aisle of 2026-12-22 in what is said above and below.
+
 Working measures in the layouts (game-design; sizes still to be confirmed by the user). They are
 set in metres at the top of `game/worlds/build_manifest.py`; plans are drawn at 13.5 mm per unit.
 
@@ -199,7 +207,7 @@ set in metres at the top of `game/worlds/build_manifest.py`; plans are drawn at 
 | Transport disk diameter | 1.20 m |
 | Centre floor, least radius | 1.80 m |
 | Inline pair, centre to centre | 1.40 m |
-| Torches of the arc, apart along the wall | 0.25 m |
+| Torches of the arc, apart along the wall | 0.25 m; to become 0.47 to 0.50 m (2026-12-30) |
 
 Room diameters, wall to wall: Torch 1 17.7 m, 3 13.8 m, 5 12.0 m, 7 9.9 m, 9 6.0 m, 11 7.5 m,
 13 8.2 m, 15 6.7 m. (Torch 5 is 12.4 m since the pedestals are 0.50 m.) The outermost ring of Torch 1 stands 0.68 m above the centre floor.
@@ -232,7 +240,7 @@ Still open:
 - During the torch ceremony, where the large central hologram goes while the candles meet
   above the plate.
 - The existing 3D torch wall is flat; it needs rebuilding as a curved wall with a straight
-  lintel (user, 2026-12-22). Not started.
+  lintel (user, 2026-12-22). Planned: package 4 of the [area plan](../experiences/torch-room/AREA-PLAN.md).
 - What "materials" are, and whether storage has limits.
 
 ## History
@@ -245,4 +253,6 @@ Still open:
   tiers, composition-led ring sizes and walking paths (user). The challenge door question is
   answered: on the outer wall at the east. Later the same evening: no ring for 1, west aisle,
   inline pedestals as pairs straddling the axis, more expanse throughout.
+- 2026-12-30: the door level with the centre floor, the way to it cut through the tiers (user).
+- 2026-12-30: torches in the carried size, no ceiling, one stone for all (user).
 - 2026-12-24: the pedestal designed and built (user). Later the same day: no riser round the transport disk (user).

@@ -6,7 +6,7 @@ state: exploring
 experiences: [torch-room]
 layers: [design, content, presentation, rules]
 links: [X-0002, I-0002, I-0003, VISION]
-updated: 2026-12-24
+updated: 2026-12-30
 ---
 
 # Torch room complex — current state
@@ -20,6 +20,7 @@ the next challenge, returns here after every ending, and may use its side rooms.
   doorway under a fan of eight coloured torches, regular 3D meshes) is the only built
   piece, and it cannot be published for play yet.
 - Flow chart: [FLOW.md](FLOW.md), mostly placeholders.
+- Building the rooms in 3D is planned in [AREA-PLAN.md](AREA-PLAN.md); the areas page has all eight torch rooms, without furnishings (2026-12-30).
 
 ## Decided (user, 2026-12-20)
 
@@ -148,6 +149,7 @@ the next challenge, returns here after every ending, and may use its side rooms.
 
 ## Next
 
+- Work package 1, the shell of a room from its plan ([B-0001](../../briefs/B-0001-torch-room-shell.md)), is done, and package 2, all eight as areas in the library. Next is package 3, design mode. The user's answers of 2026-12-30 (torches, height, stone, design mode first) are in [AREA-PLAN.md](AREA-PLAN.md).
 - The user continues the description (the TV set's role is still to come).
 
 ## Open questions

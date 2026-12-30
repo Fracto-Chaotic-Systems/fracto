@@ -157,6 +157,7 @@ AISLE_M = 1.20          # width of the east aisle, from the doorway to the centr
 WEST_AISLE_M = 0.90     # width of the west aisle, from the centre floor to the back
 DOOR_WIDTH_M = 1.00     # clear width of the challenge doorway
 DOOR_HEIGHT_M = 2.10    # height of the doorway to its straight lintel
+DOOR_ELEVATION_M = 0.0  # the threshold is level with the centre floor (user, 2026-12-30): the east aisle is cut through the tiers
 DISK_M = 1.20           # diameter of the transport disk
 FLOOR_M = 1.80          # least radius of the centre floor: the disk and standing room round it
 RISER_M = 0.17          # each octave's tier is one step above the tier inside it; the tier's edge is the step. The innermost ring is on the floor
@@ -181,8 +182,10 @@ def room_plan(tiers):
     together than other neighbours. The innermost ring stands on the centre floor, level with
     the carpet round the transport disk (user, 2026-12-24); every further ring stands on its
     own tier, one riser above the tier inside it. The wall stands one personal space behind the outermost ring; the
-    doorway is in the wall at the east, with a straight lintel. Outer rings have a walking
-    path all the way round, from the east aisle to the west aisle.
+    doorway is in the wall at the east, with a straight lintel, its threshold level with the
+    centre floor: the east aisle is a passage cut through the tiers, whose sides are as high as the
+    tier beside them. Outer rings have a walking path from that passage round to the west aisle,
+    which does climb the tiers, a step at each.
     """
     rings, below = [], FLOOR
     for n, chosen in tiers:
@@ -238,7 +241,9 @@ def room_plan(tiers):
             # Markers and lettering are enlarged in the big rooms so they stay readable; at 1 they are true to scale.
             "marker_scale": round(min(2.0, max(1.0, extent / 420)), 2),
             "riser_m": RISER_M,
-            "door": {"half_width": round(DOOR_HALF, 2), "half_angle": round(half, 2), "width_m": DOOR_WIDTH_M, "height_m": DOOR_HEIGHT_M},
+            "door": {"half_width": round(DOOR_HALF, 2), "half_angle": round(half, 2), "width_m": DOOR_WIDTH_M, "height_m": DOOR_HEIGHT_M, "elevation_m": DOOR_ELEVATION_M},
+            # The east aisle where it is cut through the tiers: from the first riser to the wall.
+            "passage": {"from": rings[1]["riser"], "half_width": round(AISLE / 2, 2)} if len(rings) > 1 else None,
             "torches": [{"number": t, "angle": round((3.5 - i) * spread, 2)} for i, t in enumerate(TORCHES)]}
 
 
@@ -257,6 +262,12 @@ def emblem_views(slot):
     core = {"x": row["core"]["x"], "y": sign * abs(row["core"]["y"])}
     if slot["side"] == "axis":
         core["y"] = 0.0
+    # The derived doubling chain runs west along the real axis.
+    if row["kind"] == "inline node":
+        octave = {"x": core["x"] - row["magnitude"], "y": 0.0}
+    else:
+        octave = json.loads(row["octave_point"])
+        octave = {"x": octave["x"], "y": sign * abs(octave["y"]) if core["y"] else 0.0}
     view = {"x": core["x"], "y": core["y"], "scope": round(max(row["magnitude"] * 6, 1e-9), 12)}
     try:
         stored = json.loads(row.get("display_settings") or "")
@@ -266,7 +277,7 @@ def emblem_views(slot):
                     "scope": scope}
     except (ValueError, KeyError, TypeError):
         pass
-    return {"core": core, "view": view}
+    return {"core": core, "octave": octave, "view": view}
 
 
 def hsl(h, saturation, lightness):
@@ -297,8 +308,8 @@ def plan_svg(base, plan):
     k = plan["marker_scale"]
     carpet, carpet_edge = hsl(world_hue, 60, 78), hsl(world_hue, 55, 42)
     # Carpet, in the world's colour: the basin (centre floor) round the transport disk, the walking path
-    # of each outer ring, laid to the edge of its tier, and the aisles, laid straight over the tier edges
-    # so the way to the centre is carpeted throughout. A lone inline pedestal stands on the west aisle.
+    # of each outer ring, laid to the edge of its tier, and the aisles: the east one level all the way to
+    # the door, the west one laid over the tier edges, stepping up with them. A lone inline pedestal stands on the west aisle.
     for ring in rings:
         w = ring["walkway"]
         if w:
@@ -311,10 +322,16 @@ def plan_svg(base, plan):
     if west:
         hw = plan["west_aisle_width"] / 2
         svg.append(f'<rect x="{cx - west:.1f}" y="{cy - hw:.1f}" width="{west - plan["floor"]:.1f}" height="{2 * hw:.1f}" fill="{carpet}"/>')
-    # The edge of each tier is the one step up to it: an unbroken circle, drawn over the carpet,
-    # because the carpet rises with the tier there. The innermost ring has none: it is on the floor.
+    # The edge of each tier is the one step up to it, drawn over the west aisle's carpet, because that
+    # rises with the tier. At the passage to the door the edges turn and run along it to the wall.
+    # The innermost ring has none: it is on the floor.
     for ring in rings[1:]:
-        svg.append(f'<circle cx="{cx}" cy="{cy}" r="{ring["riser"]:.1f}" fill="none" stroke="#555555" stroke-width="2.2"/>')
+        gap = math.degrees(math.asin(h / ring["riser"]))
+        svg.append(f'<path d="{arc(ring["riser"], gap, 360 - gap)}" fill="none" stroke="#555555" stroke-width="2.2"/>')
+    if plan["passage"]:
+        x0, x1 = (cx + math.sqrt(r * r - h * h) for r in (plan["passage"]["from"], wall))
+        for y in (cy - h, cy + h):
+            svg.append(f'<line x1="{x0:.1f}" y1="{y:.1f}" x2="{x1:.1f}" y2="{y:.1f}" stroke="#555555" stroke-width="2.2"/>')
     # The line a docent keeps to: the middle of each walking path. (The axis line marks the middle of the aisles.)
     for ring in rings:
         w = ring["walkway"]
@@ -391,18 +408,20 @@ def world_files(base, tiers, today, key):
           "to stand with the same personal space all round, clear of the aisle, and with room in "
           "front for its step and walking path. The measures are at the top of `room_plan` in `build_manifest.py`.",
           "- **Wall and doorway:** the wall stands one personal space behind the outermost ring. The doorway is in "
-          "the wall; its lintel is straight, while the arc of eight torches is fixed to the curved wall above it.",
+          "the wall, its threshold level with the centre floor; its lintel is straight, while the arc of eight torches is fixed to the curved wall above it.",
+          "- **The way to the door** is level: the east aisle is cut through the tiers, from the centre floor to the threshold. "
+          "Its sides are as high as the tier beside them, one step more at each riser.",
           "- **Walking paths:** a docent steps off the pedestal towards the centre. From an outer ring the docent "
           "then follows the carpeted path in front of that ring, which runs to the edge of its tier, round to the "
-          "nearer aisle on the axis. The aisle carpet runs over each tier edge, stepping up with it. "
-          "The east aisle leads from the doorway to the centre; the west aisle, its match, leads from the back. "
+          "west aisle, whose carpet runs over each tier edge, stepping up with it. At the east the path ends at the "
+          "side of the way to the door, which lies lower. The west aisle leads to the centre from the back. "
           "A pedestal that stands alone on the axis stands on the west aisle, which runs straight past it.",
           "- **Carpet and the docents' rule:** the basin round the transport disk, the aisles and the walking paths "
           "are carpet in the world's colour. Docents walk only on the carpet, along the middle of the path "
           "(dashed), turning tightly where paths meet; they never cut between the emblems (C-0003).",
           "- **Expanse:** these are sacred places; the measures are generous on purpose, and the centre floor is "
           "as wide as the innermost ring makes it.",
-          "- **Drawing key:** dashed line = the axis; unbroken circle = the edge of a tier, one step up (the carpet rises with it); the world's colour = carpet (basin, aisles and walking paths), with the docents' line dashed; "
+          "- **Drawing key:** dashed line = the axis; unbroken line = the edge of a tier, one step up, and along the way to the door the side of the tiers; the world's colour = carpet (basin, aisles and walking paths), with the docents' line dashed; "
           "dotted spoke = a docent's hop from the pedestal to the nearest carpet; thick line = the wall; dashed chord = the lintel; "
           "coloured dots = the torches (1 at the positive-i end of the arc, 15 at the other).",
           "- **Codes** (ADR-0030): W world (the ring's own number), then N node, F freeform, I inline minibrot or D derived "
@@ -423,6 +442,7 @@ def world_files(base, tiers, today, key):
           f"| Pedestal to pedestal, at the least | {2 * PERSONAL_M:.2f} m |",
           f"| Inline pair, centre to centre | {WEST_AISLE_M + PEDESTAL_M:.2f} m |",
           f"| East aisle width | {AISLE_M:.2f} m |",
+          f"| Threshold of the door above the centre floor | {DOOR_ELEVATION_M:.2f} m |",
           f"| West aisle width | {WEST_AISLE_M:.2f} m |",
           f"| Walking path width | {WALKWAY_M:.2f} m |",
           f"| Doorway, clear width × height to the lintel | {DOOR_WIDTH_M:.2f} m × {DOOR_HEIGHT_M:.2f} m |",
@@ -565,7 +585,7 @@ def main():
                     "world": base,
                     "numbers": [n_ for n_, _ in tiers], "rooms": w_rooms,
                     "plan": {k: plan[k] for k in ("floor", "wall", "aisle", "west_aisle", "west_aisle_width", "disk", "personal", "inline_gap",
-                                                  "metres_per_unit", "marker_scale", "riser_m", "extent", "door", "torches")},
+                                                  "metres_per_unit", "marker_scale", "riser_m", "extent", "door", "passage", "torches")},
                     "rings": [{
                         "number": ring["number"], "tier": ring["tier"], "elevation_m": ring["elevation_m"], "radius": ring["radius"],
                         "riser": ring["riser"], "walkway": ring["walkway"],
@@ -588,7 +608,7 @@ def main():
                       "// Proposed torch-room layouts per torch world: one ring per number (the base, then\n"
                       "// its octaves) with its tier, radius, riser and walking path, and each emblem with its\n"
                       "// order of play, angle in degrees (0 = the door at the east, positive = the positive-i\n"
-                      "// side), core point and display window on the map. `numbers` lists the world's numbers; one with no ring (1) is the central disk.\n"
+                      "// side), core and octave points and display window on the map. `numbers` lists the world's numbers; one with no ring (1) is the central disk.\n"
                       "// `plan` holds the room: centre floor, wall, east and west aisles, doorway and the arc\n"
                       "// of torches. Lengths are drawing units; `plan.metres_per_unit` is the working scale.\n"
                       f"export const WORLD_LAYOUTS_CONFIGURATION = {json.dumps(key)};\n"

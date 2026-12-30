@@ -1,0 +1,119 @@
+---
+id: X-0003-AREAS
+title: Torch rooms as 3D areas — plan of work
+type: plan
+state: proposed
+experiences: [torch-room]
+layers: [design, content, presentation]
+links: [X-0003, I-0002, I-0004, I-0011, I-0015, C-0003, B-0001, ADR-0030, ADR-0034, ADR-0040]
+contributors: ["Mike Hall (the rooms, their layout and measures)", "Claude Opus 5.6 (claude-opus-5-6: this plan)"]
+updated: 2026-12-30
+---
+
+# Torch rooms as 3D areas — plan of work
+
+How the plan layouts become rooms the docents can stand in. Everything here is a proposal by
+Claude Opus 5.6 unless it is marked (user) or links to a decided item.
+
+The Games page "areas" has a folder **torch rooms** under its root (2026-12-30). It holds all eight (package 2).
+
+## What there is to build from
+
+| Piece | Where | Use |
+| --- | --- | --- |
+| Eight room plans, in metres | `sdk/game/WorldLayouts.js` | Everything about size and position. No second set of numbers. |
+| Pedestal with nameplate and light | asset `torch-room-pedestal`, ui `pedestal/` | As it is |
+| Docents, 158, with drop, hop, walk | asset `populations/docent/`, ui `population/` | As they are |
+| Triangle budget by distance | ui `population/CrowdDetail.js` | One budget for the whole room (ADR-0034) |
+| Stone and carpet of the review stage | ui `population/StageFloor.js`, `TeamStage.js` | The look; there the rings are straightened, here they are round |
+| Torch and its fire | asset `fire-torch`, ui `effects/FireEffect.js` | As they are |
+| Doorway `torch_wall` | component, folder `interiors` | The proportions of door and torches (below); the piece itself is flat and too large |
+| First-person walk | ui `ComponentStageWalk.js` | Its hidden button returns in package 9 (BACKLOG) |
+
+## How a room is put together
+
+1. **Eight shells, not 159.** Rooms of one torch share their rings, so there is one area per torch:
+   `torch-room-01`, `-03` … `-15`. A single room, `W5-N2b`, is a shell plus a short record of its own differences. Stone is the same in all eight; carpet, light and emblems tell the world.
+2. **The shell is worked out from the plan.** One pure module in the SDK turns a layout into named parts (floor, tiers,
+   carpet, wall, doorway). The asset service writes them to a GLB for the areas page. When a layout changes, the shell is made again, not edited.
+3. **The wall goes up out of sight.** It is built 12 m high and open at the top; its stone darkens with height and is black from 10 m. It is
+   seen from inside only, so in design mode one looks into the room from any side as if the near wall were not there.
+4. **What lives or changes is not in the shell:** pedestals, docents, emblems, torches, light.
+5. **Axes.** Metres, Y up, the origin on the floor under the transport disk. The door is at +X (east). Positive i is at −Z:
+   seen from the centre facing the door it is on the left, where torch 1 stands.
+
+## Decided (user, 2026-12-30)
+
+- **Torches:** "the same dimension as created for the docents to carry", with the arrangement above the lintel "as proportional to the current
+  design as possible".
+- **Height:** "Vertical space should be unending, turning too dark to see after about 10m (the docents arrive via drops from this darkness)."
+  There is no ceiling.
+- **Stone:** "Stone floors and walls are not different between torch rooms."
+- **Blocks:** "The floors and walls should consist of the same kinds of rough stone blocks as seen in the 'torch_wall' component. The blocks should have an arc to their shape, to conform to the diameter of the room, and each should appear have a unique texture, so that the eye doesn't catch similarities between them. The floor blocks should be even more curved to follow the concentric circles around the central landing pad." Made so: courses of 0.70 m on the wall, three to the height of the door, in the lengths of `torch_wall`'s blocks; rows of about 0.40 m
+  on the floor. Each block has its own worn outline, shade, grime and piece of the granite.
+- **The door is at floor level:** "The door should be at base floor level. That means a path should be carved out of the risers that leads to the door from the central disk." In the layouts, the drawings and the 3D rooms since 2026-12-30.
+- **Outer rings' docents walk round to the west aisle:** correctness above all else (C-0003).
+- **The stone is right** "in proportions and texture"; the floor "a bit darker in tone": two thirds of the light of the walls (`floor_tone`).
+- **Rough enough to catch the light:** "some roughness on the stones should catch the light in an interesting way". Bevelled, worn edges are geometry; the hewn face and its
+  glints are relief and roughness pictures, turned another way on every block. Judge them by torchlight close to the wall, not by even light.
+- **Each riser is one step.** No staircase is on the layouts, and none is part of this work. The entrances to side rooms (I-0015, 2026-12-21: "downward
+  staircases between emblems") are settled when side rooms are designed.
+- **Design mode first**, walking through a room from the player's point of view afterwards.
+
+## The door and its torches, in numbers
+
+`fire-torch` is the docents' torch made 2.77 times as large, so the arrangement of `torch_wall` divided by 2.77 has torches of the carried size and
+every proportion above the lintel unchanged. Worked out from `torch-wall.construction.json` by Claude Opus 5.6:
+
+| | `torch_wall` | Torch rooms |
+| --- | ---: | ---: |
+| Torch with its bracket, wide × high | 0.40 × 0.97 m | 0.14 × 0.35 m |
+| Lintel, long × high | 5.20 × 0.56 m | 1.88 × 0.20 m |
+| Mounts from the middle, left and right | 0.65, 1.97, 3.30, 4.60 m | 0.24, 0.71, 1.19, 1.66 m |
+| Mounts above the top of the lintel | 0.29, 0.20, −0.01, −0.46 m | 0.10, 0.07, 0.00, −0.17 m |
+| Tilt | 4.3°, 12.9°, 21.4°, 30° | the same |
+| Between neighbours | 1.31 to 1.37 m | 0.47 to 0.50 m |
+| Opening | 1.54 × 2.50 m | 1.00 × 2.10 m, as planned: people do not shrink |
+
+- The sideways distances are measured along the curved wall. The arc covers 22° of it in torch room 1, 63° in torch room 9.
+- The lintel is straight. Behind its ends the wall curves away by 5 cm in the largest room and 15 cm in the smallest; the frame is made deep enough for that.
+- **The layouts still draw the torches 0.25 m apart.** `TORCH_SPACING_M` in `game/worlds/build_manifest.py` becomes these mounts in package 4.
+- The frame is new: the pillars of `torch_wall` are 1.0 m wide.
+
+## Work packages
+
+One repository each where that is possible. A brief is written when its turn comes.
+
+| | Package | Repository | Done when | Needs |
+| --- | --- | --- | --- | --- |
+| 1 | **Shell from the plan** ([B-0001](../../briefs/B-0001-torch-room-shell.md)) | root (`sdk/game/`) | **Done 2026-12-30:** all eight shells come out without holes, with the plan's measures, tested | — |
+| 2 | **Areas in the library:** a script writes the shells as GLB, with records in folder `torch rooms` (`scripts/generate_torch_rooms.js`) | asset server | **Done 2026-12-30, all eight:** torch rooms 9 and 5 are seen on the areas page; the other six follow from the same script | 1 |
+| 3 | **Design mode:** a room on the areas page, seen from outside and above, turned and zoomed; pedestals and docents in their round rings, facing the centre; each part shown or hidden; docents drop out of the dark; it opens facing the door, without the preview's measuring grid, which shows through the carpet, and without the joints of the near wall, which show from outside as thin lines | ui | Torch room 9, then 5, stand complete with all their docents, within the triangle budget | 2 |
+| 4 | **Door and torches:** new stone frame, eight torches on the curved wall | asset server, then ui | Door and arc agree with the plan in all eight rooms | 2 |
+| 5 | **Light:** a dark room lit by its torches and emblems; one number from 0 to 1 for how much is seen | ui | The same room at 0, 1/5, 1/3 and 1 (I-0004) | 3, 4 |
+| 6 | **Emblems:** holograms that face the player; destination, Julia set, orbital; dark or radiant with mist, never fire (I-0015) | ui | Every emblem of a room, and the room's own over the disk | 3 |
+| 7 | **What makes each room its own:** a record per room code: which emblem is over the disk, whose pedestal is empty, further character TBD. Side rooms and their entrances are designed separately (I-0002) | root, asset server, ui | Two rooms of one torch are told apart at a glance | 3 |
+| 8 | **Docents on the carpet:** the way from every pedestal to the disk, from outer rings by the west aisle, in the middle of the carpet with tight turns (C-0003) | root, then ui | Any docent reaches the disk without a foot on stone | 3 |
+| 9 | **Point of view:** walking through a room as the player; the walk button returns | ui | Torch rooms 9 and 5 can be walked, each riser one step up | 3, better after 4 and 5 |
+
+Packages 4, 5, 6 and 8 do not wait for one another. Later, on top of these: the torch ceremony, hyper-transit,
+memory of past visits, the remote docent in the emblem.
+
+**Order of rooms.** Torch room 9 first: the smallest, on one level, and the tightest, so its proportions show soonest.
+Torch room 5 second: tiers, both aisles and a walking path. Then 1 and 3, which a first release of numbers 1 to 5
+would need (I-0014), then 7, 11, 13 and 15.
+
+**Watch.** The drop falls 2 m in 0.6 seconds today. From 10 m up a fall takes about 1.4 seconds, so package 3 needs a longer one, seen coming out of the dark.
+Torch room 1 holds 33 docents, and its stone has about 188,000 triangles that count in the one budget (ADR-0034): distant blocks may need a rougher level. Eight torches that all cast live shadows would draw the room dozens of times
+per frame: at most one or two should. Colour is never the only sign (I-0007): the nameplates and the number of the
+torch stay readable.
+
+## Open
+
+- From what height the player sees, for package 9 (LORE Q49). Walk mode uses 1.70 m; docents are 1.22 to 1.37 m tall.
+- Whether the wall torches keep their brackets at the smaller size (assumed: yes).
+
+## History
+
+- 2026-12-30: written; folder "torch rooms" made on the areas page at the user's request.
+- 2026-12-30, later: the user's answers: torches as carried, no ceiling, one stone, no staircases, design mode before point of view.

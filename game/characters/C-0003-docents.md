@@ -290,6 +290,10 @@ They are bound by honor to follow an exact set of rules when traversing one side
 to another, never choosing to 'cut' between the emblems as that would be an affront to the
 sanctity of the space."
 
+- **The long way round (user, 2026-12-30).** The way to the door lies lower than the outer rings (I-0015), so their docents come to the centre by the west aisle:
+  "Worst case is the docents would have extra carpet to walk down, but they wouldn't mind that, because correctness matters above all else, even if it requires going out of your way." They take no step or hop down into it, however near they stand.
+- **The longest walk is the youngest's** (Claude Opus 5.6, 2026-12-30; extends the long way round): the largest emblems stand nearest the door, and the youngest keep them.
+  With every rank the walk grows shorter. To CCTV it is one more thing to mock, a whole room walked round to avoid one step; to a docent there is no other way to go.
 - The carpet is the basin round the transport disk, the two aisles on the axis, and the walking
   path in front of each outer ring (I-0015; drawn in the plan layouts).
 - A docent steps off the pedestal straight towards the centre onto the carpet, keeps to the

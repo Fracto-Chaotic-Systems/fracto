@@ -8,7 +8,9 @@
 <path d="M152.7,478.3 A250.5,250.5 0 0 0 647.5,489.4" fill="none" stroke="#dda5e9" stroke-width="55.6"/>
 <rect x="534.9" y="400.6" width="231.4" height="88.9" fill="#dda5e9"/>
 <rect x="122.7" y="411.6" width="144.4" height="66.7" fill="#dda5e9"/>
-<circle cx="401" cy="445" r="222.7" fill="none" stroke="#555555" stroke-width="2.2"/>
+<path d="M619.2,400.6 A222.7,222.7 0 1 0 619.2,489.5" fill="none" stroke="#555555" stroke-width="2.2"/>
+<line x1="619.2" y1="400.6" x2="765.5" y2="400.6" stroke="#555555" stroke-width="2.2"/>
+<line x1="619.2" y1="489.4" x2="765.5" y2="489.4" stroke="#555555" stroke-width="2.2"/>
 <path d="M647.5,400.6 A250.5,250.5 0 0 0 152.7,411.7" fill="none" stroke="#9230a6" stroke-width="0.8" stroke-dasharray="5 4"/>
 <path d="M152.7,478.3 A250.5,250.5 0 0 0 647.5,489.4" fill="none" stroke="#9230a6" stroke-width="0.8" stroke-dasharray="5 4"/>
 <line x1="6" y1="445" x2="796" y2="445" stroke="#999999" stroke-dasharray="6 5"/>

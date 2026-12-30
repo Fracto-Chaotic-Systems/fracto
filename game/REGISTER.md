@@ -60,6 +60,7 @@ edit as the item. Sorted by id within each table.
 | LORE | [LORE.md](LORE.md): the background story in one place, with who knows what and the questions to discuss | in-progress | 2026-12-24 |
 | WORLDS-MANIFEST | [worlds/MANIFEST.md](worlds/MANIFEST.md): three configurations compared (A odd torches 1-16: 53 rooms; B torches 1-8: 54; C hybrid, odd torches, every number 1-16 with about 12 rooms: 159 rooms from 88 designs); detail in `MANIFEST-A.md`, `-B.md`, `-C.md`; generated from `worlds/selection.json` | proposed | 2026-12-21 |
 | WORLD-01 … WORLD-15 | [worlds/WORLD-NN.md](worlds/WORLD-05.md) with `WORLD-NN.svg`: per torch world, its numbers (base and octaves), every emblem with a proposed wall position, and a plan drawing (generated, configuration C) | proposed | 2026-12-21 |
+| X-0003-AREAS | [experiences/torch-room/AREA-PLAN.md](experiences/torch-room/AREA-PLAN.md): torch rooms as 3D areas, plan of work in nine packages | proposed | 2026-12-30 |
 
 ## Specifications
 
@@ -71,7 +72,7 @@ edit as the item. Sorted by id within each table.
 
 | Id | Title | Implements | Repository | State | Updated |
 | --- | --- | --- | --- | --- | --- |
-| _none yet_ | | | | | |
+| [B-0001](briefs/B-0001-torch-room-shell.md) | Torch room shell from the plan | X-0003-AREAS, package 1 | root | done | 2026-12-30 |
 
 ## Playtests
 

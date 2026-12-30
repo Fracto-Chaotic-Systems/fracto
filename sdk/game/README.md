@@ -14,6 +14,11 @@ passed in, so play can be replayed exactly.
 
 `RoomCodes.js` makes and reads the names of torch rooms, `W5-N2b` (root ADR-0030): world, kind and count, above or below the axis.
 
+`TorchRoomShell.js` works out the fixed parts of a torch room from its layout (`game/experiences/torch-room/AREA-PLAN.md`, brief B-0001):
+`torch_room_shell(layout)` gives floor, tiers, disk, carpet, its edges and wall as arrays of numbers in metres, and the places of emblems and door;
+`TorchRoomMasonry.js` lays its stone: rough blocks cut to the curve of wall and floor, no two alike, always the same for the same room.
+`torch_room_floor(layout, x, z)` says what one stands on and how high. Door at +X, positive i at −Z.
+
 Notes for maintainers:
 
 - A board is an array of 64 entries, index 0 = a1 and 63 = h8, holding a piece letter
@@ -38,9 +43,9 @@ Notes for maintainers:
 
 `WorldLayouts.js` is generated: `WORLD_LAYOUTS` holds the proposed torch-room layout of each
 torch world (1, 3 … 15) as data. `plan` is the room: centre floor, wall, aisle, doorway and
-the arc of torches. Each ring (the base number, then its octaves) has its tier, radius, riser
+the arc of torches; `plan.passage` is where the way to the door, level with the centre floor, is cut through the tiers. Each ring (the base number, then its octaves) has its tier, radius, riser
 and walking path, and each emblem its order of play, code, label, kind, angle (0 = the door at the
-east, positive = the positive-i side), stack position on the axis, name, magnitude, mirror, core point and display window on the map.
+east, positive = the positive-i side), stack position on the axis, name, magnitude, mirror, core and first octave points and display window on the map.
 Lengths are plan units; `plan.metres_per_unit` is the working human scale (13.5 mm per unit,
 Torch 15 room about 6.5 m across; not yet confirmed). The sizes are worked out per world from what its emblems need (`room_plan` in the script). Do not edit it by hand. Change
 `game/worlds/selection.json` and run `python game/worlds/build_manifest.py` from the repository

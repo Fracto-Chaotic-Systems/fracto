@@ -42,6 +42,11 @@ extend one, with the work itself. Creators of third-party assets are in the asse
 | Docents: form of the rib cage | Claude Opus 5.6 (`claude-opus-5-6`); proportions after Robinson et al. 2024 (rib cages of 1,719 adults) | Making. The form: Mike Hall | 2026-12-29 | `ribs.py`, asset server `populations/docent/kit` |
 | Docents: rosy cheeks | Claude Opus 5.6 (`claude-opus-5-6`) | Making. The idea: Mike Hall | 2026-12-30 | `rosy.py`, asset server `populations/docent/kit` |
 | Docents: form of the nostrils and of the tip of the nose | Claude Opus 5.6 (`claude-opus-5-6`) | Making. The idea: Mike Hall | 2026-12-30 | `noses.py`, asset server `populations/docent/kit` |
+| Torch rooms as 3D areas: plan of work, first brief | Claude Opus 5.6 (`claude-opus-5-6`) | Plan. The rooms, their layout and measures, and the areas folder: Mike Hall | 2026-12-30 | `game/experiences/torch-room/AREA-PLAN.md`, B-0001 |
+| Flight Plans test | OpenAI Codex (GPT-6) | Implementation. Destination selection and flight requirements by Mike Hall | 2026-12-30 | GamesTest.jsx, FlightPlan.js, MeshFlightCache.js, MeshFlightStream.js and MeshFlight.worker.js (loading and timing), MeshFlightSource.js (local benchmark), MeshFlightFocus.js (route prefetch), AutoPilot.js (speed controls), build_manifest.py |
+| Torch rooms: the level way to the door, in layouts, drawings and geometry | Claude Opus 5.6 (`claude-opus-5-6`) | Making. The idea: Mike Hall | 2026-12-30 | `game/worlds/build_manifest.py`, ui `layouts/`, `sdk/game/TorchRoomShell.js` |
+| Torch rooms: curved stone blocks, no two alike, and their granite | Claude Opus 5.6 (`claude-opus-5-6`) | Making. The idea, blocks curved with the room and floors in circles: Mike Hall | 2026-12-30 | `sdk/game/TorchRoomMasonry.js`, asset server `generate_torch_room_stone.py` |
+| Torch rooms: geometry of the eight shells | Claude Opus 5.6 (`claude-opus-5-6`) | Making, from the layouts. The rooms and their measures: Mike Hall | 2026-12-30 | `sdk/game/TorchRoomShell.js`, asset server `generate_torch_rooms.js` |
 | Lore marked "Claude" ([LORE.md](LORE.md)) | Claude (Anthropic), model not recorded | Extensions of the user's story, adopted unless he objects | 2026-12-24, 25 | LORE.md, "Whose idea" |
 
 Not entered yet: worlds, torch rooms, layouts, Boxing Day chess, pedestals, components, music, the concierge, mesh flight. Whoever knows who
