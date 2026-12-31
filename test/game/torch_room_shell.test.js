@@ -572,7 +572,11 @@ test("eight torches fan out over the lintel on the wall, 1 on the left of who fa
       near(z, -other.position[2], where);
       near(y, other.position[1], where);
       near(tilt, -other.tilt, where);
-      assert.ok(y > door.height && y < door.height + door.lintel.height + 0.15);
+      // The ends of the arch are beside the lintel, all the others above it, each higher than the one before.
+      if (i && i < 4) assert.ok(y - torches[i - 1].position[1] > 0.05, where);
+      const over = y - door.height;
+      if (i % 7) assert.ok(over > door.lintel.height, where);
+      else assert.ok(over > 0 && over < door.lintel.height, where);
       // The front faces the centre; tilted, the top goes away from the middle.
       near(Math.sin(turn), -x / hypot(x, z), where);
       assert.equal(Math.sign(tilt), i < 4 ? 1 : -1);

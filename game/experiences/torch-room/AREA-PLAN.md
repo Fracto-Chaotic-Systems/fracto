@@ -38,7 +38,10 @@ The Games page "areas" has a folder **torch rooms** under its root (2026-12-30).
    carpet, wall, doorway). The asset service writes them to a GLB for the areas page. When a layout changes, the shell is made again, not edited.
 3. **The wall goes up out of sight.** It is built 12 m high and open at the top; its stone darkens with height and is black from 10 m. It is
    seen from inside only, so in design mode one looks into the room from any side as if the near wall were not there.
-4. **What lives or changes is not in the shell:** pedestals, docents, emblems, torches, light.
+4. **What lives or changes is not in the shell:** docents, emblems, light. The pedestals are part of the area since 2026-12-30, "as they are shown in the layouts" (user), each with its room code, its front to the centre.
+   Their white portions glow brightly (user), in the model itself. From each rises "a very faint upward beam of light", "just enough to cause some ambient light to fill the space" (user): ui `PedestalLight.js`, on the areas page only.
+   The beams are "more like a laser that is focused, but extremely dim", and "can fade into the darkness" (user): parallel, even up to 5 m, gone at 10.5 m, as wide as the white of the deck, with the deck's grey pattern rising through it as dark shapes (user), one definition for all rooms (`PedestalBeam.js`).
+   No budget of triangles as such: what looks right and is made efficiently goes in; detail by distance comes when the rooms fill (user).
 5. **Axes.** Metres, Y up, the origin on the floor under the transport disk. The door is at +X (east). Positive i is at −Z:
    seen from the centre facing the door it is on the left, where torch 1 stands.
 
@@ -63,19 +66,24 @@ The Games page "areas" has a folder **torch rooms** under its root (2026-12-30).
 
 ## The door and its torches, in numbers
 
-The torches have the carried size: `fire-torch` is the docents' torch made 2.77 times as large. Their arrangement is that of `torch_wall`, in the same proportion to
-the lintel: 1.95 times smaller. Worked out from `torch-wall.construction.json` by Claude Opus 5.6:
+Torches, flames and lintel have the proportions of `torch_wall`, 1.95 times smaller; the docents' own torch was made 1.42 times larger to match, so that it still has the
+same size as those on the wall. Worked out from `torch-wall.construction.json` by Claude Opus 5.6:
 
 | | `torch_wall` | Torch rooms |
 | --- | ---: | ---: |
-| Torch with its bracket, wide × high | 0.40 × 0.97 m | 0.14 × 0.35 m |
+| Torch with its bracket, wide × high | 0.40 × 0.97 m | 0.21 × 0.50 m |
 | Opening, a golden rectangle | 1.54 × 2.50 m | 1.02 × 1.65 m |
 | Lintel, long × high | 5.20 × 0.56 m | 2.67 × 0.24 m |
 | Columns, wide | | 0.39 m |
 | Mounts from the middle, left and right | 0.65, 1.97, 3.30, 4.60 m | 0.33, 1.01, 1.69, 2.36 m |
+| Mounts above the floor, from the middle outward | | 2.54, 2.41, 2.12, 1.65 m |
 | Tilt | 4.3°, 12.9°, 21.4°, 30° | the same |
 
 - The sideways distances are measured along the curved wall. The arc covers 31° of it in torch room 1, 90° in torch room 9.
+- **The arch:** "The fan pattern of torches should rise higher above the entrance; the ends are fine where they are, but the arch should rise higher. The torch handles themselves should cast shadows on the wall and lintel." The shadows of torches are to be "filled with the colors of the torches on either side", and torches and flames as large as in `torch_wall` (user, 2026-12-30).
+  The ends stay at 1.65 m; the crown is 0.90 m above them, half the width of the arch ÷ φ² (Claude Opus 5.6).
+- **Shadows:** each fire's light casts the shadows of torches and doorway; where one light is hidden, its neighbours still shine. The light stands higher in the flame and nearer the wall than in `torch_wall`,
+  so that the shadows run down to the lintel. The blocks cast none, for speed. The areas page dims its own light in such rooms.
 - The mounts are worked out in `game/worlds/build_manifest.py` (`torch_fan`) and come with the layouts, so the drawings show them too.
 - **The doorway is a lowercase pi**, for docents (user, 2026-12-30; words in I-0015). "There is no need to add curls to the tips of the letter, the rectangular columns supporting the lintel as before was good, but the lintel just needed to be wider. Show the opening as a golden ratio also." All of it follows from the height by the golden ratio φ (the opening: user; the rest: Claude Opus 5.6):
   width, height and lintel are as 1 : φ : φ²; a column is the width of the opening ÷ φ², the lintel as high as a column ÷ φ. Stones are `add_beam` in `TorchRoomMasonry.js`.
@@ -90,7 +98,7 @@ One repository each where that is possible. A brief is written when its turn com
 | --- | --- | --- | --- | --- |
 | 1 | **Shell from the plan** ([B-0001](../../briefs/B-0001-torch-room-shell.md)) | root (`sdk/game/`) | **Done 2026-12-30:** all eight shells come out without holes, with the plan's measures, tested | — |
 | 2 | **Areas in the library:** a script writes the shells as GLB, with records in folder `torch rooms` (`scripts/generate_torch_rooms.js`) | asset server | **Done 2026-12-30, all eight:** torch rooms 9 and 5 are seen on the areas page; the other six follow from the same script | 1 |
-| 3 | **Design mode:** a room on the areas page, seen from outside and above, turned and zoomed; pedestals and docents in their round rings, facing the centre; each part shown or hidden; docents drop out of the dark; it opens facing the door, without the preview's measuring grid, which shows through the carpet, and without the joints of the near wall, which show from outside as thin lines | ui | Torch room 9, then 5, stand complete with all their docents, within the triangle budget | 2 |
+| 3 | **Design mode:** a room on the areas page, seen from outside and above, turned and zoomed; docents on their pedestals, facing the centre; each part shown or hidden; docents drop out of the dark; it opens facing the door, without the preview's measuring grid, which shows through the carpet, and without the joints of the near wall, which show from outside as thin lines | ui | Torch room 9, then 5, stand complete with all their docents, within the triangle budget | 2 |
 | 4 | **Door and torches:** new stone frame, eight torches on the curved wall, burning | root, asset server | **Done 2026-12-30:** door and arc agree with the plan in all eight rooms | 2 |
 | 5 | **Light:** a dark room lit by its torches and emblems; one number from 0 to 1 for how much is seen | ui | The same room at 0, 1/5, 1/3 and 1 (I-0004) | 3, 4 |
 | 6 | **Emblems:** holograms that face the player; destination, Julia set, orbital; dark or radiant with mist, never fire (I-0015) | ui | Every emblem of a room, and the room's own over the disk | 3 |

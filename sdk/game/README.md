@@ -43,7 +43,7 @@ Notes for maintainers:
 
 `WorldLayouts.js` is generated: `WORLD_LAYOUTS` holds the proposed torch-room layout of each
 torch world (1, 3 … 15) as data. `plan` is the room: centre floor, wall, aisle, doorway and
-the arc of torches (angle on the wall, height, tilt), with the lintel in `plan.door`; `plan.passage` is where the way to the door, level with the centre floor, is cut through the tiers. Each ring (the base number, then its octaves) has its tier, radius, riser
+the arc of torches (angle on the wall, height, tilt; `torch_scale`, their size to the library's `fire-torch`), with the lintel in `plan.door`; `plan.passage` is where the way to the door, level with the centre floor, is cut through the tiers. Each ring (the base number, then its octaves) has its tier, radius, riser
 and walking path, and each emblem its order of play, code, label, kind, angle (0 = the door at the
 east, positive = the positive-i side), stack position on the axis, name, magnitude, mirror, core and first octave points and display window on the map.
 Lengths are plan units; `plan.metres_per_unit` is the working human scale (13.5 mm per unit,

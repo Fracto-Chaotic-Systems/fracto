@@ -49,37 +49,37 @@ export const WORLD_LAYOUTS = Object.freeze([
         {
           number: 3,
           angle: 10.98,
-          height_m: 1.885,
+          height_m: 2.124,
           tilt: 21.43,
         },
         {
           number: 5,
           angle: 6.55,
-          height_m: 1.993,
+          height_m: 2.409,
           tilt: 12.86,
         },
         {
           number: 7,
           angle: 2.17,
-          height_m: 2.039,
+          height_m: 2.541,
           tilt: 4.29,
         },
         {
           number: 9,
           angle: -2.17,
-          height_m: 2.039,
+          height_m: 2.541,
           tilt: -4.29,
         },
         {
           number: 11,
           angle: -6.55,
-          height_m: 1.993,
+          height_m: 2.409,
           tilt: -12.86,
         },
         {
           number: 13,
           angle: -10.98,
-          height_m: 1.885,
+          height_m: 2.124,
           tilt: -21.43,
         },
         {
@@ -89,6 +89,7 @@ export const WORLD_LAYOUTS = Object.freeze([
           tilt: -30.0,
         },
       ],
+      torch_scale: 0.5134,
     },
     rings: [
       {
@@ -981,37 +982,37 @@ export const WORLD_LAYOUTS = Object.freeze([
         {
           number: 3,
           angle: 14.08,
-          height_m: 1.885,
+          height_m: 2.124,
           tilt: 21.43,
         },
         {
           number: 5,
           angle: 8.4,
-          height_m: 1.993,
+          height_m: 2.409,
           tilt: 12.86,
         },
         {
           number: 7,
           angle: 2.79,
-          height_m: 2.039,
+          height_m: 2.541,
           tilt: 4.29,
         },
         {
           number: 9,
           angle: -2.79,
-          height_m: 2.039,
+          height_m: 2.541,
           tilt: -4.29,
         },
         {
           number: 11,
           angle: -8.4,
-          height_m: 1.993,
+          height_m: 2.409,
           tilt: -12.86,
         },
         {
           number: 13,
           angle: -14.08,
-          height_m: 1.885,
+          height_m: 2.124,
           tilt: -21.43,
         },
         {
@@ -1021,6 +1022,7 @@ export const WORLD_LAYOUTS = Object.freeze([
           tilt: -30.0,
         },
       ],
+      torch_scale: 0.5134,
     },
     rings: [
       {
@@ -1730,37 +1732,37 @@ export const WORLD_LAYOUTS = Object.freeze([
         {
           number: 3,
           angle: 15.68,
-          height_m: 1.885,
+          height_m: 2.124,
           tilt: 21.43,
         },
         {
           number: 5,
           angle: 9.35,
-          height_m: 1.993,
+          height_m: 2.409,
           tilt: 12.86,
         },
         {
           number: 7,
           angle: 3.1,
-          height_m: 2.039,
+          height_m: 2.541,
           tilt: 4.29,
         },
         {
           number: 9,
           angle: -3.1,
-          height_m: 2.039,
+          height_m: 2.541,
           tilt: -4.29,
         },
         {
           number: 11,
           angle: -9.35,
-          height_m: 1.993,
+          height_m: 2.409,
           tilt: -12.86,
         },
         {
           number: 13,
           angle: -15.68,
-          height_m: 1.885,
+          height_m: 2.124,
           tilt: -21.43,
         },
         {
@@ -1770,6 +1772,7 @@ export const WORLD_LAYOUTS = Object.freeze([
           tilt: -30.0,
         },
       ],
+      torch_scale: 0.5134,
     },
     rings: [
       {
@@ -2392,37 +2395,37 @@ export const WORLD_LAYOUTS = Object.freeze([
         {
           number: 3,
           angle: 19.61,
-          height_m: 1.885,
+          height_m: 2.124,
           tilt: 21.43,
         },
         {
           number: 5,
           angle: 11.69,
-          height_m: 1.993,
+          height_m: 2.409,
           tilt: 12.86,
         },
         {
           number: 7,
           angle: 3.88,
-          height_m: 2.039,
+          height_m: 2.541,
           tilt: 4.29,
         },
         {
           number: 9,
           angle: -3.88,
-          height_m: 2.039,
+          height_m: 2.541,
           tilt: -4.29,
         },
         {
           number: 11,
           angle: -11.69,
-          height_m: 1.993,
+          height_m: 2.409,
           tilt: -12.86,
         },
         {
           number: 13,
           angle: -19.61,
-          height_m: 1.885,
+          height_m: 2.124,
           tilt: -21.43,
         },
         {
@@ -2432,6 +2435,7 @@ export const WORLD_LAYOUTS = Object.freeze([
           tilt: -30.0,
         },
       ],
+      torch_scale: 0.5134,
     },
     rings: [
       {
@@ -3027,37 +3031,37 @@ export const WORLD_LAYOUTS = Object.freeze([
         {
           number: 3,
           angle: 32.32,
-          height_m: 1.885,
+          height_m: 2.124,
           tilt: 21.43,
         },
         {
           number: 5,
           angle: 19.27,
-          height_m: 1.993,
+          height_m: 2.409,
           tilt: 12.86,
         },
         {
           number: 7,
           angle: 6.39,
-          height_m: 2.039,
+          height_m: 2.541,
           tilt: 4.29,
         },
         {
           number: 9,
           angle: -6.39,
-          height_m: 2.039,
+          height_m: 2.541,
           tilt: -4.29,
         },
         {
           number: 11,
           angle: -19.27,
-          height_m: 1.993,
+          height_m: 2.409,
           tilt: -12.86,
         },
         {
           number: 13,
           angle: -32.32,
-          height_m: 1.885,
+          height_m: 2.124,
           tilt: -21.43,
         },
         {
@@ -3067,6 +3071,7 @@ export const WORLD_LAYOUTS = Object.freeze([
           tilt: -30.0,
         },
       ],
+      torch_scale: 0.5134,
     },
     rings: [
       {
@@ -3383,37 +3388,37 @@ export const WORLD_LAYOUTS = Object.freeze([
         {
           number: 3,
           angle: 25.97,
-          height_m: 1.885,
+          height_m: 2.124,
           tilt: 21.43,
         },
         {
           number: 5,
           angle: 15.48,
-          height_m: 1.993,
+          height_m: 2.409,
           tilt: 12.86,
         },
         {
           number: 7,
           angle: 5.14,
-          height_m: 2.039,
+          height_m: 2.541,
           tilt: 4.29,
         },
         {
           number: 9,
           angle: -5.14,
-          height_m: 2.039,
+          height_m: 2.541,
           tilt: -4.29,
         },
         {
           number: 11,
           angle: -15.48,
-          height_m: 1.993,
+          height_m: 2.409,
           tilt: -12.86,
         },
         {
           number: 13,
           angle: -25.97,
-          height_m: 1.885,
+          height_m: 2.124,
           tilt: -21.43,
         },
         {
@@ -3423,6 +3428,7 @@ export const WORLD_LAYOUTS = Object.freeze([
           tilt: -30.0,
         },
       ],
+      torch_scale: 0.5134,
     },
     rings: [
       {
@@ -3835,37 +3841,37 @@ export const WORLD_LAYOUTS = Object.freeze([
         {
           number: 3,
           angle: 23.62,
-          height_m: 1.885,
+          height_m: 2.124,
           tilt: 21.43,
         },
         {
           number: 5,
           angle: 14.08,
-          height_m: 1.993,
+          height_m: 2.409,
           tilt: 12.86,
         },
         {
           number: 7,
           angle: 4.67,
-          height_m: 2.039,
+          height_m: 2.541,
           tilt: 4.29,
         },
         {
           number: 9,
           angle: -4.67,
-          height_m: 2.039,
+          height_m: 2.541,
           tilt: -4.29,
         },
         {
           number: 11,
           angle: -14.08,
-          height_m: 1.993,
+          height_m: 2.409,
           tilt: -12.86,
         },
         {
           number: 13,
           angle: -23.62,
-          height_m: 1.885,
+          height_m: 2.124,
           tilt: -21.43,
         },
         {
@@ -3875,6 +3881,7 @@ export const WORLD_LAYOUTS = Object.freeze([
           tilt: -30.0,
         },
       ],
+      torch_scale: 0.5134,
     },
     rings: [
       {
@@ -4311,37 +4318,37 @@ export const WORLD_LAYOUTS = Object.freeze([
         {
           number: 3,
           angle: 28.83,
-          height_m: 1.885,
+          height_m: 2.124,
           tilt: 21.43,
         },
         {
           number: 5,
           angle: 17.18,
-          height_m: 1.993,
+          height_m: 2.409,
           tilt: 12.86,
         },
         {
           number: 7,
           angle: 5.7,
-          height_m: 2.039,
+          height_m: 2.541,
           tilt: 4.29,
         },
         {
           number: 9,
           angle: -5.7,
-          height_m: 2.039,
+          height_m: 2.541,
           tilt: -4.29,
         },
         {
           number: 11,
           angle: -17.18,
-          height_m: 1.993,
+          height_m: 2.409,
           tilt: -12.86,
         },
         {
           number: 13,
           angle: -28.83,
-          height_m: 1.885,
+          height_m: 2.124,
           tilt: -21.43,
         },
         {
@@ -4351,6 +4358,7 @@ export const WORLD_LAYOUTS = Object.freeze([
           tilt: -30.0,
         },
       ],
+      torch_scale: 0.5134,
     },
     rings: [
       {

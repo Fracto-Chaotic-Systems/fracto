@@ -179,7 +179,7 @@ function create_part(name) {
  * Parts: "floor", "tier-<number>" for each ring above it, "disk", "carpet", "carpet-edge" (its cut
  * edges), "wall", which has the doorway cut out and is open at the top, "mortar", "frame", the two
  * columns and the wide lintel that make the doorway a pi, and "doorway", the dark in it. `measures.torches` says where
- * the eight torches of the arc are fixed: position, `turn` about Y and then `tilt` about their own Z
+ * the eight torches of the arc are fixed: position, `turn` about Y and then `tilt` about their own Z, `scale` to the wall torch of the library
  * (radians), for a torch whose wall is z = 0 and whose front is +Z. Stone stands
  * nowhere above the measures of the plan: a block's face lies up to some millimetres behind them.
  */
@@ -553,6 +553,7 @@ export function torch_room_shell(layout, options = {}) {
         position,
         turn: Math.atan2(-position[0], -position[2]),
         tilt: (tilt * PI) / 180,
+        scale: layout.plan.torch_scale,
       };
     },
   );

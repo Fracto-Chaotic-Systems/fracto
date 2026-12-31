@@ -169,9 +169,9 @@ DISK_M = 1.20           # diameter of the transport disk
 FLOOR_M = 1.80          # least radius of the centre floor: the disk and standing room round it
 RISER_M = 0.10          # as high as a pedestal, the best step for docents (user, 2026-12-30); each octave's tier is one step above the tier inside it; the tier's edge is the step. The innermost ring is on the floor
 # The fan of torches over the lintel is that of the component torch_wall (torch-wall.construction.json, in its
-# metres), as many times smaller as this lintel is shorter than that one: the arrangement stays "as proportional
-# to the current design as possible". The torches themselves have "the same dimension as created for the docents to
-# carry" (user, 2026-12-30).
+# metres), as many times smaller as this lintel is shorter than that one, torches and flames with it (user,
+# 2026-12-30). Only the arch rises higher (user, 2026-12-30): its ends stay, its crown stands above them by half its
+# width divided by PHI squared.
 LINTEL_LENGTH_M, LINTEL_HEIGHT_M = DOOR_HEIGHT_M * PHI, COLUMN_WIDTH_M / PHI
 FAN_SCALE = 5.2 / LINTEL_LENGTH_M
 FAN_POINT, FAN_ANGLE, FAN_BOW, FAN_LINTEL_TOP = -5.37, 30.0, (5.0, 1.25, 0.3), 3.0594
@@ -185,20 +185,25 @@ TORCHES = (1, 3, 5, 7, 9, 11, 13, 15)
 def torch_fan():
     """Where the torches are fixed: (number, metres from the middle along the wall, metres above the lintel, tilt).
 
-    Every torch points away from one point far below the floor, by equal angles; each is mounted where its line
-    meets an elliptical bow over the lintel.
+    In torch_wall every torch points away from one point far below the floor, by equal angles; each is mounted where
+    its line meets an elliptical bow over the lintel. Distances from the middle, tilts and the ends of the arch are
+    those; between its ends it is part of a circle.
     """
     half, rise, clear = FAN_BOW
     middle = FAN_LINTEL_TOP + clear - rise - FAN_POINT  # of the bow, above the common point
-    fan = []
+    bow = []
     for i, number in enumerate(TORCHES):
         tilt = FAN_ANGLE - i * 2 * FAN_ANGLE / (len(TORCHES) - 1)
         s, c = math.sin(math.radians(tilt)), math.cos(math.radians(tilt))
         # (s t / half)^2 + ((c t - middle) / rise)^2 = 1, the farther of the two places
         a, b, d = (s / half) ** 2 + (c / rise) ** 2, -2 * c * middle / rise ** 2, (middle / rise) ** 2 - 1
         t = (-b + math.sqrt(b * b - 4 * a * d)) / (2 * a)
-        fan.append((number, s * t / FAN_SCALE, (c * t + FAN_POINT - FAN_LINTEL_TOP) / FAN_SCALE, tilt))
-    return fan
+        bow.append((number, s * t / FAN_SCALE, (c * t + FAN_POINT - FAN_LINTEL_TOP) / FAN_SCALE, tilt))
+    _, wide, foot, _ = bow[0]
+    crown = wide / PHI ** 2
+    radius = (wide ** 2 + crown ** 2) / (2 * crown)
+    return [(number, along, foot + crown - radius + math.sqrt(radius ** 2 - along ** 2), tilt)
+            for number, along, _, tilt in bow]
 
 
 def room_plan(tiers):
@@ -279,7 +284,9 @@ def room_plan(tiers):
             # Each torch: its angle on the wall, its height above the centre floor, its tilt to the side.
             "torches": [{"number": number, "angle": round(math.degrees(units(along) / wall), 2),
                          "height_m": round(DOOR_ELEVATION_M + DOOR_HEIGHT_M + LINTEL_HEIGHT_M + up, 3), "tilt": round(tilt, 2)}
-                        for number, along, up, tilt in torch_fan()]}
+                        for number, along, up, tilt in torch_fan()],
+            # Their size, to that of the library's wall torch.
+            "torch_scale": round(1 / FAN_SCALE, 4)}
 
 
 def hue(n):
@@ -622,7 +629,7 @@ def main():
                     "world": base,
                     "numbers": [n_ for n_, _ in tiers], "rooms": w_rooms,
                     "plan": {k: plan[k] for k in ("floor", "wall", "aisle", "west_aisle", "west_aisle_width", "disk", "personal", "inline_gap",
-                                                  "metres_per_unit", "marker_scale", "riser_m", "extent", "door", "passage", "torches")},
+                                                  "metres_per_unit", "marker_scale", "riser_m", "extent", "door", "passage", "torches", "torch_scale")},
                     "rings": [{
                         "number": ring["number"], "tier": ring["tier"], "elevation_m": ring["elevation_m"], "radius": ring["radius"],
                         "riser": ring["riser"], "walkway": ring["walkway"],
