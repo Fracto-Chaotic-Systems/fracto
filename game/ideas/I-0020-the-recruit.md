@@ -99,3 +99,4 @@ Q2 to Q7 in [LORE.md](../LORE.md#to-discuss).
 - 2026-12-24 (second round): no separation but the torch rooms; accepted as normal by all docents; suggestions adopted as extensions.
 - 2026-12-24 (evening): the swatch as part of the final prize (user).
 - 2026-12-25: the opening is a large node, left free as elders retire (user).
+- 2026-12-30: in a torch room the player drops and sees as a docent (user); page texts do not say why.

@@ -62,6 +62,7 @@ The Games page "areas" has a folder **torch rooms** under its root (2026-12-30).
 - **Made by docents for docents:** the doorway has their proportions. Steps are 0.10 m, as high as a pedestal: "best for docents". Pedestals (0.50 m) and carpets (0.75 m) stay as on the docents page, "the right proportion". The aisles (1.20 and 0.90 m) are unchanged.
 - **Each riser is one step.** No staircase is on the layouts, and none is part of this work. The entrances to side rooms (I-0015, 2026-12-21: "downward
   staircases between emblems") are settled when side rooms are designed.
+- **The player walks as a docent:** "There should be a first-person walk-through mode where the player drops down onto the center disk, just like a docent, facing the door. The on-screen game controller should allow navigation through the room, only on the carpet. The player is a docent as well, so eye-level with the other docents."
 - **Design mode first**, walking through a room from the player's point of view afterwards.
 
 ## The door and its torches, in numbers
@@ -104,7 +105,7 @@ One repository each where that is possible. A brief is written when its turn com
 | 6 | **Emblems:** holograms that face the player; destination, Julia set, orbital; dark or radiant with mist, never fire (I-0015) | ui | Every emblem of a room, and the room's own over the disk | 3 |
 | 7 | **What makes each room its own:** a record per room code: which emblem is over the disk, whose pedestal is empty, further character TBD. Side rooms and their entrances are designed separately (I-0002) | root, asset server, ui | Two rooms of one torch are told apart at a glance | 3 |
 | 8 | **Docents on the carpet:** the way from every pedestal to the disk, from outer rings by the west aisle, in the middle of the carpet with tight turns (C-0003) | root, then ui | Any docent reaches the disk without a foot on stone | 3 |
-| 9 | **Point of view:** walking through a room as the player; the walk button returns | ui | Torch rooms 9 and 5 can be walked, each riser one step up | 3, better after 4 and 5 |
+| 9 | **Point of view:** walking through a room as the player, dropped onto the disk, on the carpet only, with the on-screen controller | ui | **Done 2026-12-30, all eight** (`torchroom/RoomWalk.js`): all of the carpet can be reached, each riser one step up, by the west aisle | 3 |
 
 Packages 4, 5, 6 and 8 do not wait for one another. Later, on top of these: the torch ceremony, hyper-transit,
 memory of past visits, the remote docent in the emblem.
@@ -122,7 +123,6 @@ torch stay readable.
 ## Open
 
 - Whether steps, aisles and paths should be made to docents' measure too, now that the doorway is.
-- From what height the player sees, for package 9 (LORE Q49). Walk mode uses 1.70 m, more than the door is high; docents are 1.22 to 1.37 m tall.
 
 ## History
 

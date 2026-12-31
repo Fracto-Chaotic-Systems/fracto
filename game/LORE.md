@@ -89,6 +89,7 @@ model, and any other agent by its own name: ADR-0035), adopted under the rule in
 | Fact | Whose idea | Who knows | Detail |
 | --- | --- | --- | --- |
 | **Hidden.** The player is a docent recruit; the challenges are the endurance tests for acceptance. | user, 2026-12-24 | docents, CCTV, The Concierge | I-0020 |
+| **Hidden in plain sight.** In a torch room the player drops onto the central disk as docents drop, and sees from a docent's height, eye to eye with them. Nothing says why. | user, 2026-12-30 (that it is a clue: Claude Opus 5.6) | docents, CCTV, The Concierge | I-0020, X-0003 |
 | Behind each challenge door the player becomes another being, for that challenge only. | user, 2026-12-24 | all | I-0021 |
 | To live as another being is how an experience is documented: from the inside. | Claude, 2026-12-24 | docents | I-0021, I-0022 |
 | **Hidden.** The recruit trains for an opening at one of the larger nodes, left free as elders retire. | user, 2026-12-25 | docents, CCTV, The Concierge | I-0020 |
@@ -162,7 +163,6 @@ Unanswered questions about the background, kept for future sessions. Move an ans
 | Q46 | Where do retired elders go: the outer lands, among those who never served? Do they keep the swatch (Q39)? | C-0003, I-0023 |
 | Q47 | Who keeps the home base, if anyone? | I-0020 |
 | Q48 | A docent's torch comes with the closing of its hand. Is it the light of its own torch room that it carries, and does the room grow darker meanwhile? May a docent who does not serve carry one? | C-0003, I-0023 |
-| Q49 | From what height does the player see in a torch room: a human's, above the docents, or a docent's own? The second would be a clue to who the player is. (Claude Opus 5.6, 2026-12-30) Since the door is made for docents, 1.65 m high, whoever sees from a human's height would have to stoop there. | I-0020, X-0003 |
 | Q50 | Who may say the number over the door aloud, and what do docents call it? (Claude Opus 5.6, 2026-12-30) | I-0027, C-0003 |
 | Q51 | Do worlds 1, 2, 3, 5, 8 and 13 hold something the others do not, being the steps toward phi? (Claude Opus 5.6, 2026-12-30) | I-0027 |
 
@@ -176,3 +176,4 @@ Unanswered questions about the background, kept for future sessions. Move an ans
 - 2026-12-24 (seventh round): every world its own tonic; fractions; why "Fracto". Q24 reopened.
 - 2026-12-24 (eighth round): docents known by swatch and tunic; the swatch is won; the player's final prize.
 - 2026-12-25: rank, careers and retirement; what the recruit trains for. The home base as the empty post withdrawn.
+- 2026-12-30: Q49 answered: the player sees from a docent's height (user).

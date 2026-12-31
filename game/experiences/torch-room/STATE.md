@@ -20,7 +20,7 @@ the next challenge, returns here after every ending, and may use its side rooms.
   doorway under a fan of eight coloured torches, regular 3D meshes) is the only built
   piece, and it cannot be published for play yet.
 - Flow chart: [FLOW.md](FLOW.md), mostly placeholders.
-- Building the rooms in 3D is planned in [AREA-PLAN.md](AREA-PLAN.md); the areas page has all eight torch rooms, with the doorway and its eight burning torches, and a glowing pedestal for every emblem; in design mode all docents stand on them; emblems are still to come (2026-12-30).
+- Building the rooms in 3D is planned in [AREA-PLAN.md](AREA-PLAN.md); the areas page has all eight torch rooms, with the doorway and its eight burning torches, and a glowing pedestal for every emblem; in design mode all docents stand on them, and one can walk through on the carpet; emblems are still to come (2026-12-30).
 
 ## Decided (user, 2026-12-20)
 
