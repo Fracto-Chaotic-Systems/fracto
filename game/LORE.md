@@ -62,7 +62,14 @@ model, and any other agent by its own name: ADR-0035), adopted under the rule in
 | A torch carried by a docent burns in the colour of its torch, as the swatch does. It comes with the closing of the hand and goes with its opening: nobody lights it, and nobody puts it down. | Claude Opus 5.6, 2026-12-29 | all docents | C-0003, `carry_torch` |
 | **Hidden:** the player's final prize, after all the challenges, includes a swatch of their own: a medal of honour and a permanent part of their anatomy. | user, 2026-12-24 | not the player | I-0020 |
 | Docents of one torch room are not alike. A swatch of hair in the torch's colour, and the tunic, say whom they serve. | user, 2026-12-24 | all | C-0003 |
-| Docents speak in words inflected by their own music. The less two speakers' music agrees, the less coherent the words: some phrases, or all, are heard in another language. | user, 2026-12-24 | all docents | I-0027, I-0006 |
+| **In the torch rooms docents never speak.** They sign, and prefer no other way there; many believe it is their main way outside as well. | user, 2026-12-31 | all | I-0028, C-0003 |
+| In the torch rooms they **sing without words**, and it reverberates there, hauntingly. | user, 2026-12-31 | all | I-0028 |
+| Docents **deny that their singing is speech**, though tones in mathematical relations would suit their existence best of all. | user, 2026-12-31 | all hear the denial | I-0028, I-0027 |
+| It is speculated that they deny it so that **no one will ever attempt to decode it**. | user, 2026-12-31 | outsiders, as a rumour | I-0028 |
+| Signing needs light and singing does not: when a room is dark, the singing is heard most. No docent has remarked on it. | Claude Opus 5.6, 2026-12-31 (extends the rows above) | outsiders could notice | I-0028 |
+| Docents are very precise in every act and motion. | user, 2026-12-31 | all | C-0003, I-0028 |
+| A docent spells a destination's name to its last digit and never shortens it; whoever slips begins again. | Claude Opus 5.6, 2026-12-31 (extends the row above) | all docents | I-0028 |
+| (Narrowed 2026-12-31: outside the torch rooms, if at all; see I-0028.) Docents speak in words inflected by their own music. The less two speakers' music agrees, the less coherent the words: some phrases, or all, are heard in another language. | user, 2026-12-24 | all docents | I-0027, I-0006 |
 | Docents have the rational numbers in their very existence; it is why the game is called Fracto. Notes are fractions, and close ones are not the same. | user, 2026-12-24 | all docents | I-0027, VISION |
 | **The torch rooms were made by docents for docents**, and not for the convenience or comfort of any other species. | user, 2026-12-30 | all | C-0003, I-0015 |
 | The door to every challenge has the shape of a lowercase pi, in a docent's proportions. | user, 2026-12-30 | all | I-0015 |
@@ -164,6 +171,10 @@ Unanswered questions about the background, kept for future sessions. Move an ans
 | Q47 | Who keeps the home base, if anyone? | I-0020 |
 | Q48 | A docent's torch comes with the closing of its hand. Is it the light of its own torch room that it carries, and does the room grow darker meanwhile? May a docent who does not serve carry one? | C-0003, I-0023 |
 | Q50 | Who may say the number over the door aloud, and what do docents call it? (Claude Opus 5.6, 2026-12-30) | I-0027, C-0003 |
+| Q52 | Do docents ever speak aloud outside the torch rooms, or are the words of 2026-12-24 (Q27) only what others believe to have heard? (Claude Opus 5.6, 2026-12-31) | I-0028, I-0027 |
+| Q53 | Do all clans sign alike, or does a sign of another clan look foreign as its music sounds foreign? (Claude Opus 5.6, 2026-12-31) | I-0028, I-0006 |
+| Q54 | Is there language in the song? If so, does the player ever get to decode it, and what do the docents do then? (Claude Opus 5.6, 2026-12-31) | I-0028, I-0020 |
+| Q55 | The player is a docent in training: does the player learn to sign, or find that they can? (Claude Opus 5.6, 2026-12-31) | I-0028, I-0020 |
 | Q51 | Do worlds 1, 2, 3, 5, 8 and 13 hold something the others do not, being the steps toward phi? (Claude Opus 5.6, 2026-12-30) | I-0027 |
 
 ## History
@@ -177,3 +188,4 @@ Unanswered questions about the background, kept for future sessions. Move an ans
 - 2026-12-24 (eighth round): docents known by swatch and tunic; the swatch is won; the player's final prize.
 - 2026-12-25: rank, careers and retirement; what the recruit trains for. The home base as the empty post withdrawn.
 - 2026-12-30: Q49 answered: the player sees from a docent's height (user).
+- 2026-12-31: the silent rooms: signs, song without words, and the denial (user, I-0028). Q27 narrowed; Q52 to Q55 added.

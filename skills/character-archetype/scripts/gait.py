@@ -189,6 +189,56 @@ def rolling(delight, count):
     return {n: np.interp(at, np.arange(one + 1), np.append(r[:one], r[0])) for n, r in steady.items()}
 
 
+def changes(body, own):
+    """Change of every joint from rest, in the character's own axes, from its own turns: one frame for all, or a row of them."""
+    change = {}
+    for n in body.names:
+        above = change[body.up[n]] if body.up[n] else np.array([[0, 0, 0, 1.0]])
+        r = body.rest[n]
+        change[n] = times(above, times(times(r, own.get(n, (0, 0, 0, 1.0))), back(r)))
+    return change
+
+
+def skirt(body, change, places):
+    """The skirt lies on hips and thighs: adds its joints to the changes and places."""
+    count = len(change["pelvis"])
+    for n, weights in TUNIC.items():
+        name = f"tunic_{n}_01"
+        if name not in body.names:
+            continue
+        turned, moved = np.zeros((count, 3, 3)), np.zeros((count, 3))
+        for j, w in zip(("pelvis", "thigh_l", "thigh_r"), weights):
+            at = places["pelvis"] if j == "pelvis" else places["pelvis"] + carry(change["pelvis"], body.head[j] - body.head["pelvis"])
+            turned += w * matrix(change[j])
+            moved += w * (at + carry(change[j], body.head[name] - body.head[j]))
+        change[name] = np.array([turn_of(m) for m in turned])
+        places[name] = moved
+        change[f"tunic_{n}_02"] = change[name].copy()
+
+
+def written(body, doc, change, places, again):
+    """Puts turns and places into a movement as the game reads them; `again`: which frame of the changes each of its frames is."""
+    for n in body.names:
+        q = body.own(n, change[n], change[body.up[n]] if body.up[n] else np.array([0, 0, 0, 1.0]))
+        for i in range(1, len(q)):
+            if q[i] @ q[i - 1] < 0:
+                q[i] = -q[i]
+        if q[0][3] < 0:
+            q = -q
+        if np.abs(q[:, :3]).max() > 8e-4:
+            doc["turns"][n] = code(q[:1] if np.abs(q - q[0]).max() < 3e-4 else q[again])
+    for n, p in places.items():
+        up = body.up[n]
+        turned = body.rest[up]
+        if up == "Root":
+            local = carry(back(times(back(turned), body.rest[n])), carry(back(turned), p - body.head[n]))
+        else:
+            here = carry(back(times(change[up], turned)), p - places[up])
+            local = carry(back(times(back(turned), body.rest[n])), here - carry(back(turned), body.head[n] - body.head[up]))
+        top = max(1e-6, np.abs(local).max())
+        doc["places"][n] = {"data": code(local[again] / top), "scale": top / 32767}
+
+
 def make(gait, body, folder):
     idle, shy = load(folder, "idle"), load(folder, "withdraw")
     N = gait["frames"]
@@ -196,11 +246,7 @@ def make(gait, body, folder):
     wave = lambda k, at=0.0: np.cos(2 * np.pi * k * (u - at))  # k times a cycle, highest at a share of it
     # -- change of every joint from rest, in the character's own axes: x left, -y ahead, z up
     own = {n: numbers(t, 4)[0] for n, t in idle["turns"].items()}
-    change = {}
-    for n in body.names:
-        above = change[body.up[n]] if body.up[n] else np.array([[0, 0, 0, 1.0]])
-        r = body.rest[n]
-        change[n] = np.broadcast_to(times(above, times(times(r, own.get(n, (0, 0, 0, 1.0))), back(r))), (N, 4)).copy()
+    change = {n: np.broadcast_to(q, (N, 4)).copy() for n, q in changes(body, own).items()}
     still = dict(change)
     lean, more = gait["lean"]
     lower, bob, low = gait["hips"]
@@ -248,19 +294,7 @@ def make(gait, body, folder):
         if n.startswith("ear_lobe"):  # they bounce with every step, the ends later and further
             k = int(n.split("_")[2])
             change[n] = times(about("x", gait["lobes"] * k / 4 * wave(2, low + 0.05 + 0.045 * k)), change[n])
-    # -- the skirt lies on hips and thighs
-    for n, weights in TUNIC.items():
-        name = f"tunic_{n}_01"
-        if name not in body.names:
-            continue
-        turned, moved = np.zeros((N, 3, 3)), np.zeros((N, 3))
-        for j, w in zip(("pelvis", "thigh_l", "thigh_r"), weights):
-            at = places["pelvis"] if j == "pelvis" else joint_at(j, "pelvis")
-            turned += w * matrix(change[j])
-            moved += w * (at + carry(change[j], body.head[name] - body.head[j]))
-        change[name] = np.array([turn_of(m) for m in turned])
-        places[name] = moved
-        change[f"tunic_{n}_02"] = change[name].copy()
+    skirt(body, change, places)
     # -- how high the lowest sole is
     where = {"pelvis": places["pelvis"]}
     for side in "lr":
@@ -277,26 +311,7 @@ def make(gait, body, folder):
            "pace": round((gait["lands"] - gait["leaves"]) / gait["stands"] * FPS / N, 3), "meaning": gait["meaning"],
            "rules": [{"rule": "hands_follow_arms"}, {"rule": "soles_on_floor", "high": [round(float(x), 4) for x in clear[again]]}],
            "turns": {}, "places": {}, "values": {}}
-    for n in body.names:
-        q = body.own(n, change[n], change[body.up[n]] if body.up[n] else np.array([0, 0, 0, 1.0]))
-        for i in range(1, N):
-            if q[i] @ q[i - 1] < 0:
-                q[i] = -q[i]
-        if q[0][3] < 0:
-            q = -q
-        if np.abs(q[:, :3]).max() > 8e-4:
-            doc["turns"][n] = code(q[:1] if np.abs(q - q[0]).max() < 3e-4 else q[again])
-    for n, p in places.items():
-        up = body.up[n]
-        turned = body.rest[up]
-        if up == "Root":
-            moved = p - body.head[n]
-            local = carry(back(times(back(turned), body.rest[n])), carry(back(turned), moved))
-        else:
-            here = carry(back(times(change[up], turned)), p - places[up])
-            local = carry(back(times(back(turned), body.rest[n])), here - carry(back(turned), body.head[n] - body.head[up]))
-        top = max(1e-6, np.abs(local).max())
-        doc["places"][n] = {"data": code(local[again] / top), "scale": top / 32767}
+    written(body, doc, change, places, again)
     lids = np.zeros(count)
     for at in gait["blinks"]:
         lids[at:at + len(QUICK)] = np.array(QUICK) * SHUT

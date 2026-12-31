@@ -33,6 +33,8 @@ Project-level documentation that belongs to the root repository and is tracked i
 - [Telemetry private transport validation](telemetry-transport-validation.md):
   callback delivery profiling, explicit-flush correctness and renewed three-viewer
   validation against the unchanged budget.
+- [Pose and motion editor](pose-editor-plan.md): moving joints on the model in the UI:
+  hand shapes and fingerspelling, body poses, motions, signs (ADR-0041). The trial is built.
 - [Game development plan](game-development-plan.md): game design home
   (root `game/` + `sdk/game/`, ADR-0024), idea lifecycle, test levels, briefs and phases.
 

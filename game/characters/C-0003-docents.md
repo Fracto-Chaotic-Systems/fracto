@@ -252,7 +252,7 @@ of their own."
   bulbs near the shore ([I-0023](../ideas/I-0023-the-outer-lands.md)).
 - **How they live.** Farming, fishing, crafting, much art and music; no money, everything shared, with every world. Worker docents are the mechanics
   of the craft. They belong to the clan of their torch number ([I-0026](../ideas/I-0026-the-clans.md)).
-- **How clans talk to each other.** In words, inflected by music: every world has the same structure on its own tonic, reckoned in fractions. The less two
+- **How clans talk to each other** (outside; never aloud in a torch room, I-0028). In words, inflected by music: every world has the same structure on its own tonic, reckoned in fractions. The less two
   speakers' music agrees, the less coherent the words
   ([I-0027](../ideas/I-0027-harmonic-speech.md)).
 - **How a torch room is entered.** A docent climbs to the top of the bulb and falls through, to land directly on the designated pedestal
@@ -325,6 +325,8 @@ sanctity of the space."
 
 Pride and dignity; the room is sacred to them.
 
+**No docent speaks in a torch room.** They sign, and sing without words, and deny that the song says anything; "very precise in every act and motion" (user, 2026-12-31; [I-0028](../ideas/I-0028-the-silent-rooms.md)).
+
 ## Decided
 
 - All of the above. (user, 2026-12-21)
@@ -346,7 +348,7 @@ Pride and dignity; the room is sacred to them.
 
 ## Suggestions
 
-- The docent is the natural speaker of "You were not invited here" (torch-room step TR-0F).
+- The docent is the natural one to say, since 2026-12-31 in signs, "You were not invited here" (torch-room step TR-0F).
   (game-design, 2026-12-21)
 
 From building the species (docent-characters, 2026-12-23), none decided:
@@ -383,6 +385,9 @@ From building the species (docent-characters, 2026-12-23), none decided:
   the fingerspelling of 'a', with the hand close to the shoulder, and a slight push forward for emphasis". With a nod and "a really broad smile" (2026-12-28). The push is "a very quick, snap-like movement, with a tiny reverberation following" (2026-12-28), some 3 cm; the recoil brings "the hand back to its original location"; "no movement from the upper arm at all, it should be all forearm and hand", the forearm steep, and last "the hand should be held higher now, closer to the ear", and the snap "the instant the hand is up there". Refined: fingers "side-by-side", the thumb "a little bent so that it doesn't stick up so much". Later the same can serve fingerspelling and musical instruments. Fist bumps are to follow.
 - **All docents have the same hand** (user, 2026-12-28; ADR-0037), in their own size and a little broader or slimmer: the lengths of the fingers are those of a measured hand, for only so do a fist and the tips of thumb and finger close exactly. Hands of the young, for designs of the species outside the torch rooms, are possible but not made.
 - `make_fist`, `pinch`, `point_up` (Claude Opus 5.6, 2026-12-29): a raised hand that takes one of the shapes, to look at them and to build on.
+- `contrapposto` (user, 2026-12-30): "A new stance should be added for the docents, called 'Contrapposto'. Research this classical type of pose". After the Spear-Bearer of Polykleitos: the weight on the straight right leg, its hip out and up,
+  the left foot behind on its ball, the shoulders tilted and turned against the hips, the head toward the leg that carries; the left arm bent, the right one hanging. Every gesture can be laid over it; with the torch in the left hand it is the Spear-Bearer's own order. No hair comes nearer to the torch than 12.8 cm.
+  (Which model, the measures and the slow sway of the weight: Claude Opus 5.6, 2026-12-30; extends Pride and dignity)
 - `carry_torch` (user, 2026-12-29): the torch of the walls without its mount, scaled "to fit the docent's hand size", "held high, and away from the hair". Some 25 cm above the head and to the side; no hair of any docent comes nearer than 12 cm, standing, walking or running (11 cm as it goes up). 1.42 times larger since 2026-12-30, as large as the torches over the door, flame included (user); the grip stayed as thick as the hand closes around.
   In the left hand, so that the right one can greet or wave meanwhile; the flame has the colour of the docent's torch, like the swatch; the torch grows from the closing hand, and is out and gone before the hand opens (these three: Claude Opus 5.6, 2026-12-29).
 - `raise_hand`: the first form of the greeting (user, 2026-12-27: "a hand raised in a friendly greeting"), the right hand open beside the face. The wave is built on it.
@@ -447,3 +452,4 @@ From building the species (docent-characters, 2026-12-23), none decided:
 - 2026-12-25: standing collar; neck fur on hold; the sash is tied on the right, its ends hang down (user).
 - 2026-12-24 (last): half-almond neckline; fuller fur round the neck, tucked in behind (user).
 - 2026-12-24 (night, later): the swatch begins at the hairline and flows with the hair; conversation is to drive it (user).
+- 2026-12-31: signs and wordless song in the torch rooms; precision in every motion (user, I-0028).

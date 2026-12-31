@@ -15,6 +15,9 @@ updated: 2026-12-24
 
 Every world has the same music built on its own tonic; docents live by the fractions between those tonics, and speak in them.
 
+**Since 2026-12-31 docents never speak in the torch rooms: they sign, and sing without words, and deny that the song is speech ([I-0028](I-0028-the-silent-rooms.md)).** What is
+said here about words holds at most outside; what is said about tones holds for the song.
+
 **This is a new side of the world and is being designed with care.** Only what stands under Decided is settled.
 
 ## The idea
@@ -121,3 +124,4 @@ Q24 and Q28 to Q37 in [LORE.md](../LORE.md#to-discuss).
 - 2026-12-24: captured, computed and made audible.
 - 2026-12-24: put on the user's foundation (own tonics, fractions only); earlier extensions returned to ideas to weigh; Q24 reopened.
 - 2026-12-24: pure tones certain for docents, open for other music; coherence of words follows congruity.
+- 2026-12-31: words narrowed to outside the torch rooms; the harmonics belong to the song (user, I-0028).
