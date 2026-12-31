@@ -200,7 +200,7 @@ set in metres at the top of `game/worlds/build_manifest.py`; plans are drawn at 
 | Measure | Size |
 | --- | ---: |
 | Pedestal diameter | 0.50 m (user, 2026-12-24) |
-| Pedestal height | 0.10 m (user, 2026-12-24); its white parts glow brightly, and a very faint beam rises from it, "much lighter than the drop motion, but just enough to cause some ambient light to fill the space"; "more like a laser that is focused, but extremely dim", fading only high up in the darkness, "the same diameter of the white portion of the pedestal", its grey pattern "projected through the beam" (user, 2026-12-30) |
+| Pedestal height | 0.10 m (user, 2026-12-24); its white parts glow brightly, and a very faint beam rises from it, "much lighter than the drop motion, but just enough to cause some ambient light to fill the space"; "more like a laser that is focused, but extremely dim", fading only high up in the darkness, "the same diameter of the white portion of the pedestal", its grey pattern "projected through the beam"; no beam while a docent stands on it (user, 2026-12-30) |
 | Personal space round a pedestal (radius) | 0.60 m |
 | East aisle (doorway to centre) | 1.20 m |
 | West aisle (centre to the back) | 0.90 m |
