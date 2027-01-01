@@ -19,6 +19,16 @@
 <path d="M1199.2,689.5 A511.1,511.1 0 1 0 1199.2,778.5" fill="none" stroke="#555555" stroke-width="2.2"/>
 <line x1="907.7" y1="689.5" x2="1344.1" y2="689.5" stroke="#555555" stroke-width="2.2"/>
 <line x1="907.7" y1="778.5" x2="1344.1" y2="778.5" stroke="#555555" stroke-width="2.2"/>
+<line x1="1051.3" y1="671.0" x2="1107.5" y2="671.0" stroke="#555555" stroke-width="1.4"/>
+<path d="M1109.9,689.5 A422.2,422.2 0 0 0 1107.5,671.0" fill="none" stroke="#555555" stroke-width="1.4"/>
+<line x1="1051.3" y1="797.0" x2="1107.5" y2="797.0" stroke="#555555" stroke-width="1.4"/>
+<path d="M1107.5,797.0 A422.2,422.2 0 0 0 1109.9,778.5" fill="none" stroke="#555555" stroke-width="1.4"/>
+<line x1="1197.2" y1="671.0" x2="1253.2" y2="671.0" stroke="#555555" stroke-width="1.4"/>
+<line x1="1194.6" y1="652.5" x2="1250.8" y2="652.5" stroke="#555555" stroke-width="1.4"/>
+<path d="M1255.0,689.5 A566.7,566.7 0 0 0 1250.8,652.5" fill="none" stroke="#555555" stroke-width="1.4"/>
+<line x1="1197.2" y1="797.0" x2="1253.2" y2="797.0" stroke="#555555" stroke-width="1.4"/>
+<line x1="1194.6" y1="815.5" x2="1250.8" y2="815.5" stroke="#555555" stroke-width="1.4"/>
+<path d="M1250.8,815.5 A566.7,566.7 0 0 0 1255.0,778.5" fill="none" stroke="#555555" stroke-width="1.4"/>
 <path d="M936.0,689.6 A250.0,250.0 0 0 0 442.2,700.7" fill="none" stroke="#a63030" stroke-width="0.8" stroke-dasharray="5 4"/>
 <path d="M442.2,767.3 A250.0,250.0 0 0 0 936.0,778.4" fill="none" stroke="#a63030" stroke-width="0.8" stroke-dasharray="5 4"/>
 <path d="M1081.9,689.6 A394.4,394.4 0 0 0 297.0,700.7" fill="none" stroke="#a63030" stroke-width="0.8" stroke-dasharray="5 4"/>

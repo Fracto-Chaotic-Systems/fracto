@@ -9,7 +9,8 @@
 // How it holds together: every level of a room is one ring of carpet all the way round (the basin,
 // or the walking path at the edge of a tier) with stone outside it. The west aisle is straight strips
 // from one ring of carpet to the next, and climbs each riser. The east aisle, the way to the door, is
-// level with the centre floor and cut through all tiers, between sides of stone. No carpet lies over another, and no
+// level with the centre floor and cut through all tiers, between sides of stone. The walking paths come down to it, one
+// step from the first tier, by stairs cut into the tier from each further one, and the carpet flows over them. No carpet lies over another, and no
 // stone under a carpet: two sheets so close would flicker through one another from afar. All
 // that meets at a radius uses the same points there (`circle`), so there are no cracks.
 //
@@ -70,6 +71,7 @@ function plan_of(layout) {
     },
     east: m(plan.aisle) / 2,
     west: plan.west_aisle ? m(plan.west_aisle_width) / 2 : 0,
+    tread: plan.stair_tread_m ?? 0,
     levels: rings.map((ring, i) => ({
       number: ring.number,
       y: ring.elevation_m,
@@ -83,9 +85,12 @@ function plan_of(layout) {
   };
 }
 
-/** What one stands on at a place: { y, surface: "disk" | "carpet" | "stone", level }, or null outside. */
+/**
+ * What one stands on at a place: { y, surface: "disk" | "carpet" | "stone", level }, or null outside. `level`: how many
+ * risers above the centre floor; on stairs fewer than that of the tier they are cut into.
+ */
 export function torch_room_floor(layout, x, z, { pile } = TORCH_ROOM_SHELL) {
-  const { wall, disk, east, west, levels } = plan_of(layout),
+  const { wall, disk, east, west, tread, levels } = plan_of(layout),
     radius = hypot(x, z);
   if (radius > wall) return null;
   const index = levels.findLastIndex(({ inner }) => radius >= inner),
@@ -95,6 +100,10 @@ export function torch_room_floor(layout, x, z, { pile } = TORCH_ROOM_SHELL) {
   if (x > 0 && abs(z) < east)
     // the way to the door
     return { y: levels[0].y + pile, surface: "carpet", level: 0 };
+  if (x > 0 && radius <= carpet && abs(z) < east + (index - 1) * tread) {
+    const step = Math.floor((abs(z) - east) / tread) + 1;
+    return { y: levels[step].y + pile, surface: "carpet", level: step };
+  }
   return radius <= carpet || abs(z) < aisle
     ? { y: y + pile, surface: "carpet", level: index }
     : { y, surface: "stone", level: index };
@@ -188,8 +197,10 @@ export function torch_room_shell(layout, options = {}) {
     { segment, pile, wall_height } = settings,
     { bed } = MASONRY,
     plan = plan_of(layout),
-    { wall, disk, door, levels } = plan,
-    last = levels.length - 1;
+    { wall, disk, door, levels, tread } = plan,
+    last = levels.length - 1,
+    /** How far from the axis the path of a tier begins: behind its stairs, if it has any. */
+    begins = (i) => plan.east + max(0, i - 1) * tread;
 
   // Lines along the aisles, as distances from the axis. The door's edges are among the eastern ones.
   const half = door.width / 2,
@@ -246,10 +257,10 @@ export function torch_room_shell(layout, options = {}) {
   let laid = 0;
   const seed = () => layout.world * 1000 + laid++;
   /** The arcs beside these aisles, as { from, to }, each the angle at a radius; `door`: which end
-   * of it is at the way to the door. */
-  const beside = (some) => {
+   * of it is at the way to the door, `far`: how far from the axis that end is. */
+  const beside = (some, far = plan.east) => {
     const side = (aisle, sign) => (radius) =>
-      aisle.middle + sign * asin(aisle.half / radius);
+      aisle.middle + sign * asin((aisle === east ? far : aisle.half) / radius);
     return some.length === 2
       ? [
           { from: side(west, 1), to: side(east, -1), door: { end: true } },
@@ -279,6 +290,91 @@ export function torch_room_shell(layout, options = {}) {
       (angle) => angle > from - 1e-9 && angle < to + 1e-9,
     );
   };
+  /** The two stretches of a circle beside the way to the door, from so far off the axis. */
+  const from_door = (radius, far) => {
+    if (far === east.half) return [0, 1].map((k) => stretch(radius, [east], k));
+    const gap = asin(far / radius),
+      points = circle(radius),
+      clear = 0.02 / radius; // no slivers
+    return [
+      [...points.filter((a) => a < EAST - gap - clear), EAST - gap],
+      [EAST + gap, ...points.filter((a) => a > EAST + gap + clear)],
+    ];
+  };
+  const along = (radius, z) => sqrt(radius * radius - z * z);
+  /**
+   * The carpet of a tier's path coming down to the way to the door: over the edge of the first tier, or over the stairs
+   * cut into a further one, `out`: on which side. Every riser of it lies one pile before the stone or the next tread. Beside the
+   * stairs stand the sides of the tiers.
+   */
+  function come_down(i, out) {
+    const { inner, carpet: rim, y: top_y } = levels[i],
+      pieces = 3, // of a curved end
+      line = (z) => (radius) => EAST + out * asin(z / radius);
+    for (let k = 1; k <= i; k++) {
+      // the k-th riser, at the front of the k-th tread
+      const z = east.half + (k - 1) * tread - pile,
+        [x0, x1] = [along(inner, z), along(rim, z)],
+        [y0, y1] = [levels[k - 1].y + pile, levels[k].y + pile],
+        ends = [
+          [x1, 0, -out * z],
+          [x0, 0, -out * z],
+        ];
+      if (out > 0) ends.reverse();
+      carpet.side(...ends, y0, y1);
+      // over its edge onto the tread, or onto the path
+      const deep = k < i ? z + tread : z + pile,
+        cuts = steps(z, deep, k < i ? pieces : 1);
+      for (let c = 1; c < cuts.length; c++) {
+        const [a, b] = [line(cuts[c - 1]), line(cuts[c])],
+          pair = (radius) =>
+            out > 0 ? [a(radius), b(radius)] : [b(radius), a(radius)];
+        carpet.strip(y1, inner, pair(inner), rim, pair(rim));
+      }
+    }
+    // The last tread is level with the floor of the tier before: there the cut edge of its carpet shows.
+    if (i > 1) {
+      const from = east.half + (i - 2) * tread - pile,
+        ends = [from, from + tread].map((z) => line(z)(inner));
+      edge.upright(
+        inner,
+        ends.sort((p, q) => p - q),
+        [levels[i - 1].y - bed, levels[i - 1].y + pile],
+      );
+    }
+    // The tier itself beside its stairs, and the tier before it, which is higher than all but the last of them.
+    const reach = (h) => east.half + (h - 1) * tread,
+      sides = [
+        { radius: rim, upto: i, back: 1, part: stone[i].part },
+        { radius: inner, upto: i - 1, back: -1, part: stone[i - 1].part },
+      ];
+    for (const { radius, upto, back, part } of sides)
+      for (let h = 2; h <= upto; h++) {
+        const between = [line(east.half)(radius), line(reach(h))(radius)].sort(
+          (a, b) => a - b,
+        );
+        const behind = radius + back * bed;
+        mortar.upright(
+          behind,
+          [line(east.half)(behind), line(reach(h))(behind)].sort(
+            (a, b) => a - b,
+          ),
+          [levels[h - 1].y - bed, levels[h].y - 0.004],
+          { out: back < 0 },
+        );
+        lay_course(part, {
+          radius,
+          from: between[0],
+          to: between[1],
+          y0: levels[h - 1].y,
+          y1: levels[h].y - (levels[h].y === top_y ? 0.8 * bed : 0),
+          lengths: MASONRY.riser_lengths,
+          seed: seed(),
+          relief: 0.008,
+          facing_out: back < 0,
+        });
+      }
+  }
   const round = steps(START, START + TURN, ceil((TURN * disk) / segment));
   plate.disk(levels[0].y + pile, disk, round);
   levels.forEach((level, i) => {
@@ -287,13 +383,26 @@ export function torch_room_shell(layout, options = {}) {
       rim = circle(level.carpet),
       on = i < last ? aisles : [east]; // the aisles that go on outward from here
     // Stone beside the aisles, not under them.
+    // Where stairs are cut into the next tier, its bed would stand over the lower ones.
+    const stairs = i < last && begins(i + 1) > east.half,
+      under = stairs ? outer : outer + bed;
     for (let k = 0; k <= on.length; k++)
       mortar.ring(
         y - bed,
         level.carpet,
         stretch(level.carpet, on, k),
-        outer + bed,
-        stretch(outer + bed, on, k),
+        under,
+        stretch(under, on, k),
+      );
+    if (stairs)
+      from_door(outer, begins(i + 1)).forEach((points, k) =>
+        mortar.ring(
+          y - bed,
+          outer,
+          points,
+          outer + bed,
+          from_door(outer + bed, begins(i + 1))[k],
+        ),
       );
     for (const { from, to, door: square } of beside(on))
       lay_floor(stone[i].part, {
@@ -307,17 +416,12 @@ export function torch_room_shell(layout, options = {}) {
       });
     if (i) {
       const below = levels[i - 1].y,
-        [low, high] = [
-          lines_at(east, level.inner),
-          lines_at(east, level.carpet),
-        ];
-      mortar.upright(
-        level.inner + bed,
-        circle(level.inner + bed),
-        [below - bed, y],
-        { skip: crosses(level.inner + bed, aisles) },
-      );
-      for (const { from, to, door: square } of beside(aisles))
+        start = begins(i);
+      for (const points of from_door(level.inner + bed, start))
+        mortar.upright(level.inner + bed, points, [below - bed, y], {
+          skip: crosses(level.inner + bed, [west]),
+        });
+      for (const { from, to, door: square } of beside(aisles, start))
         lay_course(stone[i].part, {
           radius: level.inner,
           from: from(level.inner),
@@ -329,58 +433,57 @@ export function torch_room_shell(layout, options = {}) {
           relief: 0.008,
           square,
         });
-      // The path in front of the pedestals ends on either side of the way to the door.
-      for (const k of [0, 1])
-        carpet.ring(
-          top,
-          level.inner,
-          stretch(level.inner, [east], k),
-          level.carpet,
-          stretch(level.carpet, [east], k),
-        );
-      edge.upright(level.inner, circle(level.inner), [y - bed, top], {
-        skip: crosses(level.inner, aisles),
-      });
-      edge.side(
-        at(level.carpet, high[0], y),
-        at(level.inner, low[0], y),
-        y - bed,
-        top,
-      );
-      edge.side(
-        at(level.inner, low.at(-1), y),
-        at(level.carpet, high.at(-1), y),
-        y - bed,
-        top,
-      );
-      // The sides of that way: one course for each tier, from its riser to the wall.
-      const along = (radius, z) => sqrt(radius * radius - z * z);
-      for (const out of [1, -1]) {
-        const z = out * east.half,
-          back = out * (east.half + bed),
-          ends = [
-            [along(outer + bed, back), 0, back],
-            [along(level.inner + bed, back), 0, back],
-          ];
-        if (out < 0) ends.reverse();
-        mortar.side(...ends, levels[0].y - bed, y - 0.004);
-        lay_side(stone[i].part, {
-          x0: along(level.inner, z),
-          x1: along(wall, z),
-          z,
-          y0: below,
-          y1: y,
-          lengths: MASONRY.riser_lengths,
-          seed: seed(),
-          relief: 0.008,
-          standing: i === 1,
+      // The path in front of the pedestals, from one side of the way to the door round to the other.
+      const inner = from_door(level.inner, start),
+        rims = from_door(level.carpet, start);
+      for (const k of [0, 1]) {
+        carpet.ring(top, level.inner, inner[k], level.carpet, rims[k]);
+        edge.upright(level.inner, inner[k], [y - bed, top], {
+          skip: crosses(level.inner, [west]),
         });
       }
+      for (const out of [1, -1]) {
+        come_down(i, out);
+        // The sides of that way: one course for each tier, from its riser to the wall. Above the first step they are open where
+        // the stairs of this tier and of those behind it come down.
+        const z = out * east.half,
+          back = out * (east.half + bed),
+          stretch_back = (r0, r1, high) => {
+            const ends = [
+              [along(r1, back), 0, back],
+              [along(r0, back), 0, back],
+            ];
+            if (out < 0) ends.reverse();
+            mortar.side(...ends, levels[0].y - bed, high - 0.004);
+          };
+        stretch_back(level.inner + bed, level.carpet + bed, levels[1].y);
+        stretch_back(level.carpet + bed, outer + bed, y);
+        const open = i > 1 ? levels.slice(i) : [],
+          cuts = [
+            level.inner,
+            ...open.flatMap((one) => [one.inner, one.carpet]),
+            wall,
+          ];
+        for (let k = 0; k < cuts.length; k += 2)
+          if (cuts[k + 1] - cuts[k] > 1e-6)
+            lay_side(stone[i].part, {
+              x0: along(cuts[k], z),
+              x1: along(cuts[k + 1], z),
+              z,
+              y0: below,
+              y1: y,
+              lengths: MASONRY.riser_lengths,
+              seed: seed(),
+              relief: 0.008,
+              standing: i === 1,
+            });
+      }
     } else carpet.ring(top, disk, round, level.carpet, rim);
-    edge.upright(level.carpet, rim, [y - bed, top], {
-      out: true,
-      skip: crosses(level.carpet, on),
-    });
+    for (const points of i ? from_door(level.carpet, begins(i)) : [rim])
+      edge.upright(level.carpet, points, [y - bed, top], {
+        out: true,
+        skip: crosses(level.carpet, i ? on.filter((one) => one === west) : on),
+      });
 
     // The way to the door is one strip on the centre floor. The west aisle goes on from every level but
     // the last.

@@ -168,6 +168,7 @@ DOOR_ELEVATION_M = 0.0  # the threshold is level with the centre floor (user, 20
 DISK_M = 1.20           # diameter of the transport disk
 FLOOR_M = 1.80          # least radius of the centre floor: the disk and standing room round it
 RISER_M = 0.10          # as high as a pedestal, the best step for docents (user, 2026-12-30); each octave's tier is one step above the tier inside it; the tier's edge is the step. The innermost ring is on the floor
+STAIR_TREAD_M = 0.25    # depth of a stair between the way to the door and a walking path more than one step above it (user, 2027-01-01)
 # The fan of torches over the lintel is that of the component torch_wall (torch-wall.construction.json, in its
 # metres), as many times smaller as this lintel is shorter than that one, torches and flames with it (user,
 # 2026-12-30). Only the arch rises higher (user, 2026-12-30): its ends stay, its crown stands above them by half its
@@ -276,6 +277,9 @@ def room_plan(tiers):
             # Markers and lettering are enlarged in the big rooms so they stay readable; at 1 they are true to scale.
             "marker_scale": round(min(2.0, max(1.0, extent / 420)), 2),
             "riser_m": RISER_M,
+            # A walking path ends at the way to the door: one step above it, or by stairs cut into its tier, one
+            # for each further step, as deep as this.
+            "stair_tread_m": STAIR_TREAD_M if len(rings) > 1 else None,
             "door": {"half_width": round(DOOR_HALF, 2), "half_angle": round(half, 2), "width_m": round(DOOR_WIDTH_M, 4), "height_m": DOOR_HEIGHT_M, "elevation_m": DOOR_ELEVATION_M,
                      "lintel_length_m": round(LINTEL_LENGTH_M, 3), "lintel_height_m": round(LINTEL_HEIGHT_M, 3),
                      "column_width_m": round(COLUMN_WIDTH_M, 3)},
@@ -374,6 +378,17 @@ def plan_svg(base, plan):
         x0, x1 = (cx + math.sqrt(r * r - h * h) for r in (plan["passage"]["from"], wall))
         for y in (cy - h, cy + h):
             svg.append(f'<line x1="{x0:.1f}" y1="{y:.1f}" x2="{x1:.1f}" y2="{y:.1f}" stroke="#555555" stroke-width="2.2"/>')
+    # The stairs from that way up to the walking paths that lie more than one step above it: their edges, and
+    # the side of the tier beside them.
+    for ring in rings[2:]:
+        inner, outer = ring["riser"], ring["walkway"]["radius"] + ring["walkway"]["width"] / 2
+        deep = [h + step * units(STAIR_TREAD_M) for step in range(1, ring["tier"] - 1)]
+        for sign in (1, -1):
+            for z in deep:
+                x0, x1 = (cx + math.sqrt(r * r - z * z) for r in (inner, outer))
+                svg.append(f'<line x1="{x0:.1f}" y1="{cy - sign * z:.1f}" x2="{x1:.1f}" y2="{cy - sign * z:.1f}" stroke="#555555" stroke-width="1.4"/>')
+            a0, a1 = (math.degrees(math.asin(z / outer)) for z in (h, deep[-1]))
+            svg.append(f'<path d="{arc(outer, *((a0, a1) if sign > 0 else (-a1, -a0)))}" fill="none" stroke="#555555" stroke-width="1.4"/>')
     # The line a docent keeps to: the middle of each walking path. (The axis line marks the middle of the aisles.)
     for ring in rings:
         w = ring["walkway"]
@@ -455,15 +470,16 @@ def world_files(base, tiers, today, key):
           "Its sides are as high as the tier beside them, one step more at each riser.",
           "- **Walking paths:** a docent steps off the pedestal towards the centre. From an outer ring the docent "
           "then follows the carpeted path in front of that ring, which runs to the edge of its tier, round to the "
-          "west aisle, whose carpet runs over each tier edge, stepping up with it. At the east the path ends at the "
-          "side of the way to the door, which lies lower. The west aisle leads to the centre from the back. "
-          "A pedestal that stands alone on the axis stands on the west aisle, which runs straight past it.",
+          "west aisle, whose carpet runs over each tier edge, stepping up with it. The west aisle leads to the centre from the back. "
+          "A pedestal that stands alone on the axis stands on the west aisle and closes it: out of respect nobody steps on, over or around another's pedestal, and the others find another way (user, 2027-01-01).",
+          f"- **Steps and stairs at the way to the door** (user, 2027-01-01): there every walking path comes down to it, and its carpet with it. "
+          f"The first tier is one step above the way; to each further tier stairs are cut into the tier, every step {RISER_M:.2f} m high and {STAIR_TREAD_M:.2f} m deep.",
           "- **Carpet and the docents' rule:** the basin round the transport disk, the aisles and the walking paths "
           "are carpet in the world's colour. Docents walk only on the carpet, along the middle of the path "
           "(dashed), turning tightly where paths meet; they never cut between the emblems (C-0003).",
           "- **Expanse:** these are sacred places; the measures are generous on purpose, and the centre floor is "
           "as wide as the innermost ring makes it.",
-          "- **Drawing key:** dashed line = the axis; unbroken line = the edge of a tier, one step up, and along the way to the door the side of the tiers; the world's colour = carpet (basin, aisles and walking paths), with the docents' line dashed; "
+          "- **Drawing key:** dashed line = the axis; unbroken line = the edge of a tier, one step up, and along the way to the door the side of the tiers, with the stairs beside it; the world's colour = carpet (basin, aisles and walking paths), with the docents' line dashed; "
           "dotted spoke = a docent's hop from the pedestal to the nearest carpet; thick line = the wall; dashed chord = the lintel; "
           "coloured dots = the torches (1 at the positive-i end of the arc, 15 at the other).",
           "- **Codes** (ADR-0030): W world (the ring's own number), then N node, F freeform, I inline minibrot or D derived "
@@ -489,6 +505,7 @@ def world_files(base, tiers, today, key):
           f"| Walking path width | {WALKWAY_M:.2f} m |",
           f"| Doorway, a lowercase pi: clear width × height, a golden rectangle | {DOOR_WIDTH_M:.2f} m × {DOOR_HEIGHT_M:.2f} m |",
           f"| Step up to each tier after the first (the tier's edge) | {RISER_M:.2f} m |",
+          f"| Stairs beside the way to the door, depth of a step | {STAIR_TREAD_M:.2f} m |",
           f"| Transport disk diameter | {DISK_M:.2f} m |",
           f"| Its lintel, long × high | {LINTEL_LENGTH_M:.2f} m × {LINTEL_HEIGHT_M:.2f} m |",
           f"| Its columns, wide | {COLUMN_WIDTH_M:.2f} m |",
@@ -629,7 +646,7 @@ def main():
                     "world": base,
                     "numbers": [n_ for n_, _ in tiers], "rooms": w_rooms,
                     "plan": {k: plan[k] for k in ("floor", "wall", "aisle", "west_aisle", "west_aisle_width", "disk", "personal", "inline_gap",
-                                                  "metres_per_unit", "marker_scale", "riser_m", "extent", "door", "passage", "torches", "torch_scale")},
+                                                  "metres_per_unit", "marker_scale", "riser_m", "stair_tread_m", "extent", "door", "passage", "torches", "torch_scale")},
                     "rings": [{
                         "number": ring["number"], "tier": ring["tier"], "elevation_m": ring["elevation_m"], "radius": ring["radius"],
                         "riser": ring["riser"], "walkway": ring["walkway"],

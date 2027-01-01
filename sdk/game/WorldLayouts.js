@@ -24,6 +24,7 @@ export const WORLD_LAYOUTS = Object.freeze([
       metres_per_unit: 0.0135,
       marker_scale: 1.64,
       riser_m: 0.1,
+      stair_tread_m: 0.25,
       extent: 690,
       door: {
         half_width: 37.77,
@@ -957,6 +958,7 @@ export const WORLD_LAYOUTS = Object.freeze([
       metres_per_unit: 0.0135,
       marker_scale: 1.3,
       riser_m: 0.1,
+      stair_tread_m: 0.25,
       extent: 545,
       door: {
         half_width: 37.77,
@@ -1707,6 +1709,7 @@ export const WORLD_LAYOUTS = Object.freeze([
       metres_per_unit: 0.0135,
       marker_scale: 1.17,
       riser_m: 0.1,
+      stair_tread_m: 0.25,
       extent: 493,
       door: {
         half_width: 37.77,
@@ -2370,6 +2373,7 @@ export const WORLD_LAYOUTS = Object.freeze([
       metres_per_unit: 0.0135,
       marker_scale: 1.0,
       riser_m: 0.1,
+      stair_tread_m: 0.25,
       extent: 401,
       door: {
         half_width: 37.77,
@@ -3009,6 +3013,7 @@ export const WORLD_LAYOUTS = Object.freeze([
       metres_per_unit: 0.0135,
       marker_scale: 1.0,
       riser_m: 0.1,
+      stair_tread_m: null,
       extent: 257,
       door: {
         half_width: 37.77,
@@ -3366,6 +3371,7 @@ export const WORLD_LAYOUTS = Object.freeze([
       metres_per_unit: 0.0135,
       marker_scale: 1.0,
       riser_m: 0.1,
+      stair_tread_m: null,
       extent: 311,
       door: {
         half_width: 37.77,
@@ -3819,6 +3825,7 @@ export const WORLD_LAYOUTS = Object.freeze([
       metres_per_unit: 0.0135,
       marker_scale: 1.0,
       riser_m: 0.1,
+      stair_tread_m: null,
       extent: 339,
       door: {
         half_width: 37.77,
@@ -4296,6 +4303,7 @@ export const WORLD_LAYOUTS = Object.freeze([
       metres_per_unit: 0.0135,
       marker_scale: 1.0,
       riser_m: 0.1,
+      stair_tread_m: null,
       extent: 284,
       door: {
         half_width: 37.77,

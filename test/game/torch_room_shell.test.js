@@ -181,13 +181,17 @@ test("seen from above there is no hole: everywhere lies what the plan says, at i
       seen = { stone: 0, mortar: 0 },
       edge = measures.wall.radius - 0.004; // the wall is a polygon, a little inside its circle
     for (let i = 0; i < 1500; i++) {
-      // Every third point close to the axis, where the aisles meet the rings.
+      // Every third point close to the axis, where the aisles meet the rings, and as many about the stairs.
       const angle =
           i % 3
             ? 2 * Math.PI * next()
             : Math.PI * (i % 2) + (next() - 0.5) * 0.2,
         radius = edge * Math.sqrt(next()),
-        [x, z] = [radius * Math.cos(angle), radius * Math.sin(angle)],
+        about = i % 3 === 1 && radius > 1.4,
+        z = about
+          ? (i % 2 ? 1 : -1) * (0.55 + 0.65 * next())
+          : radius * Math.sin(angle),
+        x = about ? Math.sqrt(radius ** 2 - z ** 2) : radius * Math.cos(angle),
         hits = at([x, 0, z])
           .map(({ name, corners }) => ({
             name,
@@ -199,8 +203,8 @@ test("seen from above there is no hole: everywhere lies what the plan says, at i
       if (hits[0].name === "mortar") seen.mortar++;
       else if (STONE.test(hits[0].name)) seen.stone++;
       // Beside an edge the straight pieces of a curve may give the neighbour's answer.
-      const around = [0, 0.005, -0.005].flatMap((dx) =>
-        [0, 0.005, -0.005].map((dz) =>
+      const around = [0, 0.007, -0.007].flatMap((dx) =>
+        [0, 0.007, -0.007].map((dz) =>
           torch_room_floor(one.layout, x + dx, z + dz),
         ),
       );
@@ -238,7 +242,7 @@ test("each riser is one step up, carpeted across the west aisle, open to the doo
     const all = triangles(one).filter(
         ({ name, corners }) =>
           /^(carpet|tier-|mortar)/.test(name) &&
-          corners.some(([, , z]) => Math.abs(z) < 1),
+          corners.some(([, , z]) => Math.abs(z) < 1.7),
       ),
       { rings, plan } = one.layout;
     rings.slice(1).forEach((ring, i) => {
@@ -250,7 +254,7 @@ test("each riser is one step up, carpeted across the west aisle, open to the doo
         `${where} ring ${ring.number}`,
       );
       for (const [side, width] of [
-        [1, one.measures.aisles.east],
+        [1, one.measures.aisles.east + 2 * i * (plan.stair_tread_m ?? 0)], // its stairs as well
         [-1, one.measures.aisles.west],
       ])
         for (const share of [-1.1, -0.97, -0.5, 0.01, 0.5, 0.97, 1.1])
@@ -265,7 +269,7 @@ test("each riser is one step up, carpeted across the west aisle, open to the doo
                   name,
                   far: hit(from, [side, 0, 0], corners),
                 }))
-                .filter(({ far }) => far !== null && far < 1)
+                .filter(({ far }) => far !== null && far < 0.9)
                 .sort((a, b) => a.far - b.far);
             assert.equal(
               first?.name,
@@ -285,7 +289,7 @@ test("each riser is one step up, carpeted across the west aisle, open to the doo
   });
 });
 
-test("the way to the door is level, between sides as high as the tiers beside it", () => {
+test("the way to the door is level; paths come down to it by carpeted steps, and between them its sides are as high as the tiers", () => {
   each_room((one, where) => {
     const { layout, measures } = one,
       half = measures.aisles.east / 2,
@@ -294,7 +298,7 @@ test("the way to the door is level, between sides as high as the tiers beside it
           !IN_DOORWAY.test(name) &&
           corners.every(
             ([x, y, z]) =>
-              x > 0 && y > -MASONRY.bed - 0.001 && Math.abs(z) < half + 0.1,
+              x > 0 && y > -MASONRY.bed - 0.001 && Math.abs(z) < half + 1,
           ),
       );
     assert.equal(measures.door.position[1], 0, where);
@@ -307,20 +311,45 @@ test("the way to the door is level, between sides as high as the tiers beside it
       const tier = torch_room_floor(layout, x, half + 0.05),
         next = torch_room_floor(layout, x + 0.05, half + 0.05),
         before = torch_room_floor(layout, x - 0.05, half + 0.05);
-      if (!next || tier.level !== next.level || tier.level !== before.level)
+      if (
+        !next ||
+        [next, before].some(
+          ({ level, surface }) =>
+            level !== tier.level || surface !== tier.surface,
+        )
+      )
         continue;
-      const height = layout.rings[tier.level].elevation_m;
+      const level = layout.rings.findLastIndex(
+          ({ riser }) =>
+            hypot(x, half + 0.05) > (riser ?? 0) * layout.plan.metres_per_unit,
+        ),
+        height = layout.rings[level].elevation_m,
+        on_path = level > 0 && tier.surface === "carpet";
       for (const out of [1, -1])
         for (const y of [0.03, 0.08, 0.12, 0.17, 0.22, 0.28, 0.4]) {
           const far = sides
             .map(({ corners }) => hit([x, y, 0], [0, 0, out], corners))
-            .filter((distance) => distance !== null);
+            .filter(
+              (distance) =>
+                distance !== null && (on_path || distance < half + 0.1),
+            );
+          if (on_path && (y < 0.1 || y < height)) {
+            // The riser that is as high as this: each one a tread behind the one below.
+            const back = Math.ceil(y / layout.plan.riser_m - 1e-9) - 1;
+            near(
+              Math.min(...far),
+              half + back * layout.plan.stair_tread_m - TORCH_ROOM_SHELL.pile,
+              `${where} at ${x}, ${y}`,
+              1e-3,
+            );
+            continue;
+          }
           assert.equal(far.length > 0, y < height, `${where} at ${x}, ${y}`);
           if (far.length)
             assert.ok(
               Math.min(...far) > half - 1e-6 &&
                 Math.min(...far) < half + IN_JOINTS,
-              where,
+              `${where} at ${x}, ${y}: ${Math.min(...far)}`,
             );
         }
     }

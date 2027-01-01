@@ -80,7 +80,8 @@ model, and any other agent by its own name: ADR-0035), adopted under the rule in
 | **Phi, the golden ratio, is a magical number** to docents. The opening of the door has its proportion. | user, 2026-12-30 | docents | I-0015, I-0027 |
 | Pi is worshipped, phi is followed. Phi is no fraction either, but fractions walk toward it, each step made of the two before: 1/2, 2/3, 3/5, 5/8, 8/13. No docent arrives, and every one can take the next step. The same numbers count the bulbs on the way to the golden point of the great cardioid (1/2, 1/3, 2/5, 3/8, 5/13), and 1, 2, 3, 5, 8 and 13 are worlds. | Claude Opus 5.6, 2026-12-30 (extends the row above) | docents | I-0027 |
 | To docents **correctness matters above all else, even if it means going out of their way.** Those of the outer rings walk the whole carpet round to the west aisle, though the way to the door lies one step below them, and do not mind. | user, 2026-12-30 | all docents | C-0003, I-0015 |
-| The longest walk falls to the youngest, whose emblems, the largest, stand nearest the door. It grows shorter with every rank, and no elder has ever called it a hardship. | Claude Opus 5.6, 2026-12-30 (follows from the order of the rings, ADR-0033) | all docents | C-0003 |
+| **Nobody steps on or over another's pedestal, or even around it.** That too is correctness. Where one docent stands on the carpet, because of its singular status, the others are required out of respect to find another way. | user, 2027-01-01 | all docents | C-0003, ADR-0042 |
+| The longest walk falls to the youngest, whose emblems, the largest, stand nearest the door. It grows shorter with every rank, and no elder has ever called it a hardship. Since ADR-0042 this holds only where nobody stands on the west aisle; where somebody does, the way is by the steps beside the door. | Claude Opus 5.6, 2026-12-30 (follows from the order of the rings, ADR-0033); narrowed 2027-01-01 | all docents | C-0003 |
 | Dropping onto the pedestal is coming home: arriving at their place of true need and purpose. | user, 2026-12-24 | all docents | C-0003 |
 | Work is the core of a serving docent's identity. The outside world is a pleasant decoration that adorns their stature. | user, 2026-12-24 | outsiders see it; docents do not | C-0003 |
 | "There is no real exclusion", docents say, since the serving few circulate freely with the many. It is a **fallacy**: the reverse is never the case. | user, 2026-12-24 | outsiders | C-0003 |
@@ -175,6 +176,7 @@ Unanswered questions about the background, kept for future sessions. Move an ans
 | Q53 | Do all clans sign alike, or does a sign of another clan look foreign as its music sounds foreign? (Claude Opus 5.6, 2026-12-31) | I-0028, I-0006 |
 | Q54 | Is there language in the song? If so, does the player ever get to decode it, and what do the docents do then? (Claude Opus 5.6, 2026-12-31) | I-0028, I-0020 |
 | Q55 | The player is a docent in training: does the player learn to sign, or find that they can? (Claude Opus 5.6, 2026-12-31) | I-0028, I-0020 |
+| ~~Q56~~ | ~~Do docents take the steps beside the way to the door themselves, now that in torch rooms 1, 3 and 7 a docent closes the west aisle?~~ Answered 2027-01-01: where one stands on the carpet, respect requires the others to find another way around. | C-0003, ADR-0042 |
 | Q51 | Do worlds 1, 2, 3, 5, 8 and 13 hold something the others do not, being the steps toward phi? (Claude Opus 5.6, 2026-12-30) | I-0027 |
 
 ## History
@@ -189,3 +191,4 @@ Unanswered questions about the background, kept for future sessions. Move an ans
 - 2026-12-25: rank, careers and retirement; what the recruit trains for. The home base as the empty post withdrawn.
 - 2026-12-30: Q49 answered: the player sees from a docent's height (user).
 - 2026-12-31: the silent rooms: signs, song without words, and the denial (user, I-0028). Q27 narrowed; Q52 to Q55 added.
+- 2027-01-01: nobody steps on, over or around another's pedestal (user). Q56 asked and answered.

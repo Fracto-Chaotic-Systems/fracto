@@ -60,7 +60,8 @@ The Games page "areas" has a folder **torch rooms** under its root (2026-12-30).
 - **Rough enough to catch the light:** "some roughness on the stones should catch the light in an interesting way". Bevelled, worn edges are geometry; the hewn face and its
   glints are relief and roughness pictures, turned another way on every block. Judge them by torchlight close to the wall, not by even light.
 - **Made by docents for docents:** the doorway has their proportions. Steps are 0.10 m, as high as a pedestal: "best for docents". Pedestals (0.50 m) and carpets (0.75 m) stay as on the docents page, "the right proportion". The aisles (1.20 and 0.90 m) are unchanged.
-- **Each riser is one step.** No staircase is on the layouts, and none is part of this work. The entrances to side rooms (I-0015, 2026-12-21: "downward
+- **Steps and stairs beside the way to the door** (user, 2027-01-01, ADR-0042): the path of the first tier is one step above it; from each further tier stairs of 0.10 by 0.25 m are cut into the tier, and the carpet runs over them. A docent on the carpet closes it.
+- **Each riser is one step.** Until 2027-01-01 no staircase was on the layouts. The entrances to side rooms (I-0015, 2026-12-21: "downward
   staircases between emblems") are settled when side rooms are designed.
 - **The player walks as a docent:** "There should be a first-person walk-through mode where the player drops down onto the center disk, just like a docent, facing the door. The on-screen game controller should allow navigation through the room, only on the carpet. The player is a docent as well, so eye-level with the other docents."
 - **Design mode first**, walking through a room from the player's point of view afterwards.

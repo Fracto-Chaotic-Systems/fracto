@@ -17,7 +17,7 @@ passed in, so play can be replayed exactly.
 `TorchRoomShell.js` works out the fixed parts of a torch room from its layout (`game/experiences/torch-room/AREA-PLAN.md`, brief B-0001):
 `torch_room_shell(layout)` gives floor, tiers, disk, carpet, its edges and wall as arrays of numbers in metres, and the places of emblems, door and torches;
 `TorchRoomMasonry.js` lays its stone: rough blocks cut to the curve of wall and floor, no two alike, always the same for the same room.
-`torch_room_floor(layout, x, z)` says what one stands on and how high. Door at +X, positive i at −Z.
+`torch_room_floor(layout, x, z)` says what one stands on and how high, on the stairs beside the way to the door too (ADR-0042). Door at +X, positive i at −Z.
 
 Notes for maintainers:
 

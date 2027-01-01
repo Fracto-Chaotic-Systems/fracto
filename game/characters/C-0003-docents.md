@@ -294,6 +294,9 @@ sanctity of the space."
   "Never apologizing for the need for humans to stoop through the door is their type of micro-aggression" (user, 2026-12-30). Steps are 0.10 m, as high as a pedestal: "best for docents" (user).
 - **The long way round (user, 2026-12-30).** The way to the door lies lower than the outer rings (I-0015), so their docents come to the centre by the west aisle:
   "Worst case is the docents would have extra carpet to walk down, but they wouldn't mind that, because correctness matters above all else, even if it requires going out of your way." They take no step or hop down into it, however near they stand.
+  Changed 2027-01-01 (ADR-0042): the carpet of every tier now comes down to that way by proper steps, and where somebody stands on the west aisle they are the way to take.
+- **Another's pedestal (user, 2027-01-01).** "It's because of correctness that one shouldn't step on or over or even around another pedestal. If one docent is positioned on the carpet because of its singular status, then the others are required out
+  of respect to find another way around."
 - **The longest walk is the youngest's** (Claude Opus 5.6, 2026-12-30; extends the long way round): the largest emblems stand nearest the door, and the youngest keep them.
   With every rank the walk grows shorter. To CCTV it is one more thing to mock, a whole room walked round to avoid one step; to a docent there is no other way to go.
 - The carpet is the basin round the transport disk, the two aisles on the axis, and the walking

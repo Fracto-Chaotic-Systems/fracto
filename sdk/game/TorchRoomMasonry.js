@@ -305,7 +305,7 @@ export function lay_floor(
   }
 }
 
-/** An upright course along a circle, seen from the centre. Angles as in `lay_floor`. */
+/** An upright course along a circle, seen from the centre, or from outside (`facing_out`). Angles as in `lay_floor`. */
 export function lay_course(
   part,
   {
@@ -323,6 +323,7 @@ export function lay_course(
     fine,
     straight = {},
     square = {},
+    facing_out = false,
   },
 ) {
   const random = random_of(seed),
@@ -332,10 +333,10 @@ export function lay_course(
     add_block(part, {
       length: (b - a) * length,
       height: y1 - y0,
-      flip: true,
+      flip: !facing_out,
       place: (s, t, depth) => {
         const angle = mix(from, to, mix(a, b, s)),
-          r = radius + depth;
+          r = radius + (facing_out ? -depth : depth);
         return [r * cos(angle), mix(y0, y1, t), -r * sin(angle)];
       },
       seed: floor(random() * 2 ** 31),
