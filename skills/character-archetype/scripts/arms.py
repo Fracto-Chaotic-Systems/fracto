@@ -23,12 +23,9 @@ FINGERS = ("index", "middle", "ring", "pinky")
 POSES = {
     # beside the face, the elbow low and near: friendly, not a signal across a field
     "raised": {"upper": (-0.50, -0.42, -0.72), "fore": (-0.22, -0.26, 0.94), "palm": (0.12, -0.98, 0.08), "fingers": (-0.08, -0.10, 0.99)},
-    # a fist between shoulder and ear, the elbow out to the side, the forearm steep; and tipped forward from there, only from the elbow and a little in the wrist
-    "shoulder": {"upper": (-0.80, 0.02, -0.60), "fore": (0.22, -0.28, 0.93), "palm": (0.06, -0.98, -0.16), "fingers": (-0.04, -0.18, 0.98)},
     # an upright handle held high, out to the side and ahead, clear of the hair. `holds`: instead of `palm` and `fingers`, where the upper end of what is
     # held points; the hand turns so that it lies in the grip, and otherwise bends as little as it can from the line of the forearm
     "aloft": {"upper": (-0.85, -0.40, 0.34), "fore": (-0.38, -0.52, 0.77), "holds": ("grip", (-0.10, -0.06, 0.99))},
-    "tipped": {"upper": (-0.80, 0.02, -0.60), "fore": (0.21, -0.50, 0.85), "palm": (0.06, -0.95, -0.30), "fingers": (-0.04, -0.30, 0.95)},
 }
 # how far the fingers are bent, as a share of what they are when it hangs at rest, and by how many degrees they are spread
 # (the kit's own hand is spread wide, so less than nothing brings them together).
@@ -40,8 +37,7 @@ HANDS = {
 # explains the words). For fingerspelling and the like, add shapes here.
 SHAPES = {
     # known to the kit by name (`hands.shapes`), solved by touch: they close exactly on every docent (KitHandShape.js)
-    # "a": as it is spelled, the thumb up beside the folded fingers
-    "a": "a", "fist": "fist", "pinch": "pinch", "point": "point",
+    "fist": "fist", "pinch": "pinch", "point": "point",
     "grip": "grip",  # around a handle (`hands.handles` of the kit says where it lies in the hand)
 }
 
@@ -56,15 +52,6 @@ GESTURES = [
         "wears": ("happy", 0.75, (4, 20, 72, 94)),  # an expression, how much of it, and when
         "nod": (16, 40, 6),  # from, to, degrees
         "tilt": (10, 26, 62, 84, 4),  # the head leans toward the hand
-    },
-    {
-        "name": "greet", "over": "idle", "frames": 92, "side": "r", "pose": "shoulder", "hand": "a",
-        "meaning": "A salute: the fingers laid against the palm, the thumb up beside them, snapped forward a little from the shoulder and back.",
-        "times": {"clavicle": (3, 17, 58, 76), "upperarm": (3, 17, 58, 76), "lowerarm": (0, 16, 59, 78), "hand": (3, 17, 58, 76), "fingers": (2, 13, 60, 76)},
-        "shoulder": 2,
-        "snap": ("tipped", 0.75, (16, 18)),  # toward another pose: how far, and from which frame to which; from there it springs back. It goes off as the hand arrives, without a pause
-        "wears": ("broad_smile", 1, (4, 19, 64, 86)),
-        "nod": (12, 34, 6),
     },
     *({
         "name": name, "over": "idle", "frames": 100, "side": "r", "pose": "raised", "hand": hand, "meaning": meaning,
@@ -187,14 +174,6 @@ def make_more(more, body, folder):
 SPRING = {"rate": 5.8, "damped": 0.38}  # swings a second; 0 would ring on for ever, 1 not at all
 
 
-def sprung(t):
-    """From 0 to 1 as a spring goes that is let loose: there in a tenth of a second, a little too far, and a few ever smaller swings until it rests."""
-    if t <= 0:
-        return 0.0
-    w, d = 2 * math.pi * SPRING["rate"], SPRING["damped"]
-    return 1 - math.exp(-w * d / math.sqrt(1 - d * d) * t) * (math.cos(w * t) + d / math.sqrt(1 - d * d) * math.sin(w * t))
-
-
 def make(gesture, body, folder):
     N, side = gesture["frames"], gesture["side"]
     x = 1 if side == "r" else -1
@@ -202,17 +181,6 @@ def make(gesture, body, folder):
     there = lambda a, b, c, d: [smooth(a, b, f) - smooth(c, d, f) for f in range(N)]
     turns, much = {}, {}
     change = arm(body, gesture["pose"], side)
-    if "snap" in gesture:
-        pose, far, (a, b) = gesture["snap"]
-        way = [far * (smooth(a, b, f) - sprung((f - b) / FPS)) for f in range(N)]
-        # the upper arm does not take part: the forearm swings from the elbow as it is, the shortest way, and the hand turns in the wrist
-        one, other = (np.array(POSES[p]["fore"]) * (x, 1, 1) for p in (gesture["pose"], pose))
-        one, other = one / np.linalg.norm(one), other / np.linalg.norm(other)
-        swing = np.append(np.cross(one, other), 1 + one @ other)
-        swing /= np.linalg.norm(swing)
-        ends = {part: to if part == "hand" else times(swing, change[part]) for part, to in arm(body, pose, side).items() if part != "upperarm"}
-        for part, to in ends.items():
-            change[part] = np.array([times(partly(times(to, back(change[part])), t), change[part]) for t in way])
     lifted = about("y", x * gesture["shoulder"])
     above = {"clavicle": np.array([0, 0, 0, 1.0]), "upperarm": lifted, "lowerarm": change["upperarm"], "lowerarm_twist_01": change["lowerarm"], "hand": change["lowerarm"]}
     change["clavicle"] = lifted

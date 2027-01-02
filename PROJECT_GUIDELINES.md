@@ -325,7 +325,9 @@ holds for people and for AI agents of any origin, in every session (ADR-0035).
   the relevant changes on `main`. This is the standard release command for all
   seven repositories. It checks the workspace once on the development host and
   publishes the checked Git tag after confirming the remote revisions. Verify
-  the release with `npm run lab:verify`. Image builds and server updates are
+  the release with `npm run lab:verify`. Before a milestone tag or a push of all
+  repositories, run `npm run open:items` in the asset server and read
+  `docs/CLEANUPS.md`: open drafts need the user's word (ADR-0045). Image builds and server updates are
   separate steps. See [Lab releases](deploy/RELEASE.md).
 - If existing authorization does not cover committing and pushing the complete
   release scope, present that scope and ask the user for permission before doing

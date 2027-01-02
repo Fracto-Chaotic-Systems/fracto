@@ -12,7 +12,7 @@
 ## Decision
 
 - **A script is data** (`fracto-script/1`): a name and a list of steps. A step names exactly one direction and what it is given.
-- **Two directions exist now:** `movement` and `script`. A script that calls another plays all of its steps in place; calling itself is refused.
+- **Two directions exist now:** `movement` and `script`. (Since 2027-01-01 also `sign`, ADR-0043; `intro` ends with the sign `to-attend`.) A script that calls another plays all of its steps in place; calling itself is refused.
 - **Each step begins where the one before it ended**, in place and direction. So a script can be used from any starting point without knowing it, as a
   function can. The one exception is `drop`, which always comes down on the docent's pedestal.
 - **Movements begin and end in the same neutral stance.** Where one does not, its first fifth of a second is blended with the pose before.

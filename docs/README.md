@@ -2,6 +2,7 @@
 
 Project-level documentation that belongs to the root repository and is tracked in git.
 
+- [Clean-ups](CLEANUPS.md): what must not be forgotten, for now, before publishing, or later (ADR-0045).
 - [Lab deployment timing](lab-deployment-timing.md) covers the measured rollout, incremental build inputs, managed image handoff and UI-only releases.
 
 - [Server telemetry emitter plan](server-telemetry-plan.md): proposed emitter,

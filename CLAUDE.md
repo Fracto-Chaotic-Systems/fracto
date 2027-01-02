@@ -90,6 +90,8 @@ addressed to this thread.
    (or supersede an old one) following its README, update `INDEX.md`, and link it
    from the LOG entry. Before changing an area, read the records `INDEX.md` lists for it;
    if a task conflicts with one, raise it with the user instead of working around it.
+6. Put clean-ups you notice into `docs/CLEANUPS.md` (now, before publishing, later; ADR-0045), tell the user
+   about those that are easy now, and bring up what has come due.
 
 Edit only your own rows and entries. Keep STATUS, BACKLOG and THREADS short,
 because they're read every session. History belongs in LOG.

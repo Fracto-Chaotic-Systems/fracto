@@ -51,6 +51,9 @@ edit as the item. Sorted by id within each table.
 | [I-0024](ideas/I-0024-when-the-rule-must-bend.md) | When the rule must bend: a torch room needs help from an ordinary docent (reason TBD) | concept | torch-room, main-arc | 2026-12-24 |
 | [I-0025](ideas/I-0025-the-sea.md) | The sea: a shelf and seabed round the main cardioid, minibrots as islands | concept | main-arc | 2026-12-24 |
 | [I-0026](ideas/I-0026-the-clans.md) | The clans: life outside the torch rooms; no money, art and music, mechanics of the craft; the torches as a scale | concept | main-arc | 2026-12-24 |
+| [I-0031](ideas/I-0031-songs-that-hold-clues.md) | Songs that hold clues: they seem beautifully random, and help whoever notices how they come about | concept (direction) | torch-room, main-arc | 2027-01-01 |
+| [I-0030](ideas/I-0030-how-docents-talk-with-others.md) | How docents talk with others: curt and exact, fitted to who listens, no small talk; two ways to part; bodies communicate, song expresses | concept (direction) | torch-room, main-arc | 2027-01-01 |
+| [I-0029](ideas/I-0029-what-docents-sign.md) | What docents sign: a vocabulary of meanings near to ASL, brief for the mundane, intricate for what matters, never secret | concept (direction) | torch-room, main-arc | 2027-01-01 |
 | [I-0028](ideas/I-0028-the-silent-rooms.md) | The silent rooms: docents never speak there; they sign, and sing without words, and deny that the song is speech | concept (direction) | torch-room, main-arc | 2026-12-31 |
 | [I-0027](ideas/I-0027-harmonic-speech.md) | Harmonic speech: one musical structure, each world on its own tonic, in exact fractions; why the game is called Fracto | concept | main-arc, torch-room | 2026-12-24 |
 

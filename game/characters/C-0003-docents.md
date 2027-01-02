@@ -330,6 +330,8 @@ Pride and dignity; the room is sacred to them.
 
 **No docent speaks in a torch room.** They sign, and sing without words, and deny that the song says anything; "very precise in every act and motion" (user, 2026-12-31; [I-0028](../ideas/I-0028-the-silent-rooms.md)).
 
+**They communicate with their bodies and express themselves with song.** Hair and ears are the overlap and do both: `confront` is a sign, "Hey, what's up?", and during song hair and ears are very active. With humans they are curt and to the point; small talk repels them; they do not judge, and remember every interaction accurately (user, 2027-01-01; [I-0030](../ideas/I-0030-how-docents-talk-with-others.md)).
+
 ## Decided
 
 - All of the above. (user, 2026-12-21)
@@ -384,7 +386,7 @@ From building the species (docent-characters, 2026-12-23), none decided:
 - **Exertion excites the hair** (user, 2026-12-27): in walk and run it undulates "as in delight, both because of the wind in their hair and because the exertion excites a higher energy state for their body overall"; in the walk
   "less than delight, but more than would be caused by air flow". Taken from `delight` itself: the run has all of it, the walk 55 percent. The swatch ripples along but keeps its sparkle and glow for joy (Claude Opus 5.6, 2026-12-27; extends the language of the hair).
 - **Built on what is there** (user, 2026-12-27; ADR-0036): "there should always be a way to systematically build on what has been done in the past".
-- `greet` (user, 2026-12-27): "more like a 'power salute' in which the four fingers are pressed against the palm, not clenched but flat, and the thumb resting beside the group, straight up", "essentially the same position [t]he hand takes for
+- `greet` (user, 2026-12-27): "more like a 'power salute' in which the four fingers are pressed against the palm, not clenched but flat, and the thumb resting beside the group, straight up", "essentially the same position [t]he hand takes for **Since 2027-01-01 it is a sign, "I greet you", made of the letter A of fingerspelling (user); the movement is gone.**
   the fingerspelling of 'a', with the hand close to the shoulder, and a slight push forward for emphasis". With a nod and "a really broad smile" (2026-12-28). The push is "a very quick, snap-like movement, with a tiny reverberation following" (2026-12-28), some 3 cm; the recoil brings "the hand back to its original location"; "no movement from the upper arm at all, it should be all forearm and hand", the forearm steep, and last "the hand should be held higher now, closer to the ear", and the snap "the instant the hand is up there". Refined: fingers "side-by-side", the thumb "a little bent so that it doesn't stick up so much". Later the same can serve fingerspelling and musical instruments. Fist bumps are to follow.
 - **All docents have the same hand** (user, 2026-12-28; ADR-0037), in their own size and a little broader or slimmer: the lengths of the fingers are those of a measured hand, for only so do a fist and the tips of thumb and finger close exactly. Hands of the young, for designs of the species outside the torch rooms, are possible but not made.
 - `make_fist`, `pinch`, `point_up` (Claude Opus 5.6, 2026-12-29): a raised hand that takes one of the shapes, to look at them and to build on.
@@ -394,7 +396,7 @@ From building the species (docent-characters, 2026-12-23), none decided:
 - `carry_torch` (user, 2026-12-29): the torch of the walls without its mount, scaled "to fit the docent's hand size", "held high, and away from the hair". Some 25 cm above the head and to the side; no hair of any docent comes nearer than 12 cm, standing, walking or running (11 cm as it goes up). 1.42 times larger since 2026-12-30, as large as the torches over the door, flame included (user); the grip stayed as thick as the hand closes around.
   In the left hand, so that the right one can greet or wave meanwhile; the flame has the colour of the docent's torch, like the swatch; the torch grows from the closing hand, and is out and gone before the hand opens (these three: Claude Opus 5.6, 2026-12-29).
 - `raise_hand`: the first form of the greeting (user, 2026-12-27: "a hand raised in a friendly greeting"), the right hand open beside the face. The wave is built on it.
-- `wave` (user, 2026-12-27): on `raise_hand`, "the fingers closer together", "the hand rock[s] gently side to side, like a metronome"; "the arm moves a little with the wave as well, but most of the motion is in the wrist".
+- `wave` (user, 2026-12-27): on `raise_hand`, "the fingers closer together", "the hand rock[s] gently side to side, like a metronome"; "the arm moves a little with the wave as well, but most of the motion is in the wrist". Since 2027-01-01 the sign for a hello from afar (user).
 - `torso_left`, `torso_right`, `torso_across` (user, 2026-12-27): "the torso to turn at an angle relative to the hips", for "waving to a group of people on different sides of their standing position, or while walking or running, to wave at
   passers by". Any gesture of the arms goes with them, standing, walking or running. The head goes first and a little farther, then the shoulders, last the waist. (How they turn: Claude Opus 5.6, 2026-12-27; extends `greet` and `wave`)
 - `drop`: a free fall of about 2 m in 0.6 seconds, then 1.7 seconds in which the arms fold and sink and the delight fades. `hop`: 0.975 m ahead and 0.10 m down, to the middle of the carpet of the plans.
@@ -456,3 +458,5 @@ From building the species (docent-characters, 2026-12-23), none decided:
 - 2026-12-24 (last): half-almond neckline; fuller fur round the neck, tucked in behind (user).
 - 2026-12-24 (night, later): the swatch begins at the hairline and flows with the hair; conversation is to drive it (user).
 - 2026-12-31: signs and wordless song in the torch rooms; precision in every motion (user, I-0028).
+- 2027-01-01: greeting, wave, startle and withdraw are signs; delight, shy and flirt say how a sign is meant (user, I-0029).
+- 2027-01-01: how they talk with others, and part (user, I-0030); hair and ears both communicate and express (user, I-0031).

@@ -36,6 +36,6 @@ What several makers need is in `motion.py`; poses of the arm and shapes of the h
 
 ## Consequences
 
-- A change of the walk shows at once in a greeting while walking. After a change of a movement that others borrow from, run `motion.py`; the test says so if it is forgotten.
+- A change of the walk shows at once in a greeting while walking (since 2027-01-01 the greeting is a sign, ADR-0043, laid over the walk in the same way). After a change of a movement that others borrow from, run `motion.py`; the test says so if it is forgotten.
 - Poses, hands and borrowed faces make a new gesture an entry of data. A meeting of two docents (a fist bump) will need a new rule, not a new kind of movement.
 - The older parts made in Blender (`controls.py`) still copy; they are moved over when they are next touched.

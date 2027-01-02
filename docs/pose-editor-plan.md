@@ -159,3 +159,16 @@ Page "expressions", tab "hands"; code in ui `src/pages/games/pose/`. Pulling a f
 - **Changed the same day** (user): the forearm "should be angled in such a way as to allow the signing hand to appear in front of the shoulder, slightly in front of the body", and "the angle of the wrist will change so that the signs themselves are all upright, even if the forearm isn't". So a letter says how the hand stands, and the arm follows. The forearm leans about 40 degrees; G can point straight across now, 84 mm or more from the face.
 - **All 26 letters drafted** by the user (January 1, 2027), with copy and paste between letters.
 - **Next:** the letters side by side and on small, large and old docents; a fluent signer's eye; the speller, and the game using the shapes.
+
+## Step 4: begun (user, January 1, 2027)
+
+- **Tab "signs":** the whole upper body, and a vocabulary of meanings in groups, each with its weight, origin, reason and how one reads it ([ADR-0043](decisions/0043-what-docents-sign.md), [I-0029](../game/ideas/I-0029-what-docents-sign.md)).
+- A hand is placed from a spot of the body, or in the other palm, and stays there on docents of every size. The left hand hangs, mirrors the right one, or has a place of its own. Head, trunk and face go along. Positions in time as in a letter.
+- **Found out:** where fingers point and where the palm faces is easier to say than three angles, so these are chosen first.
+- **Fourteen made**, judged by nobody yet, among them greeting, distant hello, "that was unexpected!", two forms of excluding; to attend (the movement `attend`), yes, I, you, "thank you; our talk is done" "our talk is done" and "hey, what's up?", which is the movement `confront`; and "I have nothing to offer".
+- **Hair, ears and bearing** come from a movement, if the sign names one; hands are laid over it, and what changes there changes here.
+- **Later (user):** singing, its motions and the songs, possibly in a tab of their own (I-0031).
+- **Variants** of a sign keep only what is different ([ADR-0044](decisions/0044-made-from-one-another.md)); "what hangs together" shows what a sign is made of and what a change reaches.
+- **Manners:** any sign can be tried and played as `delight`, `shy` or `flirt` would say it; a docent can turn its back for a sign.
+- **On the page "docents"**, tab "motion", the signs that are made can be played by any docent or team, and a script can name them.
+- **Not in it yet:** hands that stop at the body and at each other, a path in between that one can draw, legs, a speller.

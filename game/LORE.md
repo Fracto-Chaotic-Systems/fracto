@@ -69,6 +69,27 @@ model, and any other agent by its own name: ADR-0035), adopted under the rule in
 | Signing needs light and singing does not: when a room is dark, the singing is heard most. No docent has remarked on it. | Claude Opus 5.6, 2026-12-31 (extends the rows above) | outsiders could notice | I-0028 |
 | Docents are very precise in every act and motion. | user, 2026-12-31 | all | C-0003, I-0028 |
 | A docent spells a destination's name to its last digit and never shortens it; whoever slips begins again. | Claude Opus 5.6, 2026-12-31 (extends the row above) | all docents | I-0028 |
+| Docents are best known for **distilling mundane expressions**, so that more intricate motions are free for what is important to them. | user, 2027-01-01 | all | I-0029 |
+| **Nothing they sign is secret**: whoever looks can read and decode it. | user, 2027-01-01 | all | I-0029, ADR-0043 |
+| Their signs are near to ASL, without what means nothing to them: serving has nothing to do with food. | user, 2027-01-01 | all | I-0029 |
+| What a docent does is **to attend**, and it says so by doing it: it bends to the work with its fingertips joined, and the hair clears itself. (Took the place of "to serve", with Claude's proposal for that.) | user, 2027-01-01 | all | I-0029 |
+| **Signs say what, motions say how.** Delight, shyness and flirting are no signs; they qualify one, as adjectives and adverbs do: a flirty wave, a delighted greeting. | user, 2027-01-01 | all | I-0029 |
+| From person to person one greets, with the letter A; a wave is a hello for a distance. | user, 2027-01-01 | all | I-0029 |
+| To exclude somebody has a polite form, facing them, and a hostile one, with the back turned; the arms are crossed behind the back in both. | user, 2027-01-01 | all | I-0029 |
+| With the back turned, the crossed hands are all the other gets to read: the one sign that is made to be seen from behind. | Claude Opus 5.6, 2027-01-01 (extends the row above) | all | I-0029 |
+| **Docents communicate with their bodies and express themselves with song**; to them these are two things. | user, 2027-01-01 | all docents | I-0030, I-0028 |
+| **Hair and ears are where expression and communication overlap: they do both.** They ask by themselves ("hey, what's up?"), and they are very active during song. | user, 2027-01-01 | all | I-0030, I-0031, C-0003 |
+| **Hidden:** some songs hold clues. They appear beautifully random, even chaotic; whoever becomes aware of the way they are emitted has an advantage. | user, 2027-01-01 | docents; a player who listens | I-0031 |
+| **Hidden:** a docent with a message the player needs feels an inner tension until it is delivered, and may choose to express it in song. So the one to speak to next may be the one who sings. (a possibility) | user, 2027-01-01 | docents; a player who listens | I-0031 |
+| It is not reliable: docents also sing for no (apparent) reason, several at once, in chorus. Asked one after another, they may answer with a single sign: nothing to offer. | user, 2027-01-01 | all can find out | I-0031, I-0029 |
+| The song of a docent who holds a message **sounds different from the others in many ways at once**: rhythm, melody, range, tone. It has another "vibe", and nobody needs to be an expert to hear it. | user, 2027-01-01 | whoever listens | I-0031 |
+| While it sings, the hair or ears of a docent who holds a message move **dramatically differently** from those of the other singers. | user, 2027-01-01 | whoever looks | I-0031, C-0003 |
+| One of those ways: it does not come to rest on its own tonic until the message is delivered. | Claude Opus 5.6, 2027-01-01 (extends the row above) | docents; a listener | I-0031, I-0027 |
+| A song is not addressed to anybody. It can be read as weather can be read: it tells much and says nothing. So the docents' denial is sincere. | Claude Opus 5.6, 2027-01-01 (extends the rows above) | all docents | I-0031 |
+| To thank and to end a talk are **one gesture**: the other made it easy to understand, or was cooperative; it pays for nothing. A talk that did not end pleasantly has a less gracious parting. | user, 2027-01-01 | all | I-0030 |
+| Docents do not judge, but **remember every interaction accurately**, and fit their words to an accurate assessment of the other. | user, 2027-01-01 | all docents | I-0030 |
+| With humans they are curt, and reduce what is complex to a derived form for those who do not reflect. Small talk repels them: their time is to be used well. | user, 2027-01-01 | all docents | I-0030 |
+| The assessment follows the person: who begins to reflect is given the longer form at once. | Claude Opus 5.6, 2027-01-01 (extends the rows above) | all docents | I-0030 |
 | (Narrowed 2026-12-31: outside the torch rooms, if at all; see I-0028.) Docents speak in words inflected by their own music. The less two speakers' music agrees, the less coherent the words: some phrases, or all, are heard in another language. | user, 2026-12-24 | all docents | I-0027, I-0006 |
 | Docents have the rational numbers in their very existence; it is why the game is called Fracto. Notes are fractions, and close ones are not the same. | user, 2026-12-24 | all docents | I-0027, VISION |
 | **The torch rooms were made by docents for docents**, and not for the convenience or comfort of any other species. | user, 2026-12-30 | all | C-0003, I-0015 |
@@ -174,8 +195,14 @@ Unanswered questions about the background, kept for future sessions. Move an ans
 | Q50 | Who may say the number over the door aloud, and what do docents call it? (Claude Opus 5.6, 2026-12-30) | I-0027, C-0003 |
 | Q52 | Do docents ever speak aloud outside the torch rooms, or are the words of 2026-12-24 (Q27) only what others believe to have heard? (Claude Opus 5.6, 2026-12-31) | I-0028, I-0027 |
 | Q53 | Do all clans sign alike, or does a sign of another clan look foreign as its music sounds foreign? (Claude Opus 5.6, 2026-12-31) | I-0028, I-0006 |
-| Q54 | Is there language in the song? If so, does the player ever get to decode it, and what do the docents do then? (Claude Opus 5.6, 2026-12-31) | I-0028, I-0020 |
+| Q54 | Partly answered 2027-01-01: songs hold clues (user, I-0031). Is it language, then? Does the player ever get to decode it, and what do the docents do then? (Claude Opus 5.6, 2026-12-31) | I-0028, I-0020 |
 | Q55 | The player is a docent in training: does the player learn to sign, or find that they can? (Claude Opus 5.6, 2026-12-31) | I-0028, I-0020 |
+| ~~Q57~~ | ~~Do docents thank one another?~~ Answered 2027-01-01: thanking recognises that the other made it easy to understand; it is no transaction (user). | I-0030 |
+| ~~Q58~~ | ~~Does a docent at the end of a talk sign something?~~ Answered 2027-01-01: one gesture for thanks and parting, another, less gracious one, for talks that did not end well (user). | I-0030 |
+| ~~Q59~~ | ~~If song is expression and not communication, is the docents' denial simply true in their own terms?~~ Answered 2027-01-01: song can be read for clues by whoever understands how it comes about (user). That it is no message, and the denial sincere, is an extension. | I-0031 |
+| ~~Q60~~ | ~~Hair and ears speak too: is that communication, or expression that escapes them?~~ Answered 2027-01-01: both; they are the overlap (user). | I-0030, C-0003 |
+| ~~Q61~~ | ~~What makes a docent sing?~~ Answered in part 2027-01-01: the tension of an undelivered message, and often no apparent reason (user). | I-0031 |
+| Q62 | Is "no apparent reason" truly none, or a reason nobody has found? (Claude Opus 5.6, 2027-01-01) | I-0031 |
 | ~~Q56~~ | ~~Do docents take the steps beside the way to the door themselves, now that in torch rooms 1, 3 and 7 a docent closes the west aisle?~~ Answered 2027-01-01: where one stands on the carpet, respect requires the others to find another way around. | C-0003, ADR-0042 |
 | Q51 | Do worlds 1, 2, 3, 5, 8 and 13 hold something the others do not, being the steps toward phi? (Claude Opus 5.6, 2026-12-30) | I-0027 |
 
@@ -192,3 +219,8 @@ Unanswered questions about the background, kept for future sessions. Move an ans
 - 2026-12-30: Q49 answered: the player sees from a docent's height (user).
 - 2026-12-31: the silent rooms: signs, song without words, and the denial (user, I-0028). Q27 narrowed; Q52 to Q55 added.
 - 2027-01-01: nobody steps on, over or around another's pedestal (user). Q56 asked and answered.
+- 2027-01-01: what docents sign: distilled, and never secret (user, I-0029). Q57 and Q58 added.
+- 2027-01-01: how docents talk with others; communication is not expression (user, I-0030). Q57 and Q58 answered; Q59 and Q60 added.
+- 2027-01-01: songs hold clues; hair and ears are the overlap of expression and communication (user, I-0031). Q59 and Q60 answered, Q54 in part; Q61 added.
+- 2027-01-01: an undelivered message makes a docent sing, but so does nothing apparent (user, I-0031). Q61 answered in part, Q62 added.
+- 2027-01-01: the song of one who holds a message is plainly different, and every voice is heard from where its docent stands; "to attend" takes the place of "to serve" as a sign; motions qualify signs as adverbs do; the difference can be seen as well, in hair or ears (user, I-0031).

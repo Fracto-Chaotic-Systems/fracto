@@ -62,6 +62,11 @@ extend one, with the work itself. Creators of third-party assets are in the asse
 | Torch rooms: the level way to the door, in layouts, drawings and geometry | Claude Opus 5.6 (`claude-opus-5-6`) | Making. The idea: Mike Hall | 2026-12-30 | `game/worlds/build_manifest.py`, ui `layouts/`, `sdk/game/TorchRoomShell.js` |
 | Torch rooms: curved stone blocks, no two alike, and their granite | Claude Opus 5.6 (`claude-opus-5-6`) | Making. The idea, blocks curved with the room and floors in circles: Mike Hall | 2026-12-30 | `sdk/game/TorchRoomMasonry.js`, asset server `generate_torch_room_stone.py` |
 | Torch rooms: geometry of the eight shells | Claude Opus 5.6 (`claude-opus-5-6`) | Making, from the layouts. The rooms and their measures: Mike Hall | 2026-12-30 | `sdk/game/TorchRoomShell.js`, asset server `generate_torch_rooms.js` |
+| What docents sign: entries, draft signs, the editor | Claude Opus 5.6 (`claude-opus-5-6`) | Extensions marked in the file, drafts to be judged. The idea, its rules, "to attend", greeting, distant hello, "that was unexpected!", the two forms of excluding, and motions as adverbs: Mike Hall | 2027-01-01 | `game/ideas/I-0029`, ui `games/pose/`, asset server `populations/docent/poses/signs.json` |
+| Drafts after changes, the question while editing, acknowledgement before publishing, the list of clean-ups | Claude Opus 5.6 (`claude-opus-5-6`) | Making. The principle: Mike Hall | 2027-01-01 | ADR-0045, `docs/CLEANUPS.md`, asset server `scripts/open_items.js` |
+| Variants of signs, and what is made from what | Claude Opus 5.6 (`claude-opus-5-6`) | Making. The principle: Mike Hall | 2027-01-01 | ADR-0044, ui `games/pose/Cascade.js` |
+| Songs that hold clues | Claude Opus 5.6 (`claude-opus-5-6`) | Extensions marked in the file. The idea: Mike Hall | 2027-01-01 | `game/ideas/I-0031` |
+| How docents talk with others | Claude Opus 5.6 (`claude-opus-5-6`) | Extensions marked in the file. The lore: Mike Hall | 2027-01-01 | `game/ideas/I-0030` |
 | Lore marked "Claude" ([LORE.md](LORE.md)) | Claude (Anthropic), model not recorded | Extensions of the user's story, adopted unless he objects | 2026-12-24, 25 | LORE.md, "Whose idea" |
 
 Not entered yet: worlds, torch rooms, layouts, Boxing Day chess, pedestals, components, music, the concierge, mesh flight. Whoever knows who
