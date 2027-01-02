@@ -168,6 +168,8 @@ Page "expressions", tab "hands"; code in ui `src/pages/games/pose/`. Pulling a f
 - **Fourteen made**, judged by nobody yet, among them greeting, distant hello, "that was unexpected!", two forms of excluding; to attend (the movement `attend`), yes, I, you, "thank you; our talk is done" "our talk is done" and "hey, what's up?", which is the movement `confront`; and "I have nothing to offer".
 - **Hair, ears and bearing** come from a movement, if the sign names one; hands are laid over it, and what changes there changes here.
 - **Later (user):** singing, its motions and the songs, possibly in a tab of their own (I-0031).
+- **The rig of the upper body** (user, January 1, 2027): new gestures begin with what he tells Claude, then he sets the angles by eye. Trunk, neck, shoulder blade, shoulder, elbow and wrist have circles that stop where the joint does; fingers are left out.
+- **The tab "hands" is the library of fingers** (user): beside the letters, the plain hands, those of the game, and any new one by name, for every sign to use.
 - **Variants** of a sign keep only what is different ([ADR-0044](decisions/0044-made-from-one-another.md)); "what hangs together" shows what a sign is made of and what a change reaches.
 - **Manners:** any sign can be tried and played as `delight`, `shy` or `flirt` would say it; a docent can turn its back for a sign.
 - **On the page "docents"**, tab "motion", the signs that are made can be played by any docent or team, and a script can name them.

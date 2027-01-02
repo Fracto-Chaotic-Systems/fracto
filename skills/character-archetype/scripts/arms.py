@@ -53,14 +53,6 @@ GESTURES = [
         "nod": (16, 40, 6),  # from, to, degrees
         "tilt": (10, 26, 62, 84, 4),  # the head leans toward the hand
     },
-    *({
-        "name": name, "over": "idle", "frames": 100, "side": "r", "pose": "raised", "hand": hand, "meaning": meaning,
-        "times": {"clavicle": (3, 19, 64, 84), "upperarm": (3, 19, 64, 84), "lowerarm": (0, 17, 66, 86), "hand": (5, 22, 62, 82), "fingers": (8, 24, 62, 80)},
-        "shoulder": 4, "wears": ("happy", 0.3, (4, 20, 72, 94)), "nod": (16, 40, 3),
-    } for name, hand, meaning in (
-        ("make_fist", "fist", "A raised hand closes to a fist, the thumb across the fingers."),
-        ("pinch", "pinch", "Thumb and index finger meet at their tips, as if they held something small."),
-        ("point_up", "point", "The index finger points up, the others are folded under the thumb."))),
     {
         # in the left hand, so that the right one is free to greet; a posture too, to carry it while walking and waving
         "name": "carry_torch", "over": "idle", "frames": 300, "side": "l", "pose": "aloft", "hand": "grip",
