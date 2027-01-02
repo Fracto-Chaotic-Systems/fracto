@@ -350,7 +350,7 @@ maintenance window below. Do not use it to convert held machines.
 
 ## What is versioned
 
-Bundle 1.19.3 includes the coordinator, outbound agent and CLI. Protocol 1
+Bundle 1.19.4 includes the coordinator, outbound agent and CLI. Protocol 1
 uses the existing signed catalog 1.2.0. Its operations, workflows, checked
 application commits, script hashes, runtime helper and stored schema stay
 pinned. The signed bundle names one adjacent predecessor. The same schema
@@ -496,6 +496,12 @@ application policy are outside the automatic replacement set.
 Before H4 rehearse a real Windows task handoff, loss of the coordinator,
 failed canary, rollback and an unavailable user session on spares. The
 automated fixtures simulate scheduled task control.
+
+## Mesh v3 launcher update (1.19.4)
+
+Upgrade from 1.19.3 before deploying the Mesh v3-only application. This
+bundle uses the reviewed Mesh v3 launcher digest and file list after the
+checkout advances. The bootstrap, watchdog and stored schema are unchanged.
 
 ## Operator deployment with replication in progress (1.19.2)
 

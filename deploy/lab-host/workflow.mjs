@@ -118,7 +118,7 @@ export function preparationOrigin(clean) {
   };
 }
 function preparationRecovery(p, clean) {
-  return bundleVersion === "1.19.3" && p.operation === candidate &&
+  return bundleVersion === "1.19.4" && p.operation === candidate &&
     p.context.scope.action === "prepare" &&
     p.release === preparedApplication &&
     p.context.authority === fingerprint(preparationOrigin(clean));
@@ -131,7 +131,7 @@ function candidateApplication(scope, clean, publisher) {
     return true;
   }
   return scope.application === clean.tools.tools ||
-    (bundleVersion === "1.19.3" &&
+    (bundleVersion === "1.19.4" &&
       scope.application === preparedApplication);
 }
 function recoverActivation(prev, id, registryMembers, clean, key) {
@@ -1820,7 +1820,7 @@ function candidatePlan(p, g, publisher) {
       candidateApplication(c.scope, g, publisher) &&
       same(g.policy, meshAuthority) &&
       (c.authority === fingerprint(g) || preparationRecovery(p, g) ||
-        (activation && bundleVersion === "1.19.3" && p.release === preparedApplication &&
+        (activation && bundleVersion === "1.19.4" && p.release === preparedApplication &&
           c.authority === fingerprint(preparationOrigin(g)))) &&
       both.every((h) => /^sha256:[a-f0-9]{64}$/.test(c.images[h])),
     "invalid-v3-authority",
