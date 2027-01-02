@@ -15,6 +15,7 @@ import { execFile, execFileSync } from "node:child_process";
 import { generateKeyPairSync, randomUUID } from "node:crypto";
 import {
   version,
+  catalogCheck,
   operations,
   workflows,
   repos,
@@ -91,6 +92,18 @@ const catalog = {
   release,
   scripts: Object.fromEntries(scripts.map((n) => [n, hash(n)])),
 };
+test("the signed enrollment catalog retains only the known retired digest as metadata", () => {
+  const name = "qualify-mesh.mjs";
+  const original = {
+    ...catalog.scripts,
+    [name]: "8c18450e7573ed84fe14986173feb93aa09f8879c4b5b647e6305b6746d3eb4f",
+  };
+  assert(!scripts.includes(name));
+  assert.equal(catalogCheck(catalog), catalog);
+  assert.deepEqual(catalogCheck({...catalog, scripts: original}).scripts, original);
+  for (const patch of [{[name]: hash("changed")}, {extra: hash("unknown")}])
+    assert.throws(() => catalogCheck({...catalog, scripts: {...original, ...patch}}));
+});
 function keys() {
   const { publicKey, privateKey } = generateKeyPairSync("rsa", {
     modulusLength: 3072,
@@ -144,7 +157,7 @@ test("signed tool publication reuses application-only pushes and retries immutab
   fs.writeFileSync(path.join(dir, "listener.key"), pub.key);
   const first = prepareBundle(dir, archive, commits);
   assert.equal(first.publish(home), "available");
-  assert.equal(first.meta.version, "1.19.4");
+  assert.equal(first.meta.version, "1.19.5");
   assert.deepEqual(first.meta.predecessors, ["1.19.3"]);
   assert.equal(first.meta.windowsNode, ">=22.16.0 <23 || >=24.12.0 <25");
   const changed = seal(
@@ -233,7 +246,7 @@ async function lab(t, get) {
     ...archive,
     "listener.mjs": archive["listener.mjs"]
       .replace('predecessors = ["1.19.3"]', 'predecessors = ["1.19.2"]')
-      .replace('bundleVersion = "1.19.4"', 'bundleVersion = "1.19.3"'),
+      .replace('bundleVersion = "1.19.5"', 'bundleVersion = "1.19.3"'),
   };
   const prior = buildArtifact(oldArchive, commits, pub.key);
   prior.packet = seal(
@@ -931,7 +944,7 @@ test(
       ...archive,
       "listener.mjs": archive["listener.mjs"]
         .replace('predecessors = ["1.19.3"]', 'predecessors = ["1.6.3"]')
-        .replace('bundleVersion = "1.19.4"', 'bundleVersion = "1.6.4"'),
+        .replace('bundleVersion = "1.19.5"', 'bundleVersion = "1.6.4"'),
       "listener-launch.mjs": archive["listener-launch.mjs"].replace(
         "await liveCheck(base, policy(base).catalog);",
         "check(process.env.FIXTURE_IDLE === 'yes', 'busy-fixture');",

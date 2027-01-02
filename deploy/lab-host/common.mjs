@@ -144,7 +144,11 @@ export function catalogCheck(c) {
       marker(c.commits) === c.release,
     "wrong-catalog",
   );
-  exact(c.scripts, scripts);
+  // The enrolled lab's signed catalog predates the Mesh v3-only checkout.
+  // Its retired digest is metadata only. Never add it to the launcher list.
+  const enrolled = c.scripts?.["qualify-mesh.mjs"] ===
+    "8c18450e7573ed84fe14986173feb93aa09f8879c4b5b647e6305b6746d3eb4f";
+  exact(c.scripts, enrolled ? ["qualify-mesh.mjs", ...scripts] : scripts);
   check(Object.values(c.scripts).every(digest));
   return c;
 }
